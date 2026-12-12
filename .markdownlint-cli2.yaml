@@ -1,0 +1,16 @@
+# Markdown lint configuration for the docs-only CI check (see ADR-0001).
+config:
+  default: true
+  # Long lines are allowed: tables and URLs in docs/ would break otherwise.
+  MD013: false
+  # Compact tables (|---|) are used throughout docs/.
+  MD060: false
+  # The user story format uses bold labels such as **Acceptance criteria**.
+  MD036: false
+  # Issue and PR templates start with a level-2 heading or a list.
+  MD041: false
+  # Same heading text is allowed in different sections (e.g. per story).
+  MD024:
+    siblings_only: true
+ignores:
+  - "node_modules/**"
