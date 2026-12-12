@@ -72,6 +72,49 @@ Details are maintained in `docs/data-sources.md`.
   Branch naming: `<type>/<issue-number>-<short-description>`,
   e.g. `feat/12-geocode-address`.
 
+## Architecture decisions (ADRs)
+Architecturally significant decisions are recorded as Architecture
+Decision Records in `docs/adr/`.
+
+- **When an ADR is required:** any decision that is hard to reverse or
+  affects more than one ticket, in particular:
+  - choosing or replacing a language, framework, library with broad
+    impact, database, hosting or other infrastructure
+  - changing layer boundaries, module structure or dependency rules
+  - adding a new external data source or API integration pattern
+    (in addition to the entry in `docs/data-sources.md`)
+  - cross-cutting concerns: authentication, persistence, caching,
+    coordinate reference systems, error handling, logging, deployment
+  - deviating from a rule in this file or from an accepted ADR
+- **Not required:** decisions local to one ticket that can be changed
+  without touching other code (naming, internal helpers, test layout).
+- **Format:** one Markdown file per decision,
+  `docs/adr/NNNN-short-title-in-kebab-case.md`, numbered sequentially
+  (`0001`, `0002`, …), based on `docs/adr/0000-template.md`
+  (sections: Status, Context, Decision drivers, Considered options,
+  Decision, Consequences).
+- **Statuses:** `Proposed` → `Accepted` or `Rejected`; later
+  `Deprecated` or `Superseded by ADR-NNNN`.
+- **Immutability:** an accepted ADR is not rewritten. To change a
+  decision, write a new ADR and set the old one to
+  `Superseded by ADR-NNNN`. Only status changes and typo fixes are
+  allowed in accepted ADRs.
+- **Process:**
+  1. Claude stops and asks the developer before making an architectural
+     change (see "Tech stack" under Status). It presents the options
+     with trade-offs and a recommendation.
+  2. Claude writes the ADR with status `Proposed` and opens it as its
+     own pull request (`docs(adr): …`), or as the first commit of the
+     ticket's pull request if the decision is small.
+  3. The developer decides. Only after the ADR is `Accepted` may code
+     that depends on it be written.
+  4. Implementation pull requests reference the ADR they rely on
+     (e.g. "Implements ADR-0003").
+- **Review:** a pull request that makes an architectural change without
+  an accepted ADR, or contradicts an accepted ADR, is a **Critical**
+  finding.
+- Once the tech stack is decided, its ADRs are linked from this file.
+
 ## Development process
 1. **Story → tickets.** The developer and Claude pick a user story together
    and derive, in dialogue, tickets that Claude can solve on its own.
