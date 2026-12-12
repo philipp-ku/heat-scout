@@ -78,6 +78,8 @@ Details are maintained in `docs/data-sources.md`.
 - One branch and one pull request per ticket.
   Branch naming: `<type>/<issue-number>-<short-description>`,
   e.g. `feat/12-geocode-address`.
+  Exception: branches created by the Claude GitHub Action are named
+  `claude/<issue-number>-<short-description>` (ADR-0001).
 
 ## Architecture decisions (ADRs)
 

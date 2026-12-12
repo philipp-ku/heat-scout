@@ -1,6 +1,6 @@
 # ADR-0001: Claude Code GitHub Action and docs-only CI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** #4, Q-002 (tech stack)
