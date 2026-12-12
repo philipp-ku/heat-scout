@@ -1,0 +1,89 @@
+# Data sources
+
+Every data source must be listed here with its license **before** it is used
+in code. CRS and layer names below were taken from each service's
+`GetCapabilities` response on 2026-12-12.
+
+## DS-BER-01: Berlin heat planning WFS
+
+| Field | Value |
+|---|---|
+| ID | DS-BER-01 |
+| Owner | Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin (data); Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin (metadata contact, geoportal) |
+| URL | `https://gdi.berlin.de/services/wfs/waermeplanung` |
+| Service type | OGC WFS 2.0.0 |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), https://www.govdata.de/dl-de/zero-2-0 |
+| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4258`, `EPSG:4326`, `EPSG:3857` |
+| Layers used | `waermeplanung:ae_waermeversorgungsgeb_2025` (base year 2025, status quo), `waermeplanung:ad_waermeversorgungsgeb_2030`, `waermeplanung:ac_waermeversorgungsgeb_2035`, `waermeplanung:ab_waermeversorgungsgeb_2040`, `waermeplanung:aa_waermeversorgungsgeb_2045` (heat supply areas per base year); `waermeplanung:br_gebaeudetyp` (predominant building type); `waermeplanung:bs_baualter` (predominant building age class, residential); `waermeplanung:bo_waermeerzeuger_waermepumpe` (number of decentralised heat pumps); `waermeplanung:bu_nahwaermenetz` (local heat networks) |
+| Metadata | https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=84450c5b-5e02-4b26-8478-5afbf34ecf89 |
+| Update frequency | As needed (ISO metadata `asNeeded`); publication 2026-06-15, revision 2026-07-31. Heat plan review at least every five years (§ 25 WPG). See [R-004](open-questions.md#r-004-q-004-update-frequency). |
+| Notes | Granularity: one feature per ISU5 block segment, key `schl5`, 26,397 features per layer (2026-12-12). Coverage has gaps; boundary handling is open, see [Q-005](open-questions.md) and [R-005](open-questions.md#r-005-q-005-berlin-granularity-and-boundaries). Content and format descriptions: https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf and https://gdi.berlin.de/data/waermeplanung/docs/Datenformatbeschreibung_Waermeplanung.pdf (not yet analysed, see [Q-018](open-questions.md)). The service offers further layers (consumption densities, energy carriers, potentials) that are not used yet. |
+
+## DS-HH-01: Hamburg current heat supply WFS (municipal heat planning)
+
+| Field | Value |
+|---|---|
+| ID | DS-HH-01 |
+| Owner | Freie und Hansestadt Hamburg; service operated by LGV Hamburg |
+| URL | `https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp` |
+| Service type | OGC WFS 2.0.0 / 1.1.0 |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0) |
+| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
+| Layers used | `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply) |
+| Metadata | MetaVer dataset record `d88d258f-60d4-4b6d-ae02-22448cb2cdba` |
+| Update frequency | As needed (ISO metadata `asNeeded`); publication 2025-08-01, revision 2026-06-18. See [R-004](open-questions.md#r-004-q-004-update-frequency). |
+| Notes | Shows the current state only; planned areas are in DS-HH-04. Granularity: area units `gebietseinheit` (`BG` + 5 digits), 26,150 features (2026-12-12), aggregated for data protection. Building counts per heating type are percentages. Attribute list: [R-009](open-questions.md#r-009-q-009-attributes-of-ds-hh-01). Output formats include GeoJSON. |
+
+## DS-HH-02: Hamburg geothermal potential WFS (municipal heat planning)
+
+| Field | Value |
+|---|---|
+| ID | DS-HH-02 |
+| Owner | Freie und Hansestadt Hamburg; service operated by LGV Hamburg |
+| URL | `https://geodienste.hamburg.de/wfs_geothermie_kwp` |
+| Service type | OGC WFS |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0) |
+| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| CRS | Default `EPSG:25832` |
+| Layers used | None yet. Available: `de.hh.up:geothermiepotenzial_tief_mitteltief` (deep and medium-deep geothermal potential) |
+| Update frequency | Unknown, see [Q-004](open-questions.md) |
+| Notes | Covers deep and medium-deep geothermal potential, not near-surface geothermal. Its use in the product is open, see [Q-010](open-questions.md). |
+
+## DS-HH-03: Hamburg heat pump potential WFS
+
+| Field | Value |
+|---|---|
+| ID | DS-HH-03 |
+| Owner | Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft; service operated by LGV Hamburg |
+| URL | `https://geodienste.hamburg.de/wfs_waermepumpenpotenzial` |
+| Service type | OGC WFS |
+| License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0) |
+| Attribution text | **Required:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft" |
+| CRS | Default `EPSG:25832` |
+| Layers used | `de.hh.up:erdwaermepumpenpotenzial` (ground-source heat pump potential), `de.hh.up:luftwaermepumpenpotenzial` (air-source heat pump potential); which ones are shown is open, see [Q-011](open-questions.md) |
+| Update frequency | Unknown, see [Q-004](open-questions.md) |
+| Notes | The attribution text is confirmed by the `Fees` element of the service capabilities. |
+
+## DS-HH-04: Hamburg target scenario WFS (municipal heat planning)
+
+| Field | Value |
+|---|---|
+| ID | DS-HH-04 |
+| Owner | Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft; service operated by LGV Hamburg |
+| URL | `https://geodienste.hamburg.de/wfs_zielszenario_kwp` |
+| Service type | OGC WFS 2.0.0 |
+| License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), https://www.govdata.de/dl-de/by-2-0 |
+| Attribution text | **Required:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft" (from the `Fees` element of the capabilities and the metadata record) |
+| CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
+| Layers used | None yet. Available: `de.hh.up:zielszenario` (target scenario of the heat plan adopted on 2026-06-16, target year 2040) |
+| Metadata | MetaVer dataset record `a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0` |
+| Update frequency | As needed (ISO metadata `asNeeded`); creation 2026-06-01, revision 2026-06-15 |
+| Notes | Candidate source for US-203 in Hamburg, see [Q-001](open-questions.md), [R-001](open-questions.md#r-001-q-001-hamburg-target-areas) and [Q-017](open-questions.md). Same area units (`gebietseinheit`) as DS-HH-01, but 26,160 instead of 26,150 features. Output formats include GeoJSON and CSV. Not legally binding according to the city. |
+
+## Rules
+
+- A new source is only added to this file together with its license.
+- Attribution obligations from a license must appear in the UI (see US-502).
+- The license of every source is checked again before each release.

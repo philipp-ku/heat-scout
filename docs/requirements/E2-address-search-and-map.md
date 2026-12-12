@@ -1,0 +1,155 @@
+# E2 Address search and map
+
+## Goal
+
+A user enters an address in Berlin or Hamburg and sees the heat supply area
+that applies there, how it develops over time, and where it lies on a map.
+
+## Scope
+
+- Address search for Berlin and Hamburg
+- Display of the heat supply area and its development over the base years
+- A clear message for addresses outside the covered cities
+- An interactive map with the areas and the searched location
+
+## Out of scope
+
+- Other cities and NRW
+- Building-level information (see E3)
+- Saving searches or user accounts
+
+## Stories
+
+### US-201: Search an address in Berlin or Hamburg
+
+- **Epic:** E2 Address search and map
+- **Priority:** Must
+- **Effort:** M
+- **Depends on:** none
+- **Data source:** Geocoding service (to be decided, Q-003)
+
+As a homeowner I want to enter my address so that I can find out what the
+heat plan says about my location.
+
+**Acceptance criteria**
+
+1. **Given** a valid address in Berlin or Hamburg
+   **When** I search for it
+   **Then** the address is resolved to a single location.
+2. **Given** an ambiguous input
+   **When** I search for it
+   **Then** I can choose from a list of matching addresses.
+3. **Given** an input that cannot be resolved
+   **When** I search for it
+   **Then** I see a message that the address was not found.
+4. **Given** any search
+   **When** it is processed
+   **Then** the address is not written to logs and not stored permanently
+   (NFR-001, NFR-002).
+
+**Notes:** Geocoding service see Q-003; it must be added to data-sources.md
+and decided by ADR before use.
+
+### US-202: Show the heat supply area for the address
+
+- **Epic:** E2 Address search and map
+- **Priority:** Must
+- **Effort:** S
+- **Depends on:** US-201, US-103
+- **Data source:** DS-BER-01, DS-HH-01
+
+As a homeowner I want to see which heat supply area applies to my address so
+that I know whether district heating or a heat network is planned there.
+
+**Acceptance criteria**
+
+1. **Given** a resolved address inside an imported area
+   **When** the result is shown
+   **Then** I see the domain category of the area in plain language.
+2. **Given** a resolved address inside the city but in no imported area
+   **When** the result is shown
+   **Then** I see that no information is available for this location.
+3. **Given** a resolved address on the boundary of two areas
+   **When** the result is shown
+   **Then** the behaviour defined in Q-005 applies.
+
+**Notes:** Boundary behaviour see Q-005.
+
+### US-203: Show the development of the area from 2025 to 2045
+
+- **Epic:** E2 Address search and map
+- **Priority:** Must
+- **Effort:** M
+- **Depends on:** US-202, US-101, US-102
+- **Data source:** DS-BER-01, DS-HH-01
+
+As a homeowner I want to see how the heat supply of my area develops until
+2045 so that I can plan when to replace my heating.
+
+**Acceptance criteria**
+
+1. **Given** a Berlin address
+   **When** the result is shown
+   **Then** I see the category for each base year 2025, 2030, 2035, 2040 and
+   2045.
+2. **Given** a Hamburg address
+   **When** the result is shown
+   **Then** I see the available information and a note on which time periods
+   are not covered.
+3. **Given** a base year without data for the address
+   **When** the result is shown
+   **Then** that base year is marked as "no information".
+
+**Notes:** Hamburg target areas see Q-001.
+
+### US-204: Show a clear message for addresses outside the covered cities
+
+- **Epic:** E2 Address search and map
+- **Priority:** Must
+- **Effort:** S
+- **Depends on:** US-201
+- **Data source:** none
+
+As a user outside Berlin and Hamburg I want a clear message so that I know
+the app does not cover my location yet.
+
+**Acceptance criteria**
+
+1. **Given** an address outside Berlin and Hamburg
+   **When** I search for it
+   **Then** I see a message that only Berlin and Hamburg are covered so far.
+2. **Given** that message
+   **When** it is shown
+   **Then** no heat supply area and no building data are shown.
+
+**Notes:** none
+
+### US-205: Interactive map with the areas and the searched location
+
+- **Epic:** E2 Address search and map
+- **Priority:** Must
+- **Effort:** L
+- **Depends on:** US-104, US-201
+- **Data source:** DS-BER-01, DS-HH-01
+
+As a homeowner I want to see my location and the surrounding heat supply
+areas on a map so that I understand the situation in my neighbourhood.
+
+**Acceptance criteria**
+
+1. **Given** a resolved address
+   **When** the map is shown
+   **Then** it is centred on the location and the location is marked.
+2. **Given** the map
+   **When** heat supply areas are shown
+   **Then** each domain category has its own style and a legend explains them.
+3. **Given** Berlin data
+   **When** I select a base year
+   **Then** the map shows the areas of that base year.
+4. **Given** the map
+   **When** it is shown
+   **Then** the attributions of the base map and of all shown data sources are
+   visible.
+
+**Notes:** Effort L: split into tickets before planning. The map library and
+base map provider require an ADR and an entry in data-sources.md.

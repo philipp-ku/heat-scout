@@ -1,0 +1,40 @@
+# HeatScout
+
+HeatScout is a web app that shows municipal heat plans (*kommunale Wärmepläne*)
+on a map. A user enters an address and sees whether district heating or a heat
+network is planned there and from when, plus heat pump suitability and a
+referral to qualified installers.
+
+HeatScout gives orientation only, not advice.
+
+## Status
+
+**Phase: requirements analysis.** A prototype follows. The scope is Berlin and
+Hamburg. There is no application code yet and the tech stack has not been
+decided (see [Q-002](docs/open-questions.md)).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/vision.md](docs/vision.md) | Product vision, target users, scope |
+| [docs/requirements/](docs/requirements/README.md) | Epics and user stories |
+| [docs/nfr.md](docs/nfr.md) | Non-functional requirements |
+| [docs/data-sources.md](docs/data-sources.md) | Data sources and licenses |
+| [docs/open-questions.md](docs/open-questions.md) | Open questions (`Q-xxx`) |
+| [docs/glossary.md](docs/glossary.md) | German domain terms and English code names |
+| [docs/adr/](docs/adr/) | Architecture Decision Records |
+
+## Development process
+
+The development process (story → tickets → plan → tests first → implementation
+→ pull request → review), the architecture rules and the commit conventions are
+described in [CLAUDE.md](CLAUDE.md).
+
+## Data attribution
+
+<!-- TODO: Final attribution texts, see docs/data-sources.md and US-502. -->
+
+_Placeholder._ The attribution texts for all data sources will be listed here
+according to their licenses. Details are maintained in
+[docs/data-sources.md](docs/data-sources.md).
