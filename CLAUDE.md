@@ -78,6 +78,8 @@ Details are maintained in `docs/data-sources.md`.
 - One branch and one pull request per ticket.
   Branch naming: `<type>/<issue-number>-<short-description>`,
   e.g. `feat/12-geocode-address`.
+  The Claude GitHub Action takes the type from the issue's type label
+  (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`), see ADR-0001.
 
 ## Architecture decisions (ADRs)
 

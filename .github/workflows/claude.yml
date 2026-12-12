@@ -32,6 +32,24 @@ jobs:
       id-token: write
       actions: read # lets Claude read CI results on pull requests
     steps:
+      # Branch names follow <type>/<issue-number>-<short-description> from
+      # CLAUDE.md. The type comes from the issue's type label. Without one,
+      # the branch gets the placeholder type "untyped" and Claude must not
+      # commit (see the prompt below).
+      - name: Determine branch type from issue labels
+        id: branch
+        env:
+          LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: |
+          type=untyped
+          for candidate in feat fix docs refactor test chore; do
+            if jq -e --arg t "$candidate" 'type == "array" and index($t) != null' <<<"$LABELS" >/dev/null; then
+              type=$candidate
+              break
+            fi
+          done
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+
       - name: Check out repository
         uses: actions/checkout@v7
         with:
@@ -43,9 +61,9 @@ jobs:
           # Set ONE of these two repository secrets (see ADR-0001).
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          branch_name_template: "{{prefix}}{{entityNumber}}-{{description}}"
+          branch_name_template: "${{ steps.branch.outputs.type }}/{{entityNumber}}-{{description}}"
           additional_permissions: |
             actions: read
           claude_args: |
-            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh issue view:*)"
-            --append-system-prompt "You are working on HeatScout through GitHub. Read CLAUDE.md first and follow it strictly, including the development process, the ADR rules and the .claude/agents/ definitions. Write everything on GitHub in English. Planning gate: before writing any code or tests for an issue, post a plan as a comment (approach, files, and the planned tests: what is tested, on which level, which cases including edge cases) and stop. Only implement after the developer has explicitly confirmed that plan in a later comment on the same issue (for example 'plan confirmed'). After the plan is confirmed, follow the TDD steps with the agents in .claude/agents/: when asked to write the tests, use the test-writer agent and stop when the tests fail as expected; when asked to implement, use the implementer agent. If the developer asks for both at once, run them in that order. Do not run the reviewer agent yourself: the Claude Review workflow reviews every pull request automatically. Documentation-only changes the developer explicitly asks for do not need a separate plan confirmation. If a change is architecturally significant and no accepted ADR covers it, write the ADR with status Proposed and stop instead of implementing. The tech stack is not decided yet: do not introduce languages, frameworks or build tooling without an accepted ADR. When the work is done, open a pull request with gh pr create that fills in .github/pull_request_template.md, references the issue and follows Conventional Commits in its title. Never merge a pull request."
+            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(gh issue edit:*),Bash(gh pr ready:*)"
+            --append-system-prompt "You are working on HeatScout through GitHub. Read CLAUDE.md first and follow it strictly, including the development process, the ADR rules and the .claude/agents/ definitions. Write everything on GitHub in English. Planning gate: before writing any code or tests for an issue, post a plan as a comment (approach, files, and the planned tests: what is tested, on which level, which cases including edge cases) and stop. In the plan, name the Conventional Commits type of the work (feat, fix, docs, refactor, test or chore) and add it to the issue as a label with gh issue edit --add-label, unless the issue already has a type label. Only implement after the developer has explicitly confirmed that plan in a later comment on the same issue (for example 'plan confirmed'). Branch names: if the current git branch starts with 'untyped/', the issue had no type label when this run started; do not commit, add the type label and ask the developer to repeat the request. After the plan is confirmed, follow the TDD steps with the agents in .claude/agents/: when asked to write the tests, use the test-writer agent, commit the failing tests and open a draft pull request with gh pr create --draft that fills in .github/pull_request_template.md; later requests such as implementing are made on that pull request, so its branch is reused. When asked to implement, use the implementer agent, then mark the pull request ready for review with gh pr ready. If the developer asks for tests and implementation at once, run both agents in that order and open the pull request at the end. Do not run the reviewer agent yourself: the Claude Review workflow reviews every pull request automatically. Documentation-only changes the developer explicitly asks for do not need a separate plan confirmation. If a change is architecturally significant and no accepted ADR covers it, write the ADR with status Proposed and stop instead of implementing. Do not introduce languages, frameworks or build tooling that no accepted ADR covers. Pull request titles follow Conventional Commits and reference the issue. Never merge a pull request."

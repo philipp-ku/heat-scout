@@ -6,6 +6,8 @@ labels: ticket
 assignees: ""
 ---
 
+<!-- Add one type label (feat, fix, docs, refactor, test or chore). The Claude GitHub Action names the branch after it, see ADR-0001. -->
+
 ## Story
 
 US-xxx
