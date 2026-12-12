@@ -167,7 +167,9 @@ Where the transformation happens (for options 1, 3 and 4):
 
 ## Decision
 
-Proposed: **Option 1 with transformation A.**
+Proposed: **Option 1 with transformation A.** The developer chose
+EPSG:4326 as the unified CRS (decision input from Philipp on 2026-12-12);
+this ADR records that choice and how it is implemented.
 
 - All geometries (heat supply areas and address points) are stored in
   PostGIS as `geometry` with SRID 4326 (longitude, latitude).
@@ -184,8 +186,11 @@ Proposed: **Option 1 with transformation A.**
   UTM zone; they never use `geometry` measurements in SRID 4326.
 - Vector tiles transform to EPSG:3857 at tile generation (ADR-0006). A
   stored 3857 column is added only if profiling shows a need.
-- The source geometry in its native CRS is not stored. A re-import
-  recreates everything.
+- The source geometry in its native CRS is not stored; provenance is kept
+  by the source ID, the source area key (ADR-0004) and the recorded source
+  CRS. A re-import recreates everything. If a later story needs exact
+  metric work on the original geometries, a native-CRS column can be added
+  then.
 - The domain does not know about CRS or geometries (ADR-0004); all of
   this lives in the adapters.
 
