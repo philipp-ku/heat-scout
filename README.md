@@ -10,8 +10,10 @@ HeatScout gives orientation only, not advice.
 ## Status
 
 **Phase: requirements analysis.** A prototype follows. The scope is Berlin and
-Hamburg. There is no application code yet and the tech stack has not been
-decided (see [Q-002](docs/open-questions.md)).
+Hamburg. There is no application code yet. The tech stack is decided: a
+Java/Spring Boot backend, a TypeScript frontend with React and MapLibre GL JS,
+and PostgreSQL/PostGIS (see
+[ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md)).
 
 ## Documentation
 
