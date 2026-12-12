@@ -95,9 +95,12 @@ process.** Decision input from Philipp on 2026-12-12.
   it only after a successful run, so the API keeps serving the last
   imported data when an import fails (NFR-004). Details are part of the
   US-101 tickets.
-- **Clarifies ADR-0002 and ADR-0007:** "one deployable application" means
-  one codebase and one build artefact set, run as two processes (API and
-  import). This is not a change of either ADR.
+- **Consistent with ADR-0002:** ADR-0002 already describes the import as
+  "a Spring Boot command-line job (or batch profile) in the same codebase"
+  and does not require a single process; this ADR only fixes that choice.
+  ADR-0007 (proposed in the same pull request) describes the backend as
+  one codebase run as an API process and an import process. ADR-0002 is
+  not changed or superseded.
 
 A feature slice is extracted into its own service, in a new ADR, only when
 there is a concrete reason, for example very different scaling needs, a

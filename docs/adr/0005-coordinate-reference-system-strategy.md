@@ -188,7 +188,8 @@ this ADR records that choice and how it is implemented.
   stored 3857 column is added only if profiling shows a need.
 - The source geometry in its native CRS is not stored; provenance is kept
   by the source ID, the source area key (ADR-0004) and the recorded source
-  CRS. A re-import recreates everything. If a later story needs exact
+  CRS. This step is one-way: the only way back to the native geometries
+  is a re-import from the source. If a later story needs exact
   metric work on the original geometries, a native-CRS column can be added
   then.
 - The domain does not know about CRS or geometries (ADR-0004); all of

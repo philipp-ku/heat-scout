@@ -305,11 +305,16 @@ Proposed:
   1 in a new ADR once there is a clean way to obtain and update the copy.
   The heat layers do not change.
 - Option C (pre-generated PMTiles for the heat layers) and option B
-  (Martin) are fallbacks if option A turns out too slow.
+  (Martin) are fallbacks if option A turns out too slow; the trigger is
+  measured in the US-205 tickets (proposed: uncached tile responses above
+  500 ms at the 95th percentile on the production VM).
 
 Reasons: option 1 is self-hostable as a single file, free, licensed for
 commercial use with one short attribution, verified against the primary
-sources, and needs no tile server. Option A keeps the heat layers inside
+sources, and needs no tile server. Caveat: "no share-alike" rests on our
+tile service being a Produced Work, which the OSMF licence FAQ calls
+"likely", not certain; Protomaps distributes the tiles as a Produced
+Work. Option A keeps the heat layers inside
 the tested Java code base without adding a service.
 
 ## Consequences
@@ -344,7 +349,8 @@ the tested Java code base without adding a service.
     (tile for a known area contains the expected categories; empty tile
     outside the cities; cache headers change with the import version),
     and a browser test that the page loads no resource from another
-    origin.
+    origin. US-201/US-202 tickets get a mandatory near-edge lookup test
+    (ADR-0005).
   - Reverse proxy and tile endpoint logs must not keep IP addresses or
     tile coordinates longer than needed, because tile requests to our own
     host still reveal the viewed area (NFR-001, NFR-002).
