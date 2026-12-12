@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
-- **Related:** ADR-0001, ADR-0002, scaffolding ticket (to be created)
+- **Related:** ADR-0001, ADR-0002, ADR-0008, scaffolding ticket (to be created)
 
 ## Context
 
@@ -81,8 +81,9 @@ docker-compose.yml  local and VM setup (ADR-0002)
 - Later, an OpenAPI description of the backend API and a TypeScript client
   generated from it secure the contract between backend and frontend. The
   API contract is a separate decision.
-- The backend stays one deployable application, as in ADR-0002; the
-  module boundaries inside it are enforced with ArchUnit.
+- The backend is one codebase, run as an API process and a separate
+  import process (ADR-0008); the module boundaries inside it are enforced
+  with ArchUnit.
 
 Separate repositories become worth reconsidering, in a new ADR, when
 separate teams work on backend and frontend, when they need clearly
