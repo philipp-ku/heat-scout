@@ -1,6 +1,6 @@
 # ADR-0007: Monorepo for backend, frontend and documentation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** ADR-0001, ADR-0002, ADR-0008, scaffolding ticket (to be created)

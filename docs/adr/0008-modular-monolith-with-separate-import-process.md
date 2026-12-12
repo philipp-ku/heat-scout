@@ -1,6 +1,6 @@
 # ADR-0008: Modular monolith with a separate import process
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** ADR-0002, ADR-0003, ADR-0007, E1 (US-101 to US-106), E2, E3, E4, NFR-004, NFR-009

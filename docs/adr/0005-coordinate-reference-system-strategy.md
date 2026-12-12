@@ -1,6 +1,6 @@
 # ADR-0005: Coordinate reference system strategy
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** US-104, US-101, US-102, US-201, US-202, US-205, Q-005, ADR-0002, ADR-0003, ADR-0004, ADR-0006

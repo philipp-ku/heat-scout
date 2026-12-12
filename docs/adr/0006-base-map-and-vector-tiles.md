@@ -1,6 +1,6 @@
 # ADR-0006: Base map and vector tile delivery
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** US-205, US-502, NFR-001, NFR-006, ADR-0002, ADR-0003, ADR-0004, ADR-0005
