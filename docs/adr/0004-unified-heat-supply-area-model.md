@@ -150,7 +150,7 @@ Proposed: **Option 2, outlook statements.**
   - `referenceYear`: the base year (Berlin) or target year (Hamburg 2040)
   - `category`: `HeatSupplyCategory`
   - `qualifier`: optional `HeatSupplyQualifier`
-  - `expectedPeriod`: optional `{ from?: year, until?: year }`, at least
+  - `expectedPeriod`: optional, with an optional start year and an optional end year, at least
     one bound set
   - `networkKind`: optional `DISTRICT_HEATING_EXTENSION` |
     `NEW_HEAT_NETWORK` (Berlin 2045 only)
