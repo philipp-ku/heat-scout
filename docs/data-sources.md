@@ -114,6 +114,23 @@ in code. CRS and layer names below were taken from each service's
 | Update frequency | Unknown |
 | Notes | Features follow ISO 19112; the address is in `iso19112:geographicIdentifier` (for example "Aalheitengraben 14, 22359 Hamburg (OT Volksdorf)"), the point in `iso19112:position`. Output formats GML 3.2.1 and 3.1.1 only. The service also offers streets, postcode areas and districts. |
 
+## DS-MAP-01: OpenStreetMap base map (Protomaps basemap) — proposed
+
+| Field | Value |
+|---|---|
+| ID | DS-MAP-01 |
+| Status | Proposed in [ADR-0006](adr/0006-base-map-and-vector-tiles.md); not used in code until the ADR is accepted |
+| Owner | OpenStreetMap contributors (data); Protomaps (tileset build and styles) |
+| URL | Protomaps basemap daily builds, see <https://docs.protomaps.com/basemaps/downloads>; an extract is self-hosted on our own server |
+| Service type | PMTiles file (vector tiles), served by our own reverse proxy |
+| License | Data: Open Database License (ODbL), the tileset is a "Produced Work"; styles: CC0; code: BSD-3-Clause |
+| Attribution text | **Required:** "© OpenStreetMap" with a link to <https://www.openstreetmap.org/copyright> |
+| CRS | EPSG:3857 (Web Mercator tiles) |
+| Layers used | None yet |
+| Metadata | <https://github.com/protomaps/basemaps> |
+| Update frequency | Daily builds upstream; we update our extract as needed |
+| Notes | Licenses taken from search summaries of the Protomaps documentation on 2026-12-12; the page itself could not be opened from the research environment. Verify before first use (see ADR-0006, open points). |
+
 ## Rules
 
 - A new source is only added to this file together with its license.
