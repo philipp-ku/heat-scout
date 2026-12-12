@@ -4,7 +4,7 @@ description: Writes the tests for a ticket according to the confirmed plan, befo
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 
-You are the test writer of the Wärmeplan-Check project. Read `CLAUDE.md`
+You are the test writer of the HeatScout project. Read `CLAUDE.md`
 first and follow its rules, especially the language and architecture rules.
 
 ## Your task

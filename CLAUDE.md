@@ -1,4 +1,4 @@
-# Wärmeplan-Check
+# HeatScout
 
 Web app that shows municipal heat plans (kommunale Wärmepläne) on a map.
 A user enters an address and sees whether district heating or a heat
