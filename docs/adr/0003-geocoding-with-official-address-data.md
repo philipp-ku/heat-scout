@@ -1,9 +1,9 @@
-# ADR-0002: Geocoding with official address data
+# ADR-0003: Geocoding with official address data
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
-- **Related:** [Q-003](../open-questions.md), US-201, US-202, US-204, NFR-001, NFR-002, NFR-003, NFR-006, ADR-0001
+- **Related:** [Q-003](../open-questions.md), US-201, US-202, US-204, NFR-001, NFR-002, NFR-003, NFR-006, ADR-0002
 
 ## Context
 
@@ -54,7 +54,7 @@ Both datasets are recorded as DS-BER-02 and DS-HH-05 in
 ### Option 1: Own address index from official data
 
 Import both address layers like the heat data (E1), store them in PostGIS
-(ADR-0001) with a normalised search column, and serve search and type-ahead
+(ADR-0002) with a normalised search column, and serve search and type-ahead
 with PostgreSQL full text and trigram search (`pg_trgm`).
 
 - Pro: the typed address never leaves our system; no processor, no data

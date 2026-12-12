@@ -1,9 +1,9 @@
-# ADR-0001: Tech stack for the prototype
+# ADR-0002: Tech stack for the prototype
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
-- **Related:** [Q-002](../open-questions.md), NFR-001 to NFR-011, US-101 to US-106, US-201 to US-205, ADR-0002, ADR-0003
+- **Related:** [Q-002](../open-questions.md), NFR-001 to NFR-011, US-101 to US-106, US-201 to US-205, ADR-0003, ADR-0004
 
 ## Context
 
@@ -20,7 +20,7 @@ What the prototype has to do:
   ([R-004](../open-questions.md#r-004-q-004-update-frequency)), so a batch
   import is enough. Live WFS queries per user request are out of scope
   (E1).
-- **Lookup (E2):** resolve an address to a point (ADR-0002) and find the
+- **Lookup (E2):** resolve an address to a point (ADR-0003) and find the
   area that contains it (point-in-polygon). Target under 2 seconds
   (NFR-003).
 - **Map (US-205):** show about 26,000 polygons per city and base year
@@ -130,7 +130,7 @@ packaged as containers and hosted in the EU.**
 
 Reasons: it covers all drivers with the least moving parts. PostGIS takes
 over the geodata work (reprojection, spatial index, point-in-polygon,
-vector tiles, and the address index from ADR-0002), so the weaker geo
+vector tiles, and the address index from ADR-0003), so the weaker geo
 ecosystem of Node.js matters little. One language keeps the solo workload
 small, and containers keep hosting portable.
 

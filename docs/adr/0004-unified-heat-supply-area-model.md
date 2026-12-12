@@ -1,9 +1,9 @@
-# ADR-0003: Unified domain model for heat supply areas
+# ADR-0004: Unified domain model for heat supply areas
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
-- **Related:** [Q-007](../open-questions.md), [Q-017](../open-questions.md), Q-019, Q-020, US-103, US-202, US-203, US-205, ADR-0001
+- **Related:** [Q-007](../open-questions.md), [Q-017](../open-questions.md), Q-019, Q-020, US-103, US-202, US-203, US-205, ADR-0002
 
 ## Context
 
