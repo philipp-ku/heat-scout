@@ -1,6 +1,6 @@
 # ADR-0003: Geocoding with official address data
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** [Q-003](../open-questions.md), US-201, US-202, US-204, NFR-001, NFR-002, NFR-003, NFR-006, ADR-0002

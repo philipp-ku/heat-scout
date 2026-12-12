@@ -1,6 +1,6 @@
 # ADR-0002: Tech stack for the prototype
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Deciders:** Philipp
 - **Related:** [Q-002](../open-questions.md), NFR-001 to NFR-011, US-101 to US-106, US-201 to US-205, ADR-0003, ADR-0004
