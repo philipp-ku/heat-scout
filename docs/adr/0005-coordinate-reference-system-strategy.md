@@ -215,9 +215,13 @@ ETRS89 and WGS 84 does not affect it.
 - Follow-up work:
   - US-104 ticket: define the tolerance for criterion 3 (proposed: 1 cm
     against reference values computed independently with PROJ `cs2cs`
-    for one point per city), and add a test that a Berlin and a Hamburg
+    for one point per city). This test guards the projection and the
+    axis order, not the datum: PROJ and `cs2cs` apply the same null
+    ETRS89 to WGS 84 transformation. Add a test that a Berlin and a Hamburg
     geometry are stored with SRID 4326 and valid (`ST_IsValid`; repair
     with `ST_MakeValid` only if the import finds invalid geometries, and
     report them).
   - US-201 and US-202 tickets: import the address points the same way,
-    so that lookup tests use transformed data on both sides.
+    so that lookup tests use transformed data on both sides, and include
+    a point a few metres from an area edge to check the straight-edge
+    assumption above.

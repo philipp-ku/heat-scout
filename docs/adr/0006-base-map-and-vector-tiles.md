@@ -248,9 +248,11 @@ Proposed:
 - Option C (pre-generated PMTiles for the heat layers) and option B
   (Martin) are fallbacks if option A turns out too slow.
 
-Reasons: option 1 is the only base map option that is verified to be
+Reasons: option 1 is the only base map option that is documented as
 self-hostable as a single file, free, licensed for commercial use with a
-simple attribution, and needs no tile server. Option A keeps the heat
+simple attribution, and needs no tile server. These facts come from search
+summaries and are not yet verified against the primary sources;
+verifying them (issue #10) is a precondition for accepting this ADR. Option A keeps the heat
 layers inside the tested Java code base without adding a service.
 
 ## Consequences
@@ -276,8 +278,12 @@ layers inside the tested Java code base without adding a service.
     outside the cities; cache headers change with the import version),
     and a browser test that the page loads no resource from another
     origin.
-  - Open points to clarify, then record as `Q-xxx` once the pending
-    cleanup of `open-questions.md` is merged:
+  - Reverse proxy and tile endpoint logs must not keep IP addresses or
+    tile coordinates longer than needed, because tile requests to our own
+    host still reveal the viewed area (NFR-001, NFR-002).
+  - A later ADR may supersede only one part of this ADR (base map or heat
+    layer delivery); the other part then stays in force.
+  - Open points, tracked in issue #10 and recorded as `Q-xxx` there:
     - basemap.de: how to obtain the local copy for self-hosting, its size
       and update cycle, and whether the terms of use allow it.
     - Protomaps: current download location and terms, and the licences of

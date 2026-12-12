@@ -129,7 +129,7 @@ in code. CRS and layer names below were taken from each service's
 | Layers used | None yet |
 | Metadata | <https://github.com/protomaps/basemaps> |
 | Update frequency | Daily builds upstream; we update our extract as needed |
-| Notes | Licenses taken from search summaries of the Protomaps documentation on 2026-12-12; the page itself could not be opened from the research environment. Verify before first use (see ADR-0006, open points). |
+| Notes | Licenses taken from search summaries of the Protomaps documentation on 2026-12-12; the page itself could not be opened from the research environment. **License not yet verified**; verification is tracked in issue #10 and is required before ADR-0006 is accepted. |
 
 ## Rules
 
