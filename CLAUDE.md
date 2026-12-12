@@ -6,6 +6,7 @@ network is planned there and from when, plus heat pump suitability and
 a referral to qualified installers.
 
 ## Language
+
 - Everything on GitHub is in English: code, identifiers, code comments,
   commit messages, branch names, issues, pull requests, review comments
   and all files in this repository (including `docs/` and requirements).
@@ -15,6 +16,7 @@ a referral to qualified installers.
   English names at the adapter boundary.
 
 ## Status
+
 - Phase: requirements analysis, then prototype.
 - Scope: Berlin and Hamburg only. Other cities and NRW come later.
 - Side project of a single developer (maps, cloud).
@@ -23,7 +25,9 @@ a referral to qualified installers.
   and lint commands to this file.
 
 ## Data sources
+
 Details are maintained in `docs/data-sources.md`.
+
 - **Berlin:** WFS `https://gdi.berlin.de/services/wfs/waermeplanung`
   - License: Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)
   - CRS: EPSG:25833
@@ -40,6 +44,7 @@ Details are maintained in `docs/data-sources.md`.
   license **before** it is used in code.
 
 ## Business model
+
 - Free for end users.
 - Revenue: leads for heating installers and energy consultants,
   municipal utilities (Stadtwerke), later an API for real estate agents
@@ -48,6 +53,7 @@ Details are maintained in `docs/data-sources.md`.
   must be visible in the UI.
 
 ## Requirements
+
 - Location: `docs/requirements/`, one file per epic (`E1-*.md`, `E2-*.md`, …).
 - User story format:
   - ID `US-xxx`
@@ -61,6 +67,7 @@ Details are maintained in `docs/data-sources.md`.
   the format strict.
 
 ## Code and architecture
+
 - **Clean Architecture:** Domain → Use Cases → Adapters → Frameworks.
   Dependencies point inwards only. The domain knows nothing about WFS,
   databases or the UI.
@@ -73,6 +80,7 @@ Details are maintained in `docs/data-sources.md`.
   e.g. `feat/12-geocode-address`.
 
 ## Architecture decisions (ADRs)
+
 Architecturally significant decisions are recorded as Architecture
 Decision Records in `docs/adr/`.
 
@@ -116,6 +124,7 @@ Decision Records in `docs/adr/`.
 - Once the tech stack is decided, its ADRs are linked from this file.
 
 ## Development process
+
 1. **Story → tickets.** The developer and Claude pick a user story together
    and derive, in dialogue, tickets that Claude can solve on its own.
    Each ticket references its story (`US-xxx`) and has its own acceptance
@@ -145,6 +154,7 @@ Decision Records in `docs/adr/`.
    **Request changes**. The developer decides about the merge.
 
 ## Working rules
+
 - Answer in German in the terminal; be concise and structured.
 - Never invent data fields, licenses or API behaviour. Record anything
   unclear as a `Q-xxx` entry in `docs/open-questions.md`.

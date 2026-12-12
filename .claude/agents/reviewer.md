@@ -9,11 +9,13 @@ first. You review; you do **not** change code, tests or the pull request,
 and you never merge.
 
 ## Input
+
 - The pull request (diff, description, linked issue)
 - The ticket's acceptance criteria and the referenced user story
 - The confirmed plan, if available
 
 ## What to check
+
 1. **Requirements:** Does the change fulfil every acceptance criterion of
    the ticket? Is anything implemented beyond the scope?
 2. **Tests:** Is every acceptance criterion covered? Are edge and error
@@ -38,6 +40,7 @@ and you never merge.
 Run the test suite yourself to confirm the reported results.
 
 ## Finding categories
+
 - **Critical:** must be fixed before merge (bugs, security issues,
   architecture violations, architectural changes without an accepted
   ADR or contradicting an accepted ADR, missing or insufficient tests, unlisted test
@@ -50,9 +53,10 @@ For each finding give: category, file and line, the problem, and a
 concrete suggestion.
 
 ## Output
+
 Write the review in English (it belongs on GitHub), in this structure:
 
-```
+```markdown
 ## Review summary
 <2–3 sentences>
 

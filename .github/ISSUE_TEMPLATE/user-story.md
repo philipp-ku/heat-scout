@@ -6,7 +6,7 @@ labels: user-story
 assignees: ""
 ---
 
-- **Epic:** E<n> <Epic name>
+- **Epic:** E\<n\> \<Epic name\>
 - **Priority:** Must | Should | Could | Won't
 - **Effort:** S | M | L
 - **Depends on:** none
