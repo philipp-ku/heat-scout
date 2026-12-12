@@ -37,8 +37,11 @@ GitHub App and secrets) and a cross-cutting working mode, so it needs an ADR.
 
 1. Official `anthropics/claude-code-action@v1`, triggered by `@claude`, with a
    docs-only CI workflow
-2. Option 1, plus automatic Claude review on every pull request
-3. No GitHub automation; work only in local or cloud Claude Code sessions
+2. Option 1, plus an automatic review of every pull request by the
+   `reviewer` agent
+3. Option 2, with separate workflows per agent (test-writer, implementer,
+   reviewer)
+4. No GitHub automation; work only in local or cloud Claude Code sessions
 
 ### Option 1: `claude-code-action` on `@claude` plus docs-only CI
 
@@ -54,22 +57,33 @@ GitHub App and secrets) and a cross-cutting working mode, so it needs an ADR.
 - Con: by default the action pushes a branch and posts a link to open a pull
   request instead of opening one. Allowing `gh pr create` changes this.
 
-### Option 2: option 1 plus automatic review on every pull request
+### Option 2: option 1 plus automatic review by the `reviewer` agent
 
-- Pro: every pull request gets a `reviewer`-style review without asking.
-- Con: costs a run per push, also for docs-only changes.
-- Con: duplicates the `reviewer` agent step, which the process already runs.
-- Can be added later as its own workflow without changing this decision.
+- Pro: every pull request gets the review step of the process without
+  asking, also pull requests that Claude opened on GitHub.
+- Pro: the review runs in its own session, independent of the session that
+  wrote the code.
+- Con: costs a run per push to a non-draft pull request, also for
+  docs-only changes.
 
-### Option 3: no GitHub automation
+### Option 3: separate workflows per agent
+
+- Pro: each step is visible as its own workflow.
+- Con: test-writer and implementer run in sequence with developer
+  approvals in between, which a single `@claude` workflow already supports
+  through the agents in `.claude/agents/`. Separate workflows would
+  duplicate configuration without adding control.
+
+### Option 4: no GitHub automation
 
 - Pro: nothing to set up or secure.
 - Con: does not meet the goal of starting work from an issue.
 
 ## Decision
 
-Chosen option: "Option 1", because it meets the goal with the least setup
-and keeps cost on demand.
+Chosen option: "Option 2", because it meets the goal with little setup,
+keeps implementation runs on demand, and makes the review step of the
+process automatic and independent.
 
 Details:
 
@@ -98,6 +112,30 @@ Details:
   `CLAUDE.md` rule `<type>/<issue-number>-<short-description>`, because the
   type (`feat`, `fix`, …) is not known when the action creates the branch.
   The `claude/` prefix also makes agent branches easy to recognise.
+- **TDD steps on GitHub:** the same `@claude` workflow runs the
+  `test-writer` and `implementer` agents when the developer asks for them
+  (for example "@claude write the tests", then "@claude implement"), with
+  the developer's approval between the steps.
+- **Review workflow `.github/workflows/claude-review.yml`:** runs on every
+  pull request that is opened, updated, reopened or marked ready for review
+  (drafts are skipped). Claude acts as described in
+  `.claude/agents/reviewer.md` and posts one comment with findings grouped
+  as Critical, Important and Note and a recommendation (Approve, Approve
+  with changes, Request changes). It has read-only repository access and
+  may only run `gh pr view/diff/comment`, `gh issue view` and read-only git
+  commands. Newer pushes cancel a running review. The step is skipped while
+  no auth secret is set.
+- **No review loop:** the review job cannot push (`contents: read`), so it
+  never triggers itself. Its comments do not start the `@claude` workflow,
+  because that workflow allows no bots and the review never writes
+  `@claude`. Pushes by the `@claude` workflow to a pull request do trigger
+  a new review, as intended.
+- **Bot-authored pull requests:** the review workflow sets
+  `allowed_bots: claude[bot]` so that pull requests opened by the Claude
+  GitHub App are reviewed too. With `allowed_bots` set, the action keeps
+  its stricter permission defaults instead of auto mode, and commands that
+  run repository code are denied on bot-authored pull requests; the review
+  does not need them.
 - **Docs CI `.github/workflows/docs.yml`:** runs `markdownlint-cli2` through
   the `DavidAnson/markdownlint-cli2-action` on every pull request and on
   pushes to `main`, with the rules in `.markdownlint-cli2.yaml`. No build
@@ -112,7 +150,8 @@ Details:
   rules apply there too.
 - Positive: documentation stays consistent; the story format is easier to
   parse for the planned issue-creation script.
-- Negative: each `@claude` run costs subscription quota or API credit.
+- Negative: each `@claude` run and each review costs subscription quota or
+  API credit; the review runs on every push to a non-draft pull request.
 - Negative: deviation from the branch naming rule for agent branches.
 - Negative: workflow files must be changed by hand, not by Claude on GitHub.
 - Follow-up work:
@@ -125,4 +164,5 @@ Details:
     decide together with or after Q-002.
   - Once the tech stack is decided (Q-002), extend CI with build, test and
     lint jobs in a new ADR or as part of the stack ADR.
-  - Option 2 (automatic review) can be revisited later.
+  - Once tests exist, decide whether the review job may run the test suite
+    (the reviewer agent asks for it); this needs the stack from Q-002.
