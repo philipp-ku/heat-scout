@@ -106,16 +106,26 @@ Details:
   the repository's pull request template. It never merges. Pull requests
   opened with the Claude GitHub App token trigger CI, unlike those opened
   with the default `GITHUB_TOKEN`.
-- **Branch names:** branches created by the action follow
-  `claude/<issue-number>-<short-description>` (action template
-  `{{prefix}}{{entityNumber}}-{{description}}`). This **deviates** from the
-  `CLAUDE.md` rule `<type>/<issue-number>-<short-description>`, because the
-  type (`feat`, `fix`, …) is not known when the action creates the branch.
-  The `claude/` prefix also makes agent branches easy to recognise.
+- **Branch names:** branches created by the action follow the
+  `CLAUDE.md` rule `<type>/<issue-number>-<short-description>`. A workflow
+  step reads the issue's type label (`feat`, `fix`, `docs`, `refactor`,
+  `test`, `chore`) and passes it to the action's `branch_name_template`
+  (`<type>/{{entityNumber}}-{{description}}`; the description is the first
+  five words of the issue title in kebab-case). The type labels exist in
+  the repository; the feature request form sets `feat`. When Claude posts
+  a plan, it adds the type label if the issue has none. Without a type
+  label the branch gets the placeholder type `untyped`, and Claude does not
+  commit on it but asks for the label.
+- **One branch per ticket:** the action computes a new branch name on every
+  run on an issue and falls back to its default name
+  (`claude/issue-<n>-<timestamp>`) if the name already exists. So Claude
+  opens a draft pull request after the test-writer step, and later requests
+  (for example "@claude implement") are made on that pull request, whose
+  branch the action reuses.
 - **TDD steps on GitHub:** the same `@claude` workflow runs the
   `test-writer` and `implementer` agents when the developer asks for them
-  (for example "@claude write the tests", then "@claude implement"), with
-  the developer's approval between the steps.
+  (for example "@claude write the tests", then "@claude implement" on the
+  draft pull request), with the developer's approval between the steps.
 - **Review workflow `.github/workflows/claude-review.yml`:** runs on every
   pull request that is opened, updated, reopened or marked ready for review
   (drafts are skipped). Claude acts as described in
@@ -152,12 +162,11 @@ Details:
   parse for the planned issue-creation script.
 - Negative: each `@claude` run and each review costs subscription quota or
   API credit; the review runs on every push to a non-draft pull request.
-- Negative: deviation from the branch naming rule for agent branches.
+- Negative: issues need a type label before Claude can commit; later
+  requests must be made on the pull request, not on the issue.
 - Negative: workflow files must be changed by hand, not by Claude on GitHub.
 - Follow-up work:
   - Developer installs the Claude GitHub App and adds one auth secret.
-  - Once this ADR is accepted, add a note on agent branch names to
-    `CLAUDE.md`.
   - Proposed, not decided: a story-format check in CI that validates
     `docs/requirements/E*.md` against the format in `CLAUDE.md` (IDs,
     fields, Given/When/Then). It needs a script and so a language choice;

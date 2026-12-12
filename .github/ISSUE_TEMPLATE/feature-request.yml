@@ -1,7 +1,6 @@
 name: Feature request
 description: Suggest a feature or change, with a goal and acceptance criteria
-title: "Feature: "
-labels: ["feature-request"]
+labels: ["feat", "feature-request"]
 body:
   - type: markdown
     attributes:
