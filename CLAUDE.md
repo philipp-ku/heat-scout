@@ -20,9 +20,22 @@ a referral to qualified installers.
 - Phase: requirements analysis, then prototype.
 - Scope: Berlin and Hamburg only. Other cities and NRW come later.
 - Side project of a single developer (maps, cloud).
-- Tech stack: **not decided yet.** Do not introduce frameworks, languages
-  or infrastructure without asking first. Once decided, add build, test
-  and lint commands to this file.
+- Tech stack: **decided**, see the accepted ADRs below. Do not introduce
+  further frameworks, languages or infrastructure without asking first.
+  Build, test and lint commands are added to this file once the
+  repository is scaffolded.
+  - Backend: Java with Spring Boot, GeoTools, Hibernate Spatial/JTS;
+    tests with JUnit, Testcontainers (PostGIS) and ArchUnit
+    ([ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md))
+  - Frontend: TypeScript with React, Vite and MapLibre GL JS (ADR-0002)
+  - Database: PostgreSQL with PostGIS (ADR-0002)
+  - Hosting: Docker containers on one EU VM, provider not chosen yet
+    (ADR-0002)
+  - Geocoding: own address index from the official address data of
+    Berlin and Hamburg
+    ([ADR-0003](docs/adr/0003-geocoding-with-official-address-data.md))
+  - Domain model for heat supply areas: outlook statements
+    ([ADR-0004](docs/adr/0004-unified-heat-supply-area-model.md))
 
 ## Data sources
 
@@ -123,7 +136,15 @@ Decision Records in `docs/adr/`.
 - **Review:** a pull request that makes an architectural change without
   an accepted ADR, or contradicts an accepted ADR, is a **Critical**
   finding.
-- Once the tech stack is decided, its ADRs are linked from this file.
+- Accepted ADRs:
+  - [ADR-0001](docs/adr/0001-claude-github-action-and-docs-ci.md):
+    Claude GitHub Action and docs CI
+  - [ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md): tech stack
+    for the prototype
+  - [ADR-0003](docs/adr/0003-geocoding-with-official-address-data.md):
+    geocoding with official address data
+  - [ADR-0004](docs/adr/0004-unified-heat-supply-area-model.md): unified
+    domain model for heat supply areas
 
 ## Development process
 
