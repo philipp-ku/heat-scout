@@ -1,0 +1,71 @@
+# Automatic first review of every pull request by the reviewer agent.
+# Decision and setup: docs/adr/0001-claude-github-action-and-docs-ci.md
+name: Claude Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true # only the latest push is reviewed
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # the review never pushes, so it cannot trigger itself
+      pull-requests: write
+      issues: read
+      id-token: write
+    steps:
+      - name: Check that an auth secret is configured
+        id: auth
+        env:
+          OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$OAUTH_TOKEN" ] || [ -n "$API_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No Claude auth secret set, skipping the review (see ADR-0001)."
+          fi
+
+      - name: Check out repository
+        if: steps.auth.outputs.configured == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Review pull request
+        if: steps.auth.outputs.configured == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Pull requests opened by the Claude GitHub App are reviewed too.
+          allowed_bots: "claude[bot]"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are the reviewer of this pull request. Read CLAUDE.md, then act
+            exactly as described in .claude/agents/reviewer.md. You only review:
+            do not change files, commit, push, approve or merge.
+
+            Gather the input with `gh pr view`, `gh pr diff` and `gh issue view`
+            for the linked issue (acceptance criteria, referenced US-xxx story and
+            any confirmed plan in its comments). Check docs/adr/ for the ADRs the
+            change needs or relies on.
+
+            Post the review as one comment with
+            `gh pr comment ${{ github.event.pull_request.number }} --body-file <file>`,
+            in English, in the output structure of the reviewer agent: findings
+            grouped as Critical, Important and Note (file and line, problem,
+            concrete suggestion), ending with exactly one recommendation:
+            Approve, Approve with changes or Request changes.
+            Do not mention @claude in the comment.
+          claude_args: |
+            --allowedTools "Read,Grep,Glob,Write(//tmp/**),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"

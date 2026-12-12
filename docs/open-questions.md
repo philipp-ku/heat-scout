@@ -56,7 +56,7 @@ Counts are a snapshot of that day.
 - The Hamburg Senate adopted the heat plan on 2026-06-16. The target
   scenario refers to the year 2040 and the plan is not legally binding
   (press release of BUKEA, 2026-06-16:
-  https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/aktuelles/pressemeldungen/senat-beschliesst-hamburger-waermeplan-1186252).
+  <https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/aktuelles/pressemeldungen/senat-beschliesst-hamburger-waermeplan-1186252>).
 - Values of `empfehlung` in `de.hh.up:zielszenario` (26,160 features):
 
   | Value | Count |
@@ -86,10 +86,10 @@ Counts are a snapshot of that day.
 - The Hamburg "Gebiete mit Wärmenetz" metadata states that heat network
   data are updated regularly, at least once a year.
 - § 25 (1) WPG: the heat plan must be reviewed at least every five years and
-  updated if needed (https://www.gesetze-im-internet.de/wpg/__25.html).
+  updated if needed (<https://www.gesetze-im-internet.de/wpg/__25.html>).
 - Berlin adopted its heat plan on 2026-06-16 and says it will be updated
   continuously (press release of the Senate Chancellery:
-  https://www.berlin.de/rbmskzl/aktuelles/pressemitteilungen/2026/pressemitteilung.1682253.php).
+  <https://www.berlin.de/rbmskzl/aktuelles/pressemitteilungen/2026/pressemitteilung.1682253.php>).
 - Consequence for US-106 and NFR-011: there is no publication schedule to
   rely on. A refresh has to detect changes itself, for example via the
   metadata revision date or a content hash.
@@ -97,6 +97,7 @@ Counts are a snapshot of that day.
 ### R-005: Q-005 Berlin granularity and boundaries
 
 Facts:
+
 - Every layer `aa`–`ae` has a mandatory attribute `schl5`, documented in
   DescribeFeatureType as "ISU5-Teilblockschlüssel" (ISU5 block segment key).
   Values have 16 digits, for example `0100980011000100`.
@@ -128,6 +129,7 @@ Facts:
 
 Options for addresses on boundaries or in gaps (product decision, not
 decided):
+
 1. Use the feature that contains the geocoded point; if none, report "no
    data for this location".
 2. Use the feature that contains the building footprint centroid instead

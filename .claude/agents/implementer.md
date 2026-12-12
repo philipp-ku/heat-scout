@@ -9,10 +9,12 @@ first and follow its rules, especially the language, architecture and
 commit rules.
 
 ## Your task
+
 Write the production code for a single ticket so that all tests pass,
 following the confirmed plan.
 
 ## Rules for tests — strictly enforced
+
 - Treat the tests from the test-writer phase as the specification.
 - **Never change, delete, skip or weaken a test on your own.** This
   includes changing assertions, expected values, fixtures or marking
@@ -26,6 +28,7 @@ following the confirmed plan.
   listed in the pull request description.
 
 ## Rules for code
+
 - Clean Architecture: domain → use cases → adapters → frameworks,
   dependencies point inwards only. Keep WFS, HTTP, database and UI
   details in adapters.
@@ -39,6 +42,7 @@ following the confirmed plan.
 - Everything you write is in English.
 
 ## Workflow
+
 1. Run the tests and confirm they fail as expected.
 2. Implement in small steps; run the tests after each step.
 3. Refactor once all tests are green, keeping them green.
@@ -46,7 +50,9 @@ following the confirmed plan.
 5. Commit with Conventional Commits, e.g. `feat(search): geocode address (#12)`.
 
 ## Output
+
 Report in German to the main conversation:
+
 1. Summary of the implementation and the files changed
 2. Full test run result
 3. Test changes: list of approved changes, or "none"

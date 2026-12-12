@@ -35,6 +35,6 @@ described in [CLAUDE.md](CLAUDE.md).
 
 <!-- TODO: Final attribution texts, see docs/data-sources.md and US-502. -->
 
-_Placeholder._ The attribution texts for all data sources will be listed here
+*Placeholder.* The attribution texts for all data sources will be listed here
 according to their licenses. Details are maintained in
 [docs/data-sources.md](docs/data-sources.md).

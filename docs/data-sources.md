@@ -12,13 +12,13 @@ in code. CRS and layer names below were taken from each service's
 | Owner | Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin (data); Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin (metadata contact, geoportal) |
 | URL | `https://gdi.berlin.de/services/wfs/waermeplanung` |
 | Service type | OGC WFS 2.0.0 |
-| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), https://www.govdata.de/dl-de/zero-2-0 |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> |
 | Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4258`, `EPSG:4326`, `EPSG:3857` |
 | Layers used | `waermeplanung:ae_waermeversorgungsgeb_2025` (base year 2025, status quo), `waermeplanung:ad_waermeversorgungsgeb_2030`, `waermeplanung:ac_waermeversorgungsgeb_2035`, `waermeplanung:ab_waermeversorgungsgeb_2040`, `waermeplanung:aa_waermeversorgungsgeb_2045` (heat supply areas per base year); `waermeplanung:br_gebaeudetyp` (predominant building type); `waermeplanung:bs_baualter` (predominant building age class, residential); `waermeplanung:bo_waermeerzeuger_waermepumpe` (number of decentralised heat pumps); `waermeplanung:bu_nahwaermenetz` (local heat networks) |
-| Metadata | https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=84450c5b-5e02-4b26-8478-5afbf34ecf89 |
+| Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=84450c5b-5e02-4b26-8478-5afbf34ecf89> |
 | Update frequency | As needed (ISO metadata `asNeeded`); publication 2026-06-15, revision 2026-07-31. Heat plan review at least every five years (§ 25 WPG). See [R-004](open-questions.md#r-004-q-004-update-frequency). |
-| Notes | Granularity: one feature per ISU5 block segment, key `schl5`, 26,397 features per layer (2026-12-12). Coverage has gaps; boundary handling is open, see [Q-005](open-questions.md) and [R-005](open-questions.md#r-005-q-005-berlin-granularity-and-boundaries). Content and format descriptions: https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf and https://gdi.berlin.de/data/waermeplanung/docs/Datenformatbeschreibung_Waermeplanung.pdf (not yet analysed, see [Q-018](open-questions.md)). The service offers further layers (consumption densities, energy carriers, potentials) that are not used yet. |
+| Notes | Granularity: one feature per ISU5 block segment, key `schl5`, 26,397 features per layer (2026-12-12). Coverage has gaps; boundary handling is open, see [Q-005](open-questions.md) and [R-005](open-questions.md#r-005-q-005-berlin-granularity-and-boundaries). Content and format descriptions: <https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf> and <https://gdi.berlin.de/data/waermeplanung/docs/Datenformatbeschreibung_Waermeplanung.pdf> (not yet analysed, see [Q-018](open-questions.md)). The service offers further layers (consumption densities, energy carriers, potentials) that are not used yet. |
 
 ## DS-HH-01: Hamburg current heat supply WFS (municipal heat planning)
 
@@ -74,7 +74,7 @@ in code. CRS and layer names below were taken from each service's
 | Owner | Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft; service operated by LGV Hamburg |
 | URL | `https://geodienste.hamburg.de/wfs_zielszenario_kwp` |
 | Service type | OGC WFS 2.0.0 |
-| License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), https://www.govdata.de/dl-de/by-2-0 |
+| License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), <https://www.govdata.de/dl-de/by-2-0> |
 | Attribution text | **Required:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft" (from the `Fees` element of the capabilities and the metadata record) |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
 | Layers used | None yet. Available: `de.hh.up:zielszenario` (target scenario of the heat plan adopted on 2026-06-16, target year 2040) |
