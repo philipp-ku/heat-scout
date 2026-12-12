@@ -36,6 +36,16 @@ a referral to qualified installers.
     ([ADR-0003](docs/adr/0003-geocoding-with-official-address-data.md))
   - Domain model for heat supply areas: outlook statements
     ([ADR-0004](docs/adr/0004-unified-heat-supply-area-model.md))
+  - Coordinate reference system: all geometries stored in EPSG:4326,
+    transformed at import with PostGIS
+    ([ADR-0005](docs/adr/0005-coordinate-reference-system-strategy.md))
+  - Base map and tiles: self-hosted Protomaps PMTiles (OSM), heat layers
+    via PostGIS `ST_AsMVT`
+    ([ADR-0006](docs/adr/0006-base-map-and-vector-tiles.md))
+  - Repository: monorepo with `backend/` and `frontend/`
+    ([ADR-0007](docs/adr/0007-monorepo-structure.md))
+  - Backend structure: modular monolith with a separate import process
+    ([ADR-0008](docs/adr/0008-modular-monolith-with-separate-import-process.md))
 
 ## Data sources
 
@@ -146,6 +156,14 @@ Decision Records in `docs/adr/`.
     geocoding with official address data
   - [ADR-0004](docs/adr/0004-unified-heat-supply-area-model.md): unified
     domain model for heat supply areas
+  - [ADR-0005](docs/adr/0005-coordinate-reference-system-strategy.md):
+    coordinate reference system strategy
+  - [ADR-0006](docs/adr/0006-base-map-and-vector-tiles.md): base map and
+    vector tile delivery
+  - [ADR-0007](docs/adr/0007-monorepo-structure.md): monorepo for
+    backend, frontend and documentation
+  - [ADR-0008](docs/adr/0008-modular-monolith-with-separate-import-process.md):
+    modular monolith with a separate import process
 
 ## Development process
 
