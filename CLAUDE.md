@@ -51,8 +51,9 @@ Details are maintained in `docs/data-sources.md`.
     (dl-de/zero-2-0)
   - Geothermal potential WFS (dl-de/zero-2-0)
   - Heat pump potential WFS (dl-de/by-2-0, **attribution required**)
-  - Open question: are the target areas (planned network expansion)
-    available as a WFS?
+  - Target scenario WFS `https://geodienste.hamburg.de/wfs_zielszenario_kwp`
+    with the planned network expansion (DS-HH-04, dl-de/by-2-0,
+    **attribution required**; answers Q-001)
 - Every new data source must be added to `docs/data-sources.md` with its
   license **before** it is used in code.
 
