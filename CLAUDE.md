@@ -1,0 +1,109 @@
+# Wärmeplan-Check
+
+Web app that shows municipal heat plans (kommunale Wärmepläne) on a map.
+A user enters an address and sees whether district heating or a heat
+network is planned there and from when, plus heat pump suitability and
+a referral to qualified installers.
+
+## Language
+- Everything on GitHub is in English: code, identifiers, code comments,
+  commit messages, branch names, issues, pull requests, review comments
+  and all files in this repository (including `docs/` and requirements).
+- Conversation with the developer in the terminal is in **German**.
+- German domain terms may appear in code only where they are official
+  data fields (e.g. WFS attribute names such as `wvg_2025`). Map them to
+  English names at the adapter boundary.
+
+## Status
+- Phase: requirements analysis, then prototype.
+- Scope: Berlin and Hamburg only. Other cities and NRW come later.
+- Side project of a single developer (maps, cloud).
+- Tech stack: **not decided yet.** Do not introduce frameworks, languages
+  or infrastructure without asking first. Once decided, add build, test
+  and lint commands to this file.
+
+## Data sources
+Details are maintained in `docs/data-sources.md`.
+- **Berlin:** WFS `https://gdi.berlin.de/services/wfs/waermeplanung`
+  - License: Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)
+  - CRS: EPSG:25833
+  - Heat supply areas for 2025–2045 (layers `aa`–`ae`), plus building age,
+    building type, heat generators, potentials.
+- **Hamburg:**
+  - WFS `https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp`
+    (dl-de/zero-2-0)
+  - Geothermal potential WFS (dl-de/zero-2-0)
+  - Heat pump potential WFS (dl-de/by-2-0, **attribution required**)
+  - Open question: are the target areas (planned network expansion)
+    available as a WFS?
+- Every new data source must be added to `docs/data-sources.md` with its
+  license **before** it is used in code.
+
+## Business model
+- Free for end users.
+- Revenue: leads for heating installers and energy consultants,
+  municipal utilities (Stadtwerke), later an API for real estate agents
+  and banks.
+- The app gives orientation only, not advice. A liability disclaimer
+  must be visible in the UI.
+
+## Requirements
+- Location: `docs/requirements/`, one file per epic (`E1-*.md`, `E2-*.md`, …).
+- User story format:
+  - ID `US-xxx`
+  - "As a … I want … so that …"
+  - Acceptance criteria as **Given / When / Then**
+  - Fields: Epic, Priority (MoSCoW), Effort (S/M/L), Depends on, Data source
+- Non-functional requirements: `docs/nfr.md`
+- Open questions: `docs/open-questions.md` with IDs `Q-xxx`
+- Product vision: `docs/vision.md`
+- Stories will later be turned into GitHub issues by a script, so keep
+  the format strict.
+
+## Code and architecture
+- **Clean Architecture:** Domain → Use Cases → Adapters → Frameworks.
+  Dependencies point inwards only. The domain knows nothing about WFS,
+  databases or the UI.
+- **Clean Code:** small functions, meaningful names, no duplication,
+  no dead code paths.
+- **Conventional Commits** (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`,
+  `chore:`) with an issue reference, e.g. `feat(search): geocode address (#12)`.
+- One branch and one pull request per ticket.
+  Branch naming: `<type>/<issue-number>-<short-description>`,
+  e.g. `feat/12-geocode-address`.
+
+## Development process
+1. **Story → tickets.** The developer and Claude pick a user story together
+   and derive, in dialogue, tickets that Claude can solve on its own.
+   Each ticket references its story (`US-xxx`) and has its own acceptance
+   criteria. Tickets are created as GitHub issues.
+2. **Planning per ticket.** Claude analyses the ticket, asks questions if
+   anything is unclear and presents a plan. The plan **must** include the
+   tests that verify the ticket (what is tested, on which level, which
+   cases including edge cases). **No implementation starts without the
+   developer's explicit confirmation.**
+3. **Tests first (TDD).** The `test-writer` agent writes the tests according
+   to the confirmed plan. The tests must fail before implementation starts.
+4. **Implementation.** The `implementer` agent writes the code until all
+   tests pass. It must **not** change tests silently. If a test change is
+   needed, it stops, explains why and asks the developer. Every test
+   change is also listed explicitly in the pull request description.
+5. **Pull request.** Claude opens a PR that references the issue and
+   contains a summary, the test results and a list of all test changes
+   made after the test-writer phase (or "none").
+6. **Review.** The `reviewer` agent reviews the PR and reports findings in
+   three categories:
+   - **Critical:** must be fixed before merge (bugs, security, violations
+     of the architecture rules, missing or insufficient tests)
+   - **Important:** should be fixed (maintainability, clean code violations)
+   - **Note:** optional (style, ideas)
+
+   It ends with a recommendation: **Approve**, **Approve with changes** or
+   **Request changes**. The developer decides about the merge.
+
+## Working rules
+- Answer in German in the terminal; be concise and structured.
+- Never invent data fields, licenses or API behaviour. Record anything
+  unclear as a `Q-xxx` entry in `docs/open-questions.md`.
+- Before changing code, name the ticket and story it belongs to.
+- Never merge a pull request yourself.
