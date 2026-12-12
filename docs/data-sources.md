@@ -93,7 +93,7 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
 | Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:3857`, `EPSG:4258` |
-| Layers used | None yet. Proposed for geocoding (ADR-0003): `adressen_rbs:adressen_rbs` (address points, 404,355 features on 2026-12-12) |
+| Layers used | None yet. Chosen source for geocoding per ADR-0003 (accepted): `adressen_rbs:adressen_rbs` (address points, 404,355 features on 2026-12-12) |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=3754c6e2-7abe-4b2c-bd80-1772fa5d5a61> |
 | Update frequency | Unknown |
 | Notes | Attributes include `strnam`, `hausnr`, `hausnrz`, `postleit`, `ot_name`, `bez_name`, `str_typ`, `blk`. Also contains objects that are not buildings (attribute `str_typ`, for example waters or allotments). Output formats include JSON. |
@@ -109,7 +109,7 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), <https://www.govdata.de/dl-de/by-2-0> |
 | Attribution text | **Required:** "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung" (from the `Fees` element of the capabilities) |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:4258`, `EPSG:4839`, `EPSG:4326`, `EPSG:8395`, `EPSG:25833`, `EPSG:3044`, `EPSG:3045` |
-| Layers used | None yet. Proposed for geocoding (ADR-0003): `dog:Hauskoordinaten` (house coordinates, 302,550 features on 2026-12-12) |
+| Layers used | None yet. Chosen source for geocoding per ADR-0003 (accepted): `dog:Hauskoordinaten` (house coordinates, 302,550 features on 2026-12-12) |
 | Metadata | MetaVer record `965FE8FF-6A47-403D-B252-C545DCC2A7E0` (linked from the capabilities) |
 | Update frequency | Unknown |
 | Notes | Features follow ISO 19112; the address is in `iso19112:geographicIdentifier` (for example "Aalheitengraben 14, 22359 Hamburg (OT Volksdorf)"), the point in `iso19112:position`. Output formats GML 3.2.1 and 3.1.1 only. The service also offers streets, postcode areas and districts. |
