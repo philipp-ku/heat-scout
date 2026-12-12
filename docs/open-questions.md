@@ -1,19 +1,19 @@
 # Open questions
 
 Anything unclear is recorded here instead of being assumed. IDs are never
-reused. Status is `open` or `answered`.
+reused. Status is `open`, `partly answered` or `answered`.
 
 | ID | Question | Context | Owner | Status | Answer |
 |---|---|---|---|---|---|
-| Q-001 | Does Hamburg provide the target areas of its heat plan (planned network expansion) as a WFS? | DS-HH-01 only shows the current heat supply. Needed for US-203. | developer | open | |
+| Q-001 | Does Hamburg provide the target areas of its heat plan (planned network expansion) as a WFS? | DS-HH-01 only shows the current heat supply. Needed for US-203. | developer | answered | Yes. Hamburg publishes the target scenario of its heat plan (adopted by the Senate on 2026-06-16) as WFS `wfs_zielszenario_kwp`, layer `de.hh.up:zielszenario`, with network expansion categories "from 2026", "from 2030" and "from 2035". License dl-de/by-2-0 (attribution required). Recorded as DS-HH-04. Details: [R-001](#r-001-q-001-hamburg-target-areas). |
 | Q-002 | Which tech stack (frontend, backend, hosting)? | Not decided yet; requires ADRs (see CLAUDE.md). | developer | open | |
 | Q-003 | Which geocoding service (license, cost, GDPR)? | Needed for US-201. A new external service must be added to data-sources.md first. | developer | open | |
-| Q-004 | How often are the heat plan data in Berlin and Hamburg updated? | Needed for US-106 and NFR-011. Not stated in the service capabilities. | developer | open | |
-| Q-005 | What exactly is the granularity of the Berlin areas (block segment?) and what do we show for addresses on area boundaries? | DS-BER-01; affects US-202. | developer | open | |
+| Q-004 | How often are the heat plan data in Berlin and Hamburg updated? | Needed for US-106 and NFR-011. Not stated in the service capabilities. | developer | answered | No fixed schedule. All checked datasets declare maintenance frequency `asNeeded` in their ISO metadata. Legal minimum: the heat plan must be reviewed at least every five years (§ 25 WPG). Hamburg states that heat network data are updated at least once a year. Latest revisions: Berlin 2026-07-31, Hamburg 2026-06-15/18. Details: [R-004](#r-004-q-004-update-frequency). |
+| Q-005 | What exactly is the granularity of the Berlin areas (block segment?) and what do we show for addresses on area boundaries? | DS-BER-01; affects US-202. | developer | partly answered | Facts: one feature per ISU5 block segment (`schl5`, 16 digits, 26,397 features in each of the five layers). Test points on a street and on the river Spree fall inside a feature, but coverage is not gap-free. Overlaps were not observed. What to show on boundaries and in gaps is a product decision that is still open. Details and options: [R-005](#r-005-q-005-berlin-granularity-and-boundaries). |
 | Q-006 | What are the legal requirements for forwarding leads to installers (consent, contract)? | US-401, US-402, NFR-001. | developer | open | |
 | Q-007 | How do we map the different area categories of Berlin and Hamburg to a common model? | US-103. | developer | open | |
 | Q-008 | Do we credit sources under dl-de/zero-2-0 in the UI voluntarily, and with which text? | dl-de/zero-2-0 does not require attribution; only DS-HH-03 (dl-de/by-2-0) does. Affects US-502 and the README. | developer | open | |
-| Q-009 | Which attributes and which spatial granularity does the Hamburg layer `aktuelle_waermeversorgung_kwp` have? | DS-HH-01. Only GetCapabilities was checked; DescribeFeatureType and sample features still need to be analysed. Needed for US-102 and US-103. | developer | open | |
+| Q-009 | Which attributes and which spatial granularity does the Hamburg layer `aktuelle_waermeversorgung_kwp` have? | DS-HH-01. Only GetCapabilities was checked; DescribeFeatureType and sample features still need to be analysed. Needed for US-102 and US-103. | developer | answered | 23 attributes per area unit (`gebietseinheit`, IDs `BG#####`, 26,150 features): five building shares by heat supply type, heat network operator and contact, result of the suitability check, links and styling fields. Geometry MultiPolygon. Details: [R-009](#r-009-q-009-attributes-of-ds-hh-01). |
 | Q-010 | Do we use DS-HH-02 (deep and medium-deep geothermal potential) in the prototype, and for which story? | The layer describes deep geothermal potential, which is relevant for heat networks rather than for single buildings. No story uses it yet. | developer | open | |
 | Q-011 | Which Hamburg heat pump potential layers do we show: ground-source, air-source or both? | DS-HH-03 offers `erdwaermepumpenpotenzial` and `luftwaermepumpenpotenzial`. US-301. | developer | open | |
 | Q-012 | Is 2 seconds the right target for the address search result, and how is it measured (percentile, network conditions)? | NFR-003. | developer | open | |
@@ -21,3 +21,158 @@ reused. Status is `open` or `answered`.
 | Q-014 | Where do the installers for the referral come from (own partner network, existing directory, utilities)? | US-401; affects the business model. | developer | open | |
 | Q-015 | Who is the legal operator named in the imprint (private person, company)? | US-503, NFR-007. | developer | open | |
 | Q-016 | How long are contact requests (address and personal data) retained, and who deletes them? | NFR-001, US-402; GDPR storage limitation. | developer | open | |
+| Q-017 | Do we use DS-HH-04 (Hamburg target scenario) for US-203, and how do we map its categories to the time steps of Berlin? | Hamburg gives a start year per area ("from 2026/2030/2035") while Berlin gives a state per base year (2025 to 2045). DS-HH-04 is dl-de/by-2-0, so attribution is required (US-502). Related to Q-007. | developer | open | |
+| Q-018 | What do the Berlin documents "Inhaltliche Beschreibung" and "Datenformatbeschreibung" say about the area categories, the block segment geometry and updates? | Linked from the DS-BER-01 metadata record; both PDFs could not be read during the research for Q-005. | developer | open | |
+
+## Research notes
+
+Findings behind the answers above. All requests were made on 2026-12-12.
+Counts are a snapshot of that day.
+
+### R-001: Q-001 Hamburg target areas
+
+- The MetaVer catalogue lists about 20 WFS services for the Hamburg
+  municipal heat planning. Three of them describe future supply:
+  - **Zielszenario** (target scenario), WFS
+    `https://geodienste.hamburg.de/wfs_zielszenario_kwp`, layer
+    `de.hh.up:zielszenario`, metadata record
+    `a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0`.
+  - **Eignungsprüfung** (suitability check under § 14 WPG), WFS
+    `https://geodienste.hamburg.de/wfs_kommunale_waermeplanung`, layer
+    `de.hh.up:kommunale_waermeplanung`, record
+    `af0b023b-ee01-4267-a6ea-aa2f5b0058c3`, published 2025-03-31.
+    Values of `voraussicht_waermeversorgung`: "Fortlaufende Untersuchung im
+    Rahmen der Wärmeplanung" (11,914), "Dezentrale Wärmeversorgung" (8,324),
+    "Bestehende Wärmeversorgung über ein Wärme- oder Gebäudenetz" (5,931).
+    It predates the adopted plan.
+  - **Eignung Wärmenetzversorgung** (suitability for heat network supply in
+    four levels), WFS
+    `https://geodienste.hamburg.de/wfs_eignung_waermenetzversorgung_kwp`.
+- A "WMS/WFS Entwurf Zielszenario" (draft) is also listed in MetaVer, but
+  `https://geodienste.hamburg.de/wfs_entwurf_zielszenario_kwp` returned
+  HTTP 404.
+- The Hamburg Senate adopted the heat plan on 2026-06-16. The target
+  scenario refers to the year 2040 and the plan is not legally binding
+  (press release of BUKEA, 2026-06-16:
+  https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/aktuelles/pressemeldungen/senat-beschliesst-hamburger-waermeplan-1186252).
+- Values of `empfehlung` in `de.hh.up:zielszenario` (26,160 features):
+
+  | Value | Count |
+  |---|---|
+  | Dezentrale Wärmeversorgung | 17,348 |
+  | Vorhandenes Wärmenetz und Wärmenetzverdichtung | 5,908 |
+  | Wärmenetzausbau ab 2035 | 944 |
+  | Wärmenetzausbau ab 2026 | 804 |
+  | Wärmenetzausbau, Eigeninitiative notwendig | 503 |
+  | Wärmenetzausbau ab 2030 | 465 |
+  | Für dezentral und Wärmenetz gleichwertig geeignet | 178 |
+  | (empty; urban development areas such as Kleiner Grasbrook) | 10 |
+
+- Further attributes: `betreiber` (current operator), `betreiber_vorschlag`
+  (operator(s) that proposed an expansion), `kommentar` (explanatory text),
+  links to operators and city pages, styling fields.
+
+### R-004: Q-004 Update frequency
+
+| Dataset | Maintenance frequency (ISO metadata) | Dates in metadata |
+|---|---|---|
+| DS-BER-01 Berlin heat planning (record `84450c5b-5e02-4b26-8478-5afbf34ecf89`) | `asNeeded` | publication 2026-06-15, revision 2026-07-31 |
+| DS-HH-01 Hamburg current heat supply (record `d88d258f-60d4-4b6d-ae02-22448cb2cdba`) | `asNeeded` | publication 2025-08-01, revision 2026-06-18 |
+| DS-HH-04 Hamburg target scenario (record `a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0`) | `asNeeded` | creation 2026-06-01, revision 2026-06-15 |
+| Hamburg areas with heat network (record `77450A5E-789A-4E98-B1B1-39C07264CC34`) | `asNeeded` | creation 2025-10-01, revision 2026-06-15 |
+
+- The Hamburg "Gebiete mit Wärmenetz" metadata states that heat network
+  data are updated regularly, at least once a year.
+- § 25 (1) WPG: the heat plan must be reviewed at least every five years and
+  updated if needed (https://www.gesetze-im-internet.de/wpg/__25.html).
+- Berlin adopted its heat plan on 2026-06-16 and says it will be updated
+  continuously (press release of the Senate Chancellery:
+  https://www.berlin.de/rbmskzl/aktuelles/pressemitteilungen/2026/pressemitteilung.1682253.php).
+- Consequence for US-106 and NFR-011: there is no publication schedule to
+  rely on. A refresh has to detect changes itself, for example via the
+  metadata revision date or a content hash.
+
+### R-005: Q-005 Berlin granularity and boundaries
+
+Facts:
+- Every layer `aa`–`ae` has a mandatory attribute `schl5`, documented in
+  DescribeFeatureType as "ISU5-Teilblockschlüssel" (ISU5 block segment key).
+  Values have 16 digits, for example `0100980011000100`.
+- Each layer has 26,397 features. In `ae_waermeversorgungsgeb_2025`, every
+  `schl5` occurs once.
+- Layer `ae` carries the values of all base years (`wvg_2025` to
+  `wvg_2045`, `betr_wn_2025`). Layer `aa` adds `wvg_2045_diff` (district
+  heating vs. new heat network), `betr_wn_2045`, `kontk_betr`,
+  `hinweise_2045` and `link_allg`.
+- Values of `wvg_2045`: "Gebiet ohne berechneten Wärmebedarf" (7,242),
+  "Wärmenetzgebiet - Bestand" (5,425), "Gebiet der dezentralen Versorgung"
+  (5,321), "Prüfgebiet - Wärmenetzeignung gegeben" (2,019),
+  "Prüfgebiet - hohe Wärmenetzeignung" (1,944), "Gebiet ohne relevanten
+  Wärmeverbrauch" (1,040), null (994) and "Wärmenetzgebiet -
+  Erschließungsperspektive …" for 2025–2030, until 2030, 2030–2035,
+  2035–2040 and 2040–2045.
+- The ISO metadata names ISU5 (reference geometry, as of 2021) as an input.
+- Point intersection tests (FES `Intersects` with a point):
+  - A point on the carriageway of Unter den Linden and a point on the
+    river Spree each fall inside a feature with value "Gebiet ohne
+    berechneten Wärmebedarf". Non-built areas are therefore at least
+    partly covered.
+  - Of 25 random points between latitude 52.45–52.57 and longitude
+    13.28–13.53, 23 hit exactly one feature and
+    2 hit none. Coverage has gaps. No point hit more than one feature,
+    so overlaps were not observed (sample, not a full topology check).
+  - A small bounding box (about 2 m) often returns two neighbouring
+    features, so a geocoded point near a boundary can touch several areas.
+
+Options for addresses on boundaries or in gaps (product decision, not
+decided):
+1. Use the feature that contains the geocoded point; if none, report "no
+   data for this location".
+2. Use the feature that contains the building footprint centroid instead
+   of the address point (needs a building data source).
+3. If several features are within a tolerance, show all of them and say
+   that the address is near a boundary.
+4. If no feature contains the point, use the nearest feature within a
+   tolerance and say so.
+
+### R-009: Q-009 Attributes of DS-HH-01
+
+Source: DescribeFeatureType and a full GetFeature download (GeoJSON,
+without geometry for the statistics) of `de.hh.up:aktuelle_waermeversorgung_kwp`.
+
+| Attribute | Type | Observation |
+|---|---|---|
+| `objectid` | string | Running number |
+| `gebietseinheit` | string | Area unit ID, pattern `BG` + 5 digits, unique (26,150 features) |
+| `beschreibung` | string | Same explanatory text for all features |
+| `waermenetzgebundene_gebaeude` | integer | Share of buildings connected to a heat network |
+| `gebaeude_waermeversorgung_elektrisch` | integer | Share of buildings heated electrically |
+| `gebaeude_waermeversorgung_biogen` | integer | Share of buildings heated with biogenic fuels |
+| `gebaeude_waermeversorgung_fossil` | integer | Share of buildings heated with fossil fuels |
+| `gebaeude_waermeversorgung_unbekannt` | integer | Share of buildings with unknown heating |
+| `waermenetzbetreiber` | string | Heat network operator (set for 5,814 features) |
+| `kontakt_waermenetzbetreiber` | string | URL or e-mail of the operator |
+| `link_gebiete_waermenetze` | string | Link to the Hamburg heat portal |
+| `eignungspruefung` | string | Result text of the suitability check (2 distinct texts, empty for 5,915) |
+| `link_waermenetzeignung` | string | Link to the heat portal |
+| `luft_waermepumpenpotenzial` | string | Link to the heat portal (not a value) |
+| `erd_waermepumpenpotenzial` | string | Link to the heat portal (not a value) |
+| `link_waermepumpen`, `weitere_infos`, `faq`, `mail_beteiligung` | string | Links (`mail_beteiligung` always empty) |
+| `farbcode`, `farbcode_schraffur`, `transparenz` | string | Styling |
+| `geom` | MultiSurface | Polygons, GeoJSON type MultiPolygon |
+
+- The five building fields add up to 100 for 26,143 of 26,150 features and
+  to 0 for the other 7. They are therefore shares in percent. The service
+  does not document the unit.
+- The dataset metadata states that information is aggregated to small
+  areas with similar building structure for data protection reasons, and
+  that heating types are grouped for the same reason.
+- `farbcode` encodes the dominant heating type: `#ffff00` fossil (20,156),
+  `#ff0000` heat network (4,870), `#919191` unknown (873), `#6492b8`
+  electric (202), `#00ff00` biogenic (42). This mapping is inferred from
+  the data, not documented.
+- The area units are not identical across Hamburg services: 26,150
+  features in DS-HH-01, 26,160 in the target scenario and 26,169 in the
+  suitability check, all with `BG` IDs. Joining by `gebietseinheit` needs
+  a check for missing IDs.
+- What `BG` stands for is not documented in the service.
