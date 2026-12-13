@@ -172,8 +172,8 @@ Binding for all production code under `backend/*/src/main/java`.
 - **"In the end" means per pull request.** Every pull request that adds
   or changes a production class leaves that class compliant with this
   rule, including classes that existed before this rule. The goal is
-  that every backend class is compliant. In the TDD flow the confirmed plan names
-  the classes and methods, and the test-writer covers them.
+  that every backend class is compliant. In the TDD flow the confirmed
+  plan names the classes and methods, and the test-writer covers them.
 
 ### Exceptions
 
