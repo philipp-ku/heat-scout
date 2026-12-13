@@ -66,14 +66,30 @@ that I know whether district heating or a heat network is planned there.
 1. **Given** a resolved address inside an imported area
    **When** the result is shown
    **Then** I see the domain category of the area in plain language.
-2. **Given** a resolved address inside the city but in no imported area
+2. **Given** a resolved address inside the city, in no imported area and
+   with no area within the boundary tolerance
    **When** the result is shown
    **Then** I see that no information is available for this location.
-3. **Given** a resolved address on the boundary of two areas
+3. **Given** a resolved address inside an area and an area with a different
+   domain category within the boundary tolerance
    **When** the result is shown
-   **Then** the behaviour defined in Q-005 applies.
+   **Then** I see both areas and a hint that my address lies on an area
+   boundary.
+4. **Given** a resolved address inside an area and only areas with the same
+   domain category within the boundary tolerance
+   **When** the result is shown
+   **Then** I see one area and no boundary hint.
+5. **Given** a resolved address in no imported area but with an area within
+   the boundary tolerance
+   **When** the result is shown
+   **Then** I see the nearest area and a hint that it is the nearest area,
+   not the area of the address itself.
 
-**Notes:** Boundary behaviour see Q-005.
+**Notes:** Boundary and gap behaviour decided in Q-005 (R-005). The
+tolerance is configurable in metres (start value about 10 m, to be
+calibrated with test addresses). The lookup must not assume that an
+address location is always a point, so that a building footprint
+(R-005, option 2) can be added later without changing these criteria.
 
 ### US-203: Show the development of the area from 2025 to 2045
 

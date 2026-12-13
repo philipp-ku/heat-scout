@@ -9,7 +9,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-002 | Which tech stack (frontend, backend, hosting)? | Required ADRs (see CLAUDE.md). Decided in [ADR-0002](adr/0002-tech-stack-for-the-prototype.md). | developer | answered | Java/Spring Boot backend (GeoTools, Hibernate Spatial/JTS), TypeScript frontend with React, Vite and MapLibre GL JS, PostgreSQL/PostGIS, Docker containers on one EU VM (provider open). See [ADR-0002](adr/0002-tech-stack-for-the-prototype.md). |
 | Q-003 | Which geocoding service (license, cost, GDPR)? | Needed for US-201. A new external service must be added to data-sources.md first. Decided in [ADR-0003](adr/0003-geocoding-with-official-address-data.md). | developer | answered | Own address index in PostGIS built from the official address data DS-BER-02 (Berlin, dl-de/zero-2-0) and DS-HH-05 (Hamburg, dl-de/by-2-0, attribution required); no external geocoding service. See [ADR-0003](adr/0003-geocoding-with-official-address-data.md). |
 | Q-004 | How often are the heat plan data in Berlin and Hamburg updated? | Needed for US-106 and NFR-011. Not stated in the service capabilities. | developer | answered | No fixed schedule. All checked datasets declare maintenance frequency `asNeeded` in their ISO metadata. Legal minimum: the heat plan must be reviewed at least every five years (§ 25 WPG). Hamburg states that heat network data are updated at least once a year. Latest revisions: Berlin 2026-07-31, Hamburg 2026-06-15/18. Details: [R-004](#r-004-q-004-update-frequency). |
-| Q-005 | What exactly is the granularity of the Berlin areas (block segment?) and what do we show for addresses on area boundaries? | DS-BER-01; affects US-202. | developer | partly answered | Facts: one feature per ISU5 block segment (`schl5`, 16 digits, 26,397 features in each of the five layers). Test points on a street and on the river Spree fall inside a feature, but coverage is not gap-free. Overlaps were not observed. What to show on boundaries and in gaps is a product decision that is still open. Details and options: [R-005](#r-005-q-005-berlin-granularity-and-boundaries). |
+| Q-005 | What exactly is the granularity of the Berlin areas (block segment?) and what do we show for addresses on area boundaries? | DS-BER-01; affects US-202. | developer | answered | Facts: one feature per ISU5 block segment (`schl5`, 16 digits, 26,397 features in each of the five layers). Coverage is not gap-free; overlaps were not observed. Decision (2026-12-13): options 1, 3 and 4 combined. Use the area that contains the address point; if a neighbouring area with a different category lies within a tolerance, show both with a boundary hint; if no area contains the point, use the nearest area within the tolerance with a hint; otherwise report that no information is available. Option 2 (building footprint) must stay easy to add later. Details: [R-005](#r-005-q-005-berlin-granularity-and-boundaries). |
 | Q-006 | What are the legal requirements for forwarding leads to installers (consent, contract)? | US-401, US-402, NFR-001. | developer | open | |
 | Q-007 | How do we map the different area categories of Berlin and Hamburg to a common model? | US-103. Decided in [ADR-0004](adr/0004-unified-heat-supply-area-model.md). | developer | answered | Outlook statements: each area has one or more statements with a domain category, an optional qualifier and an optional expected period. Berlin yields one statement per base year, Hamburg one target statement (2040). Mapping tables per source are in [ADR-0004](adr/0004-unified-heat-supply-area-model.md). |
 | Q-008 | Do we credit sources under dl-de/zero-2-0 in the UI voluntarily, and with which text? | dl-de/zero-2-0 does not require attribution; only DS-HH-03 (dl-de/by-2-0) does. Affects US-502 and the README. | developer | open | |
@@ -140,6 +140,27 @@ decided):
    that the address is near a boundary.
 4. If no feature contains the point, use the nearest feature within a
    tolerance and say so.
+
+Decision (developer, 2026-12-13): **options 1, 3 and 4 combined.**
+
+- The area that contains the geocoded point is the result.
+- If an area with a **different** domain category lies within a tolerance
+  of the point, both areas are shown with the hint that the address lies
+  on an area boundary. Neighbours with the same category are not shown
+  separately, because they do not change the answer.
+- If no area contains the point, the nearest area within the tolerance is
+  shown with the hint that it is the nearest area.
+- Otherwise the result says that no information is available for this
+  location (US-202, criterion 2).
+- The tolerance is a configuration value in metres, measured with
+  `geography` (ADR-0005). Start value about 10 m, an estimate to be
+  calibrated with real test addresses when US-202 is implemented.
+- Option 2 (building footprint centroid instead of the address point) must
+  stay easy to add later: the area lookup must not assume that the
+  location of an address is always a point, so that a building footprint
+  can be used as the location reference without changing the rules above.
+  Option 2 needs a building data source, which must be added to
+  `data-sources.md` first.
 
 ### R-009: Q-009 Attributes of DS-HH-01
 
