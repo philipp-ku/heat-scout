@@ -1,0 +1,47 @@
+# Local development setup (ADR-0007, ADR-0008). The default credentials are
+# for local development only; set POSTGRES_PASSWORD etc. for anything else.
+#
+#   docker compose up -d db api                      # database and API
+#   docker compose --profile import run --rm import  # one import run
+
+services:
+  db:
+    # Same image as the Testcontainers setup in backend/adapters
+    # (PostgisContainers.java); keep both tags in sync.
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-heatscout}
+      POSTGRES_USER: ${POSTGRES_USER:-heatscout}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: backend
+      target: api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-heatscout}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-heatscout}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  import:
+    build:
+      context: backend
+      target: import
+    profiles: [import]
+
+volumes:
+  db-data:

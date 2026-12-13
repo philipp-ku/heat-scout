@@ -22,8 +22,7 @@ a referral to qualified installers.
 - Side project of a single developer (maps, cloud).
 - Tech stack: **decided**, see the accepted ADRs below. Do not introduce
   further frameworks, languages or infrastructure without asking first.
-  Build, test and lint commands are added to this file once the
-  repository is scaffolded.
+  Build, test and lint commands: see "Build, test and lint" below.
   - Backend: Java with Spring Boot, GeoTools, Hibernate Spatial/JTS;
     tests with JUnit, Testcontainers (PostGIS) and ArchUnit
     ([ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md))
@@ -104,6 +103,37 @@ Details are maintained in `docs/data-sources.md`.
   e.g. `feat/12-geocode-address`.
   The Claude GitHub Action takes the type from the issue's type label
   (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`), see ADR-0001.
+
+## Build, test and lint
+
+Prerequisites: JDK 25, Docker (for Testcontainers and Compose),
+Node.js 26 (LTS, see `frontend/.nvmrc`).
+
+Backend (in `backend/`): Gradle with Kotlin DSL, convention plugins in
+`build-logic/`. All versions live only in the version catalog
+`backend/gradle/libs.versions.toml`; never put a version into a
+`build.gradle.kts`.
+
+- `./gradlew build`: compile, all tests (unit, ArchUnit,
+  Testcontainers) and `spotlessCheck`; must be green before a PR
+- `./gradlew test`: tests only
+- `./gradlew spotlessApply`: format the Java code (palantir-java-format)
+
+Local stack (in the repository root, `docker-compose.yml`):
+
+- `docker compose up --build db api`: PostGIS and the API on port
+  8080; health at `http://localhost:8080/actuator/health`
+- `docker compose --profile import run --rm import`: one import run
+- `docker compose down -v`: stop and delete the local database
+
+Frontend (in `frontend/`):
+
+- `npm ci`: install dependencies
+- `npm run dev`: development server
+- `npm run lint`: oxlint
+- `npm run typecheck`: TypeScript check
+- `npm test`: Vitest
+- `npm run build`: production build
 
 ## Architecture decisions (ADRs)
 

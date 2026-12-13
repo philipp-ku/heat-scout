@@ -10,10 +10,12 @@ HeatScout gives orientation only, not advice.
 ## Status
 
 **Phase: requirements analysis.** A prototype follows. The scope is Berlin and
-Hamburg. There is no application code yet. The tech stack is decided: a
-Java/Spring Boot backend, a TypeScript frontend with React and MapLibre GL JS,
-and PostgreSQL/PostGIS (see
-[ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md)).
+Hamburg. The tech stack is decided: a Java/Spring Boot backend, a TypeScript
+frontend with React and MapLibre GL JS, and PostgreSQL/PostGIS (see
+[ADR-0002](docs/adr/0002-tech-stack-for-the-prototype.md)). The repository is
+scaffolded as a monorepo with `backend/` and `frontend/`
+([ADR-0007](docs/adr/0007-monorepo-structure.md)); there are no features yet.
+The build, test and lint commands are listed in [CLAUDE.md](CLAUDE.md).
 
 ## Documentation
 

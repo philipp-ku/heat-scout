@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: heatscout-api
+  # The datasource has no defaults on purpose, so a missing configuration
+  # fails at startup. Set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
+  # and SPRING_DATASOURCE_PASSWORD (docker-compose.yml does this locally).
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: always
