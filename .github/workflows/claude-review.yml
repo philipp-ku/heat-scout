@@ -20,6 +20,7 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
+      actions: read # lets the review read CI results of the pull request
     steps:
       - name: Check that an auth secret is configured
         id: auth
@@ -47,6 +48,11 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           # Pull requests opened by the Claude GitHub App are reviewed too.
           allowed_bots: "claude[bot]"
+          # Creates the review comment up front; Claude fills it in through the
+          # action's comment tool, so posting never depends on shell quoting.
+          track_progress: true
+          additional_permissions: |
+            actions: read
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
@@ -58,14 +64,17 @@ jobs:
             Gather the input with `gh pr view`, `gh pr diff` and `gh issue view`
             for the linked issue (acceptance criteria, referenced US-xxx story and
             any confirmed plan in its comments). Check docs/adr/ for the ADRs the
-            change needs or relies on.
+            change needs or relies on. Do not build or run tests yourself; instead
+            check the CI results of this pull request with the github_ci tools and
+            report failing jobs as findings.
 
-            Post the review as one comment with
-            `gh pr comment ${{ github.event.pull_request.number }} --body-file <file>`,
-            in English, in the output structure of the reviewer agent: findings
-            grouped as Critical, Important and Note (file and line, problem,
-            concrete suggestion), ending with exactly one recommendation:
-            Approve, Approve with changes or Request changes.
+            Write the complete review into your tracking comment with
+            mcp__github_comment__update_claude_comment. Do not post other
+            comments. Write it in English, in the output structure of the
+            reviewer agent: findings grouped as Critical, Important and Note
+            (file and line, problem, concrete suggestion), ending with exactly
+            one recommendation: Approve, Approve with changes or Request changes.
             Do not mention @claude in the comment.
           claude_args: |
-            --allowedTools "Read,Grep,Glob,Write(//tmp/**),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"
+            --disallowedTools "Edit,Write,Bash(git push:*),Bash(git commit:*)"
