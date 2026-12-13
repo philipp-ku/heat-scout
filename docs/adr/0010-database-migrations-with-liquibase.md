@@ -1,6 +1,6 @@
 # ADR-0010: Database migrations with Liquibase
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Deciders:** Philipp
 - **Related:** #23, US-101, ADR-0002, ADR-0005, ADR-0008

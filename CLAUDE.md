@@ -45,6 +45,8 @@ a referral to qualified installers.
     ([ADR-0007](docs/adr/0007-monorepo-structure.md))
   - Backend structure: modular monolith with a separate import process
     ([ADR-0008](docs/adr/0008-modular-monolith-with-separate-import-process.md))
+  - Database migrations: Liquibase with SQL changelogs
+    ([ADR-0010](docs/adr/0010-database-migrations-with-liquibase.md))
 
 ## Data sources
 
@@ -209,6 +211,8 @@ Decision Records in `docs/adr/`.
     modular monolith with a separate import process
   - [ADR-0009](docs/adr/0009-run-claude-review-after-ci.md): run the
     Claude review only after CI has passed
+  - [ADR-0010](docs/adr/0010-database-migrations-with-liquibase.md):
+    database migrations with Liquibase
 
 ## Development process
 
