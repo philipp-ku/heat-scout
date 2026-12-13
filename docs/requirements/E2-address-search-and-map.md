@@ -83,8 +83,9 @@ that I know whether district heating or a heat network is planned there.
    the boundary tolerance
    **When** the result is shown
    **Then** I see the nearest area and a hint that it is the nearest area,
-   not the area of the address itself; further distinct categories within
-   the tolerance are shown as in criterion 3.
+   not the area of the address itself; if several areas are equally near,
+   the one with the smallest identifier is shown; further distinct
+   categories within the tolerance are shown as in criterion 3.
 
 **Notes:** Boundary and gap behaviour decided in Q-005 (R-005). The
 tolerance is configurable in metres (start value about 10 m, to be

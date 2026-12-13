@@ -129,8 +129,8 @@ Facts:
   - A small bounding box (about 2 m) often returns two neighbouring
     features, so a geocoded point near a boundary can touch several areas.
 
-Options for addresses on boundaries or in gaps (product decision, not
-decided):
+Options considered for addresses on boundaries or in gaps (decision
+below):
 
 1. Use the feature that contains the geocoded point; if none, report "no
    data for this location".
