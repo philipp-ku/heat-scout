@@ -5,6 +5,8 @@
 - **Deciders:** Philipp
 - **Related:** #28, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
 
+ADR-0010 is reserved for the migration tool (#23) and is not written yet.
+
 ## Context
 
 ADR-0002 decided to run HeatScout as Docker containers on one EU VM and
@@ -120,7 +122,11 @@ image. This ADR therefore considers x86 servers only.
 | Scaleway managed PostgreSQL DB-DEV-S | 2 / 2 GB, database only | about €11.40 (€0.0156/h) + €0.0993/GB storage, plus an instance for API and Caddy | hourly | backups €0.03/GB | [Scaleway pricing](https://www.scaleway.com/en/pricing/managed-databases-pricing/) (date not shown) |
 | AWS RDS PostgreSQL db.t4g.medium, Frankfurt | 2 / 4 GB, database only | about $54 on demand, plus EC2, EBS storage and outbound traffic | hourly | snapshots extra | [Bytebase](https://www.bytebase.com/dbcost/rds/instance/db.t4g.medium.md) (Jul 2026) |
 
-Whether Scaleway's managed PostgreSQL offers PostGIS was not confirmed.
+The Scaleway and AWS rows are not like for like: they price a managed
+database only (2 vCPU, 2–4 GB), and the API and Caddy need an instance on
+top. They are listed to show the order of magnitude. The Scaleway price
+is undated on its page. Whether Scaleway's managed PostgreSQL offers
+PostGIS was not confirmed.
 
 ### Option 1: Hetzner Cloud
 
@@ -169,7 +175,8 @@ Whether Scaleway's managed PostgreSQL offers PostGIS was not confirmed.
 ### Option 6: hyperscaler EU region
 
 - Pro: managed services, wide choice of regions.
-- Con: the database alone costs about five times a whole Hetzner VM;
+- Con: the database alone (about $54) costs about six times a whole
+  Hetzner CX33 (€8.49);
   outbound traffic is billed; US parent company adds a CLOUD Act
   question to the privacy notice (NFR-007). Not suitable for this stage.
 
@@ -188,6 +195,9 @@ the domain, see below.
 | **Total net** | **about €20.90** | **about €15.90** | **about €23.90** | **about €14.90** |
 | **Total incl. 19 % VAT** | **about €24.90** | **about €18.90** | **about €28.40** | **about €17.70** |
 
+All prices as of 2026-12-13 from the sources below, except where a row
+is marked as an estimate or undated.
+
 Sources and notes for this table:
 
 - CX23 €5.49 and CX43 €15.99:
@@ -203,7 +213,11 @@ Sources and notes for this table:
   so the current price may be higher.
 - The domain price is an estimate and was not researched.
 - E-B: the int VM is created from a snapshot for a test and deleted
-  afterwards. Hourly price and snapshot size are estimates.
+  afterwards. Estimate: 30 h × about €0.0075/h (monthly price divided by
+  730 h, the exact hourly price was not checked) ≈ €0.23, plus a
+  snapshot of 10–40 GB × €0.0143 ≈ €0.15–0.57, plus a kept primary IPv4
+  €0.50, so €0.90–1.30. The saving against E-A is therefore about
+  €4.70–5.10, depending on usage.
 
 E-A and E-B in detail:
 
@@ -227,6 +241,12 @@ Falkenstein), with environments as in E-A: dev local with Docker
 Compose, int on a CX23, prod on a CX33 with automatic backups.** Expected
 cost about **€21 net (about €25 incl. VAT) per month** for all three
 environments.
+
+Acceptance condition: before this ADR is set to `Accepted`, the
+developer checks on Hetzner's own page that CX23 and CX33 are orderable
+in a German location and that their prices still match this ADR. If not,
+the decision switches to the netcup fallback below, or the ADR is
+revised.
 
 Reasons: Hetzner has the lowest checked price for the RAM we need, bills
 by the hour without a minimum term, and offers snapshots, backups,
@@ -257,8 +277,12 @@ Setup per environment (int and prod identical except size and secrets):
   times a year (R-004), so weekly is enough.
 - **Backups:** provider backups of the prod VM (daily, seven kept) plus a
   nightly `pg_dump` of the prod database to the Storage Box, so a copy
-  exists outside the VM and its snapshots. The address and area data can be re-imported; the dump
-  matters most for leads (E4).
+  exists outside the VM and its snapshots. The address and area data
+  can be re-imported; the dump matters most for leads (E4), which are
+  personal data. Dumps are encrypted before they leave the VM (for
+  example with `age`), kept for a limited time (for example 30 days), and
+  the Storage Box credentials are kept only on the VM. Tool, key handling
+  and retention period are decided in the deployment ticket.
 - **Monitoring basics:** an external uptime check on the public health
   endpoint, Docker log rotation, and an alert when the import timer
   fails. Logs must not contain addresses (NFR-002). An uptime service
@@ -290,6 +314,8 @@ Setup per environment (int and prod identical except size and secrets):
     management port that Caddy does not expose).
   - Measure memory use of API, import and PostGIS on int and adjust VM
     sizes.
-  - Check all prices and the AVV on the provider pages when ordering.
+  - Check the AVV on the provider page when ordering.
+  - If int runs out of memory during an import, resize it to a CX33
+    (about €3 more per month).
   - After acceptance: add this ADR to the accepted ADRs in CLAUDE.md and
     replace "provider not chosen yet" under Status.
