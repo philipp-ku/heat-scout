@@ -180,10 +180,10 @@ Binding for all production code under `backend/*/src/main/java`.
 The following need no test of their own. Anything else needs the
 developer's explicit approval, recorded in the pull request description.
 
-- `package-info.java` and `module-info.java`
 The pull request that adds a class exempted because a context test
 covers it also adds that context test if it does not exist yet.
 
+- `package-info.java` and `module-info.java`
 - Spring Boot application classes (`@SpringBootApplication` with only
   `main`); covered by the context smoke test of their module, which is
   mandatory
