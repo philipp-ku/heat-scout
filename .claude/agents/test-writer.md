@@ -28,6 +28,11 @@ of guessing.
 - Include the edge cases and error cases agreed in the plan. Do not add
   new scope beyond the plan; if you see a missing case, report it as a
   suggestion instead of silently adding it.
+- Follow the "Testing rules (backend)" in `CLAUDE.md`: every planned
+  production class gets a `<ClassName>Test` class, and every planned
+  public and protected method is called and checked by at least one
+  test, unless a listed exception applies. If the plan misses a class or
+  method that the rule requires, report it instead of skipping it.
 - Respect Clean Architecture: test domain and use cases without
   frameworks, WFS or network access. Use test doubles at adapter
   boundaries. Integration tests against real services only if the plan
@@ -46,6 +51,7 @@ of guessing.
 
 Report in German to the main conversation:
 
-1. List of tests written, mapped to the acceptance criteria
+1. List of tests written, mapped to the acceptance criteria and to the
+   production classes and public/protected methods they cover
 2. Test run result showing the expected failures
 3. Any gaps or questions you found in the plan

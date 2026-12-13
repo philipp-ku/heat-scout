@@ -34,6 +34,11 @@ following the confirmed plan.
   details in adapters.
 - Clean Code: small functions, meaningful names, no duplication, no dead
   code, no commented-out code.
+- The "Testing rules (backend)" in `CLAUDE.md` apply. If you need a
+  production class or a public or protected method that no test covers
+  and no listed exception applies, **stop** and report it in German
+  (class, method, why it is needed). The test-writer then adds the
+  tests; you do not write or extend tests yourself.
 - Implement only what the ticket and plan require. No extra features,
   no speculative abstractions.
 - Do not add new dependencies or frameworks without asking first.
