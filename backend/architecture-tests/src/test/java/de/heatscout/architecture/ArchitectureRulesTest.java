@@ -11,6 +11,7 @@ import com.tngtech.archunit.lang.EvaluationResult;
 import com.tngtech.archunit.lang.ViolationHandler;
 import de.heatscout.archfixtures.adapters.search.ViolatingAdapterUsingApp;
 import de.heatscout.archfixtures.domain.buildingcheck.ViolatingDomainUsingAdapter;
+import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingHibernate;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJakartaPersistence;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJts;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingSpring;
@@ -72,7 +73,7 @@ class ArchitectureRulesTest {
     }
 
     @Nested
-    @DisplayName("Domain and use cases do not depend on Spring, JTS, GeoTools, Jakarta Persistence or JDBC")
+    @DisplayName("Domain and use cases do not depend on Spring, JTS, GeoTools, Jakarta Persistence, Hibernate or JDBC")
     class FrameworkFreeDomainAndUseCases {
 
         @Test
@@ -87,6 +88,7 @@ class ArchitectureRulesTest {
                     ViolatingDomainUsingSpring.class,
                     ViolatingDomainUsingJts.class,
                     ViolatingDomainUsingJakartaPersistence.class,
+                    ViolatingDomainUsingHibernate.class,
                     ViolatingUseCaseUsingJdbc.class);
         }
     }

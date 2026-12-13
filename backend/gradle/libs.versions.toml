@@ -31,6 +31,7 @@ archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" 
 # Used only by architecture test fixtures (forbidden dependencies of domain and use cases).
 spring-context = { module = "org.springframework:spring-context" }
 jakarta-persistence-api = { module = "jakarta.persistence:jakarta.persistence-api" }
+hibernate-core = { module = "org.hibernate.orm:hibernate-core" }
 jts-core = { module = "org.locationtech.jts:jts-core", version.ref = "jts" }
 
 # Gradle plugins used as dependencies of the convention plugins in build-logic.

@@ -35,6 +35,7 @@ final class ArchitectureRules {
         "org.locationtech..",
         "org.geotools..",
         "jakarta.persistence..",
+        "org.hibernate..",
         "java.sql..",
         "javax.sql.."
     };
@@ -73,7 +74,8 @@ final class ArchitectureRules {
                 .should()
                 .dependOnClassesThat()
                 .resideInAnyPackage(FORBIDDEN_IN_DOMAIN_AND_USE_CASES)
-                .as("domain and use cases do not depend on Spring, JTS, GeoTools, Jakarta Persistence or JDBC");
+                .as(
+                        "domain and use cases do not depend on Spring, JTS, GeoTools, Jakarta Persistence, Hibernate or JDBC");
     }
 
     /** Feature slices do not depend on each other; dependencies on the shared slice are allowed. */

@@ -15,4 +15,5 @@ dependencies {
     testImplementation(libs.spring.context)
     testImplementation(libs.jakarta.persistence.api)
     testImplementation(libs.jts.core)
+    testImplementation(libs.hibernate.core)
 }
