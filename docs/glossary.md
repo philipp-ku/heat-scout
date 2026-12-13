@@ -13,7 +13,7 @@ English names at the adapter boundary (see CLAUDE.md).
 | Nahwärmenetz | local heat network | Small heat network that supplies a neighbourhood or a few buildings. |
 | dezentrale Versorgung | decentralised supply | Heat supply by individual heating systems in each building, e.g. a heat pump. |
 | Stützjahr | base year | Reference year of a heat plan scenario (2025, 2030, 2035, 2040, 2045). |
-| Teilbaublock | block segment | Part of a city block; spatial unit of the Berlin data (to be confirmed, see Q-005). |
+| Teilbaublock | block segment | Part of a city block; spatial unit of the Berlin data (ISU5 block segment, key `schl5`, see R-005). |
 | Wärmepumpenpotenzial | heat pump potential | Estimated suitability of a location for heat pumps. |
 | Erdwärmepumpe | ground-source heat pump | Heat pump that uses heat from the ground. |
 | Luftwärmepumpe | air-source heat pump | Heat pump that uses heat from the outside air. |
