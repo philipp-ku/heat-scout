@@ -144,12 +144,16 @@ decided):
 Decision (developer, 2026-12-13): **options 1, 3 and 4 combined.**
 
 - The area that contains the geocoded point is the result.
-- If an area with a **different** domain category lies within a tolerance
-  of the point, both areas are shown with the hint that the address lies
-  on an area boundary. Neighbours with the same category are not shown
+- If one or more areas with a **different** domain category lie within a
+  tolerance of the point, the containing area and one area per further
+  distinct category are shown, with the hint that the address lies on an
+  area boundary. Neighbours with the same category are not shown
   separately, because they do not change the answer.
 - If no area contains the point, the nearest area within the tolerance is
   shown with the hint that it is the nearest area.
+  If several areas are equally near, the one with the smallest identifier
+  is taken, so the result is deterministic. Further distinct categories
+  within the tolerance are shown as in the boundary case.
 - Otherwise the result says that no information is available for this
   location (US-202, criterion 2).
 - The tolerance is a configuration value in metres, measured with

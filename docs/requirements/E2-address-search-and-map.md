@@ -70,11 +70,11 @@ that I know whether district heating or a heat network is planned there.
    with no area within the boundary tolerance
    **When** the result is shown
    **Then** I see that no information is available for this location.
-3. **Given** a resolved address inside an area and an area with a different
-   domain category within the boundary tolerance
+3. **Given** a resolved address inside an area and one or more areas with
+   a different domain category within the boundary tolerance
    **When** the result is shown
-   **Then** I see both areas and a hint that my address lies on an area
-   boundary.
+   **Then** I see the area of the address and one area for each further
+   distinct category, and a hint that my address lies on an area boundary.
 4. **Given** a resolved address inside an area and only areas with the same
    domain category within the boundary tolerance
    **When** the result is shown
@@ -83,7 +83,8 @@ that I know whether district heating or a heat network is planned there.
    the boundary tolerance
    **When** the result is shown
    **Then** I see the nearest area and a hint that it is the nearest area,
-   not the area of the address itself.
+   not the area of the address itself; further distinct categories within
+   the tolerance are shown as in criterion 3.
 
 **Notes:** Boundary and gap behaviour decided in Q-005 (R-005). The
 tolerance is configurable in metres (start value about 10 m, to be
