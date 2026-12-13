@@ -10,7 +10,11 @@ export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const map = new Map({ container: containerRef.current!, style: EMPTY_STYLE })
+    const container = containerRef.current
+    if (!container) {
+      return
+    }
+    const map = new Map({ container, style: EMPTY_STYLE })
     return () => map.remove()
   }, [])
 
