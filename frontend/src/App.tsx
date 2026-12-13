@@ -1,5 +1,5 @@
-// STUB (test-writer): replaced by implementer. Exists only so that the tests fail on assertions
-// instead of a missing module.
+import { MapView } from './map/MapView.tsx'
+
 export default function App() {
-  return null
+  return <MapView />
 }

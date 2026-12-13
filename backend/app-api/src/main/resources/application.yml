@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: heatscout-api
+  datasource:
+    # Override with SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and
+    # SPRING_DATASOURCE_PASSWORD. The defaults are for local development only.
+    url: jdbc:postgresql://localhost:5432/heatscout
+    username: heatscout
+    password: heatscout
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: always
