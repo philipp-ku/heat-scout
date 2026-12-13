@@ -114,6 +114,23 @@ in code. CRS and layer names below were taken from each service's
 | Update frequency | Unknown |
 | Notes | Features follow ISO 19112; the address is in `iso19112:geographicIdentifier` (for example "Aalheitengraben 14, 22359 Hamburg (OT Volksdorf)"), the point in `iso19112:position`. Output formats GML 3.2.1 and 3.1.1 only. The service also offers streets, postcode areas and districts. |
 
+## DS-MAP-01: OpenStreetMap base map (Protomaps basemap) — proposed
+
+| Field | Value |
+|---|---|
+| ID | DS-MAP-01 |
+| Status | Proposed in [ADR-0006](adr/0006-base-map-and-vector-tiles.md); not used in code until the ADR is accepted |
+| Owner | OpenStreetMap contributors (data); Protomaps (tileset build, styles, fonts and sprites) |
+| URL | Daily builds (version 4) at `https://maps.protomaps.com/builds`, see <https://docs.protomaps.com/basemaps/downloads>; an extract is self-hosted on our own server. Fallback: own build from a Geofabrik extract (ODbL 1.0) with the Planetiler-based Protomaps profile. Fonts and sprites: <https://github.com/protomaps/basemaps-assets> |
+| Service type | PMTiles file (vector tiles), served by our own reverse proxy |
+| License | Tiles: Open Database License (ODbL), distributed as a "Produced Work" of OpenStreetMap; included Natural Earth data public domain; Daylight Landcover layer CC BY 4.0 (not displayed). Styles: CC0. Code: BSD-3-Clause. Fonts: SIL Open Font License. Sprites: MIT (from `tangrams/icons`, keep the notice). |
+| Attribution text | **Required:** "© OpenStreetMap" visible in a corner of the map, with "OpenStreetMap" linked to <https://www.openstreetmap.org/copyright> ([OSMF attribution guideline](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)). Optional: credit Protomaps (requested, not required). |
+| CRS | EPSG:3857 (Web Mercator tiles) |
+| Layers used | None yet |
+| Metadata | <https://github.com/protomaps/basemaps>, [LICENSE_DATA.md](https://github.com/protomaps/basemaps/blob/main/LICENSE_DATA.md) |
+| Update frequency | Daily builds upstream; we update our extract as needed |
+| Notes | Licenses verified on 2026-12-12 against the Protomaps documentation and repositories and the OSMF licence FAQ (issue #10). The OSMF FAQ says a tile service built from OSM data is "likely" a Produced Work; no share-alike applies as long as the data are not extracted and redistributed as a database. |
+
 ## Rules
 
 - A new source is only added to this file together with its license.
