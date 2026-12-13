@@ -172,8 +172,8 @@ Binding for all production code under `backend/*/src/main/java`.
 - **"In the end" means per pull request.** Every pull request that adds
   or changes a production class leaves that class compliant with this
   rule, including existing classes it touches. The goal is that every
-  backend class is compliant. In the TDD flow the confirmed plan names the classes and methods,
-  and the test-writer covers them.
+  backend class is compliant. In the TDD flow the confirmed plan names
+  the classes and methods, and the test-writer covers them.
 
 ### Exceptions
 
@@ -181,6 +181,9 @@ The following need no test of their own. Anything else needs the
 developer's explicit approval, recorded in the pull request description.
 
 - `package-info.java` and `module-info.java`
+The pull request that adds a class exempted because a context test
+covers it also adds that context test if it does not exist yet.
+
 - Spring Boot application classes (`@SpringBootApplication` with only
   `main`); covered by the context smoke test of their module, which is
   mandatory

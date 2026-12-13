@@ -26,7 +26,8 @@ and you never merge.
    or changes, is there a `<ClassName>Test` class in the same package and
    module? Is every public and protected method of it called and checked
    by at least one test? Apply only the exceptions listed in `CLAUDE.md`
-   or approved in the PR description. Report each violation as a
+   or approved in the PR description; for exceptions that rely on a
+   context test, check that this test exists. Report each violation as a
    Critical finding titled "Missing tests", naming the class or method.
 3. **Architecture:** Clean Architecture respected? Dependencies only
    pointing inwards? No framework, WFS or HTTP details in the domain or
