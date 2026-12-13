@@ -1,0 +1,139 @@
+package de.heatscout.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.EvaluationResult;
+import com.tngtech.archunit.lang.ViolationHandler;
+import de.heatscout.archfixtures.adapters.search.ViolatingAdapterUsingApp;
+import de.heatscout.archfixtures.domain.buildingcheck.ViolatingDomainUsingAdapter;
+import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJakartaPersistence;
+import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJts;
+import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingSpring;
+import de.heatscout.archfixtures.domain.leads.ViolatingDomainUsingUseCase;
+import de.heatscout.archfixtures.usecases.importing.ViolatingUseCaseUsingJdbc;
+import de.heatscout.archfixtures.usecases.leads.ViolatingLeadsUsingSearchSlice;
+import de.heatscout.archfixtures.usecases.search.ViolatingUseCaseUsingAdapter;
+import java.util.Collection;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Each rule is tested twice: it passes on the production classes, and it reports exactly the
+ * deliberately broken classes in {@code de.heatscout.archfixtures} (and none of the compliant
+ * ones). The fixtures mirror the production layout {@code <layer>.<slice>}; classes named {@code
+ * Compliant*} must never be reported, classes named {@code Violating*} are reported by the rule
+ * named in their Javadoc. Production packages are nearly empty in the scaffolding ticket, so the
+ * production checks allow empty results; the fixture tests prove that each rule actually fires.
+ */
+class ArchitectureRulesTest {
+
+    private static final String PRODUCTION_ROOT = "de.heatscout";
+    private static final String FIXTURE_ROOT = "de.heatscout.archfixtures";
+
+    private static JavaClasses productionClasses;
+    private static JavaClasses fixtureClasses;
+
+    @BeforeAll
+    static void importClasses() {
+        productionClasses = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages(PRODUCTION_ROOT);
+        fixtureClasses = new ClassFileImporter().importPackages(FIXTURE_ROOT);
+    }
+
+    @Nested
+    @DisplayName("Layer rule: domain -> nothing, use cases -> domain, adapters -> use cases and domain, apps -> all")
+    class LayerDependencies {
+
+        @Test
+        void givenProductionClasses_whenCheckingLayers_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.layerDependencies(PRODUCTION_ROOT));
+        }
+
+        @Test
+        void givenDomainUseCaseOrAdapterDependingOnAnOuterLayer_whenCheckingLayers_thenEachViolatingClassIsNamed() {
+            assertReportsExactly(
+                    ArchitectureRules.layerDependencies(FIXTURE_ROOT),
+                    ViolatingDomainUsingUseCase.class,
+                    ViolatingDomainUsingAdapter.class,
+                    ViolatingUseCaseUsingAdapter.class,
+                    ViolatingAdapterUsingApp.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Domain and use cases do not depend on Spring, JTS, GeoTools, Jakarta Persistence or JDBC")
+    class FrameworkFreeDomainAndUseCases {
+
+        @Test
+        void givenProductionClasses_whenCheckingFrameworkDependencies_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.domainAndUseCasesAreFrameworkFree(PRODUCTION_ROOT));
+        }
+
+        @Test
+        void givenDomainOrUseCaseUsingAFramework_whenCheckingFrameworkDependencies_thenEachViolatingClassIsNamed() {
+            assertReportsExactly(
+                    ArchitectureRules.domainAndUseCasesAreFrameworkFree(FIXTURE_ROOT),
+                    ViolatingDomainUsingSpring.class,
+                    ViolatingDomainUsingJts.class,
+                    ViolatingDomainUsingJakartaPersistence.class,
+                    ViolatingUseCaseUsingJdbc.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("Feature slices do not depend on each other, only on shared")
+    class IndependentFeatureSlices {
+
+        @Test
+        void givenProductionClasses_whenCheckingSlices_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.featureSlicesAreIndependent(PRODUCTION_ROOT));
+        }
+
+        @Test
+        void givenSliceDependingOnAnotherSlice_whenCheckingSlices_thenViolatingClassIsNamed() {
+            assertReportsExactly(
+                    ArchitectureRules.featureSlicesAreIndependent(FIXTURE_ROOT), ViolatingLeadsUsingSearchSlice.class);
+        }
+    }
+
+    private static void assertPassesOnProduction(ArchRule rule) {
+        rule.allowEmptyShould(true).check(productionClasses);
+    }
+
+    private static void assertReportsExactly(ArchRule rule, Class<?>... expectedViolators) {
+        EvaluationResult result = rule.evaluate(fixtureClasses);
+
+        assertThat(result.hasViolation()).as("rule fires on the fixtures").isTrue();
+        assertThat(violatingOriginClasses(result))
+                .as("classes reported as origin of a violation")
+                .containsExactlyInAnyOrderElementsOf(
+                        Stream.of(expectedViolators).map(Class::getName).toList());
+        String report = String.join("\n", result.getFailureReport().getDetails());
+        for (Class<?> violator : expectedViolators) {
+            assertThat(report).as("failure message names the violating class").contains(violator.getName());
+        }
+    }
+
+    private static Set<String> violatingOriginClasses(EvaluationResult result) {
+        Set<String> origins = new TreeSet<>();
+        result.handleViolations(new ViolationHandler<Dependency>() {
+            @Override
+            public void handle(Collection<Dependency> violatingObjects, String message) {
+                violatingObjects.forEach(
+                        dependency -> origins.add(dependency.getOriginClass().getName()));
+            }
+        });
+        return origins;
+    }
+}
