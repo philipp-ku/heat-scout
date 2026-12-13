@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Reads changed file paths (one per line) from stdin and prints which CI
+# areas they touch as key=value lines for $GITHUB_OUTPUT (see ADR-0009).
+# The patterns mirror the former on.pull_request.paths filters.
+set -euo pipefail
+
+backend=false
+frontend=false
+docs=false
+
+while IFS= read -r path || [ -n "$path" ]; do
+  case "$path" in
+    .github/workflows/ci.yml | .github/scripts/detect-changed-areas.sh)
+      backend=true
+      frontend=true
+      docs=true
+      ;;
+  esac
+  case "$path" in
+    backend/* | .github/workflows/backend.yml | docker-compose.yml) backend=true ;;
+  esac
+  case "$path" in
+    frontend/* | .github/workflows/frontend.yml) frontend=true ;;
+  esac
+  case "$path" in
+    *.md | .markdownlint-cli2.yaml | .github/workflows/docs.yml) docs=true ;;
+  esac
+done
+
+echo "backend=$backend"
+echo "frontend=$frontend"
+echo "docs=$docs"
