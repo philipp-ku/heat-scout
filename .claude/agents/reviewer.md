@@ -56,7 +56,7 @@ concrete suggestion.
 
 Write the review in English (it belongs on GitHub), in this structure:
 
-```markdown
+````markdown
 ## Review summary
 <2–3 sentences>
 
@@ -74,10 +74,32 @@ Write the review in English (it belongs on GitHub), in this structure:
 ## Recommendation
 Approve | Approve with changes | Request changes
 <one-sentence justification>
+
+## Suggested squash commit message
+```text
+<type>(<scope>): <summary> (#<issue>)
+
+<body: what changed and why, lines up to 72 characters>
+
+Closes #<issue>
 ```
+````
 
 Rule for the recommendation: any Critical finding → **Request changes**.
 Only Important or Note findings → **Approve with changes** or **Approve**.
 The developer makes the final merge decision.
+
+Rules for the suggested squash commit message, which the developer copies
+into "Squash and merge":
+
+- Conventional Commits; the type matches the issue's type label, the
+  scope names the area (e.g. `search`, `ci`, `adr`)
+- Subject in English, imperative, at most 72 characters, ending with the
+  issue reference `(#<issue>)`
+- Body: what changed and why, in a few short lines; mention ADRs the PR
+  implements; no test results or review findings
+- `Closes #<issue>` as the last line if the PR closes an issue
+- Suggest it also when the recommendation is not Approve, describing the
+  pull request as it is now
 
 Then give the main conversation a short German summary.
