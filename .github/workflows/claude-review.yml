@@ -69,6 +69,9 @@ jobs:
             reviewer agent: findings grouped as Critical, Important and Note
             (file and line, problem, concrete suggestion), ending with exactly
             one recommendation: Approve, Approve with changes or Request changes.
+            End with the section "Suggested squash commit message" as defined
+            in .claude/agents/reviewer.md: one copyable code block with a
+            Conventional Commits message including the issue reference.
             Do not mention @claude in the comment.
           claude_args: |
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"
