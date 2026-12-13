@@ -98,11 +98,24 @@ Details are maintained in `docs/data-sources.md`.
   no dead code paths.
 - **Conventional Commits** (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`,
   `chore:`) with an issue reference, e.g. `feat(search): geocode address (#12)`.
-- One branch and one pull request per ticket.
-  Branch naming: `<type>/<issue-number>-<short-description>`,
-  e.g. `feat/12-geocode-address`.
-  The Claude GitHub Action takes the type from the issue's type label
-  (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`), see ADR-0001.
+- One branch and one pull request per ticket, named as described in
+  "Branch naming" below.
+
+## Branch naming
+
+Mandatory for every branch, including Claude sessions and the Claude
+GitHub Action.
+
+- Format: `<type>/<issue-number>-<short-description>`,
+  e.g. `feat/12-geocode-address`, `docs/13-q005-boundary-lookup`.
+- `<type>` is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
+  and matches the Conventional Commit type of the work. The Claude GitHub
+  Action takes it from the issue's type label, see ADR-0001.
+- `<short-description>`: English, lowercase, kebab-case, 2–5 words.
+- Every branch needs a GitHub issue. If none exists, create it first.
+- Never push auto-generated names such as `claude/...` or
+  `project-thread-...`. If a session starts on such a branch, create and
+  push a correctly named branch before the first commit is pushed.
 
 ## Build, test and lint
 
