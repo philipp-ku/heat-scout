@@ -191,6 +191,11 @@ developer's explicit approval, recorded in the pull request description.
 - Members the compiler generates: record accessors, `equals`,
   `hashCode` and `toString` of records, enum `values` and `valueOf`.
   Hand-written methods in records and enums are not exempt.
+- Simple getters and setters that only read or assign a field, and
+  constructors that only assign their arguments to fields (including
+  `super(...)` calls). Accessors and constructors with logic
+  (validation, normalisation, defensive copies, derived values) are not
+  exempt.
 - Interfaces without `default` or `static` methods (ports); they are
   tested through their implementations
 - Exception classes whose constructors only pass arguments to `super`
