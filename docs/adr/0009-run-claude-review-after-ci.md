@@ -1,6 +1,6 @@
 # ADR-0009: Run the Claude review only after CI has passed
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Deciders:** Philipp
 - **Related:** #18, ADR-0001, ADR-0007, #15
