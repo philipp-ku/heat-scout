@@ -3,11 +3,8 @@
 name: Backend
 
 on:
-  pull_request:
-    paths:
-      - "backend/**"
-      - ".github/workflows/backend.yml"
-      - "docker-compose.yml"
+  # Pull requests run this workflow through ci.yml (ADR-0009).
+  workflow_call:
   push:
     branches: [main]
     paths:

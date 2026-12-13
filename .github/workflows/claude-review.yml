@@ -1,18 +1,13 @@
-# Automatic first review of every pull request by the reviewer agent.
+# First review of a pull request by the reviewer agent, after CI passed.
 # Decision and setup: docs/adr/0001-claude-github-action-and-docs-ci.md
 name: Claude Review
 
 on:
-  pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
-
-concurrency:
-  group: claude-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true # only the latest push is reviewed
+  # Called by ci.yml after all applicable CI jobs passed (ADR-0009).
+  workflow_call:
 
 jobs:
   review:
-    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

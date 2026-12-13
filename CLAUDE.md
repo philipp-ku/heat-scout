@@ -194,6 +194,8 @@ Decision Records in `docs/adr/`.
     backend, frontend and documentation
   - [ADR-0008](docs/adr/0008-modular-monolith-with-separate-import-process.md):
     modular monolith with a separate import process
+  - [ADR-0009](docs/adr/0009-run-claude-review-after-ci.md): run the
+    Claude review only after CI has passed
 
 ## Development process
 
