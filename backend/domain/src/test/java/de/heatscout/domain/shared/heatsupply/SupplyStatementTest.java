@@ -29,12 +29,8 @@ class SupplyStatementTest {
     }
 
     @ParameterizedTest
-    @EnumSource(
-            value = HeatSupplyCategory.class,
-            mode = EnumSource.Mode.EXCLUDE,
-            names = "HEAT_NETWORK_POSSIBLE")
-    void given_a_qualifier_with_a_category_other_than_possible_when_created_then_it_fails(
-            HeatSupplyCategory category) {
+    @EnumSource(value = HeatSupplyCategory.class, mode = EnumSource.Mode.EXCLUDE, names = "HEAT_NETWORK_POSSIBLE")
+    void given_a_qualifier_with_a_category_other_than_possible_when_created_then_it_fails(HeatSupplyCategory category) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new SupplyStatement(
                         StatementKind.BASE_YEAR,
@@ -58,10 +54,7 @@ class SupplyStatementTest {
     }
 
     @ParameterizedTest
-    @EnumSource(
-            value = HeatSupplyCategory.class,
-            mode = EnumSource.Mode.EXCLUDE,
-            names = "HEAT_NETWORK_PLANNED")
+    @EnumSource(value = HeatSupplyCategory.class, mode = EnumSource.Mode.EXCLUDE, names = "HEAT_NETWORK_PLANNED")
     void given_an_expected_period_with_a_category_other_than_planned_when_created_then_it_fails(
             HeatSupplyCategory category) {
         assertThatIllegalArgumentException()

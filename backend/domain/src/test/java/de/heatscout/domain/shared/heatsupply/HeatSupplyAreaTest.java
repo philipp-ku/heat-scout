@@ -94,13 +94,15 @@ class HeatSupplyAreaTest {
     @Test
     void given_a_null_city_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new HeatSupplyArea(null, BERLIN_REF, List.of(statement(StatementKind.STATUS_QUO, 2025))));
+                .isThrownBy(
+                        () -> new HeatSupplyArea(null, BERLIN_REF, List.of(statement(StatementKind.STATUS_QUO, 2025))));
     }
 
     @Test
     void given_a_null_source_reference_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new HeatSupplyArea(City.BERLIN, null, List.of(statement(StatementKind.STATUS_QUO, 2025))));
+                .isThrownBy(() ->
+                        new HeatSupplyArea(City.BERLIN, null, List.of(statement(StatementKind.STATUS_QUO, 2025))));
     }
 
     @Test
