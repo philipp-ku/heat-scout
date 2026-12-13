@@ -43,7 +43,7 @@ Liquibase Community vs Secure
 (<https://www.liquibase.com/community-vs-secure>), Flyway license text
 (<https://github.com/flyway/flyway/blob/main/LICENSE.txt>), Flyway Teams
 availability (reseller page, Redgate's own page was not reachable:
-<https://www.componentsource.com/product/flyway/licensing>), Flyway undo
+<https://www.componentsource.com/fr/product/flyway/licensing>), Flyway undo
 requires Teams
 (<https://productsupport.red-gate.com/hc/en-us/community/posts/24973588563101-Does-Flyway-Community-edition-supports-undo>).
 
