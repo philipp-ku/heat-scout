@@ -22,7 +22,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-015 | Who is the legal operator named in the imprint (private person, company)? | US-503, NFR-007. | developer | open | |
 | Q-016 | How long are contact requests (address and personal data) retained, and who deletes them? | NFR-001, US-402; GDPR storage limitation. | developer | open | |
 | Q-017 | Do we use DS-HH-04 (Hamburg target scenario) for US-203, and how do we map its categories to the time steps of Berlin? | Hamburg gives a start year per area ("from 2026/2030/2035") while Berlin gives a state per base year (2025 to 2045). DS-HH-04 is dl-de/by-2-0, so attribution is required (US-502). Related to Q-007. | developer | open | |
-| Q-018 | What do the Berlin documents "Inhaltliche Beschreibung" and "Datenformatbeschreibung" say about the area categories, the block segment geometry and updates? | Linked from the DS-BER-01 metadata record; both PDFs could not be read during the research for Q-005. | developer | open | |
+| Q-018 | What do the Berlin documents "Inhaltliche Beschreibung" and "Datenformatbeschreibung" say about the area categories, the block segment geometry and updates? | Linked from the DS-BER-01 metadata record; both PDFs could not be read during the research for Q-005. | developer | answered | Both PDFs were read on 2026-12-17 and the service was checked against them. The format description lists the attributes of every layer with their meaning (e.g. `wvg_2045_diff` "differentiated display of the heat supply area"), but no value lists. The content description defines the categories (existing network, development perspective per period, decentralised supply, two review area types with their criteria). It says nothing about "bis 2030", the two "no demand" values, the values of `wvg_2045_diff` or updates, so Q-019 and Q-020 stay open. Details: [R-018](#r-018-q-018-berlin-attributes-and-values). |
 | Q-019 | What is the difference between the Berlin values "Wärmenetzgebiet - Erschließungsperspektive bis 2030" and "… zwischen 2025 und 2030"? | DS-BER-01. Both appear from `wvg_2030` on (828 and 502 block segments). In `wvg_2045_diff` all "bis 2030" segments are district heating extensions, while "zwischen 2025 und 2030" also contains 51 new heat networks. Affects the expected period in ADR-0004. May be answered by Q-018. | developer | open | |
 | Q-020 | What is the difference between the Berlin values "Gebiet ohne berechneten Wärmebedarf" and "Gebiet ohne relevanten Wärmeverbrauch"? | DS-BER-01. ADR-0004 maps both to `NO_RELEVANT_HEAT_DEMAND`; if they differ for the user (for example non-built land vs. buildings with very low demand), they need separate texts or categories. May be answered by Q-018. | developer | open | |
 | Q-021 | Does the BKG provide a copy of the basemap.de Web Vektor tiles for self-hosting, or how may a copy be fetched from the online service without overloading it, and how large is it? | CC BY 4.0 allows copying; basemap.de documents serving a local copy but offers no tile archive download. Only relevant if we switch from Protomaps to basemap.de (ADR-0006 option 2). Research: #10. | developer | open | |
@@ -207,3 +207,61 @@ without geometry for the statistics) of `de.hh.up:aktuelle_waermeversorgung_kwp`
   suitability check, all with `BG` IDs. Joining by `gebietseinheit` needs
   a check for missing IDs.
 - What `BG` stands for is not documented in the service.
+
+### R-018: Q-018 Berlin attributes and values
+
+Checked on 2026-12-17 against the WFS (GetCapabilities,
+DescribeFeatureType, GetFeature on all features) and the two PDFs
+linked from the metadata record.
+
+- Layer attributes (DescribeFeatureType, matches the format
+  description):
+  - `ae_waermeversorgungsgeb_2025`: `wvg_2025`, `betr_wn_2025` (network
+    operator 2025), `wvg_2030` to `wvg_2045`, `schl5`, `geom`
+  - `ad_…_2030`, `ac_…_2035`, `ab_…_2040`: `wvg_2025` to `wvg_2045`,
+    `schl5`, `geom`
+  - `aa_waermeversorgungsgeb_2045`: `wvg_2045`, `wvg_2045_diff`,
+    `betr_wn_2045`, `kontk_betr` (operator contact), `hinweise_2045`
+    (notes on supply options), `link_allg` (further information),
+    `schl5`, `geom`
+- All five layers contain the same 26,397 `schl5` values. The values of
+  `wvg_2025` to `wvg_2045` are identical in layers `ab` to `ae` (no
+  mismatch), and `wvg_2045` in `aa` equals `wvg_2045` in `ae`. One layer
+  (`ae`) is therefore enough for the five base years; `aa` adds
+  `wvg_2045_diff`.
+- Missing values: 994 to 998 block segments per year have no `wvg_*`
+  element at all (the element is absent, not empty); the same 994 have no
+  `wvg_2045_diff`.
+- `wvg_2045_diff` values and counts (layer `aa`): Fernwärme-
+  Erweiterungsgebiet bis 2030 (1,280), … zwischen 2030 und 2035 (326),
+  … zwischen 2035 und 2040 (330), … zwischen 2040 und 2045 (344);
+  Gebiet mit Wärmenetzneubau bis 2030 (51), … zwischen 2030 und 2035
+  (33), … zwischen 2035 und 2040 (9), … zwischen 2040 und 2045 (39);
+  Fernwärmebestandsgebiet (2025) (5,424); Wärmenetzgebiet - Bestand (1);
+  and the non-network categories repeated from `wvg_2045` (dezentrale
+  Versorgung 5,321, ohne berechneten Wärmebedarf 7,242, ohne relevanten
+  Wärmeverbrauch 1,040, Prüfgebiet Wärmenetzeignung gegeben 2,019,
+  Prüfgebiet hohe Wärmenetzeignung 1,944). "Fernwärme-Erweiterungsgebiet
+  bis 2030" combines `wvg_2045` "Erschließungsperspektive bis 2030" (828)
+  and "zwischen 2025 und 2030" (451), plus one segment with "zwischen 2030
+  und 2035".
+- Geometry: always present, `gml:MultiSurface` in EPSG:25833
+  (`urn:ogc:def:crs:EPSG::25833`), only polygons (no curves); 26 block
+  segments have several polygons, 335 have holes.
+- Service behaviour: GeoServer; GetFeature output only GML 3.2
+  (`application/gml+xml; version=3.2`). Paging with `COUNT` and
+  `STARTINDEX` is supported (`ImplementsResultPaging`, `CountDefault`
+  1,000,000) but not transaction safe (`PagingIsTransactionSafe` FALSE),
+  so pages are requested sorted by `schl5`. Responses carry
+  `numberMatched`, `numberReturned` and `next`/`previous` links. An
+  unknown type name returns HTTP 400 with an `ows:ExceptionReport`. The
+  whole layer `ae` with geometry is about 45 MB.
+- The content description defines the categories as follows: existing
+  network = segments with at least one district heating connection by one
+  of five named operators; development perspective = segments without a
+  network today for which an operator plans a connection by the given
+  year; decentralised supply = heat density below 400 MWh/(ha·a), no
+  network and no property above 1 GWh/a or no "seed" property; review
+  areas = suitable for a network by those criteria, "high suitability"
+  additionally close to waste heat or renewable sources. It does not
+  explain "bis 2030" (Q-019) or the two "no demand" values (Q-020).
