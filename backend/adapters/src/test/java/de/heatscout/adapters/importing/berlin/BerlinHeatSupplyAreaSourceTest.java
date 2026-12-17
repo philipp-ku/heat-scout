@@ -267,6 +267,25 @@ class BerlinHeatSupplyAreaSourceTest {
     }
 
     @Test
+    void given_empty_value_elements_when_read_then_they_map_to_no_information_without_an_anomaly() {
+        String ae = replaceOnce(
+                load(AE_THREE_AREAS),
+                "<waermeplanung:wvg_2035>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2035>",
+                "<waermeplanung:wvg_2035></waermeplanung:wvg_2035>");
+        String aa = replaceOnce(
+                load(AA_THREE_AREAS),
+                "<waermeplanung:wvg_2045_diff>" + EXTENSION_2030_TO_2035 + "</waermeplanung:wvg_2045_diff>",
+                "<waermeplanung:wvg_2045_diff></waermeplanung:wvg_2045_diff>");
+
+        SourceReadResult result = sourceServing(ae, aa).read();
+
+        HeatSupplyArea area = areaWithKey(result, KEY_PLANNED_EXTENSION);
+        assertThat(statementOf(area, Year.of(2035)).category()).isEqualTo(HeatSupplyCategory.NO_INFORMATION);
+        assertThat(statementOf(area, Year.of(2045)).networkKind()).isEmpty();
+        assertThat(result.anomalies()).isEmpty();
+    }
+
+    @Test
     void given_a_key_missing_in_layer_aa_when_read_then_the_area_is_imported_without_network_kind_and_reported() {
         String aa = pageWithKeys(load(AA_THREE_AREAS), List.of(KEY_EXISTING_NETWORK, KEY_NO_VALUES));
 

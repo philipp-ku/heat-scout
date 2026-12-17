@@ -117,11 +117,18 @@ public final class BerlinWfsFeatureParser {
             } else if (GEOMETRY.equals(name)) {
                 geometry = Optional.of(readGeometry(reader));
             } else {
-                values.put(name, reader.getElementText().strip());
+                putIfNotBlank(values, name, reader.getElementText());
             }
         }
         String areaKey = requireAreaKey(values.remove(AREA_KEY));
         return new BerlinWfsFeature(areaKey, values, geometry);
+    }
+
+    /** An empty element carries no value, like an absent one (ADR-0004: null → NO_INFORMATION). */
+    private static void putIfNotBlank(Map<String, String> values, String name, String text) {
+        if (!text.isBlank()) {
+            values.put(name, text.strip());
+        }
     }
 
     private static String requireAreaKey(String areaKey) {
@@ -145,7 +152,11 @@ public final class BerlinWfsFeatureParser {
     }
 
     private MultiPolygon readGeometry(XMLEventReader reader) throws XMLStreamException {
-        StartElement geometryElement = reader.nextTag().asStartElement();
+        XMLEvent content = reader.nextTag();
+        if (!content.isStartElement()) {
+            throw new HeatSupplySourceException("WFS feature has an empty geometry element");
+        }
+        StartElement geometryElement = content.asStartElement();
         requireSourceSrs(geometryElement);
         String fragment = copyElement(withoutSrsName(geometryElement), reader);
         reader.nextTag();

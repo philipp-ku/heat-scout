@@ -236,6 +236,30 @@ class BerlinWfsFeatureParserTest {
     }
 
     @Test
+    void given_empty_value_elements_when_parsed_then_they_are_left_out_like_absent_values() {
+        String ae = replaceOnce(
+                load(AE_THREE_AREAS),
+                "<waermeplanung:wvg_2030>" + BESTAND + "</waermeplanung:wvg_2030>",
+                "<waermeplanung:wvg_2030></waermeplanung:wvg_2030>");
+        String xml = replaceOnce(
+                ae,
+                "<waermeplanung:wvg_2035>" + BESTAND + "</waermeplanung:wvg_2035>",
+                "<waermeplanung:wvg_2035> </waermeplanung:wvg_2035>");
+
+        BerlinWfsFeature feature = featureWithKey(parser.parse(xml), KEY_EXISTING_NETWORK);
+
+        assertThat(feature.values()).doesNotContainKeys("wvg_2030", "wvg_2035").containsEntry("wvg_2040", BESTAND);
+    }
+
+    @Test
+    void given_an_empty_geometry_element_when_parsed_then_it_fails() {
+        String xml = load(AE_MULTIPART_WITH_HOLES)
+                .replaceAll("(?s)<waermeplanung:geom>.*</waermeplanung:geom>", "<waermeplanung:geom/>");
+
+        assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(() -> parser.parse(xml));
+    }
+
+    @Test
     void given_a_schema_location_pointing_to_a_server_when_parsed_then_the_server_is_not_contacted() {
         try (WfsStubServer schemaServer =
                 WfsStubServer.start(request -> WfsStubServer.StubResponse.ok("<xs:schema/>"))) {

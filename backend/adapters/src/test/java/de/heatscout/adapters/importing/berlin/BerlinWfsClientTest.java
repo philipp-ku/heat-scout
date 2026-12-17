@@ -12,16 +12,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import com.sun.net.httpserver.HttpServer;
 import de.heatscout.adapters.importing.berlin.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.berlin.WfsStubServer.StubResponse;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -160,6 +164,40 @@ class BerlinWfsClientTest {
         assertThatExceptionOfType(HeatSupplySourceException.class)
                 .isThrownBy(() -> client.fetchAll(TYPE_NAME, PROPERTY_NAMES))
                 .withCauseInstanceOf(HttpTimeoutException.class);
+    }
+
+    @Test
+    void given_a_service_that_stalls_after_the_headers_when_fetching_all_then_it_fails_within_the_timeout()
+            throws IOException {
+        HttpServer stalling = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        stalling.createContext("/", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().flush();
+            sleepQuietly(Duration.ofSeconds(3));
+            exchange.close();
+        });
+        stalling.setExecutor(Executors.newCachedThreadPool());
+        stalling.start();
+        try {
+            URI baseUrl = URI.create("http://127.0.0.1:" + stalling.getAddress().getPort() + "/wfs");
+            BerlinWfsClient client = new BerlinWfsClient(
+                    new BerlinWfsSettings(baseUrl, 5, Duration.ofMillis(300)), WfsStubServer.httpClient());
+
+            long start = System.nanoTime();
+            assertThatExceptionOfType(HeatSupplySourceException.class)
+                    .isThrownBy(() -> client.fetchAll(TYPE_NAME, PROPERTY_NAMES));
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+        } finally {
+            stalling.stop(0);
+        }
+    }
+
+    private static void sleepQuietly(Duration duration) {
+        try {
+            Thread.sleep(duration);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test

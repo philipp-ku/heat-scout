@@ -1,13 +1,13 @@
 package de.heatscout.adapters.importing.berlin;
 
 import de.heatscout.usecases.importing.HeatSupplySourceException;
-import java.io.IOException;
 import java.io.StringReader;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,6 +16,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLInputFactory;
@@ -110,12 +114,24 @@ public final class BerlinWfsClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Sends the request and waits at most the configured timeout for the complete response. The
+     * request timeout of the JDK client alone only covers the time until the response headers arrive.
+     */
     private HttpResponse<String> send(HttpRequest request) {
+        CompletableFuture<HttpResponse<String>> response =
+                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         try {
-            return httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new HeatSupplySourceException("WFS request " + request.uri() + " failed: " + e.getMessage(), e);
+            return response.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (ExecutionException e) {
+            throw new HeatSupplySourceException(
+                    "WFS request " + request.uri() + " failed: " + e.getCause().getMessage(), e.getCause());
+        } catch (TimeoutException e) {
+            response.cancel(true);
+            String message = "WFS request " + request.uri() + " did not complete within " + settings.timeout();
+            throw new HeatSupplySourceException(message, new HttpTimeoutException(message));
         } catch (InterruptedException e) {
+            response.cancel(true);
             Thread.currentThread().interrupt();
             throw new HeatSupplySourceException("WFS request " + request.uri() + " was interrupted", e);
         }
