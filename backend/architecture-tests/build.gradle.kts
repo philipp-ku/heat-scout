@@ -25,11 +25,18 @@ dependencies {
 // directories are passed to the test JVM in the system property heatscout.testClassDirs.
 val productionModules = listOf(":domain", ":use-cases", ":adapters", ":app-api", ":app-import")
 
+fun testSourceSet(path: String) = project(path).extensions.getByType<SourceSetContainer>()["test"]
+
 // Resolved lazily, so the production modules are fully configured before their source sets are read.
-val productionTestClassDirs = files(provider {
-    productionModules.map { path ->
-        project(path).extensions.getByType<SourceSetContainer>()["test"].output.classesDirs
-    }
+val productionTestClassDirs = files(provider { productionModules.map { testSourceSet(it).output.classesDirs } })
+
+// Only modules without any test source directory (use-cases) get an empty directory created, so a
+// missing directory of a module that has tests still fails in TestClassNames.
+val testClassDirsOfModulesWithoutTests = files(provider {
+    productionModules
+        .map { testSourceSet(it) }
+        .filter { sourceSet -> sourceSet.allSource.srcDirs.none { it.exists() } }
+        .map { it.output.classesDirs }
 })
 
 /** Passes the test class directories as system property and declares them as test task input. */
@@ -43,7 +50,6 @@ class TestClassDirsArgumentProvider(
 tasks.named<Test>("test") {
     dependsOn(productionModules.map { "$it:testClasses" })
     jvmArgumentProviders.add(TestClassDirsArgumentProvider(productionTestClassDirs))
-    // Modules without test sources (use-cases) have no test class directory.
-    val testClassDirs: FileCollection = productionTestClassDirs
-    doFirst { testClassDirs.forEach { it.mkdirs() } }
+    val emptyTestClassDirs: FileCollection = testClassDirsOfModulesWithoutTests
+    doFirst { emptyTestClassDirs.forEach { it.mkdirs() } }
 }
