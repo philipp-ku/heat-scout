@@ -18,7 +18,7 @@ import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJts;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingSpring;
 import de.heatscout.archfixtures.domain.leads.ViolatingDomainUsingUseCase;
 import de.heatscout.archfixtures.testcoverage.ViolatingClassWithTestInOtherPackage;
-import de.heatscout.archfixtures.testcoverage.ViolatingClassWithoutTest;
+import de.heatscout.archfixtures.testcoverage.ViolatingClassWithoutTestClass;
 import de.heatscout.archfixtures.testcoverage.ViolatingConfigurationWithNonBeanMethod;
 import de.heatscout.archfixtures.testcoverage.ViolatingEnumWithOwnMethod;
 import de.heatscout.archfixtures.testcoverage.ViolatingExceptionWithOwnMethod;
@@ -141,7 +141,7 @@ class ArchitectureRulesTest {
             assertReportsExactlyClasses(
                     ArchitectureRules.everyProductionClassHasATestClass(
                             TEST_COVERAGE_FIXTURE_ROOT, fixtureTestClassNames),
-                    ViolatingClassWithoutTest.class,
+                    ViolatingClassWithoutTestClass.class,
                     ViolatingClassWithTestInOtherPackage.class,
                     ViolatingInterfaceWithDefaultMethod.class,
                     ViolatingInterfaceWithStaticMethod.class,
