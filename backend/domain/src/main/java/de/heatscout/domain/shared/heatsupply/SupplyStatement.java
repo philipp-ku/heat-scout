@@ -1,12 +1,13 @@
 package de.heatscout.domain.shared.heatsupply;
 
+import java.time.Year;
 import java.util.Objects;
 import java.util.Optional;
 
 /** One statement of a heat plan about the heat supply of an area in a reference year. */
 public record SupplyStatement(
         StatementKind kind,
-        int referenceYear,
+        Year referenceYear,
         HeatSupplyCategory category,
         Optional<HeatSupplyQualifier> qualifier,
         Optional<ExpectedPeriod> expectedPeriod,
@@ -14,6 +15,7 @@ public record SupplyStatement(
 
     public SupplyStatement {
         Objects.requireNonNull(kind, "kind must not be null");
+        Objects.requireNonNull(referenceYear, "referenceYear must not be null");
         Objects.requireNonNull(category, "category must not be null");
         Objects.requireNonNull(qualifier, "qualifier must not be null");
         Objects.requireNonNull(expectedPeriod, "expectedPeriod must not be null");

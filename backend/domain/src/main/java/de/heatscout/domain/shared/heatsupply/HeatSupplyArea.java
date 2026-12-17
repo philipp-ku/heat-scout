@@ -1,5 +1,6 @@
 package de.heatscout.domain.shared.heatsupply;
 
+import java.time.Year;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -13,6 +14,7 @@ public record HeatSupplyArea(City city, SourceReference sourceRef, List<SupplySt
         Objects.requireNonNull(city, "city must not be null");
         Objects.requireNonNull(sourceRef, "sourceRef must not be null");
         Objects.requireNonNull(outlook, "outlook must not be null");
+        requireNoNullStatement(outlook, sourceRef);
         outlook = sortedByReferenceYear(outlook);
         requireNotEmpty(outlook, sourceRef);
         requireUniqueKindAndReferenceYear(outlook, sourceRef);
@@ -21,8 +23,14 @@ public record HeatSupplyArea(City city, SourceReference sourceRef, List<SupplySt
 
     private static List<SupplyStatement> sortedByReferenceYear(List<SupplyStatement> outlook) {
         return outlook.stream()
-                .sorted(Comparator.comparingInt(SupplyStatement::referenceYear))
+                .sorted(Comparator.comparing(SupplyStatement::referenceYear))
                 .toList();
+    }
+
+    private static void requireNoNullStatement(List<SupplyStatement> outlook, SourceReference sourceRef) {
+        if (outlook.stream().anyMatch(Objects::isNull)) {
+            throw new NullPointerException("outlook of area " + sourceRef + " must not contain null statements");
+        }
     }
 
     private static void requireNotEmpty(List<SupplyStatement> outlook, SourceReference sourceRef) {
@@ -51,5 +59,5 @@ public record HeatSupplyArea(City city, SourceReference sourceRef, List<SupplySt
         }
     }
 
-    private record StatementKey(StatementKind kind, int referenceYear) {}
+    private record StatementKey(StatementKind kind, Year referenceYear) {}
 }
