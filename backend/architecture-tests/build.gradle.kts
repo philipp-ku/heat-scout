@@ -16,4 +16,7 @@ dependencies {
     testImplementation(libs.jakarta.persistence.api)
     testImplementation(libs.jts.core)
     testImplementation(libs.hibernate.core)
+
+    // Spring Boot annotations, referenced only by the test coverage fixtures.
+    testImplementation(libs.spring.boot.starter)
 }

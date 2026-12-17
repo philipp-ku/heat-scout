@@ -21,7 +21,9 @@ import de.heatscout.archfixtures.testcoverage.ViolatingClassWithTestInOtherPacka
 import de.heatscout.archfixtures.testcoverage.ViolatingClassWithoutTest;
 import de.heatscout.archfixtures.testcoverage.ViolatingConfigurationWithNonBeanMethod;
 import de.heatscout.archfixtures.testcoverage.ViolatingEnumWithOwnMethod;
+import de.heatscout.archfixtures.testcoverage.ViolatingExceptionWithOwnMethod;
 import de.heatscout.archfixtures.testcoverage.ViolatingInterfaceWithDefaultMethod;
+import de.heatscout.archfixtures.testcoverage.ViolatingInterfaceWithStaticMethod;
 import de.heatscout.archfixtures.testcoverage.ViolatingRecordWithOwnMethod;
 import de.heatscout.archfixtures.usecases.importing.ViolatingUseCaseUsingJdbc;
 import de.heatscout.archfixtures.usecases.leads.ViolatingLeadsUsingSearchSlice;
@@ -142,9 +144,11 @@ class ArchitectureRulesTest {
                     ViolatingClassWithoutTest.class,
                     ViolatingClassWithTestInOtherPackage.class,
                     ViolatingInterfaceWithDefaultMethod.class,
+                    ViolatingInterfaceWithStaticMethod.class,
                     ViolatingRecordWithOwnMethod.class,
                     ViolatingEnumWithOwnMethod.class,
-                    ViolatingConfigurationWithNonBeanMethod.class);
+                    ViolatingConfigurationWithNonBeanMethod.class,
+                    ViolatingExceptionWithOwnMethod.class);
         }
     }
 
