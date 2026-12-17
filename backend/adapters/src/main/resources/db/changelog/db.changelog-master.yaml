@@ -1,0 +1,16 @@
+# Master changelog of the HeatScout schema (ADR-0010). The API applies it at
+# startup; the import process never runs migrations (#23, ADR-0008).
+# Applied changesets are never edited; every change is a new numbered file.
+databaseChangeLog:
+  - include:
+      file: 0001-postgis-extension.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 0002-data-version.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 0003-heat-supply-area.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 0004-supply-statement.sql
+      relativeToChangelogFile: true

@@ -1,3 +1,7 @@
 spring:
   application:
     name: heatscout-import
+  # The datasource has no defaults on purpose, so a missing configuration
+  # fails at startup. Set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
+  # and SPRING_DATASOURCE_PASSWORD (docker-compose.yml does this locally).
+  # The API owns the schema (#23), so the import process runs no migrations.
