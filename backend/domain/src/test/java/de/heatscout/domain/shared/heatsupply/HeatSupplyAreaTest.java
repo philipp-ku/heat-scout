@@ -31,18 +31,18 @@ class HeatSupplyAreaTest {
         assertThat(area.outlook())
                 .extracting(SupplyStatement::kind, SupplyStatement::referenceYear)
                 .containsExactly(
-                        tuple(StatementKind.STATUS_QUO, 2025),
-                        tuple(StatementKind.BASE_YEAR, 2030),
-                        tuple(StatementKind.BASE_YEAR, 2035),
-                        tuple(StatementKind.BASE_YEAR, 2040),
-                        tuple(StatementKind.BASE_YEAR, 2045));
+                        tuple(StatementKind.STATUS_QUO, Year.of(2025)),
+                        tuple(StatementKind.BASE_YEAR, Year.of(2030)),
+                        tuple(StatementKind.BASE_YEAR, Year.of(2035)),
+                        tuple(StatementKind.BASE_YEAR, Year.of(2040)),
+                        tuple(StatementKind.BASE_YEAR, Year.of(2045)));
     }
 
     @Test
     void given_a_Hamburg_area_with_one_target_statement_when_created_then_it_is_valid() {
         SupplyStatement target = new SupplyStatement(
                 StatementKind.TARGET,
-                2040,
+                Year.of(2040),
                 HeatSupplyCategory.HEAT_NETWORK_PLANNED,
                 Optional.empty(),
                 Optional.of(new ExpectedPeriod(Optional.of(Year.of(2030)), Optional.empty())),
@@ -66,7 +66,7 @@ class HeatSupplyAreaTest {
 
         assertThat(area.outlook())
                 .extracting(SupplyStatement::referenceYear)
-                .containsExactly(2025, 2030, 2035, 2040, 2045);
+                .containsExactly(Year.of(2025), Year.of(2030), Year.of(2035), Year.of(2040), Year.of(2045));
     }
 
     @Test
@@ -111,13 +111,25 @@ class HeatSupplyAreaTest {
     }
 
     @Test
+    void given_an_outlook_containing_null_when_created_then_it_fails_with_a_clear_message() {
+        List<SupplyStatement> withNull = new ArrayList<>();
+        withNull.add(statement(StatementKind.STATUS_QUO, 2025));
+        withNull.add(null);
+
+        assertThatNullPointerException()
+                .isThrownBy(() -> new HeatSupplyArea(City.BERLIN, BERLIN_REF, withNull))
+                .withMessageContaining("outlook")
+                .withMessageContaining("null");
+    }
+
+    @Test
     void given_the_input_list_is_mutated_after_creation_then_the_outlook_is_unchanged() {
         List<SupplyStatement> input = new ArrayList<>(List.of(statement(StatementKind.STATUS_QUO, 2025)));
         HeatSupplyArea area = new HeatSupplyArea(City.BERLIN, BERLIN_REF, input);
 
         input.add(statement(StatementKind.BASE_YEAR, 2030));
 
-        assertThat(area.outlook()).extracting(SupplyStatement::referenceYear).containsExactly(2025);
+        assertThat(area.outlook()).extracting(SupplyStatement::referenceYear).containsExactly(Year.of(2025));
     }
 
     @Test
@@ -144,7 +156,7 @@ class HeatSupplyAreaTest {
     private static SupplyStatement statement(StatementKind kind, int referenceYear) {
         return new SupplyStatement(
                 kind,
-                referenceYear,
+                Year.of(referenceYear),
                 HeatSupplyCategory.DECENTRALISED,
                 Optional.empty(),
                 Optional.empty(),

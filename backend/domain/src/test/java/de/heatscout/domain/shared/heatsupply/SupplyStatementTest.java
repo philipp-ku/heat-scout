@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class SupplyStatementTest {
 
-    private static final int YEAR = 2030;
+    private static final Year YEAR = Year.of(2030);
     private static final ExpectedPeriod PERIOD_2030_TO_2035 =
             new ExpectedPeriod(Optional.of(Year.of(2030)), Optional.of(Year.of(2035)));
 
@@ -84,7 +84,7 @@ class SupplyStatementTest {
     void given_a_network_kind_when_created_then_it_is_valid(NetworkKind networkKind) {
         assertThatCode(() -> new SupplyStatement(
                         StatementKind.BASE_YEAR,
-                        2045,
+                        Year.of(2045),
                         HeatSupplyCategory.HEAT_NETWORK_PLANNED,
                         Optional.empty(),
                         Optional.of(new ExpectedPeriod(Optional.of(Year.of(2040)), Optional.of(Year.of(2045)))),
@@ -96,7 +96,7 @@ class SupplyStatementTest {
     void given_no_network_kind_when_created_then_it_is_valid() {
         assertThatCode(() -> new SupplyStatement(
                         StatementKind.STATUS_QUO,
-                        2025,
+                        Year.of(2025),
                         HeatSupplyCategory.HEAT_NETWORK_EXISTING,
                         Optional.empty(),
                         Optional.empty(),
@@ -110,6 +110,18 @@ class SupplyStatementTest {
                 .isThrownBy(() -> new SupplyStatement(
                         null,
                         YEAR,
+                        HeatSupplyCategory.DECENTRALISED,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty()));
+    }
+
+    @Test
+    void given_a_null_reference_year_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SupplyStatement(
+                        StatementKind.BASE_YEAR,
+                        null,
                         HeatSupplyCategory.DECENTRALISED,
                         Optional.empty(),
                         Optional.empty(),
