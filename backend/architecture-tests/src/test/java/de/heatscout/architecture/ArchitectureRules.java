@@ -120,6 +120,12 @@ final class ArchitectureRules {
      * <ClassName>Test} in the same package (CLAUDE.md, "Testing rules (backend)"). Classes whose
      * name is in {@code testClassNames} are test classes themselves and are not checked.
      *
+     * <p>Known limits, checked in review instead: a hand-written {@code equals}, {@code hashCode},
+     * {@code toString} or accessor in a record looks like the generated one, and a compact record
+     * constructor with validation does not make the record require a test; {@code @Configuration} is
+     * matched only as a direct annotation; the test class names of all modules form one set, so a
+     * test with the same package and name in another module also counts.
+     *
      * @param testClassNames fully qualified names of the existing test classes
      */
     static ArchRule everyProductionClassHasATestClass(String rootPackage, Set<String> testClassNames) {
