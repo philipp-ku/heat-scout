@@ -3,6 +3,7 @@ package de.heatscout.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -16,12 +17,20 @@ import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJakartaPer
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJts;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingSpring;
 import de.heatscout.archfixtures.domain.leads.ViolatingDomainUsingUseCase;
+import de.heatscout.archfixtures.testcoverage.ViolatingClassWithTestInOtherPackage;
+import de.heatscout.archfixtures.testcoverage.ViolatingClassWithoutTest;
+import de.heatscout.archfixtures.testcoverage.ViolatingConfigurationWithNonBeanMethod;
+import de.heatscout.archfixtures.testcoverage.ViolatingEnumWithOwnMethod;
+import de.heatscout.archfixtures.testcoverage.ViolatingInterfaceWithDefaultMethod;
+import de.heatscout.archfixtures.testcoverage.ViolatingRecordWithOwnMethod;
 import de.heatscout.archfixtures.usecases.importing.ViolatingUseCaseUsingJdbc;
 import de.heatscout.archfixtures.usecases.leads.ViolatingLeadsUsingSearchSlice;
 import de.heatscout.archfixtures.usecases.search.ViolatingUseCaseUsingAdapter;
 import java.util.Collection;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +49,7 @@ class ArchitectureRulesTest {
 
     private static final String PRODUCTION_ROOT = "de.heatscout";
     private static final String FIXTURE_ROOT = "de.heatscout.archfixtures";
+    private static final String TEST_COVERAGE_FIXTURE_ROOT = FIXTURE_ROOT + ".testcoverage";
 
     private static JavaClasses productionClasses;
     private static JavaClasses fixtureClasses;
@@ -109,15 +119,54 @@ class ArchitectureRulesTest {
         }
     }
 
+    @Nested
+    @DisplayName("Every top-level production class has a test class <ClassName>Test in the same package")
+    class TestClassPerProductionClass {
+
+        @Test
+        void givenProductionClassesAndTheTestClassesOfTheirModules_whenCheckingTestClasses_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.everyProductionClassHasATestClass(
+                    PRODUCTION_ROOT, TestClassNames.fromSystemProperty()));
+        }
+
+        @Test
+        void givenClassesWithoutTestClassInTheSamePackage_whenCheckingTestClasses_thenEachViolatingClassIsNamed() {
+            Set<String> fixtureTestClassNames = fixtureClasses.stream()
+                    .filter(javaClass -> javaClass.getSimpleName().endsWith("Test"))
+                    .map(JavaClass::getName)
+                    .collect(Collectors.toSet());
+
+            assertReportsExactlyClasses(
+                    ArchitectureRules.everyProductionClassHasATestClass(
+                            TEST_COVERAGE_FIXTURE_ROOT, fixtureTestClassNames),
+                    ViolatingClassWithoutTest.class,
+                    ViolatingClassWithTestInOtherPackage.class,
+                    ViolatingInterfaceWithDefaultMethod.class,
+                    ViolatingRecordWithOwnMethod.class,
+                    ViolatingEnumWithOwnMethod.class,
+                    ViolatingConfigurationWithNonBeanMethod.class);
+        }
+    }
+
     private static void assertPassesOnProduction(ArchRule rule) {
         rule.allowEmptyShould(true).check(productionClasses);
     }
 
     private static void assertReportsExactly(ArchRule rule, Class<?>... expectedViolators) {
+        assertReportsExactly(rule, ArchitectureRulesTest::violatingOriginClasses, expectedViolators);
+    }
+
+    /** Variant for class-level rules, whose violations are reported as {@link JavaClass} objects. */
+    private static void assertReportsExactlyClasses(ArchRule rule, Class<?>... expectedViolators) {
+        assertReportsExactly(rule, ArchitectureRulesTest::violatingClasses, expectedViolators);
+    }
+
+    private static void assertReportsExactly(
+            ArchRule rule, Function<EvaluationResult, Set<String>> violators, Class<?>... expectedViolators) {
         EvaluationResult result = rule.evaluate(fixtureClasses);
 
         assertThat(result.hasViolation()).as("rule fires on the fixtures").isTrue();
-        assertThat(violatingOriginClasses(result))
+        assertThat(violators.apply(result))
                 .as("classes reported as origin of a violation")
                 .containsExactlyInAnyOrderElementsOf(
                         Stream.of(expectedViolators).map(Class::getName).toList());
@@ -137,5 +186,16 @@ class ArchitectureRulesTest {
             }
         });
         return origins;
+    }
+
+    private static Set<String> violatingClasses(EvaluationResult result) {
+        Set<String> classes = new TreeSet<>();
+        result.handleViolations(new ViolationHandler<JavaClass>() {
+            @Override
+            public void handle(Collection<JavaClass> violatingObjects, String message) {
+                violatingObjects.forEach(javaClass -> classes.add(javaClass.getName()));
+            }
+        });
+        return classes;
     }
 }

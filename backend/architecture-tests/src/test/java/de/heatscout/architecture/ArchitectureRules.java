@@ -9,6 +9,7 @@ import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Clean Architecture and feature slice rules (CLAUDE.md, ADR-0008).
@@ -84,6 +85,19 @@ final class ArchitectureRules {
                 .assignedFrom(new FeatureSliceAssignment(rootPackage))
                 .should()
                 .notDependOnEachOther();
+    }
+
+    /**
+     * Every top-level production class below the root package has a test class {@code
+     * <ClassName>Test} in the same package (CLAUDE.md, "Testing rules (backend)"). Classes whose
+     * name is in {@code testClassNames} are test classes themselves and are not checked.
+     *
+     * @param testClassNames fully qualified names of the existing test classes
+     */
+    static ArchRule everyProductionClassHasATestClass(String rootPackage, Set<String> testClassNames) {
+        // STUB (#34): written by the test-writer only so that the tests compile; the implementer
+        // replaces it with the real rule.
+        throw new UnsupportedOperationException("STUB (#34): everyProductionClassHasATestClass is not implemented yet");
     }
 
     private static String layerPackage(String rootPackage, String layer) {
