@@ -153,6 +153,9 @@ Frontend (in `frontend/`):
 ## Testing rules (backend)
 
 Binding for all production code under `backend/*/src/main/java`.
+The first rule (one test class per production class, with the
+exceptions below) is checked automatically by an ArchUnit test in
+`architecture-tests`; method coverage is checked in review.
 
 - **One test class per production class.** Every production class has a
   test class named `<ClassName>Test` in the same package of the same
