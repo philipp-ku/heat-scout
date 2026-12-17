@@ -44,7 +44,10 @@ and you never merge.
    (e.g. attribution for Hamburg heat pump potential).
 6. **Conventions:** Conventional Commits, branch name, everything in English.
 
-Run the test suite yourself to confirm the reported results.
+Check that CI is green: every check run on the pull request's head
+commit has completed with success, skipped or neutral. Ignore your own
+review job, which is still running while you review. If no CI results
+are available, run the test suite yourself.
 
 ## Finding categories
 
@@ -77,7 +80,7 @@ Write the review in English (it belongs on GitHub), in this structure:
 - ...
 
 ## Test results
-<result of your own test run>
+<CI status per check run, or the result of your own test run>
 
 ## Recommendation
 Approve | Approve with changes | Request changes

@@ -16,6 +16,7 @@ jobs:
       issues: read
       id-token: write
       actions: read # lets the review read CI results of the pull request
+      checks: read # lets the CI status step list the check runs
     steps:
       - name: Check that an auth secret is configured
         id: auth
@@ -34,6 +35,26 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+
+      # The review is the last job of the CI run, so that run is still in
+      # progress while the review reads it. This step lists all check runs of
+      # the head commit except the review itself (issue #36).
+      - name: Summarize CI status
+        if: steps.auth.outputs.configured == 'true'
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          summary="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" \
+            | .github/scripts/summarize-check-runs.sh)"
+          echo "$summary"
+          {
+            echo "${summary%%$'\n'*}"
+            echo "table<<CI_STATUS_EOF"
+            echo "${summary#*$'\n'}"
+            echo "CI_STATUS_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Review pull request
         if: steps.auth.outputs.configured == 'true'
@@ -59,9 +80,22 @@ jobs:
             Gather the input with `gh pr view`, `gh pr diff` and `gh issue view`
             for the linked issue (acceptance criteria, referenced US-xxx story and
             any confirmed plan in its comments). Check docs/adr/ for the ADRs the
-            change needs or relies on. Do not build or run tests yourself; instead
-            check the CI results of this pull request with the github_ci tools and
-            report failing jobs as findings.
+            change needs or relies on. Do not build or run tests yourself.
+
+            CI status: this review runs as the last job of the CI workflow run,
+            after all other CI jobs passed, so that run is still in progress
+            while you review. Do not report it or this review job as pending.
+            Take the CI status only from this table of the check runs on the
+            head commit ${{ github.event.pull_request.head.sha }}, which
+            excludes this review (all green: ${{ steps.ci.outputs.all_green }}):
+
+            ${{ steps.ci.outputs.table }}
+
+            If all are green, write in "Test results" that CI is green and
+            list the checks. Report every check in the table that is not
+            completed with success, skipped or neutral as a Critical finding
+            with its name and status. Use the github_ci tools only to read
+            the logs of failed jobs.
 
             Write the complete review into your tracking comment with
             mcp__github_comment__update_claude_comment. Do not post other

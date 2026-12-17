@@ -75,5 +75,6 @@ jobs:
       issues: read
       id-token: write
       actions: read
+      checks: read
     uses: ./.github/workflows/claude-review.yml
     secrets: inherit
