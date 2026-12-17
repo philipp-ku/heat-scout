@@ -10,7 +10,7 @@ import org.springframework.util.ClassUtils;
  * 0. {@code main} is expected to call {@code System.exit(run(args))}, so the test calls {@code run}
  * directly instead of terminating the test JVM.
  */
-class ImportApplicationSmokeTest {
+class ImportApplicationTest {
 
     @Test
     void givenImportProcess_whenRunWithoutArguments_thenExitCodeIsZero() {
