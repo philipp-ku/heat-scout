@@ -148,6 +148,62 @@ Frontend (in `frontend/`):
 - `npm test`: Vitest
 - `npm run build`: production build
 
+## Testing rules (backend)
+
+Binding for all production code under `backend/*/src/main/java`.
+
+- **One test class per production class.** Every production class has a
+  test class named `<ClassName>Test` in the same package of the same
+  Gradle module (`src/test/java`). Nested and anonymous classes are
+  tested through their enclosing class; the public and protected methods
+  of a nested class (e.g. a builder) still need a test there.
+- **Every public and protected method is tested.** Each public and
+  protected method, including constructors with logic (validation,
+  normalisation), is called and checked by at least one test.
+  Private and package-private methods are tested through the methods
+  that use them, never made visible for testing.
+- **Kind of test.** Domain and use case classes get plain unit tests
+  without Spring, database or network. Adapter classes whose behaviour
+  depends on PostGIS or another real system may be covered by an
+  integration test (Testcontainers) in their `<ClassName>Test` class.
+- **Abstract classes** are tested through a minimal concrete subclass in
+  the test sources, or through the tests of one real subclass that
+  covers all inherited public and protected methods.
+- **"In the end" means per pull request.** Every pull request that adds
+  or changes a production class leaves that class compliant with this
+  rule, including classes that existed before this rule. The goal is
+  that every backend class is compliant. In the TDD flow the confirmed
+  plan names the classes and methods, and the test-writer covers them.
+
+### Exceptions
+
+The following need no test of their own. Anything else needs the
+developer's explicit approval, recorded in the pull request description.
+
+The pull request that adds a class exempted because a context test
+covers it also adds that context test if it does not exist yet.
+
+- `package-info.java` and `module-info.java`
+- Spring Boot application classes (`@SpringBootApplication` with only
+  `main`); covered by the context smoke test of their module, which is
+  mandatory
+- Pure configuration classes (`@Configuration` with only `@Bean`
+  wiring, `@ConfigurationProperties` records without logic); covered by
+  the context test of the application module that loads them, which is
+  mandatory
+- Members the compiler generates: record accessors, `equals`,
+  `hashCode` and `toString` of records, enum `values` and `valueOf`.
+  Hand-written methods in records and enums are not exempt.
+- Simple getters and setters that only read or assign a field, and
+  constructors that only assign their arguments to fields (including
+  `super(...)` calls). Accessors and constructors with logic
+  (validation, normalisation, defensive copies, derived values) are not
+  exempt.
+- Interfaces without `default` or `static` methods (ports); they are
+  tested through their implementations
+- Exception classes whose constructors only pass arguments to `super`
+- Test fixtures and test support code under `src/test`
+
 ## Architecture decisions (ADRs)
 
 Architecturally significant decisions are recorded as Architecture
@@ -219,7 +275,8 @@ Decision Records in `docs/adr/`.
 2. **Planning per ticket.** Claude analyses the ticket, asks questions if
    anything is unclear and presents a plan. The plan **must** include the
    tests that verify the ticket (what is tested, on which level, which
-   cases including edge cases). **No implementation starts without the
+   cases including edge cases) and must satisfy the
+   "Testing rules (backend)" above. **No implementation starts without the
    developer's explicit confirmation.**
 3. **Tests first (TDD).** The `test-writer` agent writes the tests according
    to the confirmed plan. The tests must fail before implementation starts.
@@ -233,7 +290,8 @@ Decision Records in `docs/adr/`.
 6. **Review.** The `reviewer` agent reviews the PR and reports findings in
    three categories:
    - **Critical:** must be fixed before merge (bugs, security, violations
-     of the architecture rules, missing or insufficient tests)
+     of the architecture rules, missing or insufficient tests, including
+     violations of the "Testing rules (backend)")
    - **Important:** should be fixed (maintainability, clean code violations)
    - **Note:** optional (style, ideas)
 

@@ -22,6 +22,13 @@ and you never merge.
    cases tested? Are tests deterministic and meaningful? Were tests
    changed after the test-writer phase, and are those changes listed and
    justified in the PR description?
+   **Testing rules (backend):** For every production class the PR adds
+   or changes, is there a `<ClassName>Test` class in the same package and
+   module? Is every public and protected method of it called and checked
+   by at least one test? Apply only the exceptions listed in `CLAUDE.md`
+   or approved in the PR description; for exceptions that rely on a
+   context test, check that this test exists. Report each violation as a
+   Critical finding titled "Missing tests", naming the class or method.
 3. **Architecture:** Clean Architecture respected? Dependencies only
    pointing inwards? No framework, WFS or HTTP details in the domain or
    use cases?
@@ -43,7 +50,8 @@ Run the test suite yourself to confirm the reported results.
 
 - **Critical:** must be fixed before merge (bugs, security issues,
   architecture violations, architectural changes without an accepted
-  ADR or contradicting an accepted ADR, missing or insufficient tests, unlisted test
+  ADR or contradicting an accepted ADR, missing or insufficient tests
+  including violations of the "Testing rules (backend)", unlisted test
   changes, unmet acceptance criteria)
 - **Important:** should be fixed (maintainability, clean code violations,
   unclear naming, missing error handling of moderate impact)
