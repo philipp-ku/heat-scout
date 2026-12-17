@@ -14,4 +14,6 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.junit.jupiter)
+    // Liquibase API for the rollback test only; migrations at startup come from the main dependencies.
+    testImplementation(libs.liquibase.core)
 }
