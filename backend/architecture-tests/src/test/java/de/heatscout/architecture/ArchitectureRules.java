@@ -156,7 +156,8 @@ final class ArchitectureRules {
     }
 
     private static boolean isSpringBootApplication(JavaClass javaClass) {
-        return javaClass.isAnnotatedWith(SPRING_BOOT_APPLICATION);
+        return javaClass.isAnnotatedWith(SPRING_BOOT_APPLICATION)
+                && ownMethods(javaClass).allMatch(ArchitectureRules::isMainMethod);
     }
 
     private static boolean isPureConfiguration(JavaClass javaClass) {
@@ -198,6 +199,10 @@ final class ArchitectureRules {
     private static boolean isGeneratedEnumMethod(JavaMethod method) {
         return method.getModifiers().contains(JavaModifier.STATIC)
                 && (isMethod(method, "values") || isMethod(method, "valueOf", String.class));
+    }
+
+    private static boolean isMainMethod(JavaMethod method) {
+        return method.getModifiers().contains(JavaModifier.STATIC) && isMethod(method, "main", String[].class);
     }
 
     private static boolean isMethod(JavaMethod method, String name, Class<?>... parameterTypes) {
