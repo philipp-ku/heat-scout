@@ -6,6 +6,9 @@ plugins {
 dependencies {
     implementation(project(":adapters"))
     implementation(libs.spring.boot.starter)
+    // Database access without Liquibase: the API owns the schema (#23).
+    implementation(libs.spring.boot.starter.jdbc)
+    runtimeOnly(libs.postgresql)
 
     testImplementation(testFixtures(project(":adapters")))
     testImplementation(libs.spring.boot.starter.test)

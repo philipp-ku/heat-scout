@@ -13,6 +13,8 @@ WORKDIR /app
 USER heatscout
 
 FROM runtime AS api
+# Liquibase sends product usage analytics to liquibase.com by default; opt out.
+ENV LIQUIBASE_ANALYTICS_ENABLED=false
 COPY --from=build /workspace/app-api/build/libs/app-api.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
