@@ -36,12 +36,31 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Healthy once the health endpoint reports UP; Liquibase migrations run
+    # before the web server starts. The JRE image has no HTTP client, so the
+    # check uses bash's /dev/tcp.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
 
   import:
     build:
       context: backend
       target: import
     profiles: [import]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-heatscout}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-heatscout}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+    # The API owns the schema and migrates it at startup (#23), so the
+    # import waits until the API is healthy.
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
 
 volumes:
   db-data:
