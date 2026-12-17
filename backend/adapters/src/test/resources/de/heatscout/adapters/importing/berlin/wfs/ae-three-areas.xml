@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:waermeplanung="waermeplanung" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="3" numberReturned="3" timeStamp="2026-12-17T16:45:08.980+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd waermeplanung https://gdi.berlin.de/services/wfs/waermeplanung?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=waermeplanung%3Aae_waermeversorgungsgeb_2025 http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>389485.62279995 5820695.69219966</gml:lowerCorner>
+      <gml:upperCorner>390634.61989995 5821940.50619966</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <waermeplanung:ae_waermeversorgungsgeb_2025 gml:id="ae_waermeversorgungsgeb_2025.0100980021000400">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389545.24689995 5821746.53169966</gml:lowerCorner>
+          <gml:upperCorner>389842.35159995 5821940.50619966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2025>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2025>
+      <waermeplanung:betr_wn_2025>BEW Berliner Energie und Wärme GmbH</waermeplanung:betr_wn_2025>
+      <waermeplanung:wvg_2030>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2030>
+      <waermeplanung:wvg_2035>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2035>
+      <waermeplanung:wvg_2040>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2040>
+      <waermeplanung:wvg_2045>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2045>
+      <waermeplanung:schl5>0100980021000400</waermeplanung:schl5>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="ae_waermeversorgungsgeb_2025.0100980021000400.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="ae_waermeversorgungsgeb_2025.0100980021000400.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>389842.35159995 5821905.77169966 389816.84339995 5821940.50619966 389693.57779995 5821875.26799966 389682.14999995 5821869.37479966 389680.30769995 5821862.65699966 389545.24689995 5821783.01689966 389567.27299995 5821746.53169966 389612.06969995 5821773.07509966 389842.35159995 5821905.77169966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:ae_waermeversorgungsgeb_2025>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:ae_waermeversorgungsgeb_2025 gml:id="ae_waermeversorgungsgeb_2025.0100988021000000">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389485.62279995 5820695.69219966</gml:lowerCorner>
+          <gml:upperCorner>389714.93409995 5820981.69529966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:schl5>0100988021000000</waermeplanung:schl5>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="ae_waermeversorgungsgeb_2025.0100988021000000.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="ae_waermeversorgungsgeb_2025.0100988021000000.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>389705.17419995 5820977.47319966 389695.83689995 5820981.69529966 389683.53689995 5820975.85599966 389679.33099995 5820961.66829966 389682.52819995 5820944.38089966 389683.52899995 5820922.35359966 389681.37959995 5820901.35619966 389677.08959995 5820886.61899966 389670.98239995 5820873.60619966 389663.31569995 5820861.66299966 389649.47719995 5820845.91759966 389492.36589995 5820849.53979966 389489.09489995 5820846.42529966 389485.62279995 5820722.69669966 389537.99919995 5820719.36039966 389589.21219995 5820711.04729966 389616.28889995 5820703.80499966 389640.90269995 5820695.69219966 389646.86639995 5820701.33869966 389649.22819995 5820792.09859966 389666.34709995 5820805.98099966 389684.13529995 5820826.98459966 389695.17979995 5820843.09419966 389704.72189995 5820861.88839966 389711.48809995 5820882.90559966 389714.93409995 5820907.44859966 389713.40059995 5820934.48989966 389710.44869995 5820960.29879966 389707.28759995 5820976.51759966 389705.17419995 5820977.47319966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:ae_waermeversorgungsgeb_2025>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:ae_waermeversorgungsgeb_2025 gml:id="ae_waermeversorgungsgeb_2025.0100990071000000">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>390436.25279995 5821083.25139966</gml:lowerCorner>
+          <gml:upperCorner>390634.61989995 5821240.33779966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2025>Prüfgebiet - hohe Wärmenetzeignung</waermeplanung:wvg_2025>
+      <waermeplanung:wvg_2030>Prüfgebiet - hohe Wärmenetzeignung</waermeplanung:wvg_2030>
+      <waermeplanung:wvg_2035>Wärmenetzgebiet - Erschließungsperspektive zwischen 2030 und 2035</waermeplanung:wvg_2035>
+      <waermeplanung:wvg_2040>Wärmenetzgebiet - Erschließungsperspektive zwischen 2030 und 2035</waermeplanung:wvg_2040>
+      <waermeplanung:wvg_2045>Wärmenetzgebiet - Erschließungsperspektive zwischen 2030 und 2035</waermeplanung:wvg_2045>
+      <waermeplanung:schl5>0100990071000000</waermeplanung:schl5>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="ae_waermeversorgungsgeb_2025.0100990071000000.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="ae_waermeversorgungsgeb_2025.0100990071000000.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>390604.83679995 5821239.69719966 390599.54939995 5821240.33779966 390436.25279995 5821132.63399966 390472.33039995 5821083.25139966 390633.17189995 5821143.90579967 390633.44289995 5821144.57629967 390634.61989995 5821147.48789967 390604.83679995 5821239.69719966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:ae_waermeversorgungsgeb_2025>
+  </wfs:member>
+</wfs:FeatureCollection>
