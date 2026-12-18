@@ -31,8 +31,10 @@ of guessing.
 - Follow the "Testing rules (backend)" in `CLAUDE.md`: every planned
   production class gets a `<ClassName>Test` class, and every planned
   public and protected method is called and checked by at least one
-  test, unless a listed exception applies. If the plan misses a class or
-  method that the rule requires, report it instead of skipping it.
+  test, unless a listed exception applies. Exempt simple accessors,
+  constructors and exception classes must still be executed by a test
+  of the same module (JaCoCo check, ADR-0012). If the plan misses a class
+  or method that the rule requires, report it instead of skipping it.
 - Respect Clean Architecture: test domain and use cases without
   frameworks, WFS or network access. Use test doubles at adapter
   boundaries. Integration tests against real services only if the plan

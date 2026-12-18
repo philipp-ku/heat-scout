@@ -73,7 +73,7 @@ How the exceptions in `CLAUDE.md` are handled:
 | Private empty no-argument constructors | filtered by JaCoCo |
 | Spring Boot application classes (only `main`) | excluded by name: `de.heatscout.app.api.ApiApplication`; `main` is not run by the context test |
 | `ImportApplication` (`main` plus a tested `run`) | not exempt per `CLAUDE.md`; `main` calls `System.exit(run(args))` and cannot run inside a test JVM, so this class gets its own rule with `MISSEDCOUNT` maximum `1` |
-| Pure configuration classes (`@Bean` methods, `@ConfigurationProperties` records) | not excluded: the mandatory context test of the application module calls every `@Bean` method; this works per module because configuration classes live only in `app-api` and `app-import` (`domain`, `use-cases` and `adapters` have no Spring dependency, ADR-0008) |
+| Pure configuration classes (`@Bean` methods, `@ConfigurationProperties` records) | not excluded: the mandatory context test of the application module calls every `@Bean` method; this works per module because configuration classes live only in `app-api` and `app-import` (enforced by an ArchUnit rule, see Decision) |
 | Simple getters/setters, field-assigning constructors, exceptions with `super` constructors only | not excluded: they need no test **of their own**, but they must be executed by some test of the same module (tightens the `CLAUDE.md` exception, see Decision) |
 | Test fixtures, code under `src/test` | not instrumented as production code |
 
@@ -155,9 +155,11 @@ Details:
   accepted one). New exclusions need the developer's approval
   and are listed in the convention plugin with a reason.
 - **Configuration classes:** live only in `app-api` and `app-import`,
-  where the mandatory context test executes them. A configuration class
-  in another module needs an ADR (it would add a Spring dependency
-  there) and must be covered by a test of its own module.
+  where the mandatory context test executes them. An ArchUnit rule
+  fails the build for a class annotated with `@Configuration` or
+  `@ConfigurationProperties` in `domain`, `use-cases` or `adapters`.
+  Adapters may still use Spring libraries (for example JDBC); only the
+  wiring stays in the application modules.
 - **Change to a `CLAUDE.md` exception:** simple getters, setters,
   field-assigning constructors and exception constructors that only call
   `super` still need no test of their own, but they must be executed by
@@ -211,8 +213,8 @@ Details:
   convention plugin, `coverage-report` module, wiring into `check`,
   CI artifact, `diff-cover` step with job summary, pull request
   template line and review prompt for the coverage of changed code, an
-  ArchUnit rule that keeps Spring out of `domain`, `use-cases` and
-  `adapters`, tests added where existing classes miss methods, the
+  ArchUnit rule that allows configuration classes only in `app-api` and
+  `app-import`, tests added where existing classes miss methods, the
   "Testing rules (backend)" and the reviewer agent in `CLAUDE.md`
   updated to name the JaCoCo check, the reworded exception and the
   `Generated` rule, an ArchUnit rule in `architecture-tests` that

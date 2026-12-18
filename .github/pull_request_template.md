@@ -14,6 +14,8 @@ US-xxx
 
 <!-- Test levels (unit, integration, end-to-end) and the cases covered, including edge cases. -->
 
+Coverage of changed code: <!-- From the diff-cover job summary after the first green CI run; "n/a" without backend changes. -->
+
 ## Test results
 
 <!-- Paste the summary of the test run. -->

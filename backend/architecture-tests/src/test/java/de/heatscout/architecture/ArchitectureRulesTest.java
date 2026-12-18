@@ -5,18 +5,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMember;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.EvaluationResult;
 import com.tngtech.archunit.lang.ViolationHandler;
 import de.heatscout.archfixtures.adapters.search.ViolatingAdapterUsingApp;
+import de.heatscout.archfixtures.configuration.adapters.search.ViolatingConfigurationInAdapter;
+import de.heatscout.archfixtures.configuration.adapters.search.ViolatingConfigurationPropertiesInAdapter;
 import de.heatscout.archfixtures.domain.buildingcheck.ViolatingDomainUsingAdapter;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingHibernate;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJakartaPersistence;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingJts;
 import de.heatscout.archfixtures.domain.importing.ViolatingDomainUsingSpring;
 import de.heatscout.archfixtures.domain.leads.ViolatingDomainUsingUseCase;
+import de.heatscout.archfixtures.generated.ViolatingClassAnnotatedAsGenerated;
+import de.heatscout.archfixtures.generated.ViolatingClassWithMethodAnnotatedAsGenerated;
 import de.heatscout.archfixtures.testcoverage.ViolatingClassWithTestInOtherPackage;
 import de.heatscout.archfixtures.testcoverage.ViolatingClassWithoutTestClass;
 import de.heatscout.archfixtures.testcoverage.ViolatingConfigurationWithNonBeanMethod;
@@ -53,6 +58,9 @@ class ArchitectureRulesTest {
     private static final String PRODUCTION_ROOT = "de.heatscout";
     private static final String FIXTURE_ROOT = "de.heatscout.archfixtures";
     private static final String TEST_COVERAGE_FIXTURE_ROOT = FIXTURE_ROOT + ".testcoverage";
+    // Own fixture roots, so the Spring and Generated annotations of the other fixtures stay out of scope.
+    private static final String GENERATED_FIXTURE_ROOT = FIXTURE_ROOT + ".generated";
+    private static final String CONFIGURATION_FIXTURE_ROOT = FIXTURE_ROOT + ".configuration";
 
     private static JavaClasses productionClasses;
     private static JavaClasses fixtureClasses;
@@ -154,6 +162,43 @@ class ArchitectureRulesTest {
         }
     }
 
+    @Nested
+    @DisplayName("No class or member is annotated with an annotation whose simple name contains Generated")
+    class NoGeneratedAnnotations {
+
+        @Test
+        void givenProductionClasses_whenCheckingGeneratedAnnotations_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.noGeneratedAnnotations(PRODUCTION_ROOT));
+        }
+
+        @Test
+        void givenClassOrMethodAnnotatedAsGenerated_whenCheckingGeneratedAnnotations_thenEachViolatingClassIsNamed() {
+            assertReportsExactlyOwners(
+                    ArchitectureRules.noGeneratedAnnotations(GENERATED_FIXTURE_ROOT),
+                    ViolatingClassAnnotatedAsGenerated.class,
+                    ViolatingClassWithMethodAnnotatedAsGenerated.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("@Configuration and @ConfigurationProperties classes reside only in the application modules")
+    class ConfigurationClassesOnlyInApplicationModules {
+
+        @Test
+        void givenProductionClasses_whenCheckingConfigurationClasses_thenNoViolation() {
+            assertPassesOnProduction(ArchitectureRules.configurationClassesOnlyInApplicationModules(PRODUCTION_ROOT));
+        }
+
+        @Test
+        void
+                givenConfigurationClassesOutsideTheAppLayer_whenCheckingConfigurationClasses_thenEachViolatingClassIsNamed() {
+            assertReportsExactlyOwners(
+                    ArchitectureRules.configurationClassesOnlyInApplicationModules(CONFIGURATION_FIXTURE_ROOT),
+                    ViolatingConfigurationInAdapter.class,
+                    ViolatingConfigurationPropertiesInAdapter.class);
+        }
+    }
+
     private static void assertPassesOnProduction(ArchRule rule) {
         rule.allowEmptyShould(true).check(productionClasses);
     }
@@ -165,6 +210,14 @@ class ArchitectureRulesTest {
     /** Variant for class-level rules, whose violations are reported as {@link JavaClass} objects. */
     private static void assertReportsExactlyClasses(ArchRule rule, Class<?>... expectedViolators) {
         assertReportsExactly(rule, ArchitectureRulesTest::violatingClasses, expectedViolators);
+    }
+
+    /**
+     * Variant for rules on classes and members: a violating class counts itself, a violating method,
+     * constructor or field counts its declaring class.
+     */
+    private static void assertReportsExactlyOwners(ArchRule rule, Class<?>... expectedViolators) {
+        assertReportsExactly(rule, ArchitectureRulesTest::violatingOwnerClasses, expectedViolators);
     }
 
     private static void assertReportsExactly(
@@ -203,5 +256,25 @@ class ArchitectureRulesTest {
             }
         });
         return classes;
+    }
+
+    private static Set<String> violatingOwnerClasses(EvaluationResult result) {
+        Set<String> owners = new TreeSet<>();
+        result.handleViolations(new ViolationHandler<Object>() {
+            @Override
+            public void handle(Collection<Object> violatingObjects, String message) {
+                violatingObjects.forEach(violatingObject -> owners.add(ownerClassName(violatingObject)));
+            }
+        });
+        return owners;
+    }
+
+    private static String ownerClassName(Object violatingObject) {
+        return switch (violatingObject) {
+            case JavaClass javaClass -> javaClass.getName();
+            case JavaMember member -> member.getOwner().getName();
+            case Dependency dependency -> dependency.getOriginClass().getName();
+            default -> throw new IllegalStateException("Unexpected violating object: " + violatingObject);
+        };
     }
 }

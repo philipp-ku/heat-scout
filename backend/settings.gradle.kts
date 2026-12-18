@@ -18,4 +18,5 @@ include(
     "app-api",
     "app-import",
     "architecture-tests",
+    "coverage-report",
 )
