@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:waermeplanung="waermeplanung" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" next="https://gdi.berlin.de/services/wfs/waermeplanung?PROPERTYNAME=schl5%2Cwvg_2045_diff&amp;REQUEST=GetFeature&amp;SORTBY=schl5%20ASC&amp;VERSION=2.0.0&amp;TYPENAMES=waermeplanung%3Aaa_waermeversorgungsgeb_2045&amp;COUNT=2&amp;SERVICE=WFS&amp;STARTINDEX=4" numberMatched="26397" numberReturned="2" previous="https://gdi.berlin.de/services/wfs/waermeplanung?PROPERTYNAME=schl5%2Cwvg_2045_diff&amp;REQUEST=GetFeature&amp;SORTBY=schl5%20ASC&amp;VERSION=2.0.0&amp;TYPENAMES=waermeplanung%3Aaa_waermeversorgungsgeb_2045&amp;COUNT=2&amp;SERVICE=WFS&amp;STARTINDEX=0" timeStamp="2026-12-17T16:44:51.191+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd waermeplanung https://gdi.berlin.de/services/wfs/waermeplanung?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=waermeplanung%3Aaa_waermeversorgungsgeb_2045 http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>389221.35109995 5821858.14949966</gml:lowerCorner>
+      <gml:upperCorner>389816.84339995 5822109.59269966</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <waermeplanung:aa_waermeversorgungsgeb_2045 gml:id="aa_waermeversorgungsgeb_2045.0100980011000300">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389221.35109995 5821859.56179966</gml:lowerCorner>
+          <gml:upperCorner>389326.31879995 5821965.19589966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2045_diff>Fernwärmebestandsgebiet (2025)</waermeplanung:wvg_2045_diff>
+      <waermeplanung:schl5>0100980011000300</waermeplanung:schl5>
+    </waermeplanung:aa_waermeversorgungsgeb_2045>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:aa_waermeversorgungsgeb_2045 gml:id="aa_waermeversorgungsgeb_2045.0100980021000200">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389362.96859995 5821858.14949966</gml:lowerCorner>
+          <gml:upperCorner>389816.84339995 5822109.59269966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2045_diff>Fernwärmebestandsgebiet (2025)</waermeplanung:wvg_2045_diff>
+      <waermeplanung:schl5>0100980021000200</waermeplanung:schl5>
+    </waermeplanung:aa_waermeversorgungsgeb_2045>
+  </wfs:member>
+</wfs:FeatureCollection>
