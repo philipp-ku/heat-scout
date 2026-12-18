@@ -11,5 +11,11 @@ management:
       exposure:
         include: health
   endpoint:
+    # The health endpoint is public and shows only the overall status, which
+    # serves the uptime check of ADR-0011 (#17). Probes are off: the liveness
+    # and readiness groups are not used on a single VM with Compose and Caddy
+    # and would show up as "groups" in the health body.
     health:
-      show-components: always
+      show-components: never
+      probes:
+        enabled: false
