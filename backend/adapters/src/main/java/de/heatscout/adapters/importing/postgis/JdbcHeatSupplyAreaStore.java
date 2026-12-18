@@ -8,6 +8,8 @@ import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Year;
 import java.util.List;
@@ -15,6 +17,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import javax.sql.DataSource;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
@@ -64,7 +68,13 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
     private static final String MARK_VERSION_FAILED = "UPDATE data_version SET status = 'FAILED' WHERE id = ?";
 
-    /** Class id of the import locks in the two-int key space of PostgreSQL advisory locks. */
+    private static final Log LOG = LogFactory.getLog(JdbcHeatSupplyAreaStore.class);
+
+    /**
+     * Class id of the import locks in the two-int key space of PostgreSQL advisory locks. The second key is
+     * {@code hashtext(sourceId)}, a 32-bit hash: two sources whose ids collide would only block each other's
+     * parallel runs, never corrupt data.
+     */
     private static final int IMPORT_LOCK_CLASS_ID = 1;
 
     private static final String TRY_LOCK_SOURCE = "SELECT pg_try_advisory_lock(?, hashtext(?))";
@@ -95,15 +105,14 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
      */
     @Override
     public Optional<SourceLock> tryLock(String sourceId) {
-        SingleConnectionDataSource connection =
-                new SingleConnectionDataSource(DataSourceUtils.getConnection(dataSource), true);
-        JdbcClient lockClient = JdbcClient.create(connection);
+        Connection connection = DataSourceUtils.getConnection(dataSource);
+        JdbcClient lockClient = JdbcClient.create(new SingleConnectionDataSource(connection, true));
         boolean locked = false;
         try {
             locked = advisoryLock(lockClient, TRY_LOCK_SOURCE, sourceId);
         } finally {
             if (!locked) {
-                connection.destroy();
+                DataSourceUtils.releaseConnection(connection, dataSource);
             }
         }
         return locked ? Optional.of(() -> unlock(lockClient, connection, sourceId)) : Optional.empty();
@@ -154,11 +163,30 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
         jdbcClient.sql(MARK_VERSION_FAILED).param(versionId).update();
     }
 
-    private static void unlock(JdbcClient lockClient, SingleConnectionDataSource connection, String sourceId) {
+    /**
+     * Releases the lock and hands the connection back. Releasing never fails the import: if the unlock does
+     * not succeed, the connection is aborted, so PostgreSQL ends its session and with it the lock, and a
+     * pool never gets a connection that still holds the lock (#51 review).
+     */
+    private void unlock(JdbcClient lockClient, Connection connection, String sourceId) {
+        boolean unlocked = false;
         try {
-            advisoryLock(lockClient, UNLOCK_SOURCE, sourceId);
-        } finally {
-            connection.destroy();
+            unlocked = advisoryLock(lockClient, UNLOCK_SOURCE, sourceId);
+        } catch (RuntimeException e) {
+            LOG.warn("Releasing the import lock of source " + sourceId + " failed; aborting its connection", e);
+        }
+        if (unlocked) {
+            DataSourceUtils.releaseConnection(connection, dataSource);
+        } else {
+            abort(connection, sourceId);
+        }
+    }
+
+    private static void abort(Connection connection, String sourceId) {
+        try {
+            connection.abort(Runnable::run);
+        } catch (SQLException e) {
+            LOG.warn("Aborting the lock connection of source " + sourceId + " failed", e);
         }
     }
 
