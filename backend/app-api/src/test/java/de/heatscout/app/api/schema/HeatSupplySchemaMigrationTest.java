@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Schema migration at API startup (#23, ADR-0010, ADR-0005, ADR-0008): starting the API against an
+ * Schema migration at API startup (#23, #52, ADR-0010, ADR-0005, ADR-0008): starting the API against an
  * empty PostGIS database applies all Liquibase changesets, and a second start applies nothing.
  */
 @Testcontainers
@@ -76,7 +76,13 @@ class HeatSupplySchemaMigrationTest {
                         required("source_id", "text"),
                         required("status", "text"),
                         required("created_at", "timestamp with time zone"),
-                        optional("activated_at", "timestamp with time zone"));
+                        optional("activated_at", "timestamp with time zone"),
+                        required("license_id", "text"),
+                        required("license_name", "text"),
+                        required("license_url", "text"),
+                        optional("attribution_text", "text"),
+                        required("data_date", "date"),
+                        required("data_date_kind", "text"));
     }
 
     @Test

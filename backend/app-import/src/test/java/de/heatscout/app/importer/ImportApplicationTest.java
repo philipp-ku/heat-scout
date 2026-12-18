@@ -9,16 +9,20 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.load;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.page;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
+import de.heatscout.usecases.importing.License;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +39,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25): it runs without a web server against PostGIS
- * and a stubbed Berlin WFS, stores a new active data version and exits with code 0, or keeps the
+ * End-to-end test of the import process (ADR-0008, #25, #52): it runs without a web server against PostGIS
+ * and a stubbed Berlin WFS, stores a new active data version with the Berlin source metadata and exits
+ * with code 0, or keeps the
  * previous version and exits with code 1 if the WFS fails. The API owns the schema (#23), so the test
  * applies it without Liquibase and the import process never runs migrations. {@code main} is expected
  * to call {@code System.exit(run(args))}, so the test calls {@code run} directly instead of terminating
@@ -49,6 +54,7 @@ class ImportApplicationTest {
     private static final String LIQUIBASE_CHANGELOG_TABLE = "databasechangelog";
 
     private static final String BERLIN_SOURCE_ID = "DS-BER-01";
+    private static final ZoneId BERLIN_ZONE = ZoneId.of("Europe/Berlin");
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"([^\"]*)\"");
     private static final Map<String, String> BERLIN_LAYERS = Map.of(
             "waermeplanung:ae_waermeversorgungsgeb_2025", load(AE_THREE_AREAS),
@@ -92,6 +98,37 @@ class ImportApplicationTest {
                         + " JOIN data_version v ON v.id = a.data_version_id"
                         + " WHERE v.source_id = ? AND v.status = 'ACTIVE'"))
                 .isEqualTo(15);
+    }
+
+    @Test
+    void
+            givenReachableWfs_whenImportProcessRuns_thenTheActiveVersionHoldsTheBerlinLicenseNoAttributionAndTodayAsImportDate()
+                    throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runImportAgainst(berlinWfs());
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        License berlinLicense = BerlinHeatSupplyAreaSource.DESCRIPTION.license();
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement("""
+                        SELECT license_id, license_name, license_url, attribution_text, data_date, data_date_kind
+                        FROM data_version WHERE source_id = ? AND status = 'ACTIVE'
+                        """)) {
+            statement.setString(1, BERLIN_SOURCE_ID);
+            try (ResultSet result = statement.executeQuery()) {
+                assertThat(result.next()).as("active Berlin version exists").isTrue();
+                assertThat(result.getString("license_id")).isEqualTo(berlinLicense.id());
+                assertThat(result.getString("license_name")).isEqualTo(berlinLicense.name());
+                assertThat(result.getString("license_url"))
+                        .isEqualTo(berlinLicense.url().toString());
+                assertThat(result.getString("attribution_text")).isNull();
+                // Between the dates before and after the run, so the test also passes across midnight.
+                assertThat(result.getObject("data_date", LocalDate.class)).isBetween(before, after);
+                assertThat(result.getString("data_date_kind")).isEqualTo("IMPORT_DATE");
+            }
+        }
     }
 
     @Test

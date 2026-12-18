@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.heatscout.adapters.importing.DataSourcesDocument;
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
@@ -37,6 +38,7 @@ import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceReadResult;
+import java.net.URI;
 import java.time.Duration;
 import java.time.Year;
 import java.util.HashMap;
@@ -77,6 +79,39 @@ class BerlinHeatSupplyAreaSourceTest {
         if (stub != null) {
             stub.close();
         }
+    }
+
+    // --- #52 criterion 3: license and attribution are defined once and match docs/data-sources.md ---
+
+    @Test
+    void given_the_description_then_its_source_id_is_the_source_id_of_this_source() {
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.sourceId())
+                .isEqualTo(BerlinHeatSupplyAreaSource.SOURCE_ID)
+                .isEqualTo("DS-BER-01");
+    }
+
+    @Test
+    void given_the_description_then_license_id_name_and_url_match_the_ds_ber_01_row_in_the_data_sources() {
+        DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-BER-01");
+
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(documented.licenseId()).as("documented license id").isEqualTo("dl-de/zero-2-0");
+        assertThat(documented.licenseUrl())
+                .as("documented license url")
+                .isEqualTo(URI.create("https://www.govdata.de/dl-de/zero-2-0"));
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().id()).isEqualTo(documented.licenseId());
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().url()).isEqualTo(documented.licenseUrl());
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().name()).isEqualTo(documented.licenseName());
+    }
+
+    @Test
+    void given_the_description_then_the_attribution_text_is_absent_as_the_docs_mark_it_not_required() {
+        DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-BER-01");
+
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(documented.attributionText()).as("documented attribution").isEmpty();
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.attributionText()).isEqualTo(documented.attributionText());
     }
 
     @Test
