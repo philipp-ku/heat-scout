@@ -1,14 +1,25 @@
 package de.heatscout.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
 import com.tngtech.archunit.library.dependencies.SliceIdentifier;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Clean Architecture and feature slice rules (CLAUDE.md, ADR-0008).
@@ -29,6 +40,24 @@ final class ArchitectureRules {
     static final String SHARED_SLICE = "shared";
 
     private static final List<String> SLICED_LAYERS = List.of(DOMAIN, USE_CASES, ADAPTERS);
+
+    private static final String TEST_CLASS_SUFFIX = "Test";
+    private static final String PACKAGE_INFO = "package-info";
+    private static final String SPRING_BOOT_APPLICATION =
+            "org.springframework.boot.autoconfigure.SpringBootApplication";
+    private static final String CONFIGURATION = "org.springframework.context.annotation.Configuration";
+    private static final String BEAN = "org.springframework.context.annotation.Bean";
+    private static final Set<String> GENERATED_RECORD_METHODS = Set.of("equals", "hashCode", "toString");
+
+    /** Classes that need no test class of their own (CLAUDE.md, "Testing rules (backend)", Exceptions). */
+    private static final DescribedPredicate<JavaClass> EXEMPT_FROM_OWN_TEST_CLASS = describe(
+            "exempt from an own test class",
+            javaClass -> isSpringBootApplication(javaClass)
+                    || isPureConfiguration(javaClass)
+                    || isPort(javaClass)
+                    || isExceptionWithOnlyConstructors(javaClass)
+                    || isRecordWithoutOwnMethods(javaClass)
+                    || isEnumWithoutOwnMethods(javaClass));
 
     private static final String[] FORBIDDEN_IN_DOMAIN_AND_USE_CASES = {
         "org.springframework..",
@@ -84,6 +113,117 @@ final class ArchitectureRules {
                 .assignedFrom(new FeatureSliceAssignment(rootPackage))
                 .should()
                 .notDependOnEachOther();
+    }
+
+    /**
+     * Every top-level production class below the root package has a test class {@code
+     * <ClassName>Test} in the same package (CLAUDE.md, "Testing rules (backend)"). Classes whose
+     * name is in {@code testClassNames} are test classes themselves and are not checked.
+     *
+     * <p>Known limits, checked in review instead: a hand-written {@code equals}, {@code hashCode},
+     * {@code toString} or accessor in a record looks like the generated one, and a compact record
+     * constructor with validation does not make the record require a test; {@code @Configuration} is
+     * matched only as a direct annotation; the test class names of all modules form one set, so a
+     * test with the same package and name in another module also counts.
+     *
+     * @param testClassNames fully qualified names of the existing test classes
+     */
+    static ArchRule everyProductionClassHasATestClass(String rootPackage, Set<String> testClassNames) {
+        return classes()
+                .that()
+                .resideInAPackage(rootPackage + "..")
+                .and()
+                .areTopLevelClasses()
+                .and()
+                .doNotHaveSimpleName(PACKAGE_INFO)
+                .and(not(namedIn(testClassNames)))
+                .and(not(EXEMPT_FROM_OWN_TEST_CLASS))
+                .should(haveATestClassIn(testClassNames))
+                .as("every top-level production class below " + rootPackage
+                        + " has a test class <ClassName>Test in the same package, unless an exception"
+                        + " of the testing rules applies");
+    }
+
+    private static DescribedPredicate<JavaClass> namedIn(Set<String> classNames) {
+        return describe("test classes", javaClass -> classNames.contains(javaClass.getName()));
+    }
+
+    private static ArchCondition<JavaClass> haveATestClassIn(Set<String> testClassNames) {
+        return new ArchCondition<>("have a test class <ClassName>Test in the same package") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                String expectedTestClass = javaClass.getName() + TEST_CLASS_SUFFIX;
+                if (!testClassNames.contains(expectedTestClass)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + " has no test class " + expectedTestClass));
+                }
+            }
+        };
+    }
+
+    private static boolean isSpringBootApplication(JavaClass javaClass) {
+        return javaClass.isAnnotatedWith(SPRING_BOOT_APPLICATION)
+                && ownMethods(javaClass).allMatch(ArchitectureRules::isMainMethod);
+    }
+
+    private static boolean isPureConfiguration(JavaClass javaClass) {
+        return javaClass.isAnnotatedWith(CONFIGURATION)
+                && ownMethods(javaClass).allMatch(method -> method.isAnnotatedWith(BEAN));
+    }
+
+    private static boolean isPort(JavaClass javaClass) {
+        return javaClass.isInterface()
+                && ownMethods(javaClass)
+                        .allMatch(method -> method.getModifiers().contains(JavaModifier.ABSTRACT));
+    }
+
+    private static boolean isExceptionWithOnlyConstructors(JavaClass javaClass) {
+        return javaClass.isAssignableTo(Throwable.class)
+                && ownMethods(javaClass).findAny().isEmpty();
+    }
+
+    private static boolean isRecordWithoutOwnMethods(JavaClass javaClass) {
+        return javaClass.isRecord()
+                && ownMethods(javaClass).allMatch(method -> isGeneratedRecordMethod(javaClass, method));
+    }
+
+    private static boolean isEnumWithoutOwnMethods(JavaClass javaClass) {
+        return javaClass.isEnum() && ownMethods(javaClass).allMatch(ArchitectureRules::isGeneratedEnumMethod);
+    }
+
+    private static boolean isGeneratedRecordMethod(JavaClass record, JavaMethod method) {
+        return GENERATED_RECORD_METHODS.contains(method.getName()) || isRecordAccessor(record, method);
+    }
+
+    private static boolean isRecordAccessor(JavaClass record, JavaMethod method) {
+        return method.getRawParameterTypes().isEmpty()
+                && record.tryGetField(method.getName())
+                        .filter(field -> !field.getModifiers().contains(JavaModifier.STATIC))
+                        .isPresent();
+    }
+
+    private static boolean isGeneratedEnumMethod(JavaMethod method) {
+        return method.getModifiers().contains(JavaModifier.STATIC)
+                && (isMethod(method, "values") || isMethod(method, "valueOf", String.class));
+    }
+
+    private static boolean isMainMethod(JavaMethod method) {
+        return method.getModifiers().contains(JavaModifier.STATIC) && isMethod(method, "main", String[].class);
+    }
+
+    private static boolean isMethod(JavaMethod method, String name, Class<?>... parameterTypes) {
+        return method.getName().equals(name)
+                && method.getRawParameterTypes().stream()
+                        .map(JavaClass::getName)
+                        .toList()
+                        .equals(Stream.of(parameterTypes).map(Class::getName).toList());
+    }
+
+    /** Declared methods written in the source code; constructors and synthetic methods (lambdas,
+     * bridges, enum {@code $values}) are left out. */
+    private static Stream<JavaMethod> ownMethods(JavaClass javaClass) {
+        return javaClass.getMethods().stream()
+                .filter(method -> !method.getModifiers().contains(JavaModifier.SYNTHETIC));
     }
 
     private static String layerPackage(String rootPackage, String layer) {

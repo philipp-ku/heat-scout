@@ -74,7 +74,9 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
-      actions: read
-      checks: read
     uses: ./.github/workflows/claude-review.yml
+    with:
+      # Final results of the jobs above; the review reads them instead of
+      # the check runs API, which can lag behind (issue #41).
+      ci-results: ${{ toJSON(needs) }}
     secrets: inherit

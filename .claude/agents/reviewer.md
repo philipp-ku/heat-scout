@@ -44,10 +44,11 @@ and you never merge.
    (e.g. attribution for Hamburg heat pump potential).
 6. **Conventions:** Conventional Commits, branch name, everything in English.
 
-Check that CI is green: every check run on the pull request's head
-commit has completed with success, skipped or neutral. Ignore your own
-review job, which is still running while you review. If no CI results
-are available, run the test suite yourself.
+Check that CI is green: every CI job of the pull request's head commit
+has finished with success or skipped. In the GitHub review, take the
+results only from the CI job table in your prompt; they are final. Ignore
+your own review job, which is still running while you review. If no CI
+results are available, run the test suite yourself.
 
 ## Finding categories
 
@@ -80,7 +81,7 @@ Write the review in English (it belongs on GitHub), in this structure:
 - ...
 
 ## Test results
-<CI status per check run, or the result of your own test run>
+<CI status per CI job, or the result of your own test run>
 
 ## Recommendation
 Approve | Approve with changes | Request changes

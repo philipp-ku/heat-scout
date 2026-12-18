@@ -21,7 +21,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * directly instead of terminating the test JVM.
  */
 @Testcontainers
-class ImportApplicationSmokeTest {
+class ImportApplicationTest {
 
     /** Liquibase creates its tracking table in lower case on PostgreSQL. */
     private static final String LIQUIBASE_CHANGELOG_TABLE = "databasechangelog";
