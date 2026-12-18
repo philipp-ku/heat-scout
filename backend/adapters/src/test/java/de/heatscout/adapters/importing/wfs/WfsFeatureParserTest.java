@@ -11,11 +11,16 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_PLANNED_EXT
 import static de.heatscout.adapters.importing.wfs.WfsXml.replaceOnce;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.heatscout.adapters.importing.berlin.WfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +40,17 @@ class WfsFeatureParserTest {
                 .filter(feature -> feature.areaKey().equals(areaKey))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no feature with key " + areaKey));
+    }
+
+    private static InputStream streamOf(String xml) {
+        return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Parses the document as a stream and collects the features in the order the consumer receives them. */
+    private static List<WfsFeature> parseStreaming(WfsFeatureParser parser, String xml) {
+        List<WfsFeature> received = new ArrayList<>();
+        parser.parse(streamOf(xml), received::add);
+        return received;
     }
 
     /** Cases of the former BerlinWfsFeatureParserTest, with the Berlin configuration. */
@@ -285,6 +301,23 @@ class WfsFeatureParserTest {
                     .replaceAll("(?s)<waermeplanung:geom>.*</waermeplanung:geom>", "<waermeplanung:geom/>");
 
             assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(() -> parser.parse(xml));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {AE_THREE_AREAS, AE_MULTIPART_WITH_HOLES, AA_THREE_AREAS, AA_PAGE_WITH_NEXT})
+        void given_a_recorded_berlin_response_as_a_stream_when_parsed_then_the_consumer_gets_the_same_features_in_order(
+                String fileName) {
+            String xml = load(fileName);
+            List<WfsFeature> fromString = parser.parse(xml);
+
+            List<WfsFeature> fromStream = parseStreaming(parser, xml);
+
+            assertThat(fromString).as("precondition: fixture has features").isNotEmpty();
+            assertThat(fromStream).containsExactlyElementsOf(fromString);
+            assertThat(fromStream)
+                    .allSatisfy(feature -> feature.geometry()
+                            .ifPresent(
+                                    geometry -> assertThat(geometry.getSRID()).isEqualTo(25833)));
         }
 
         @Test
@@ -549,6 +582,70 @@ class WfsFeatureParserTest {
                 assertThat(features).hasSize(8);
                 assertThat(schemaServer.requests()).isEmpty();
             }
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE,
+                    HamburgWfsFixtures.TARGET_MULTIPART,
+                    HamburgWfsFixtures.TARGET_WITH_HOLE
+                })
+        void
+                given_a_recorded_hamburg_response_as_a_stream_when_parsed_then_the_consumer_gets_the_same_features_in_order(
+                        String fileName) {
+            String xml = load(fileName);
+            List<WfsFeature> fromString = parser.parse(xml);
+
+            List<WfsFeature> fromStream = parseStreaming(parser, xml);
+
+            assertThat(fromString).as("precondition: fixture has features").isNotEmpty();
+            assertThat(fromStream).containsExactlyElementsOf(fromString);
+            assertThat(fromStream)
+                    .allSatisfy(feature -> assertThat(
+                                    feature.geometry().orElseThrow().getSRID())
+                            .isEqualTo(25832));
+        }
+
+        @Test
+        void given_the_recorded_hamburg_response_as_a_stream_when_parsed_then_the_keys_arrive_in_document_order() {
+            List<String> keys = new ArrayList<>();
+
+            parser.parse(
+                    streamOf(load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE)),
+                    feature -> keys.add(feature.areaKey()));
+
+            assertThat(keys).containsExactlyElementsOf(HamburgWfsFixtures.KEYS_IN_DOCUMENT_ORDER);
+        }
+
+        @Test
+        void given_a_consumer_that_throws_when_parsing_a_stream_then_its_exception_propagates_and_parsing_stops() {
+            IllegalStateException failure = new IllegalStateException("consumer failed");
+            List<String> received = new ArrayList<>();
+            InputStream xml = streamOf(load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE));
+
+            assertThatThrownBy(() -> parser.parse(xml, feature -> {
+                        received.add(feature.areaKey());
+                        throw failure;
+                    }))
+                    .isSameAs(failure);
+            assertThat(received).containsExactly(HamburgWfsFixtures.KEY_DECENTRALISED);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Service temporarily unavailable", "", "<wfs:FeatureCollection xmlns:wfs="})
+        void given_a_stream_that_is_not_well_formed_xml_when_parsed_then_it_fails(String body) {
+            assertThatExceptionOfType(HeatSupplySourceException.class)
+                    .isThrownBy(() -> parser.parse(streamOf(body), feature -> {}));
+        }
+
+        @Test
+        void given_a_truncated_stream_when_parsed_then_it_fails() {
+            String complete = load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE);
+            String truncated = complete.substring(0, complete.length() / 2);
+
+            assertThatExceptionOfType(HeatSupplySourceException.class)
+                    .isThrownBy(() -> parser.parse(streamOf(truncated), feature -> {}));
         }
 
         /** Replaces the srsName attribute of the gml:MultiSurface element; the inner polygon keeps its own. */

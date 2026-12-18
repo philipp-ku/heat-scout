@@ -8,7 +8,14 @@ import de.heatscout.adapters.importing.berlin.WfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -79,6 +86,61 @@ class WfsResponsesTest {
     }
 
     @Test
+    void
+            given_the_recorded_hamburg_hits_response_as_a_stream_when_reading_the_header_then_number_matched_is_the_count() {
+        var header = WfsResponses.header(streamOf(HamburgWfsFixtures.load(HamburgWfsFixtures.HITS)));
+
+        assertThat(header.numberMatched()).isEqualTo("26160");
+        assertThat(header.numberReturned()).isEqualTo("0");
+    }
+
+    @Test
+    void
+            given_a_recorded_hamburg_get_feature_response_as_a_stream_when_reading_the_header_then_raw_values_are_returned() {
+        var header =
+                WfsResponses.header(streamOf(HamburgWfsFixtures.load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE)));
+
+        assertThat(header.numberMatched()).isEqualTo("unknown");
+        assertThat(header.numberReturned()).isEqualTo("0");
+    }
+
+    @Test
+    void given_a_recorded_hamburg_exception_report_as_a_stream_when_reading_the_header_then_it_fails_with_its_text() {
+        InputStream report = streamOf(HamburgWfsFixtures.load(HamburgWfsFixtures.EXCEPTION_REPORT_UNKNOWN_TYPE));
+
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> WfsResponses.header(report))
+                .withMessageContaining(HamburgWfsFixtures.UNKNOWN_TYPE_TEXT);
+    }
+
+    @Test
+    void given_a_stream_whose_root_is_not_a_feature_collection_when_reading_the_header_then_it_fails() {
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> WfsResponses.header(streamOf(VALUE_COLLECTION)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Service temporarily unavailable", "", "<wfs:FeatureCollection xmlns:wfs="})
+    void given_a_stream_that_is_not_well_formed_xml_when_reading_the_header_then_it_fails(String body) {
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> WfsResponses.header(streamOf(body)));
+    }
+
+    @Test
+    void given_a_large_get_feature_stream_when_reading_the_header_then_only_the_beginning_is_read_and_the_rest_remains()
+            throws IOException {
+        String largeResponse = largeHamburgFeatureCollection();
+        byte[] bytes = largeResponse.getBytes(StandardCharsets.UTF_8);
+        CountingInputStream stream = new CountingInputStream(new ByteArrayInputStream(bytes));
+
+        var header = WfsResponses.header(stream);
+
+        assertThat(header.numberMatched()).isEqualTo("unknown");
+        assertThat(stream.bytesRead()).as("bytes read for the header").isLessThan(bytes.length / 10);
+        assertThat(stream.read()).as("stream still has content").isNotEqualTo(-1);
+    }
+
+    @Test
     void given_the_recorded_hamburg_exception_report_when_looking_for_its_text_then_it_is_returned() {
         String report = HamburgWfsFixtures.load(HamburgWfsFixtures.EXCEPTION_REPORT_UNKNOWN_TYPE);
 
@@ -141,6 +203,59 @@ class WfsResponsesTest {
             catchThrowable(() -> readText(WfsResponses.secureInputFactory(), xml, new StringBuilder()));
 
             assertThat(dtdServer.requests()).isEmpty();
+        }
+    }
+
+    private static InputStream streamOf(String body) {
+        return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The recorded Hamburg GetFeature response with its eight members repeated 100 times (about 2 MB). */
+    private static String largeHamburgFeatureCollection() {
+        List<String> recorded = WfsXml.members(HamburgWfsFixtures.load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE));
+        List<String> members = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            members.addAll(recorded);
+        }
+        return HamburgWfsFixtures.featureCollection(members);
+    }
+
+    /** Counts the bytes read through it. */
+    private static final class CountingInputStream extends FilterInputStream {
+
+        private long bytesRead;
+
+        CountingInputStream(InputStream in) {
+            super(in);
+        }
+
+        long bytesRead() {
+            return bytesRead;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int value = super.read();
+            if (value >= 0) {
+                bytesRead++;
+            }
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            int count = super.read(buffer, offset, length);
+            if (count > 0) {
+                bytesRead += count;
+            }
+            return count;
+        }
+
+        @Override
+        public long skip(long n) throws IOException {
+            long skipped = super.skip(n);
+            bytesRead += skipped;
+            return skipped;
         }
     }
 

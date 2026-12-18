@@ -13,6 +13,8 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -21,6 +23,7 @@ import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class WfsHttpClientTest {
 
@@ -28,6 +31,9 @@ class WfsHttpClientTest {
     private static final URI BASE_URL = URI.create("https://geodienste.hamburg.de/wfs_zielszenario_kwp");
 
     private WfsStubServer stub;
+
+    @TempDir
+    private Path downloadDirectory;
 
     @AfterEach
     void stopStub() {
@@ -128,6 +134,62 @@ class WfsHttpClientTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    @Test
+    void given_http_200_when_downloading_then_the_file_contains_exactly_the_body_bytes_in_utf8() throws IOException {
+        String body = HamburgWfsFixtures.load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE);
+        WfsHttpClient client = clientFor(request -> StubResponse.ok(body), TIMEOUT);
+        Path file = downloadDirectory.resolve("response.xml");
+
+        client.download(stubUri(Map.of("REQUEST", "GetFeature")), file);
+
+        assertThat(Files.readAllBytes(file)).isEqualTo(body.getBytes(StandardCharsets.UTF_8));
+        assertThat(Files.readString(file, StandardCharsets.UTF_8))
+                .contains("Für dezentral und Wärmenetz gleichwertig geeignet");
+    }
+
+    @Test
+    void given_http_500_when_downloading_then_it_fails_with_the_status_code() {
+        WfsHttpClient client = clientFor(request -> StubResponse.status(500, "Internal Server Error"), TIMEOUT);
+
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> client.download(stubUri(Map.of()), downloadDirectory.resolve("response.xml")))
+                .withMessageContaining("500");
+    }
+
+    @Test
+    void given_http_400_with_an_exception_report_when_downloading_then_it_fails_with_status_and_exception_text() {
+        String report = HamburgWfsFixtures.load(HamburgWfsFixtures.EXCEPTION_REPORT_UNKNOWN_TYPE);
+        WfsHttpClient client = clientFor(request -> StubResponse.status(400, report), TIMEOUT);
+        URI uri = stubUri(Map.of("TYPENAMES", "de.hh.up:does_not_exist"));
+
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> client.download(uri, downloadDirectory.resolve("response.xml")))
+                .withMessageContaining("400")
+                .withMessageContaining(HamburgWfsFixtures.UNKNOWN_TYPE_TEXT);
+    }
+
+    @Test
+    void given_response_headers_slower_than_the_timeout_when_downloading_then_it_fails_with_the_timeout_as_cause() {
+        WfsHttpClient client = clientFor(
+                request -> StubResponse.ok("<late/>").delayedBy(Duration.ofSeconds(3)), Duration.ofMillis(200));
+
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> client.download(stubUri(Map.of()), downloadDirectory.resolve("response.xml")))
+                .withCauseInstanceOf(HttpTimeoutException.class);
+    }
+
+    @Test
+    void given_a_body_that_does_not_complete_within_the_timeout_when_downloading_then_it_fails_within_the_timeout() {
+        WfsHttpClient client =
+                clientFor(request -> StubResponse.stallingAfterHeaders(Duration.ofSeconds(3)), Duration.ofMillis(300));
+
+        long start = System.nanoTime();
+        assertThatExceptionOfType(HeatSupplySourceException.class)
+                .isThrownBy(() -> client.download(stubUri(Map.of()), downloadDirectory.resolve("response.xml")))
+                .withCauseInstanceOf(HttpTimeoutException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
     }
 
     @Test

@@ -43,14 +43,20 @@ import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceReadResult;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Geometry;
@@ -70,6 +76,9 @@ class HamburgHeatSupplyAreaSourceTest {
     private final WfsFeatureParser parser = new WfsFeatureParser(HAMBURG_NAMESPACE, "gebietseinheit", "geom", 25832);
     private final HamburgTargetScenarioMapper mapper = new HamburgTargetScenarioMapper();
     private WfsStubServer stub;
+
+    @TempDir
+    private Path downloadDirectory;
 
     @AfterEach
     void stopStub() {
@@ -205,6 +214,15 @@ class HamburgHeatSupplyAreaSourceTest {
     }
 
     @Test
+    void given_a_successful_read_when_it_returns_then_the_download_directory_is_empty() {
+        SourceReadResult result =
+                sourceServing("8", load(TARGET_ONE_AREA_PER_VALUE)).read();
+
+        assertThat(result.areas()).hasSize(8);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
+    }
+
+    @Test
     void
             given_an_unknown_empfehlung_when_read_then_the_statement_is_unknown_and_an_anomaly_with_the_raw_value_is_reported() {
         String body = replaceOnce(
@@ -246,6 +264,7 @@ class HamburgHeatSupplyAreaSourceTest {
         HamburgHeatSupplyAreaSource source = sourceServing(announced, load(TARGET_ONE_AREA_PER_VALUE));
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -256,6 +275,7 @@ class HamburgHeatSupplyAreaSourceTest {
         HamburgHeatSupplyAreaSource source = sourceServing("3", body);
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -266,6 +286,7 @@ class HamburgHeatSupplyAreaSourceTest {
         HamburgHeatSupplyAreaSource source = sourceServing("8", body);
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -274,6 +295,7 @@ class HamburgHeatSupplyAreaSourceTest {
                 isHits(request) ? StubResponse.ok(hits("8")) : StubResponse.status(500, "Internal Server Error"));
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -282,6 +304,7 @@ class HamburgHeatSupplyAreaSourceTest {
                 sourceAnswering(request -> StubResponse.status(400, load(EXCEPTION_REPORT_UNKNOWN_TYPE)));
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -290,10 +313,12 @@ class HamburgHeatSupplyAreaSourceTest {
                 ? StubResponse.ok(hits("8"))
                 : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)).delayedBy(Duration.ofSeconds(3)));
         HamburgWfsClient client = new HamburgWfsClient(
-                new HamburgWfsSettings(stub.baseUrl(), Duration.ofMillis(300)), WfsStubServer.httpClient());
+                new HamburgWfsSettings(stub.baseUrl(), Duration.ofMillis(300), downloadDirectory),
+                WfsStubServer.httpClient());
         HamburgHeatSupplyAreaSource source = new HamburgHeatSupplyAreaSource(client, parser, mapper);
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -304,6 +329,7 @@ class HamburgHeatSupplyAreaSourceTest {
         HamburgHeatSupplyAreaSource source = sourceServing("8", truncated);
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
     @Test
@@ -334,8 +360,17 @@ class HamburgHeatSupplyAreaSourceTest {
     private HamburgHeatSupplyAreaSource sourceAnswering(Function<StubRequest, StubResponse> responder) {
         stub = WfsStubServer.start(responder);
         HamburgWfsClient client = new HamburgWfsClient(
-                new HamburgWfsSettings(stub.baseUrl(), Duration.ofSeconds(5)), WfsStubServer.httpClient());
+                new HamburgWfsSettings(stub.baseUrl(), Duration.ofSeconds(5), downloadDirectory),
+                WfsStubServer.httpClient());
         return new HamburgHeatSupplyAreaSource(client, parser, mapper);
+    }
+
+    private static List<Path> filesIn(Path directory) {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static boolean isHits(StubRequest request) {
