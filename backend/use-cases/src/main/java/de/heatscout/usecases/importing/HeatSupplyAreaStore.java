@@ -8,8 +8,11 @@ import java.util.List;
  */
 public interface HeatSupplyAreaStore {
 
-    /** Creates a new data version of the given source in status IMPORTING and returns its id. */
-    long beginVersion(String sourceId);
+    /**
+     * Creates a new data version in status IMPORTING with the given metadata of its source and returns
+     * its id.
+     */
+    long beginVersion(DataVersionMetadata metadata);
 
     /** Stores all areas with their statements in the given data version; all or nothing. */
     void storeAreas(long versionId, List<ImportedArea> areas);

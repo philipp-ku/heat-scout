@@ -14,3 +14,6 @@ databaseChangeLog:
   - include:
       file: 0004-supply-statement.sql
       relativeToChangelogFile: true
+  - include:
+      file: 0005-data-version-source-metadata.sql
+      relativeToChangelogFile: true

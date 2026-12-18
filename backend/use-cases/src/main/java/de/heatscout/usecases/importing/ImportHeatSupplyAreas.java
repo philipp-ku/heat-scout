@@ -1,5 +1,7 @@
 package de.heatscout.usecases.importing;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Objects;
 
 /**
@@ -10,15 +12,25 @@ public final class ImportHeatSupplyAreas {
 
     private final HeatSupplyAreaSource source;
     private final HeatSupplyAreaStore store;
+    private final SourceDescription description;
+    private final Clock clock;
     private final String sourceId;
 
-    public ImportHeatSupplyAreas(HeatSupplyAreaSource source, HeatSupplyAreaStore store, String sourceId) {
+    /**
+     * Creates the use case.
+     *
+     * @param source the source to read
+     * @param store the store to write the data version into
+     * @param description description of the source, stored with the data version
+     * @param clock clock whose date in its zone becomes the import date of the data version
+     */
+    public ImportHeatSupplyAreas(
+            HeatSupplyAreaSource source, HeatSupplyAreaStore store, SourceDescription description, Clock clock) {
         this.source = Objects.requireNonNull(source, "source must not be null");
         this.store = Objects.requireNonNull(store, "store must not be null");
-        this.sourceId = Objects.requireNonNull(sourceId, "sourceId must not be null");
-        if (sourceId.isBlank()) {
-            throw new IllegalArgumentException("sourceId must not be blank but was '" + sourceId + "'");
-        }
+        this.description = Objects.requireNonNull(description, "description must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.sourceId = description.sourceId();
     }
 
     /**
@@ -53,10 +65,14 @@ public final class ImportHeatSupplyAreas {
 
     private long beginVersion() {
         try {
-            return store.beginVersion(sourceId);
+            return store.beginVersion(metadata());
         } catch (RuntimeException e) {
             throw new ImportFailedException("Creating a data version of source " + sourceId + " failed", e);
         }
+    }
+
+    private DataVersionMetadata metadata() {
+        return new DataVersionMetadata(description, new DataDate(LocalDate.now(clock), DataDateKind.IMPORT_DATE));
     }
 
     private void storeAndActivate(long versionId, SourceReadResult result) {

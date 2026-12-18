@@ -10,6 +10,8 @@ import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import java.net.http.HttpClient;
+import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -58,8 +60,15 @@ public class BerlinImportConfiguration {
         return new JdbcHeatSupplyAreaStore(jdbcClient, transactionTemplate);
     }
 
+    /** The import date of a data version is the calendar date in Berlin (US-105). */
     @Bean
-    ImportHeatSupplyAreas importBerlinHeatSupplyAreas(HeatSupplyAreaSource source, HeatSupplyAreaStore store) {
-        return new ImportHeatSupplyAreas(source, store, BerlinHeatSupplyAreaSource.SOURCE_ID);
+    Clock clock() {
+        return Clock.system(ZoneId.of("Europe/Berlin"));
+    }
+
+    @Bean
+    ImportHeatSupplyAreas importBerlinHeatSupplyAreas(
+            HeatSupplyAreaSource source, HeatSupplyAreaStore store, Clock clock) {
+        return new ImportHeatSupplyAreas(source, store, BerlinHeatSupplyAreaSource.DESCRIPTION, clock);
     }
 }
