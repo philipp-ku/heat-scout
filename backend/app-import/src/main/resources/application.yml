@@ -14,3 +14,9 @@ heatscout:
         base-url: https://gdi.berlin.de/services/wfs/waermeplanung
         page-size: 5000
         timeout: 60s
+    hamburg:
+      wfs:
+        # Same values as HamburgWfsSettings.defaults() (DS-HH-04).
+        base-url: https://geodienste.hamburg.de/wfs_zielszenario_kwp
+        timeout: 5m
+        download-directory: ${java.io.tmpdir}

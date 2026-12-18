@@ -7,20 +7,30 @@ import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
+import de.heatscout.usecases.importing.SourceLock;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import javax.sql.DataSource;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Stores imported heat supply areas in PostGIS through JDBC; geometries are transformed to EPSG:4326
- * with {@code ST_Transform} (ADR-0005), versions are switched after success (ADR-0008).
+ * Stores imported heat supply areas in PostGIS through JDBC; invalid geometries are repaired with {@code
+ * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code
+ * ST_Transform} (ADR-0005), versions are switched after success (ADR-0008). Import runs of the same
+ * source are kept apart by a PostgreSQL session advisory lock per source.
  */
 public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
@@ -32,9 +42,12 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
             VALUES (?, 'IMPORTING', ?, ?, ?, ?, ?, ?)
             """;
 
+    /** Repairs an invalid geometry and keeps only its polygons; valid geometries stay unchanged. */
     private static final String INSERT_AREA = """
             INSERT INTO heat_supply_area (data_version_id, city, area_key, geom)
-            VALUES (?, ?, ?, ST_Multi(ST_Transform(ST_GeomFromWKB(?, ?), 4326)))
+            SELECT ?, ?, ?, ST_Multi(ST_Transform(
+                CASE WHEN ST_IsValid(g) THEN g ELSE ST_CollectionExtract(ST_MakeValid(g), 3) END, 4326))
+            FROM (SELECT ST_GeomFromWKB(?, ?) AS g) AS source_geometry
             """;
 
     private static final String INSERT_STATEMENT = """
@@ -55,12 +68,54 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
     private static final String MARK_VERSION_FAILED = "UPDATE data_version SET status = 'FAILED' WHERE id = ?";
 
+    private static final Log LOG = LogFactory.getLog(JdbcHeatSupplyAreaStore.class);
+
+    /**
+     * Class id of the import locks in the two-int key space of PostgreSQL advisory locks. The second key is
+     * {@code hashtext(sourceId)}, a 32-bit hash: two sources whose ids collide would only block each other's
+     * parallel runs, never corrupt data.
+     */
+    private static final int IMPORT_LOCK_CLASS_ID = 1;
+
+    private static final String TRY_LOCK_SOURCE = "SELECT pg_try_advisory_lock(?, hashtext(?))";
+
+    private static final String UNLOCK_SOURCE = "SELECT pg_advisory_unlock(?, hashtext(?))";
+
     private final JdbcClient jdbcClient;
     private final TransactionTemplate transactionTemplate;
+    private final DataSource dataSource;
 
-    public JdbcHeatSupplyAreaStore(JdbcClient jdbcClient, TransactionTemplate transactionTemplate) {
+    /**
+     * Creates the store.
+     *
+     * @param jdbcClient client for the data versions and areas
+     * @param transactionTemplate transactions for storing and activating
+     * @param dataSource source of the dedicated connections that hold the source locks
+     */
+    public JdbcHeatSupplyAreaStore(
+            JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
         this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient must not be null");
         this.transactionTemplate = Objects.requireNonNull(transactionTemplate, "transactionTemplate must not be null");
+        this.dataSource = Objects.requireNonNull(dataSource, "dataSource must not be null");
+    }
+
+    /**
+     * Takes a session advisory lock on a dedicated connection, which holds it until the lock is closed; if
+     * the process dies, PostgreSQL releases it with the session.
+     */
+    @Override
+    public Optional<SourceLock> tryLock(String sourceId) {
+        Connection connection = DataSourceUtils.getConnection(dataSource);
+        JdbcClient lockClient = JdbcClient.create(new SingleConnectionDataSource(connection, true));
+        boolean locked = false;
+        try {
+            locked = advisoryLock(lockClient, TRY_LOCK_SOURCE, sourceId);
+        } finally {
+            if (!locked) {
+                DataSourceUtils.releaseConnection(connection, dataSource);
+            }
+        }
+        return locked ? Optional.of(() -> unlock(lockClient, connection, sourceId)) : Optional.empty();
     }
 
     @Override
@@ -106,6 +161,42 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     @Override
     public void markFailed(long versionId) {
         jdbcClient.sql(MARK_VERSION_FAILED).param(versionId).update();
+    }
+
+    /**
+     * Releases the lock and hands the connection back. Releasing never fails the import: if the unlock does
+     * not succeed, the connection is aborted, so PostgreSQL ends its session and with it the lock, and a
+     * pool never gets a connection that still holds the lock (#51 review).
+     */
+    private void unlock(JdbcClient lockClient, Connection connection, String sourceId) {
+        boolean unlocked = false;
+        try {
+            unlocked = advisoryLock(lockClient, UNLOCK_SOURCE, sourceId);
+        } catch (RuntimeException e) {
+            LOG.warn("Releasing the import lock of source " + sourceId + " failed; aborting its connection", e);
+        }
+        if (unlocked) {
+            DataSourceUtils.releaseConnection(connection, dataSource);
+        } else {
+            abort(connection, sourceId);
+        }
+    }
+
+    private static void abort(Connection connection, String sourceId) {
+        try {
+            connection.abort(Runnable::run);
+        } catch (SQLException e) {
+            LOG.warn("Aborting the lock connection of source " + sourceId + " failed", e);
+        }
+    }
+
+    private static boolean advisoryLock(JdbcClient lockClient, String sql, String sourceId) {
+        return lockClient
+                .sql(sql)
+                .param(IMPORT_LOCK_CLASS_ID)
+                .param(sourceId)
+                .query(Boolean.class)
+                .single();
     }
 
     private List<Long> insertAreas(long versionId, List<ImportedArea> areas) {

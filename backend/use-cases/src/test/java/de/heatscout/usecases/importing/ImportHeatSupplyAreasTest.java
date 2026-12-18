@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Unit test of the import use case with hand-written fakes (#25, #52, ADR-0008). */
+/** Unit test of the import use case with hand-written fakes (#25, #52, #51, ADR-0008). */
 class ImportHeatSupplyAreasTest {
 
     private static final String SOURCE_ID = "DS-BER-01";
@@ -218,6 +218,95 @@ class ImportHeatSupplyAreasTest {
                 .isEqualTo(new DataDate(LocalDate.of(2026, 12, 31), DataDateKind.IMPORT_DATE));
     }
 
+    // --- #51: one import per source at a time (source lock) ---
+
+    @Test
+    void given_the_lock_is_free_when_run_then_the_source_is_locked_before_reading_and_unlocked_after_activating() {
+        new ImportHeatSupplyAreas(recordingSourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(store.events)
+                .containsExactly(
+                        "tryLock(" + SOURCE_ID + ")",
+                        "read",
+                        "beginVersion(" + SOURCE_ID + ")",
+                        "storeAreas(" + VERSION_ID + ")",
+                        "activate(" + VERSION_ID + ")",
+                        "unlock(" + SOURCE_ID + ")");
+    }
+
+    @Test
+    void given_another_import_of_the_source_holds_the_lock_when_run_then_it_fails_without_reading_or_writing() {
+        store.lockBusy = true;
+        ImportHeatSupplyAreas useCase =
+                new ImportHeatSupplyAreas(recordingSourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class)
+                .isThrownBy(useCase::run)
+                .withMessageContaining("another import")
+                .withMessageContaining(SOURCE_ID)
+                .withNoCause();
+        assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
+        assertThat(store.calls).isEmpty();
+        assertThat(store.beganMetadata).isNull();
+    }
+
+    @Test
+    void given_the_source_fails_when_run_then_the_lock_is_released() {
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(
+                sourceThrowing(new HeatSupplySourceException("WFS answered HTTP 500")), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+    }
+
+    @Test
+    void given_the_source_returns_no_areas_when_run_then_the_lock_is_released() {
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(
+                sourceReturning(new SourceReadResult(List.of(), List.of())), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+    }
+
+    @Test
+    void given_begin_version_fails_when_run_then_the_lock_is_released() {
+        store.beginVersionFailure = new IllegalStateException("database down");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+    }
+
+    @Test
+    void given_storing_fails_when_run_then_the_version_is_marked_failed_before_the_lock_is_released() {
+        store.storeAreasFailure = new IllegalStateException("unique constraint violated");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+        assertThat(store.events).endsWith("markFailed(" + VERSION_ID + ")", "unlock(" + SOURCE_ID + ")");
+    }
+
+    @Test
+    void given_activating_fails_when_run_then_the_version_is_marked_failed_before_the_lock_is_released() {
+        store.activateFailure = new IllegalStateException("version is not importing");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+        assertThat(store.events).endsWith("markFailed(" + VERSION_ID + ")", "unlock(" + SOURCE_ID + ")");
+    }
+
+    @Test
+    void given_marking_failed_also_fails_when_run_then_the_lock_is_released() {
+        store.storeAreasFailure = new IllegalStateException("unique constraint violated");
+        store.markFailedFailure = new IllegalStateException("connection lost");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertLockedAndReleasedOnce();
+    }
+
     // --- constructor ---
 
     @Test
@@ -249,16 +338,39 @@ class ImportHeatSupplyAreasTest {
         return () -> result;
     }
 
+    /** A source that records its read in the event list of the store, so the order to the lock is visible. */
+    private HeatSupplyAreaSource recordingSourceReturning(SourceReadResult result) {
+        return () -> {
+            store.events.add("read");
+            return result;
+        };
+    }
+
+    /** The lock of the source was taken first and released exactly once, as the last call to the store. */
+    private void assertLockedAndReleasedOnce() {
+        assertThat(store.events).startsWith("tryLock(" + SOURCE_ID + ")");
+        assertThat(store.events).endsWith("unlock(" + SOURCE_ID + ")");
+        assertThat(store.events)
+                .filteredOn(event -> event.startsWith("unlock("))
+                .hasSize(1);
+    }
+
     private static HeatSupplyAreaSource sourceThrowing(RuntimeException failure) {
         return () -> {
             throw failure;
         };
     }
 
-    /** Records every call in order; each method can be made to fail. */
+    /**
+     * Records every call in order; each method can be made to fail. {@code calls} holds the data version
+     * calls, {@code events} additionally the lock calls ({@code tryLock}, {@code unlock}) and reads of a
+     * recording source.
+     */
     private static final class RecordingStore implements HeatSupplyAreaStore {
 
         private final List<String> calls = new ArrayList<>();
+        private final List<String> events = new ArrayList<>();
+        private boolean lockBusy;
         private List<ImportedArea> storedAreas = List.of();
         private DataVersionMetadata beganMetadata;
         private RuntimeException beginVersionFailure;
@@ -267,8 +379,17 @@ class ImportHeatSupplyAreasTest {
         private RuntimeException markFailedFailure;
 
         @Override
+        public Optional<SourceLock> tryLock(String sourceId) {
+            events.add("tryLock(" + sourceId + ")");
+            if (lockBusy) {
+                return Optional.empty();
+            }
+            return Optional.of(() -> events.add("unlock(" + sourceId + ")"));
+        }
+
+        @Override
         public long beginVersion(DataVersionMetadata metadata) {
-            calls.add("beginVersion(" + metadata.source().sourceId() + ")");
+            record("beginVersion(" + metadata.source().sourceId() + ")");
             beganMetadata = metadata;
             failIfSet(beginVersionFailure);
             return VERSION_ID;
@@ -276,21 +397,26 @@ class ImportHeatSupplyAreasTest {
 
         @Override
         public void storeAreas(long versionId, List<ImportedArea> areas) {
-            calls.add("storeAreas(" + versionId + ")");
+            record("storeAreas(" + versionId + ")");
             failIfSet(storeAreasFailure);
             storedAreas = List.copyOf(areas);
         }
 
         @Override
         public void activate(long versionId) {
-            calls.add("activate(" + versionId + ")");
+            record("activate(" + versionId + ")");
             failIfSet(activateFailure);
         }
 
         @Override
         public void markFailed(long versionId) {
-            calls.add("markFailed(" + versionId + ")");
+            record("markFailed(" + versionId + ")");
             failIfSet(markFailedFailure);
+        }
+
+        private void record(String call) {
+            calls.add(call);
+            events.add(call);
         }
 
         private static void failIfSet(RuntimeException failure) {

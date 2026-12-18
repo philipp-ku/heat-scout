@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd https://registry.gdi-de.org/id/de.hh.up https://geodienste.hamburg.de/wfs_zielszenario_kwp?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-18T13:36:16Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_54663">
+      <de.hh.up:gebietseinheit>BG06543</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Vorhandenes Wärmenetz und Wärmenetzverdichtung</de.hh.up:empfehlung>
+      <de.hh.up:betreiber>Hamburger Energiewerke GmbH</de.hh.up:betreiber>
+      <de.hh.up:link_betreiber_a>https://www.hausanschluss-hamburg.de/kunde/fernwaerme</de.hh.up:link_betreiber_a>
+      <de.hh.up:kommentar>In diesem Gebiet wird bereits mindestens ein Gebäude über ein Wärmenetz versorgt. Kontaktieren Sie bei Interesse direkt den Wärmenetzbetreiber. In diesem Atrribut-Fenster finden Sie die bekannten Kontaktdaten. Wir empfehlen auch die Prüfung dezentraler Wärmeversorgungsoptionen. Sie finden die Eignung in der Karte „Eignung Wärmeversorgungsarten“.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#8d0015</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>2343</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_54663_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_54663_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_a8fc5978-0b9b-40f1-a796-7d11deb6d425" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>562220.587 5934061.856 562222.905 5934057.395 562144.528 5934064.871 562144.327 5934062.373 562131.298 5934063.300 562131.287 5934063.250 562103.872 5934065.058 562102.717 5934055.067 562065.453 5934055.440 562066.610 5934058.796 562071.983 5934072.175 562079.504 5934088.759 562085.899 5934102.076 562093.050 5934115.607 562113.695 5934110.999 562128.647 5934107.660 562140.426 5934105.153 562201.578 5934098.445 562205.428 5934091.035 562208.918 5934090.285 562218.418 5934088.196 562229.157 5934085.835 562258.182 5934079.452 562282.451 5934074.116 562279.856 5934062.313 562267.061 5934060.107 562240.291 5934055.492 562222.905 5934057.395 562223.936 5934062.085 562220.587 5934061.856</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+</wfs:FeatureCollection>

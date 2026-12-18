@@ -1,12 +1,20 @@
 package de.heatscout.usecases.importing;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Port to the storage of imported heat supply areas. Every import run writes into its own data
  * version, which is only served after it has been activated (ADR-0008).
  */
 public interface HeatSupplyAreaStore {
+
+    /**
+     * Tries to lock the given source for one import run.
+     *
+     * @return the lock, or empty if another import of the source holds it
+     */
+    Optional<SourceLock> tryLock(String sourceId);
 
     /**
      * Creates a new data version in status IMPORTING with the given metadata of its source and returns

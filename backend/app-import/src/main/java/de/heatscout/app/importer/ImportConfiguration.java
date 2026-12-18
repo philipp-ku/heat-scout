@@ -1,0 +1,48 @@
+package de.heatscout.app.importer;
+
+import de.heatscout.adapters.importing.postgis.JdbcHeatSupplyAreaStore;
+import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
+import java.net.http.HttpClient;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.util.Map;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Wires what the imports of all sources share and the selection of the one source a run imports. */
+@Configuration
+public class ImportConfiguration {
+
+    /** Connect timeout of all WFS; the request timeouts are configured per source. */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(30);
+
+    @Bean
+    HttpClient httpClient() {
+        return HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
+    }
+
+    @Bean
+    JdbcHeatSupplyAreaStore heatSupplyAreaStore(
+            JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
+        return new JdbcHeatSupplyAreaStore(jdbcClient, transactionTemplate, dataSource);
+    }
+
+    /** The import date of a data version is the calendar date in Berlin (US-105). */
+    @Bean
+    Clock clock() {
+        return Clock.system(ZoneId.of("Europe/Berlin"));
+    }
+
+    /** The names are the values of the program argument {@code --source} (#51). */
+    @Bean
+    ImportSourceSelection importSourceSelection(
+            @Qualifier("importBerlinHeatSupplyAreas") ImportHeatSupplyAreas berlin,
+            @Qualifier("importHamburgHeatSupplyAreas") ImportHeatSupplyAreas hamburg) {
+        return new ImportSourceSelection(Map.of("berlin", berlin, "hamburg", hamburg));
+    }
+}

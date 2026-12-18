@@ -2,7 +2,8 @@
 # for local development only; set POSTGRES_PASSWORD etc. for anything else.
 #
 #   docker compose up -d db api                      # database and API
-#   docker compose --profile import run --rm import  # one import run
+#   docker compose --profile import run --rm import --source=berlin   # import Berlin
+#   docker compose --profile import run --rm import --source=hamburg  # import Hamburg
 
 services:
   db:
