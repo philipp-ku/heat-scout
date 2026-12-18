@@ -17,7 +17,8 @@ while IFS= read -r path || [ -n "$path" ]; do
       ;;
   esac
   case "$path" in
-    backend/* | .github/workflows/backend.yml | docker-compose.yml) backend=true ;;
+    # docs/data-sources.md: the backend tests compare the source licenses with it (#52).
+    backend/* | .github/workflows/backend.yml | docker-compose.yml | docs/data-sources.md) backend=true ;;
   esac
   case "$path" in
     frontend/* | .github/workflows/frontend.yml) frontend=true ;;

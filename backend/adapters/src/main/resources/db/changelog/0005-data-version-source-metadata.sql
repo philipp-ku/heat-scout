@@ -12,7 +12,8 @@ ALTER TABLE data_version
     ADD COLUMN data_date_kind   text;
 
 -- Only DS-BER-01 was imported before this changeset. The license values are those of
--- BerlinHeatSupplyAreaSource.DESCRIPTION; the creation date in Berlin becomes the import date.
+-- BerlinHeatSupplyAreaSource.DESCRIPTION (checked by DataVersionSourceMetadataBackfillTest); the
+-- creation date in Berlin becomes the import date.
 -- Versions of other sources must not exist yet: the NOT NULL below then fails on purpose.
 UPDATE data_version
 SET license_id     = 'dl-de/zero-2-0',

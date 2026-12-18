@@ -14,7 +14,6 @@ public final class ImportHeatSupplyAreas {
     private final HeatSupplyAreaStore store;
     private final SourceDescription description;
     private final Clock clock;
-    private final String sourceId;
 
     /**
      * Creates the use case.
@@ -30,7 +29,6 @@ public final class ImportHeatSupplyAreas {
         this.store = Objects.requireNonNull(store, "store must not be null");
         this.description = Objects.requireNonNull(description, "description must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
-        this.sourceId = description.sourceId();
     }
 
     /**
@@ -52,14 +50,14 @@ public final class ImportHeatSupplyAreas {
         try {
             return source.read();
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Reading source " + sourceId + " failed", e);
+            throw new ImportFailedException("Reading source " + description.sourceId() + " failed", e);
         }
     }
 
     /** An empty result would replace the active version with nothing, so it is rejected (#25). */
     private void requireAreas(SourceReadResult result) {
         if (result.areas().isEmpty()) {
-            throw new ImportFailedException("Source " + sourceId + " returned no areas");
+            throw new ImportFailedException("Source " + description.sourceId() + " returned no areas");
         }
     }
 
@@ -67,7 +65,8 @@ public final class ImportHeatSupplyAreas {
         try {
             return store.beginVersion(metadata());
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Creating a data version of source " + sourceId + " failed", e);
+            throw new ImportFailedException(
+                    "Creating a data version of source " + description.sourceId() + " failed", e);
         }
     }
 
@@ -82,7 +81,7 @@ public final class ImportHeatSupplyAreas {
         } catch (RuntimeException e) {
             markFailed(versionId, e);
             throw new ImportFailedException(
-                    "Storing data version " + versionId + " of source " + sourceId + " failed", e);
+                    "Storing data version " + versionId + " of source " + description.sourceId() + " failed", e);
         }
     }
 
