@@ -114,7 +114,7 @@ As a homeowner I want to see how the heat supply of my area develops until
    **When** the result is shown
    **Then** I see the available information and a note on which time periods
    are not covered.
-3. **Given** a base year without data for the address
+3. **Given** a Berlin base year without data for the address
    **When** the result is shown
    **Then** that base year is marked as "no information".
 
