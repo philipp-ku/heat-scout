@@ -1,31 +1,17 @@
 package de.heatscout.adapters.importing.berlin;
 
+import de.heatscout.adapters.importing.wfs.WfsHttpClient;
+import de.heatscout.adapters.importing.wfs.WfsResponses;
+import de.heatscout.adapters.importing.wfs.WfsResponses.FeatureCollectionHeader;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
-import java.io.StringReader;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.stream.Collectors;
-import javax.xml.namespace.QName;
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
 
 /**
  * Fetches all features of a layer of the Berlin heat planning WFS 2.0 page by page with {@code COUNT}
@@ -33,20 +19,13 @@ import javax.xml.stream.XMLStreamReader;
  */
 public final class BerlinWfsClient {
 
-    private static final int HTTP_OK = 200;
-    private static final String OWS_NAMESPACE = "http://www.opengis.net/ows/1.1";
-    private static final QName FEATURE_COLLECTION =
-            new QName(BerlinWfsFeatureParser.WFS_NAMESPACE, "FeatureCollection");
-    private static final QName EXCEPTION_REPORT = new QName(OWS_NAMESPACE, "ExceptionReport");
-    private static final QName EXCEPTION_TEXT = new QName(OWS_NAMESPACE, "ExceptionText");
-    private static final XMLInputFactory INPUT_FACTORY = BerlinWfsFeatureParser.secureInputFactory();
-
     private final BerlinWfsSettings settings;
-    private final HttpClient httpClient;
+    private final WfsHttpClient httpClient;
 
     public BerlinWfsClient(BerlinWfsSettings settings, HttpClient httpClient) {
         this.settings = Objects.requireNonNull(settings, "settings must not be null");
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient must not be null");
+        this.httpClient = new WfsHttpClient(
+                Objects.requireNonNull(httpClient, "httpClient must not be null"), settings.timeout());
     }
 
     /**
@@ -76,17 +55,9 @@ public final class BerlinWfsClient {
     }
 
     private Page fetchPage(String typeName, List<String> propertyNames, long startIndex) {
-        HttpRequest request = HttpRequest.newBuilder(pageUri(typeName, propertyNames, startIndex))
-                .timeout(settings.timeout())
-                .GET()
-                .build();
-        HttpResponse<String> response = send(request);
-        if (response.statusCode() != HTTP_OK) {
-            throw new HeatSupplySourceException("WFS request " + request.uri() + " failed with HTTP status "
-                    + response.statusCode()
-                    + exceptionTextOf(response.body()).map(text -> ": " + text).orElse(""));
-        }
-        return readPage(response.body());
+        String body = httpClient.get(pageUri(typeName, propertyNames, startIndex));
+        FeatureCollectionHeader header = WfsResponses.header(body);
+        return new Page(body, header.numberMatched(), parseCount(header.numberReturned(), "numberReturned"));
     }
 
     private URI pageUri(String typeName, List<String> propertyNames, long startIndex) {
@@ -101,93 +72,7 @@ public final class BerlinWfsClient {
         parameters.put("SORTBY", "schl5 ASC");
         parameters.put("COUNT", String.valueOf(settings.pageSize()));
         parameters.put("STARTINDEX", String.valueOf(startIndex));
-        return URI.create(settings.baseUrl() + "?" + queryOf(parameters));
-    }
-
-    private static String queryOf(Map<String, String> parameters) {
-        return parameters.entrySet().stream()
-                .map(parameter -> encode(parameter.getKey()) + "=" + encode(parameter.getValue()))
-                .collect(Collectors.joining("&"));
-    }
-
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
-
-    /**
-     * Sends the request and waits at most the configured timeout for the complete response. The
-     * request timeout of the JDK client alone only covers the time until the response headers arrive.
-     */
-    private HttpResponse<String> send(HttpRequest request) {
-        CompletableFuture<HttpResponse<String>> response =
-                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        try {
-            return response.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
-        } catch (ExecutionException e) {
-            throw new HeatSupplySourceException(
-                    "WFS request " + request.uri() + " failed: " + e.getCause().getMessage(), e.getCause());
-        } catch (TimeoutException e) {
-            response.cancel(true);
-            String message = "WFS request " + request.uri() + " did not complete within " + settings.timeout();
-            throw new HeatSupplySourceException(message, new HttpTimeoutException(message));
-        } catch (InterruptedException e) {
-            response.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new HeatSupplySourceException("WFS request " + request.uri() + " was interrupted", e);
-        }
-    }
-
-    private static Page readPage(String body) {
-        try {
-            XMLStreamReader reader = INPUT_FACTORY.createXMLStreamReader(new StringReader(body));
-            try {
-                reader.nextTag();
-                return pageOf(body, reader);
-            } finally {
-                reader.close();
-            }
-        } catch (XMLStreamException e) {
-            throw new HeatSupplySourceException("WFS response is not well-formed XML: " + e.getMessage(), e);
-        }
-    }
-
-    private static Page pageOf(String body, XMLStreamReader root) throws XMLStreamException {
-        if (EXCEPTION_REPORT.equals(root.getName())) {
-            throw new HeatSupplySourceException("WFS answered with an exception report: " + exceptionTexts(root));
-        }
-        if (!FEATURE_COLLECTION.equals(root.getName())) {
-            throw new HeatSupplySourceException("WFS response is not a wfs:FeatureCollection but " + root.getName());
-        }
-        return new Page(
-                body,
-                root.getAttributeValue(null, "numberMatched"),
-                parseCount(root.getAttributeValue(null, "numberReturned"), "numberReturned"));
-    }
-
-    private static Optional<String> exceptionTextOf(String body) {
-        try {
-            XMLStreamReader reader = INPUT_FACTORY.createXMLStreamReader(new StringReader(body));
-            try {
-                reader.nextTag();
-                return EXCEPTION_REPORT.equals(reader.getName())
-                        ? Optional.of(exceptionTexts(reader))
-                        : Optional.empty();
-            } finally {
-                reader.close();
-            }
-        } catch (XMLStreamException e) {
-            return Optional.empty();
-        }
-    }
-
-    private static String exceptionTexts(XMLStreamReader reader) throws XMLStreamException {
-        List<String> texts = new ArrayList<>();
-        while (reader.hasNext()) {
-            if (reader.next() == XMLStreamConstants.START_ELEMENT && EXCEPTION_TEXT.equals(reader.getName())) {
-                texts.add(reader.getElementText().strip());
-            }
-        }
-        return String.join("; ", texts);
+        return WfsHttpClient.uri(settings.baseUrl(), parameters);
     }
 
     private static long parseCount(String value, String attributeName) {
