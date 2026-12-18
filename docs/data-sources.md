@@ -31,7 +31,7 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0) |
 | Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
-| Layers used | `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply) |
+| Layers used | None yet. Planned for E3: `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category) |
 | Metadata | MetaVer dataset record `d88d258f-60d4-4b6d-ae02-22448cb2cdba` |
 | Update frequency | As needed (ISO metadata `asNeeded`); publication 2025-08-01, revision 2026-06-18. See [R-004](open-questions.md#r-004-q-004-update-frequency). |
 | Notes | Shows the current state only; planned areas are in DS-HH-04. Granularity: area units `gebietseinheit` (`BG` + 5 digits), 26,150 features (2026-12-12), aggregated for data protection. Building counts per heating type are percentages. Attribute list: [R-009](open-questions.md#r-009-q-009-attributes-of-ds-hh-01). Output formats include GeoJSON. |
@@ -77,10 +77,10 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), <https://www.govdata.de/dl-de/by-2-0> |
 | Attribution text | **Required:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft" (from the `Fees` element of the capabilities and the metadata record) |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
-| Layers used | None yet. Available: `de.hh.up:zielszenario` (target scenario of the heat plan adopted on 2026-06-16, target year 2040) |
+| Layers used | `de.hh.up:zielszenario` (target scenario of the heat plan adopted on 2026-06-16, target year 2040), planned for US-102 |
 | Metadata | MetaVer dataset record `a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0` |
 | Update frequency | As needed (ISO metadata `asNeeded`); creation 2026-06-01, revision 2026-06-15 |
-| Notes | Candidate source for US-203 in Hamburg, see [Q-001](open-questions.md), [R-001](open-questions.md#r-001-q-001-hamburg-target-areas) and [Q-017](open-questions.md). Same area units (`gebietseinheit`) as DS-HH-01, but 26,160 instead of 26,150 features. Output formats include GeoJSON and CSV. Not legally binding according to the city. |
+| Notes | Hamburg source of US-102 and US-203, see [Q-001](open-questions.md), [R-001](open-questions.md#r-001-q-001-hamburg-target-areas) and [Q-017](open-questions.md). Same area units (`gebietseinheit`) as DS-HH-01, but 26,160 instead of 26,150 features. Output formats include GeoJSON and CSV. Not legally binding according to the city. |
 
 ## DS-BER-02: Berlin address points (RBS) WFS
 

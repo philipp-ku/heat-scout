@@ -48,7 +48,7 @@ Each epic file starts with three sections, followed by the stories:
 - **Priority:** Should
 - **Effort:** S
 - **Depends on:** US-202, US-105
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a homeowner I want to see the data date of the shown heat supply area
 so that I can judge how current the information is.
