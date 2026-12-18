@@ -9,7 +9,7 @@ licensing and data freshness.
 ## Scope
 
 - Import of the heat supply areas from DS-BER-01 (all base years) and the
-  current heat supply from DS-HH-01
+  target scenario from DS-HH-04
 - A unified domain model for heat supply areas across cities
 - Transformation of geometries to a common CRS for the map
 - Source metadata (license, attribution, data date) per record
@@ -19,6 +19,7 @@ licensing and data freshness.
 
 - Cities other than Berlin and Hamburg
 - Building data and heat pump potential (see E3)
+- The current heating mix of Hamburg from DS-HH-01 (see E3)
 - Real-time queries against the WFS for every user request (decided by ADR)
 
 ## Stories
@@ -51,23 +52,23 @@ supply of their area develops until 2045.
 
 **Notes:** Attribute names are not yet analysed; granularity see Q-005.
 
-### US-102: Import Hamburg current heat supply data
+### US-102: Import Hamburg target scenario heat supply areas
 
 - **Epic:** E1 Data import
 - **Priority:** Must
 - **Effort:** M
 - **Depends on:** US-103
-- **Data source:** DS-HH-01
+- **Data source:** DS-HH-04
 
-As a product owner I want the current heat supply data of Hamburg to be
-imported so that Hamburg addresses can be answered.
+As a product owner I want the heat supply areas of the Hamburg target
+scenario to be imported so that Hamburg addresses can be answered.
 
 **Acceptance criteria**
 
-1. **Given** the WFS DS-HH-01 is reachable
+1. **Given** the WFS DS-HH-04 is reachable
    **When** the import runs
-   **Then** the features of the layer `aktuelle_waermeversorgung_kwp` are
-   stored.
+   **Then** the features of the layer `zielszenario` are stored, each as one
+   area with one target statement for the target year 2040.
 2. **Given** an imported feature
    **When** it is mapped to the domain model
    **Then** German WFS attribute names are mapped to English names at the
@@ -76,7 +77,9 @@ imported so that Hamburg addresses can be answered.
    **When** the import runs
    **Then** the previously imported data is kept and the failure is reported.
 
-**Notes:** Attributes and granularity see Q-009; target areas see Q-001.
+**Notes:** Source and mapping see Q-001, Q-017 and ADR-0004. DS-HH-01 has
+no area category, only the current heating mix in percent (R-009); its
+import is not part of this story and comes with E3.
 
 ### US-103: Unified domain model for heat supply areas across cities
 
@@ -84,7 +87,7 @@ imported so that Hamburg addresses can be answered.
 - **Priority:** Must
 - **Effort:** M
 - **Depends on:** none
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a developer I want one domain model for heat supply areas that does not
 depend on a city or a data source so that the use cases and the UI work the
@@ -112,7 +115,7 @@ same way for Berlin and Hamburg.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-101, US-102
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a developer I want all geometries in one common CRS (EPSG:4326) so that
 areas from both cities can be shown on the same map.
@@ -122,7 +125,7 @@ areas from both cities can be shown on the same map.
 1. **Given** a Berlin geometry in EPSG:25833
    **When** it is transformed
    **Then** it is stored in EPSG:4326.
-2. **Given** a Hamburg geometry in EPSG:25832
+2. **Given** a Hamburg geometry from DS-HH-04 in EPSG:25832
    **When** it is transformed
    **Then** it is stored in EPSG:4326.
 3. **Given** a known reference point
@@ -139,7 +142,7 @@ before implementation (see CLAUDE.md). The tolerance is defined in the ticket.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-101, US-102
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a product owner I want license, attribution text and data date to be
 stored for every imported record so that the UI can credit sources correctly
@@ -163,7 +166,7 @@ and show how current the data is.
 - **Priority:** Should
 - **Effort:** M
 - **Depends on:** US-101, US-102, US-105
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a product owner I want to refresh the imported data with one repeatable
 step so that the app shows current heat plans without manual data work.

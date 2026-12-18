@@ -47,14 +47,14 @@ liability risk stays low.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-105
-- **Data source:** DS-BER-01, DS-HH-01, DS-HH-02, DS-HH-03
+- **Data source:** DS-BER-01, DS-HH-01, DS-HH-02, DS-HH-03, DS-HH-04
 
 As a product owner I want all data sources to be credited according to their
 licenses so that the app complies with the license terms.
 
 **Acceptance criteria**
 
-1. **Given** data from a source with attribution obligation (e.g. DS-HH-03)
+1. **Given** data from a source with attribution obligation (e.g. DS-HH-03, DS-HH-04)
    **When** it is shown
    **Then** its attribution text from data-sources.md is visible.
 2. **Given** the app
