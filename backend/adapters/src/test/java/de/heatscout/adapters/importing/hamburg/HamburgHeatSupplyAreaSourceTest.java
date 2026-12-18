@@ -1,6 +1,7 @@
 package de.heatscout.adapters.importing.hamburg;
 
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.EXCEPTION_REPORT_UNKNOWN_TYPE;
+import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.EXISTING_NETWORK;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.EXPANSION_FROM_2035;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_DECENTRALISED;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_EQUALLY_SUITED;
@@ -8,11 +9,14 @@ import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_EXI
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_EXPANSION_FROM_2026;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_EXPANSION_FROM_2030;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_EXPANSION_FROM_2035;
+import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_INVALID_RING;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_MULTIPART;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_OWN_INITIATIVE;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_WITHOUT_RECOMMENDATION;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.KEY_WITH_HOLE;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.OWN_INITIATIVE;
+import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.RING_SELF_INTERSECTION;
+import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.TARGET_INVALID_RING;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.featureCollection;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.featureCollectionWithKeys;
@@ -367,6 +371,103 @@ class HamburgHeatSupplyAreaSourceTest {
 
         assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(source::read);
         assertThat(filesIn(downloadDirectory)).isEmpty();
+    }
+
+    // --- #51: parser parameters for the wiring ---
+
+    @Test
+    void given_the_parser_constants_then_they_name_the_namespace_key_geometry_and_crs_of_the_ds_hh_04_layer() {
+        assertThat(HamburgHeatSupplyAreaSource.SOURCE_NAMESPACE).isEqualTo(HAMBURG_NAMESPACE);
+        assertThat(HamburgHeatSupplyAreaSource.AREA_KEY).isEqualTo("gebietseinheit");
+        assertThat(HamburgHeatSupplyAreaSource.GEOMETRY).isEqualTo("geom");
+        assertThat(HamburgHeatSupplyAreaSource.SOURCE_SRID).isEqualTo(25832);
+    }
+
+    @Test
+    void given_a_parser_built_from_the_constants_when_read_then_all_recorded_area_units_are_read() {
+        WfsFeatureParser parserFromConstants = new WfsFeatureParser(
+                HamburgHeatSupplyAreaSource.SOURCE_NAMESPACE,
+                HamburgHeatSupplyAreaSource.AREA_KEY,
+                HamburgHeatSupplyAreaSource.GEOMETRY,
+                HamburgHeatSupplyAreaSource.SOURCE_SRID);
+        stub = WfsStubServer.start(request ->
+                isHits(request) ? StubResponse.ok(hits("8")) : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)));
+        HamburgWfsClient client = new HamburgWfsClient(
+                new HamburgWfsSettings(stub.baseUrl(), Duration.ofSeconds(5), downloadDirectory),
+                WfsStubServer.httpClient());
+
+        SourceReadResult result = new HamburgHeatSupplyAreaSource(client, parserFromConstants, mapper).read();
+
+        assertThat(result.areas())
+                .extracting(imported -> imported.area().sourceRef().areaKey())
+                .containsExactlyElementsOf(KEYS_SORTED);
+    }
+
+    // --- #51: invalid geometries are imported and reported ---
+
+    @Test
+    void given_the_recorded_area_with_a_ring_self_intersection_when_read_then_it_is_imported_and_reported_as_anomaly() {
+        SourceReadResult result = sourceServing("1", load(TARGET_INVALID_RING)).read();
+
+        assertThat(result.areas())
+                .extracting(imported -> imported.area().sourceRef())
+                .containsExactly(new SourceReference("DS-HH-04", KEY_INVALID_RING));
+        assertThat(areaWithKey(result, KEY_INVALID_RING).outlook())
+                .containsExactly(statement(HeatSupplyCategory.HEAT_NETWORK_EXISTING, null, null));
+        assertThat(result.anomalies())
+                .containsExactly(new SourceAnomaly(KEY_INVALID_RING, "geom", RING_SELF_INTERSECTION));
+    }
+
+    @Test
+    void given_the_recorded_area_with_a_ring_self_intersection_when_read_then_its_geometry_is_passed_on_unchanged()
+            throws ParseException {
+        String body = load(TARGET_INVALID_RING);
+        MultiPolygon parsed = geometryOf(parser.parse(body), KEY_INVALID_RING);
+
+        SourceReadResult result = sourceServing("1", body).read();
+
+        Geometry decoded =
+                new WKBReader().read(result.areas().getFirst().geometry().wkb());
+        assertThat(parsed.isValid()).as("recorded geometry is invalid").isFalse();
+        assertThat(decoded.equalsExact(parsed))
+                .as("WKB round trip of the invalid geometry")
+                .isTrue();
+        assertThat(result.areas().getFirst().geometry().srid()).isEqualTo(25832);
+    }
+
+    @Test
+    void given_an_invalid_geometry_and_an_unknown_empfehlung_in_one_area_when_read_then_both_anomalies_are_reported() {
+        String body = replaceOnce(
+                load(TARGET_INVALID_RING),
+                "<de.hh.up:empfehlung>" + EXISTING_NETWORK + "</de.hh.up:empfehlung>",
+                "<de.hh.up:empfehlung>" + UNKNOWN_VALUE + "</de.hh.up:empfehlung>");
+
+        SourceReadResult result = sourceServing("1", body).read();
+
+        assertThat(result.areas()).hasSize(1);
+        assertThat(result.anomalies())
+                .containsExactlyInAnyOrder(
+                        new SourceAnomaly(KEY_INVALID_RING, "empfehlung", UNKNOWN_VALUE),
+                        new SourceAnomaly(KEY_INVALID_RING, "geom", RING_SELF_INTERSECTION));
+    }
+
+    @Test
+    void given_valid_recorded_geometries_with_several_polygons_and_a_hole_when_read_then_no_anomaly_is_reported() {
+        String body = featureCollectionWithKeys(List.of(KEY_WITH_HOLE, KEY_MULTIPART));
+
+        SourceReadResult result = sourceServing("2", body).read();
+
+        assertThat(result.areas()).hasSize(2);
+        assertThat(result.anomalies()).isEmpty();
+    }
+
+    @Test
+    void given_eight_valid_recorded_geometries_when_read_then_no_geom_anomaly_is_reported() {
+        SourceReadResult result =
+                sourceServing("8", load(TARGET_ONE_AREA_PER_VALUE)).read();
+
+        assertThat(result.areas()).hasSize(8);
+        assertThat(result.anomalies()).extracting(SourceAnomaly::field).doesNotContain("geom");
     }
 
     @Test

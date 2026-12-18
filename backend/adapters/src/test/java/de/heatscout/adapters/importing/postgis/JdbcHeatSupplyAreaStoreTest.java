@@ -20,9 +20,15 @@ import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.berlin.BerlinSupplyValueMapper;
 import de.heatscout.adapters.importing.berlin.BerlinWfsClient;
 import de.heatscout.adapters.importing.berlin.BerlinWfsSettings;
+import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
+import de.heatscout.adapters.importing.hamburg.HamburgTargetScenarioMapper;
+import de.heatscout.adapters.importing.hamburg.HamburgWfsClient;
+import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
+import de.heatscout.adapters.importing.hamburg.HamburgWfsSettings;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
+import de.heatscout.adapters.importing.wfs.WfsXml;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -42,7 +48,9 @@ import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
+import de.heatscout.usecases.importing.SourceLock;
 import java.net.URI;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -59,6 +67,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
@@ -77,17 +86,20 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * PostGIS integration test of the persistence adapter (#25, #52): data versions with their source
+ * PostGIS integration test of the persistence adapter (#25, #52, #51): data versions with their source
  * metadata (license, attribution, data date), storing areas with their
- * statements, the transformation from EPSG:25833 to EPSG:4326 (ADR-0005) and the version switch
- * (ADR-0008). The schema is applied without Liquibase through {@link PostgisSchema}.
+ * statements, the transformation from EPSG:25833 and EPSG:25832 to EPSG:4326 including the repair of
+ * invalid geometries (ADR-0005), the version switch (ADR-0008) and the import lock per source. The schema
+ * is applied without Liquibase through {@link PostgisSchema}.
  */
 @Testcontainers
 class JdbcHeatSupplyAreaStoreTest {
 
     private static final String BERLIN = "DS-BER-01";
     private static final String HAMBURG = "DS-HH-01";
+    private static final String HAMBURG_TARGET = "DS-HH-04";
     private static final int SOURCE_SRID = 25833;
+    private static final int HAMBURG_SRID = 25832;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
 
     private static final License ZERO_LICENSE = new License(
@@ -117,6 +129,31 @@ class JdbcHeatSupplyAreaStoreTest {
     /** Tolerance of #25 criterion 5 in degrees (about 0.1 m). */
     private static final double TOLERANCE_DEGREES = 0.000001;
 
+    /**
+     * Hamburg reference point of #51 criterion 4 and US-104 criterion 2 and 3: EPSG:25832 (566000, 5934000),
+     * reference values computed independently with PROJ (same values as in
+     * PostgisCoordinateTransformationTest):
+     *
+     * <pre>
+     * pyproj 3.8.0, PROJ 9.8.1
+     * Transformer.from_crs(25832, 4326, always_xy=True).transform(566000.0, 5934000.0)
+     * </pre>
+     */
+    private static final double HAMBURG_REFERENCE_EASTING = 566000.0;
+
+    private static final double HAMBURG_REFERENCE_NORTHING = 5934000.0;
+    private static final double HAMBURG_REFERENCE_LONGITUDE = 9.996191674290971;
+    private static final double HAMBURG_REFERENCE_LATITUDE = 53.55073812999071;
+    /** Tolerance of #51 criterion 4 in degrees (about 1 cm). */
+    private static final double HAMBURG_TOLERANCE_DEGREES = 1e-7;
+
+    /**
+     * The two triangles {@code ST_MakeValid} makes of {@link #bowTieInHamburg()}: the ring crosses itself at
+     * (566005, 5934005).
+     */
+    private static final String BOW_TIE_REPAIRED_WKT = "MULTIPOLYGON(((566000 5934000, 566005 5934005, 566000 5934010,"
+            + " 566000 5934000)), ((566005 5934005, 566010 5934010, 566010 5934000, 566005 5934005)))";
+
     private static final String AE_TYPE_NAME = "waermeplanung:ae_waermeversorgungsgeb_2025";
     private static final String AD_TYPE_NAME = "waermeplanung:ad_waermeversorgungsgeb_2030";
     private static final String AC_TYPE_NAME = "waermeplanung:ac_waermeversorgungsgeb_2035";
@@ -127,6 +164,7 @@ class JdbcHeatSupplyAreaStoreTest {
     @Container
     private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
 
+    private static DataSource dataSource;
     private static JdbcClient jdbc;
     private static TransactionTemplate transactionTemplate;
 
@@ -134,11 +172,13 @@ class JdbcHeatSupplyAreaStoreTest {
     private HeatSupplyAreaStore store;
     private WfsStubServer stub;
 
+    @TempDir
+    private Path downloadDirectory;
+
     @BeforeAll
     static void createSchema() {
         PostgisSchema.apply(POSTGIS);
-        DataSource dataSource =
-                new DriverManagerDataSource(POSTGIS.getJdbcUrl(), POSTGIS.getUsername(), POSTGIS.getPassword());
+        dataSource = new DriverManagerDataSource(POSTGIS.getJdbcUrl(), POSTGIS.getUsername(), POSTGIS.getPassword());
         jdbc = JdbcClient.create(dataSource);
         transactionTemplate = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
     }
@@ -146,7 +186,7 @@ class JdbcHeatSupplyAreaStoreTest {
     @BeforeEach
     void cleanTables() {
         jdbc.sql("TRUNCATE data_version RESTART IDENTITY CASCADE").update();
-        store = new JdbcHeatSupplyAreaStore(jdbc, transactionTemplate);
+        store = newStore();
     }
 
     @AfterEach
@@ -160,12 +200,18 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_a_null_jdbc_client_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new JdbcHeatSupplyAreaStore(null, transactionTemplate));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new JdbcHeatSupplyAreaStore(null, transactionTemplate, dataSource));
     }
 
     @Test
     void given_a_null_transaction_template_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new JdbcHeatSupplyAreaStore(jdbc, null));
+        assertThatNullPointerException().isThrownBy(() -> new JdbcHeatSupplyAreaStore(jdbc, null, dataSource));
+    }
+
+    @Test
+    void given_a_null_data_source_when_created_then_it_fails() {
+        assertThatNullPointerException().isThrownBy(() -> new JdbcHeatSupplyAreaStore(jdbc, transactionTemplate, null));
     }
 
     // --- beginVersion ---
@@ -352,6 +398,157 @@ class JdbcHeatSupplyAreaStoreTest {
         assertThat((Double) vertex.get("lat")).isCloseTo(REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
     }
 
+    // --- geometry: Hamburg in EPSG:25832, #51 criterion 1 and 4, US-104 criterion 2 and 3 ---
+
+    @Test
+    void given_a_hamburg_area_when_read_back_then_its_first_vertex_matches_the_proj_reference_within_1e_7_degrees() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_TARGET));
+
+        store.storeAreas(versionId, List.of(hamburgArea("BG00001", squareAtHamburgReferencePoint())));
+
+        Map<String, Object> vertex = jdbc.sql("""
+                        SELECT ST_X(p) AS lon, ST_Y(p) AS lat, ST_SRID(p) AS srid
+                        FROM (SELECT ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1) AS p
+                              FROM heat_supply_area WHERE area_key = ?) AS first_vertex
+                        """).param("BG00001").query().singleRow();
+        assertThat((Integer) vertex.get("srid")).isEqualTo(4326);
+        assertThat((Double) vertex.get("lon"))
+                .isCloseTo(HAMBURG_REFERENCE_LONGITUDE, within(HAMBURG_TOLERANCE_DEGREES));
+        assertThat((Double) vertex.get("lat")).isCloseTo(HAMBURG_REFERENCE_LATITUDE, within(HAMBURG_TOLERANCE_DEGREES));
+    }
+
+    // --- geometry: repair of invalid geometries, #51 ---
+
+    @Test
+    void given_a_self_intersecting_bow_tie_in_epsg_25832_when_stored_then_it_is_a_valid_multipolygon_in_epsg_4326() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_TARGET));
+
+        store.storeAreas(versionId, List.of(hamburgArea("BG00002", bowTieInHamburg())));
+
+        assertThat(jdbc.sql("""
+                        SELECT ST_IsValid(geom), GeometryType(geom), ST_SRID(geom), ST_NumGeometries(geom)
+                        FROM heat_supply_area WHERE area_key = ?
+                        """)
+                        .param("BG00002")
+                        .query((rs, rowNum) -> tuple(rs.getBoolean(1), rs.getString(2), rs.getInt(3), rs.getInt(4)))
+                        .list())
+                .containsExactly(tuple(true, "MULTIPOLYGON", 4326, 2));
+    }
+
+    @Test
+    void given_a_self_intersecting_bow_tie_when_stored_then_both_triangles_are_kept_and_transformed() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_TARGET));
+
+        store.storeAreas(versionId, List.of(hamburgArea("BG00002", bowTieInHamburg())));
+
+        assertThat(jdbc.sql("""
+                        SELECT ST_Equals(geom, ST_Transform(ST_GeomFromText(?, ?), 4326))
+                        FROM heat_supply_area WHERE area_key = ?
+                        """)
+                        .param(BOW_TIE_REPAIRED_WKT)
+                        .param(HAMBURG_SRID)
+                        .param("BG00002")
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+    }
+
+    @Test
+    void given_the_recorded_hamburg_area_with_a_ring_self_intersection_when_stored_then_it_is_valid_in_epsg_4326() {
+        List<ImportedArea> areas = readHamburg(HamburgWfsFixtures.load(HamburgWfsFixtures.TARGET_INVALID_RING));
+        long versionId = store.beginVersion(metadataOf(HAMBURG_TARGET));
+
+        store.storeAreas(versionId, areas);
+
+        assertThat(jdbc.sql(
+                                "SELECT area_key, ST_IsValid(geom), GeometryType(geom), ST_SRID(geom) FROM heat_supply_area")
+                        .query((rs, rowNum) -> tuple(rs.getString(1), rs.getBoolean(2), rs.getString(3), rs.getInt(4)))
+                        .list())
+                .containsExactly(tuple(HamburgWfsFixtures.KEY_INVALID_RING, true, "MULTIPOLYGON", 4326));
+    }
+
+    @Test
+    void given_valid_geometries_when_stored_then_they_are_stored_exactly_as_the_plain_transform_without_repair() {
+        List<ImportedArea> areas = readBerlin(load(AE_MULTIPART_WITH_HOLES));
+        long versionId = store.beginVersion(BERLIN_METADATA);
+
+        store.storeAreas(versionId, areas);
+
+        assertThat(areas).isNotEmpty();
+        for (ImportedArea imported : areas) {
+            assertThat(jdbc.sql("""
+                            SELECT ST_AsBinary(geom) = ST_AsBinary(ST_Multi(ST_Transform(ST_GeomFromWKB(?, ?), 4326)))
+                            FROM heat_supply_area WHERE area_key = ?
+                            """)
+                            .param(imported.geometry().wkb())
+                            .param(imported.geometry().srid())
+                            .param(imported.area().sourceRef().areaKey())
+                            .query(Boolean.class)
+                            .single())
+                    .as(
+                            "geometry of %s equals the plain transform",
+                            imported.area().sourceRef().areaKey())
+                    .isTrue();
+        }
+    }
+
+    // --- tryLock: one import per source at a time, #51 ---
+
+    @Test
+    void given_a_source_locked_by_one_store_when_another_store_tries_to_lock_it_then_the_lock_is_not_granted() {
+        HeatSupplyAreaStore otherProcess = newStore();
+
+        try (SourceLock lock = store.tryLock(HAMBURG_TARGET).orElseThrow()) {
+            assertThat(otherProcess.tryLock(HAMBURG_TARGET)).isEmpty();
+        }
+    }
+
+    @Test
+    void given_a_locked_source_when_another_source_is_locked_at_the_same_time_then_the_lock_is_granted() {
+        HeatSupplyAreaStore otherProcess = newStore();
+
+        try (SourceLock hamburgLock = store.tryLock(HAMBURG_TARGET).orElseThrow()) {
+            Optional<SourceLock> berlinLock = otherProcess.tryLock(BERLIN);
+
+            assertThat(berlinLock).isPresent();
+            berlinLock.orElseThrow().close();
+        }
+    }
+
+    @Test
+    void given_a_released_lock_when_the_source_is_locked_again_then_the_lock_is_granted() {
+        HeatSupplyAreaStore otherProcess = newStore();
+        store.tryLock(HAMBURG_TARGET).orElseThrow().close();
+
+        Optional<SourceLock> again = otherProcess.tryLock(HAMBURG_TARGET);
+
+        assertThat(again).isPresent();
+        again.orElseThrow().close();
+    }
+
+    @Test
+    void given_a_lock_when_held_and_when_released_then_postgresql_holds_one_advisory_lock_and_afterwards_none() {
+        SourceLock lock = store.tryLock(HAMBURG_TARGET).orElseThrow();
+
+        assertThat(grantedAdvisoryLocks()).as("advisory locks while held").isEqualTo(1);
+        lock.close();
+        assertThat(grantedAdvisoryLocks()).as("advisory locks after release").isZero();
+    }
+
+    @Test
+    void given_a_locked_source_when_a_whole_version_is_stored_and_activated_then_the_lock_is_still_held() {
+        HeatSupplyAreaStore otherProcess = newStore();
+
+        try (SourceLock lock = store.tryLock(BERLIN).orElseThrow()) {
+            long versionId = storedVersion(BERLIN);
+            store.activate(versionId);
+            long failedVersionId = store.beginVersion(BERLIN_METADATA);
+            store.markFailed(failedVersionId);
+
+            assertThat(otherProcess.tryLock(BERLIN)).isEmpty();
+        }
+    }
+
     // --- storeAreas: all or nothing, #25 criterion 3 ---
 
     @Test
@@ -450,6 +647,16 @@ class JdbcHeatSupplyAreaStoreTest {
     }
 
     // --- helpers ---
+
+    private static HeatSupplyAreaStore newStore() {
+        return new JdbcHeatSupplyAreaStore(jdbc, transactionTemplate, dataSource);
+    }
+
+    private static long grantedAdvisoryLocks() {
+        return jdbc.sql("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted")
+                .query(Long.class)
+                .single();
+    }
 
     private long storedVersion(String sourceId) {
         long versionId = store.beginVersion(metadataOf(sourceId));
@@ -555,6 +762,70 @@ class JdbcHeatSupplyAreaStoreTest {
             new Coordinate(390000, 5819000)
         });
         return geometryFactory.createMultiPolygon(new Polygon[] {square});
+    }
+
+    /** A Hamburg area of DS-HH-04 with one target statement and the given geometry in EPSG:25832. */
+    private static ImportedArea hamburgArea(String areaKey, MultiPolygon geometry) {
+        SupplyStatement target = new SupplyStatement(
+                StatementKind.TARGET,
+                Year.of(2040),
+                HeatSupplyCategory.DECENTRALISED,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty());
+        return new ImportedArea(
+                new HeatSupplyArea(City.HAMBURG, new SourceReference(HAMBURG_TARGET, areaKey), List.of(target)),
+                new AreaGeometry(new WKBWriter(2).write(geometry), HAMBURG_SRID));
+    }
+
+    /** A 100 m square in EPSG:25832 whose first vertex is the Hamburg reference point. */
+    private MultiPolygon squareAtHamburgReferencePoint() {
+        double x = HAMBURG_REFERENCE_EASTING;
+        double y = HAMBURG_REFERENCE_NORTHING;
+        Polygon square = geometryFactory.createPolygon(new Coordinate[] {
+            new Coordinate(x, y),
+            new Coordinate(x + 100, y),
+            new Coordinate(x + 100, y + 100),
+            new Coordinate(x, y + 100),
+            new Coordinate(x, y)
+        });
+        return geometryFactory.createMultiPolygon(new Polygon[] {square});
+    }
+
+    /** A 10 m bow-tie in EPSG:25832: its exterior ring crosses itself at (566005, 5934005). */
+    private MultiPolygon bowTieInHamburg() {
+        Polygon bowTie = geometryFactory.createPolygon(new Coordinate[] {
+            new Coordinate(566000, 5934000),
+            new Coordinate(566010, 5934010),
+            new Coordinate(566010, 5934000),
+            new Coordinate(566000, 5934010),
+            new Coordinate(566000, 5934000)
+        });
+        MultiPolygon multiPolygon = geometryFactory.createMultiPolygon(new Polygon[] {bowTie});
+        assertThat(multiPolygon.isValid()).as("bow-tie is invalid").isFalse();
+        return multiPolygon;
+    }
+
+    /** Reads the areas with the real Hamburg source from a stub that serves the given GetFeature body. */
+    private List<ImportedArea> readHamburg(String featureBody) {
+        String hitsBody = HamburgWfsFixtures.hits(
+                String.valueOf(WfsXml.members(featureBody).size()));
+        stub = WfsStubServer.start(request -> "hits".equals(request.parameter("RESULTTYPE"))
+                ? StubResponse.ok(hitsBody)
+                : StubResponse.ok(featureBody));
+        HamburgWfsClient client = new HamburgWfsClient(
+                new HamburgWfsSettings(stub.baseUrl(), Duration.ofSeconds(5), downloadDirectory),
+                WfsStubServer.httpClient());
+        return new HamburgHeatSupplyAreaSource(
+                        client,
+                        new WfsFeatureParser(
+                                HamburgHeatSupplyAreaSource.SOURCE_NAMESPACE,
+                                HamburgHeatSupplyAreaSource.AREA_KEY,
+                                HamburgHeatSupplyAreaSource.GEOMETRY,
+                                HamburgHeatSupplyAreaSource.SOURCE_SRID),
+                        new HamburgTargetScenarioMapper())
+                .read()
+                .areas();
     }
 
     /** Reads the areas with the real Berlin source from a stub that serves the given layer ae. */

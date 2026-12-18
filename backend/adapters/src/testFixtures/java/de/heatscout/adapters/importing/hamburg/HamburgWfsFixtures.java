@@ -19,6 +19,7 @@ public final class HamburgWfsFixtures {
     public static final String TARGET_ONE_AREA_PER_VALUE = "target-one-area-per-value.xml";
     public static final String TARGET_MULTIPART = "target-multipart.xml";
     public static final String TARGET_WITH_HOLE = "target-with-hole.xml";
+    public static final String TARGET_INVALID_RING = "target-invalid-ring.xml";
     public static final String HITS = "hits.xml";
     public static final String EXCEPTION_REPORT_UNKNOWN_TYPE = "exception-report-unknown-type.xml";
 
@@ -55,6 +56,12 @@ public final class HamburgWfsFixtures {
 
     /** Area key of {@code target-with-hole.xml} (one polygon with one interior ring). */
     public static final String KEY_WITH_HOLE = "BG23093";
+
+    /** Area key of {@code target-invalid-ring.xml} (ring self-intersection according to JTS). */
+    public static final String KEY_INVALID_RING = "BG06543";
+
+    /** JTS validation error message of the geometry of {@code target-invalid-ring.xml}. */
+    public static final String RING_SELF_INTERSECTION = "Ring Self-intersection";
 
     public static final String DECENTRALISED = "Dezentrale Wärmeversorgung";
     public static final String EQUALLY_SUITED = "Für dezentral und Wärmenetz gleichwertig geeignet";
