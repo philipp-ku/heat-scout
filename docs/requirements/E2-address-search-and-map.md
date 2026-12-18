@@ -56,7 +56,7 @@ and decided by ADR before use.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-201, US-103
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a homeowner I want to see which heat supply area applies to my address so
 that I know whether district heating or a heat network is planned there.
@@ -99,7 +99,7 @@ address location is always a point, so that a building footprint
 - **Priority:** Must
 - **Effort:** M
 - **Depends on:** US-202, US-101, US-102
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a homeowner I want to see how the heat supply of my area develops until
 2045 so that I can plan when to replace my heating.
@@ -118,7 +118,8 @@ As a homeowner I want to see how the heat supply of my area develops until
    **When** the result is shown
    **Then** that base year is marked as "no information".
 
-**Notes:** Hamburg target areas see Q-001.
+**Notes:** Hamburg target areas see Q-001 and Q-017: DS-HH-04 gives one
+target statement for 2040 per area, no values per base year (ADR-0004).
 
 ### US-204: Show a clear message for addresses outside the covered cities
 
@@ -148,7 +149,7 @@ the app does not cover my location yet.
 - **Priority:** Must
 - **Effort:** L
 - **Depends on:** US-104, US-201
-- **Data source:** DS-BER-01, DS-HH-01
+- **Data source:** DS-BER-01, DS-HH-04
 
 As a homeowner I want to see my location and the surrounding heat supply
 areas on a map so that I understand the situation in my neighbourhood.

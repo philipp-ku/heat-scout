@@ -11,6 +11,8 @@ heat pump suitability hint.
 - Heat pump potential for Hamburg addresses
 - Building age and building type for Berlin addresses
 - A simple, rule-based heat pump suitability hint (Could)
+- The current heating mix of Hamburg area units from DS-HH-01 (story to be
+  written)
 
 ## Out of scope
 
