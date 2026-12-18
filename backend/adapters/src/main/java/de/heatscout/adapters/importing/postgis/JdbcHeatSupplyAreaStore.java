@@ -2,8 +2,11 @@ package de.heatscout.adapters.importing.postgis;
 
 import de.heatscout.domain.shared.heatsupply.ExpectedPeriod;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportedArea;
+import de.heatscout.usecases.importing.License;
+import de.heatscout.usecases.importing.SourceDescription;
 import java.sql.Types;
 import java.time.Year;
 import java.util.List;
@@ -23,7 +26,11 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
     private static final String ID_COLUMN = "id";
 
-    private static final String INSERT_VERSION = "INSERT INTO data_version (source_id, status) VALUES (?, 'IMPORTING')";
+    private static final String INSERT_VERSION = """
+            INSERT INTO data_version (source_id, status, license_id, license_name, license_url,
+                                      attribution_text, data_date, data_date_kind)
+            VALUES (?, 'IMPORTING', ?, ?, ?, ?, ?, ?)
+            """;
 
     private static final String INSERT_AREA = """
             INSERT INTO heat_supply_area (data_version_id, city, area_key, geom)
@@ -57,9 +64,20 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     }
 
     @Override
-    public long beginVersion(String sourceId) {
+    public long beginVersion(DataVersionMetadata metadata) {
+        SourceDescription source = metadata.source();
+        License license = source.license();
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcClient.sql(INSERT_VERSION).param(sourceId).update(keyHolder, ID_COLUMN);
+        jdbcClient
+                .sql(INSERT_VERSION)
+                .param(1, source.sourceId(), Types.VARCHAR)
+                .param(2, license.id(), Types.VARCHAR)
+                .param(3, license.name(), Types.VARCHAR)
+                .param(4, license.url().toString(), Types.VARCHAR)
+                .param(5, source.attributionText().orElse(null), Types.VARCHAR)
+                .param(6, metadata.dataDate().date(), Types.DATE)
+                .param(7, metadata.dataDate().kind().name(), Types.VARCHAR)
+                .update(keyHolder, ID_COLUMN);
         return Objects.requireNonNull(keyHolder.getKeyAs(Long.class), "no id generated for data version");
     }
 

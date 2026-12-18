@@ -2,7 +2,6 @@ package de.heatscout.usecases.importing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import de.heatscout.domain.shared.heatsupply.City;
@@ -14,19 +13,33 @@ import de.heatscout.domain.shared.heatsupply.NetworkKind;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.Year;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
-/** Unit test of the import use case with hand-written fakes (#25, ADR-0008). */
+/** Unit test of the import use case with hand-written fakes (#25, #52, ADR-0008). */
 class ImportHeatSupplyAreasTest {
 
     private static final String SOURCE_ID = "DS-BER-01";
     private static final long VERSION_ID = 42L;
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    private static final SourceDescription DESCRIPTION = new SourceDescription(
+            SOURCE_ID,
+            new License(
+                    "dl-de/zero-2-0",
+                    "Datenlizenz Deutschland – Zero – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/zero-2-0")),
+            Optional.empty());
+    /** 2026-12-18 11:00 in Berlin. */
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), BERLIN);
 
     private static final SourceReadResult RESULT = new SourceReadResult(
             List.of(fiveYearArea("0100980021000400"), fiveYearArea("0100990071000000")),
@@ -38,7 +51,7 @@ class ImportHeatSupplyAreasTest {
 
     @Test
     void given_the_source_returns_areas_when_run_then_a_version_is_begun_stored_and_activated_in_this_order() {
-        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID).run();
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
 
         assertThat(store.calls)
                 .containsExactly(
@@ -50,7 +63,7 @@ class ImportHeatSupplyAreasTest {
 
     @Test
     void given_the_source_returns_areas_when_run_then_the_summary_describes_the_stored_version() {
-        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID).run();
+        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
 
         assertThat(summary).isEqualTo(ImportSummary.of(VERSION_ID, RESULT));
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
@@ -63,7 +76,7 @@ class ImportHeatSupplyAreasTest {
     @Test
     void given_the_source_fails_when_run_then_the_import_fails_with_that_cause_and_nothing_is_written() {
         HeatSupplySourceException failure = new HeatSupplySourceException("WFS answered HTTP 500");
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceThrowing(failure), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceThrowing(failure), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -74,7 +87,7 @@ class ImportHeatSupplyAreasTest {
     @Test
     void given_the_source_returns_no_areas_when_run_then_the_import_fails_and_nothing_is_written() {
         SourceReadResult empty = new SourceReadResult(List.of(), List.of());
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(empty), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(empty), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -88,7 +101,7 @@ class ImportHeatSupplyAreasTest {
     void given_begin_version_fails_when_run_then_the_import_fails_and_nothing_else_is_called() {
         IllegalStateException failure = new IllegalStateException("database down");
         store.beginVersionFailure = failure;
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -100,7 +113,7 @@ class ImportHeatSupplyAreasTest {
     void given_storing_fails_when_run_then_the_version_is_marked_failed_not_activated_and_the_import_fails() {
         IllegalStateException failure = new IllegalStateException("unique constraint violated");
         store.storeAreasFailure = failure;
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -116,7 +129,7 @@ class ImportHeatSupplyAreasTest {
     void given_activating_fails_when_run_then_the_version_is_marked_failed_and_the_import_fails() {
         IllegalStateException failure = new IllegalStateException("version is not importing");
         store.activateFailure = failure;
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -135,7 +148,7 @@ class ImportHeatSupplyAreasTest {
         IllegalStateException markFailedFailure = new IllegalStateException("connection lost");
         store.storeAreasFailure = failure;
         store.markFailedFailure = markFailedFailure;
-        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, SOURCE_ID);
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -159,35 +172,75 @@ class ImportHeatSupplyAreasTest {
                         new SourceAnomaly("0100990071000000", "wvg_2035", "Neue Kategorie"),
                         new SourceAnomaly("0100990071000000", "aa_waermeversorgungsgeb_2045", SourceAnomaly.MISSING)));
 
-        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(result), store, SOURCE_ID).run();
+        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(result), store, DESCRIPTION, CLOCK).run();
 
         assertThat(summary.unknownSourceValues()).containsExactly("Alte Kategorie", "Neue Kategorie");
+    }
+
+    // --- #52 criterion 1 and 2: the source metadata and the import date reach the data version ---
+
+    @Test
+    void given_a_source_description_when_run_then_the_version_is_begun_with_that_description() {
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(store.beganMetadata).isNotNull();
+        assertThat(store.beganMetadata.source()).isEqualTo(DESCRIPTION);
+    }
+
+    @Test
+    void given_a_source_without_data_date_when_run_then_the_clock_date_is_stored_and_marked_as_import_date() {
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(store.beganMetadata).isNotNull();
+        assertThat(store.beganMetadata.dataDate())
+                .isEqualTo(new DataDate(LocalDate.of(2026, 12, 18), DataDateKind.IMPORT_DATE));
+    }
+
+    @Test
+    void given_a_clock_at_2330_utc_on_new_years_eve_in_berlin_when_run_then_the_import_date_is_new_years_day() {
+        Clock newYearsEveLate = Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), BERLIN);
+
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, newYearsEveLate).run();
+
+        assertThat(store.beganMetadata).isNotNull();
+        assertThat(store.beganMetadata.dataDate())
+                .isEqualTo(new DataDate(LocalDate.of(2027, 1, 1), DataDateKind.IMPORT_DATE));
+    }
+
+    @Test
+    void given_a_utc_clock_at_2330_on_new_years_eve_when_run_then_the_import_date_is_taken_in_the_clock_zone() {
+        Clock newYearsEveLateUtc = Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneOffset.UTC);
+
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, newYearsEveLateUtc).run();
+
+        assertThat(store.beganMetadata).isNotNull();
+        assertThat(store.beganMetadata.dataDate())
+                .isEqualTo(new DataDate(LocalDate.of(2026, 12, 31), DataDateKind.IMPORT_DATE));
     }
 
     // --- constructor ---
 
     @Test
     void given_a_null_source_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new ImportHeatSupplyAreas(null, store, SOURCE_ID));
+        assertThatNullPointerException().isThrownBy(() -> new ImportHeatSupplyAreas(null, store, DESCRIPTION, CLOCK));
     }
 
     @Test
     void given_a_null_store_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), null, SOURCE_ID));
+                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), null, DESCRIPTION, CLOCK));
     }
 
     @Test
-    void given_a_null_source_id_when_created_then_it_fails() {
+    void given_a_null_source_description_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), store, null));
+                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), store, null, CLOCK));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"", " ", "\t"})
-    void given_a_blank_source_id_when_created_then_it_fails(String blank) {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), store, blank));
+    @Test
+    void given_a_null_clock_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, null));
     }
 
     // --- fakes and test data ---
@@ -207,14 +260,16 @@ class ImportHeatSupplyAreasTest {
 
         private final List<String> calls = new ArrayList<>();
         private List<ImportedArea> storedAreas = List.of();
+        private DataVersionMetadata beganMetadata;
         private RuntimeException beginVersionFailure;
         private RuntimeException storeAreasFailure;
         private RuntimeException activateFailure;
         private RuntimeException markFailedFailure;
 
         @Override
-        public long beginVersion(String sourceId) {
-            calls.add("beginVersion(" + sourceId + ")");
+        public long beginVersion(DataVersionMetadata metadata) {
+            calls.add("beginVersion(" + metadata.source().sourceId() + ")");
+            beganMetadata = metadata;
             failIfSet(beginVersionFailure);
             return VERSION_ID;
         }

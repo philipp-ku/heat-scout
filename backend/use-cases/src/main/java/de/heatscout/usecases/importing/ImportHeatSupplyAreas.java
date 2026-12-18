@@ -1,5 +1,7 @@
 package de.heatscout.usecases.importing;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Objects;
 
 /**
@@ -10,15 +12,23 @@ public final class ImportHeatSupplyAreas {
 
     private final HeatSupplyAreaSource source;
     private final HeatSupplyAreaStore store;
-    private final String sourceId;
+    private final SourceDescription description;
+    private final Clock clock;
 
-    public ImportHeatSupplyAreas(HeatSupplyAreaSource source, HeatSupplyAreaStore store, String sourceId) {
+    /**
+     * Creates the use case.
+     *
+     * @param source the source to read
+     * @param store the store to write the data version into
+     * @param description description of the source, stored with the data version
+     * @param clock clock whose date in its zone becomes the import date of the data version
+     */
+    public ImportHeatSupplyAreas(
+            HeatSupplyAreaSource source, HeatSupplyAreaStore store, SourceDescription description, Clock clock) {
         this.source = Objects.requireNonNull(source, "source must not be null");
         this.store = Objects.requireNonNull(store, "store must not be null");
-        this.sourceId = Objects.requireNonNull(sourceId, "sourceId must not be null");
-        if (sourceId.isBlank()) {
-            throw new IllegalArgumentException("sourceId must not be blank but was '" + sourceId + "'");
-        }
+        this.description = Objects.requireNonNull(description, "description must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     /**
@@ -40,23 +50,28 @@ public final class ImportHeatSupplyAreas {
         try {
             return source.read();
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Reading source " + sourceId + " failed", e);
+            throw new ImportFailedException("Reading source " + description.sourceId() + " failed", e);
         }
     }
 
     /** An empty result would replace the active version with nothing, so it is rejected (#25). */
     private void requireAreas(SourceReadResult result) {
         if (result.areas().isEmpty()) {
-            throw new ImportFailedException("Source " + sourceId + " returned no areas");
+            throw new ImportFailedException("Source " + description.sourceId() + " returned no areas");
         }
     }
 
     private long beginVersion() {
         try {
-            return store.beginVersion(sourceId);
+            return store.beginVersion(metadata());
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Creating a data version of source " + sourceId + " failed", e);
+            throw new ImportFailedException(
+                    "Creating a data version of source " + description.sourceId() + " failed", e);
         }
+    }
+
+    private DataVersionMetadata metadata() {
+        return new DataVersionMetadata(description, new DataDate(LocalDate.now(clock), DataDateKind.IMPORT_DATE));
     }
 
     private void storeAndActivate(long versionId, SourceReadResult result) {
@@ -66,7 +81,7 @@ public final class ImportHeatSupplyAreas {
         } catch (RuntimeException e) {
             markFailed(versionId, e);
             throw new ImportFailedException(
-                    "Storing data version " + versionId + " of source " + sourceId + " failed", e);
+                    "Storing data version " + versionId + " of source " + description.sourceId() + " failed", e);
         }
     }
 

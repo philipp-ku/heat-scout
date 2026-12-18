@@ -24,8 +24,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Constraints of the heat supply schema (#23, ADR-0004, ADR-0005, ADR-0008): data versions with at
- * most one active version per source, allowed enum values, the expected period, uniqueness, the
+ * Constraints of the heat supply schema (#23, #52, ADR-0004, ADR-0005, ADR-0008): data versions with at
+ * most one active version per source, allowed enum values (including the data date kind), the expected period, uniqueness, the
  * geometry type and SRID, and cascading deletes.
  */
 @Testcontainers
@@ -78,6 +78,11 @@ class HeatSupplySchemaConstraintsTest {
     @Test
     void givenUnknownStatus_whenInsertingADataVersion_thenItIsRejected() {
         assertRejectedWith(CHECK_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, "DELETED"));
+    }
+
+    @Test
+    void givenUnknownDataDateKind_whenInsertingADataVersion_thenItIsRejected() {
+        assertRejectedWith(CHECK_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, "IMPORTING", "PUBLICATION_DATE"));
     }
 
     @Test
@@ -151,11 +156,18 @@ class HeatSupplySchemaConstraintsTest {
     }
 
     private long insertDataVersion(String sourceId, String status) {
-        return jdbc.queryForObject(
-                "INSERT INTO data_version (source_id, status) VALUES (?, ?) RETURNING id",
-                Long.class,
-                sourceId,
-                status);
+        return insertDataVersion(sourceId, status, "IMPORT_DATE");
+    }
+
+    /** Inserts a data version with valid source metadata (#52) and the given data date kind. */
+    private long insertDataVersion(String sourceId, String status, String dataDateKind) {
+        return jdbc.queryForObject("""
+                INSERT INTO data_version
+                    (source_id, status, license_id, license_name, license_url, data_date, data_date_kind)
+                VALUES (?, ?, 'dl-de/zero-2-0', 'Datenlizenz Deutschland – Zero – Version 2.0',
+                        'https://www.govdata.de/dl-de/zero-2-0', DATE '2026-12-18', ?)
+                RETURNING id
+                """, Long.class, sourceId, status, dataDateKind);
     }
 
     private long insertArea(long dataVersionId, String areaKey) {

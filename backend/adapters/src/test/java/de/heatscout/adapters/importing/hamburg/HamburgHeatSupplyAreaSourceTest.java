@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.heatscout.adapters.importing.DataSourcesDocument;
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
@@ -45,6 +46,7 @@ import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceReadResult;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -85,6 +87,41 @@ class HamburgHeatSupplyAreaSourceTest {
         if (stub != null) {
             stub.close();
         }
+    }
+
+    // --- #52 criterion 3: license and attribution are defined once and match docs/data-sources.md ---
+
+    @Test
+    void given_the_description_then_its_source_id_is_the_source_id_of_this_source() {
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.sourceId())
+                .isEqualTo(HamburgHeatSupplyAreaSource.SOURCE_ID)
+                .isEqualTo("DS-HH-04");
+    }
+
+    @Test
+    void given_the_description_then_license_id_name_and_url_match_the_ds_hh_04_row_in_the_data_sources() {
+        DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-HH-04");
+
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(documented.licenseId()).as("documented license id").isEqualTo("dl-de/by-2-0");
+        assertThat(documented.licenseUrl())
+                .as("documented license url")
+                .isEqualTo(URI.create("https://www.govdata.de/dl-de/by-2-0"));
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.license().id()).isEqualTo(documented.licenseId());
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.license().url()).isEqualTo(documented.licenseUrl());
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.license().name()).isEqualTo(documented.licenseName());
+    }
+
+    @Test
+    void given_the_description_then_the_attribution_text_is_the_required_text_of_the_docs() {
+        DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-HH-04");
+
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION).isNotNull();
+        assertThat(documented.attributionText())
+                .as("documented attribution")
+                .contains("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft");
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.attributionText()).isEqualTo(documented.attributionText());
     }
 
     @Test

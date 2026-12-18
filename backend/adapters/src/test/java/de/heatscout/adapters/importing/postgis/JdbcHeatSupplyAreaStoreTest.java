@@ -35,11 +35,18 @@ import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
 import de.heatscout.usecases.importing.AreaGeometry;
+import de.heatscout.usecases.importing.DataDate;
+import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportedArea;
+import de.heatscout.usecases.importing.License;
+import de.heatscout.usecases.importing.SourceDescription;
+import java.net.URI;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +54,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,7 +77,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * PostGIS integration test of the persistence adapter (#25): data versions, storing areas with their
+ * PostGIS integration test of the persistence adapter (#25, #52): data versions with their source
+ * metadata (license, attribution, data date), storing areas with their
  * statements, the transformation from EPSG:25833 to EPSG:4326 (ADR-0005) and the version switch
  * (ADR-0008). The schema is applied without Liquibase through {@link PostgisSchema}.
  */
@@ -80,6 +89,19 @@ class JdbcHeatSupplyAreaStoreTest {
     private static final String HAMBURG = "DS-HH-01";
     private static final int SOURCE_SRID = 25833;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
+
+    private static final License ZERO_LICENSE = new License(
+            "dl-de/zero-2-0",
+            "Datenlizenz Deutschland – Zero – Version 2.0",
+            URI.create("https://www.govdata.de/dl-de/zero-2-0"));
+    private static final License BY_LICENSE = new License(
+            "dl-de/by-2-0",
+            "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            URI.create("https://www.govdata.de/dl-de/by-2-0"));
+    private static final String HAMBURG_ATTRIBUTION =
+            "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft";
+    private static final LocalDate IMPORT_DATE = LocalDate.of(2026, 12, 18);
+    private static final DataVersionMetadata BERLIN_METADATA = metadataOf(BERLIN);
 
     /**
      * First vertex of the exterior ring of area {@code 0100980021000400} in {@code ae-three-areas.xml}:
@@ -150,7 +172,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_a_source_when_beginning_a_version_then_an_importing_row_of_that_source_is_created() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         assertThat(jdbc.sql("SELECT source_id, status, activated_at FROM data_version WHERE id = ?")
                         .param(versionId)
@@ -160,9 +182,44 @@ class JdbcHeatSupplyAreaStoreTest {
     }
 
     @Test
+    void
+            given_metadata_without_attribution_when_beginning_a_version_then_license_data_date_and_kind_are_stored_and_attribution_is_null() {
+        long versionId = store.beginVersion(BERLIN_METADATA);
+
+        assertThat(metadataColumnsOf(versionId))
+                .containsExactly(tuple(
+                        BERLIN,
+                        "dl-de/zero-2-0",
+                        "Datenlizenz Deutschland – Zero – Version 2.0",
+                        "https://www.govdata.de/dl-de/zero-2-0",
+                        null,
+                        IMPORT_DATE,
+                        "IMPORT_DATE"));
+    }
+
+    @Test
+    void given_metadata_with_a_required_attribution_when_beginning_a_version_then_the_attribution_text_is_stored() {
+        DataVersionMetadata hamburg = new DataVersionMetadata(
+                new SourceDescription("DS-HH-04", BY_LICENSE, Optional.of(HAMBURG_ATTRIBUTION)),
+                new DataDate(LocalDate.of(2027, 1, 1), DataDateKind.REVISION_DATE));
+
+        long versionId = store.beginVersion(hamburg);
+
+        assertThat(metadataColumnsOf(versionId))
+                .containsExactly(tuple(
+                        "DS-HH-04",
+                        "dl-de/by-2-0",
+                        "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                        "https://www.govdata.de/dl-de/by-2-0",
+                        HAMBURG_ATTRIBUTION,
+                        LocalDate.of(2027, 1, 1),
+                        "REVISION_DATE"));
+    }
+
+    @Test
     void given_two_versions_begun_when_comparing_their_ids_then_they_differ() {
-        long first = store.beginVersion(BERLIN);
-        long second = store.beginVersion(BERLIN);
+        long first = store.beginVersion(BERLIN_METADATA);
+        long second = store.beginVersion(BERLIN_METADATA);
 
         assertThat(second).isNotEqualTo(first);
         assertThat(countRows("data_version")).isEqualTo(2);
@@ -172,7 +229,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_an_area_when_stored_then_city_and_area_key_are_stored_in_the_version() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, List.of(handBuiltArea("0100980021000400")));
 
@@ -184,7 +241,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_no_areas_when_stored_then_nothing_is_stored_and_the_version_stays_importing() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, List.of());
 
@@ -198,7 +255,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_an_area_with_five_statements_when_stored_then_all_statement_fields_are_stored_and_empty_ones_are_null() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, List.of(handBuiltArea("0100980021000400")));
 
@@ -230,7 +287,7 @@ class JdbcHeatSupplyAreaStoreTest {
     @Test
     void given_the_berlin_source_with_three_areas_when_stored_then_three_areas_with_five_statements_each_are_stored() {
         List<ImportedArea> areas = readBerlin(load(AE_THREE_AREAS));
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, areas);
 
@@ -245,7 +302,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_berlin_areas_when_stored_then_their_geometries_are_valid_multipolygons_in_epsg_4326() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, readBerlin(load(AE_THREE_AREAS)));
 
@@ -260,7 +317,7 @@ class JdbcHeatSupplyAreaStoreTest {
     void given_the_multipart_area_with_holes_when_stored_then_its_polygons_and_holes_are_kept() throws ParseException {
         List<ImportedArea> areas = readBerlin(load(AE_MULTIPART_WITH_HOLES));
         MultiPolygon source = sourceGeometryOf(areas, KEY_MULTIPART);
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, areas);
 
@@ -281,7 +338,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
     @Test
     void given_the_berlin_reference_area_when_read_back_then_its_first_vertex_matches_the_proj_reference() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
 
         store.storeAreas(versionId, readBerlin(load(AE_THREE_AREAS)));
 
@@ -300,7 +357,7 @@ class JdbcHeatSupplyAreaStoreTest {
     @Test
     void
             given_a_duplicate_area_key_in_the_middle_of_a_batch_when_stored_then_it_fails_and_no_row_of_the_call_remains() {
-        long versionId = store.beginVersion(BERLIN);
+        long versionId = store.beginVersion(BERLIN_METADATA);
         List<ImportedArea> areas = List.of(
                 handBuiltArea("0100980021000400"),
                 handBuiltArea("0100988021000000"),
@@ -384,7 +441,7 @@ class JdbcHeatSupplyAreaStoreTest {
     void given_an_importing_version_when_marked_failed_then_it_is_failed_and_the_active_version_stays_active() {
         long active = storedVersion(BERLIN);
         store.activate(active);
-        long importing = store.beginVersion(BERLIN);
+        long importing = store.beginVersion(BERLIN_METADATA);
 
         store.markFailed(importing);
 
@@ -395,9 +452,33 @@ class JdbcHeatSupplyAreaStoreTest {
     // --- helpers ---
 
     private long storedVersion(String sourceId) {
-        long versionId = store.beginVersion(sourceId);
+        long versionId = store.beginVersion(metadataOf(sourceId));
         store.storeAreas(versionId, List.of(handBuiltArea("0100980021000400")));
         return versionId;
+    }
+
+    private static DataVersionMetadata metadataOf(String sourceId) {
+        return new DataVersionMetadata(
+                new SourceDescription(sourceId, ZERO_LICENSE, Optional.empty()),
+                new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
+    }
+
+    private static List<Tuple> metadataColumnsOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT source_id, license_id, license_name, license_url, attribution_text,
+                               data_date, data_date_kind
+                        FROM data_version WHERE id = ?
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(
+                        rs.getString(1),
+                        rs.getString(2),
+                        rs.getString(3),
+                        rs.getString(4),
+                        rs.getString(5),
+                        rs.getObject(6, LocalDate.class),
+                        rs.getString(7)))
+                .list();
     }
 
     private static String statusOf(long versionId) {

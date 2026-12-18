@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.app.api.ApiApplication;
 import java.sql.Connection;
+import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 import liquibase.Scope;
@@ -28,8 +29,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Rollback of the heat supply schema (#23, ADR-0010): every changeset has a working {@code
- * --rollback}, so rolling back all changesets and updating again succeeds.
+ * Rollback of the heat supply schema (#23, #52, ADR-0010): every changeset has a working {@code
+ * --rollback}, so rolling back all changesets and updating again succeeds; rolling back the source
+ * metadata changeset (0005) drops its columns again.
  */
 @Testcontainers
 @SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
@@ -37,6 +39,12 @@ class HeatSupplySchemaRollbackTest {
 
     /** Master changelog of the module {@code adapters}, as agreed in the plan of #23. */
     private static final String MASTER_CHANGELOG = "db/changelog/db.changelog-master.yaml";
+
+    /** Changeset that precedes the source metadata of the data version (#52). */
+    private static final String LAST_CHANGE_SET_BEFORE_SOURCE_METADATA = "0004-supply-statement";
+
+    private static final List<String> SOURCE_METADATA_COLUMNS =
+            List.of("license_id", "license_name", "license_url", "attribution_text", "data_date", "data_date_kind");
 
     @Container
     @ServiceConnection
@@ -63,6 +71,46 @@ class HeatSupplySchemaRollbackTest {
 
         assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
         assertThat(SchemaInspector.HEAT_SUPPLY_TABLES).allMatch(schema::tableExists);
+    }
+
+    @Test
+    void
+            givenMigratedDatabase_whenRollingBackTheSourceMetadataChangeSet_thenItsColumnsAreDroppedAndUpdatingAddsThemAgain()
+                    throws Exception {
+        SchemaInspector schema = new SchemaInspector(jdbc);
+        int appliedChangeSets = schema.appliedChangeSetCount();
+        assertThat(columnNamesOfDataVersion()).containsAll(SOURCE_METADATA_COLUMNS);
+
+        rollback(changeSetsAfter(LAST_CHANGE_SET_BEFORE_SOURCE_METADATA));
+
+        assertThat(schema.tableExists("data_version")).isTrue();
+        assertThat(columnNamesOfDataVersion())
+                .doesNotContainAnyElementsOf(SOURCE_METADATA_COLUMNS)
+                .containsExactlyInAnyOrder("id", "source_id", "status", "created_at", "activated_at");
+
+        update();
+
+        assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
+        assertThat(columnNamesOfDataVersion()).containsAll(SOURCE_METADATA_COLUMNS);
+    }
+
+    private List<String> columnNamesOfDataVersion() {
+        return new SchemaInspector(jdbc)
+                .columns("data_version").stream()
+                        .map(SchemaInspector.Column::name)
+                        .toList();
+    }
+
+    /** Number of changesets applied after the given one, i.e. 0005 and any later changeset. */
+    private int changeSetsAfter(String changeSetId) {
+        Integer count = jdbc.queryForObject(
+                "SELECT count(*) FROM " + SchemaInspector.CHANGELOG_TABLE
+                        + " WHERE orderexecuted > (SELECT orderexecuted FROM " + SchemaInspector.CHANGELOG_TABLE
+                        + " WHERE id = ?)",
+                Integer.class,
+                changeSetId);
+        assertThat(count).as("changesets after %s", changeSetId).isPositive();
+        return count;
     }
 
     private void rollback(int changeSetCount) throws Exception {

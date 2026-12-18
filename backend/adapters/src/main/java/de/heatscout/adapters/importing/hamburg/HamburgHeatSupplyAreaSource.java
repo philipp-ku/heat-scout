@@ -9,8 +9,11 @@ import de.heatscout.usecases.importing.AreaGeometry;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
+import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceAnomaly;
+import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceReadResult;
+import java.net.URI;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,6 +31,15 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
     /** Id of the Hamburg target scenario source in docs/data-sources.md. */
     public static final String SOURCE_ID = "DS-HH-04";
+
+    /** License and attribution of the source as documented in docs/data-sources.md (US-105). */
+    public static final SourceDescription DESCRIPTION = new SourceDescription(
+            SOURCE_ID,
+            new License(
+                    "dl-de/by-2-0",
+                    "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/by-2-0")),
+            Optional.of("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"));
 
     private static final String RECOMMENDATION = "empfehlung";
     private static final int SOURCE_SRID = 25832;

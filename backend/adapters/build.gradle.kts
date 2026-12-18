@@ -20,3 +20,11 @@ dependencies {
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.postgresql)
 }
+
+// The source description tests compare the code with docs/data-sources.md (#52), so a change of the
+// document alone must rerun them.
+tasks.test {
+    inputs.file(rootProject.file("../docs/data-sources.md"))
+        .withPropertyName("dataSourcesDocument")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
