@@ -5,6 +5,11 @@ name: Claude Review
 on:
   # Called by ci.yml after all applicable CI jobs passed (ADR-0009).
   workflow_call:
+    inputs:
+      ci-results:
+        description: Results of the CI jobs the review needs, as toJSON(needs).
+        required: true
+        type: string
 
 jobs:
   review:
@@ -15,8 +20,6 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
-      actions: read # lets the review read CI results of the pull request
-      checks: read # lets the CI status step list the check runs
     steps:
       - name: Check that an auth secret is configured
         id: auth
@@ -36,18 +39,16 @@ jobs:
         with:
           fetch-depth: 1
 
-      # The review is the last job of the CI run, so that run is still in
-      # progress while the review reads it. This step lists all check runs of
-      # the head commit except the review itself (issue #36).
+      # The review is the last job of the CI run. ci.yml passes the final
+      # results of the jobs it needs; the check runs API can still report a
+      # just-finished job as in progress (issues #36, #41).
       - name: Summarize CI status
         if: steps.auth.outputs.configured == 'true'
         id: ci
         env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CI_RESULTS: ${{ inputs.ci-results }}
         run: |
-          summary="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" \
-            | .github/scripts/summarize-check-runs.sh)"
+          summary="$(printf '%s' "$CI_RESULTS" | .github/scripts/summarize-ci-results.sh)"
           echo "$summary"
           {
             echo "${summary%%$'\n'*}"
@@ -93,8 +94,6 @@ jobs:
           # Creates the review comment up front; Claude fills it in through the
           # action's comment tool, so posting never depends on shell quoting.
           track_progress: true
-          additional_permissions: |
-            actions: read
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
@@ -111,17 +110,17 @@ jobs:
             CI status: this review runs as the last job of the CI workflow run,
             after all other CI jobs passed, so that run is still in progress
             while you review. Do not report it or this review job as pending.
-            Take the CI status only from this table of the check runs on the
-            head commit ${{ github.event.pull_request.head.sha }}, which
-            excludes this review (all green: ${{ steps.ci.outputs.all_green }}):
+            Take the CI status only from this table of the final results of
+            the CI jobs of this run (all green: ${{ steps.ci.outputs.all_green }}).
+            These jobs have all finished; "skipped" means the pull request
+            does not change that area:
 
             ${{ steps.ci.outputs.table }}
 
             If all are green, write in "Test results" that CI is green and
-            list the checks. Report every check in the table that is not
-            completed with success, skipped or neutral as a Critical finding
-            with its name and status. Use the github_ci tools only to read
-            the logs of failed jobs.
+            list the jobs with their results. Report every job in the table
+            that did not finish with success or skipped as a Critical finding
+            with its name and result.
 
             Coverage of changed code: the backend CI job measured the line
             coverage of the changed backend lines with diff-cover (ADR-0012):
