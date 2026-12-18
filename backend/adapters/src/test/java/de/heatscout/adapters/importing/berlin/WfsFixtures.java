@@ -17,6 +17,9 @@ final class WfsFixtures {
 
     static final String AE_THREE_AREAS = "ae-three-areas.xml";
     static final String AE_MULTIPART_WITH_HOLES = "ae-multipart-with-holes.xml";
+    static final String AD_THREE_AREAS = "ad-three-areas.xml";
+    static final String AC_THREE_AREAS = "ac-three-areas.xml";
+    static final String AB_THREE_AREAS = "ab-three-areas.xml";
     static final String AA_THREE_AREAS = "aa-three-areas.xml";
     static final String AA_PAGE_WITH_NEXT = "aa-page-with-next.xml";
     static final String EXCEPTION_REPORT_UNKNOWN_TYPE = "exception-report-unknown-type.xml";

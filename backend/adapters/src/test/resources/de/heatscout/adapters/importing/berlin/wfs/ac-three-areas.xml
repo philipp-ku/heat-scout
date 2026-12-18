@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:waermeplanung="waermeplanung" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="3" numberReturned="3" timeStamp="2026-12-18T09:11:07.279+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd waermeplanung https://gdi.berlin.de/services/wfs/waermeplanung?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=waermeplanung%3Aac_waermeversorgungsgeb_2035 http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>389485.62279995 5820695.69219966</gml:lowerCorner>
+      <gml:upperCorner>390634.61989995 5821940.50619966</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <waermeplanung:ac_waermeversorgungsgeb_2035 gml:id="ac_waermeversorgungsgeb_2035.0100980021000400">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389545.24689995 5821746.53169966</gml:lowerCorner>
+          <gml:upperCorner>389842.35159995 5821940.50619966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2035>Wärmenetzgebiet - Bestand</waermeplanung:wvg_2035>
+      <waermeplanung:schl5>0100980021000400</waermeplanung:schl5>
+    </waermeplanung:ac_waermeversorgungsgeb_2035>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:ac_waermeversorgungsgeb_2035 gml:id="ac_waermeversorgungsgeb_2035.0100988021000000">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389485.62279995 5820695.69219966</gml:lowerCorner>
+          <gml:upperCorner>389714.93409995 5820981.69529966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:schl5>0100988021000000</waermeplanung:schl5>
+    </waermeplanung:ac_waermeversorgungsgeb_2035>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:ac_waermeversorgungsgeb_2035 gml:id="ac_waermeversorgungsgeb_2035.0100990071000000">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>390436.25279995 5821083.25139966</gml:lowerCorner>
+          <gml:upperCorner>390634.61989995 5821240.33779966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:wvg_2035>Wärmenetzgebiet - Erschließungsperspektive zwischen 2030 und 2035</waermeplanung:wvg_2035>
+      <waermeplanung:schl5>0100990071000000</waermeplanung:schl5>
+    </waermeplanung:ac_waermeversorgungsgeb_2035>
+  </wfs:member>
+</wfs:FeatureCollection>

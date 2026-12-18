@@ -226,9 +226,9 @@ linked from the metadata record.
     `schl5`, `geom`
 - All five layers contain the same 26,397 `schl5` values. The values of
   `wvg_2025` to `wvg_2045` are identical in layers `ab` to `ae` (no
-  mismatch), and `wvg_2045` in `aa` equals `wvg_2045` in `ae`. One layer
-  (`ae`) is therefore enough for the five base years; `aa` adds
-  `wvg_2045_diff`.
+  mismatch), and `wvg_2045` in `aa` equals `wvg_2045` in `ae`. The import
+  still reads each base year from its own layer (decision of 2026-12-18),
+  so a future divergence of the layers cannot go unnoticed or break it.
 - Missing values: 994 to 998 block segments per year have no `wvg_*`
   element at all (the element is absent, not empty); the same 994 have no
   `wvg_2045_diff`.

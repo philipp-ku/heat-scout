@@ -1,6 +1,9 @@
 package de.heatscout.adapters.importing.berlin;
 
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.AA_THREE_AREAS;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.AB_THREE_AREAS;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.AC_THREE_AREAS;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.AD_THREE_AREAS;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.AE_THREE_AREAS;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_EXISTING_NETWORK;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_NO_VALUES;
@@ -33,7 +36,9 @@ import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceReadResult;
 import java.time.Duration;
 import java.time.Year;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -49,8 +54,9 @@ class BerlinHeatSupplyAreaSourceTest {
 
     private static final String AE_TYPE_NAME = "waermeplanung:ae_waermeversorgungsgeb_2025";
     private static final String AA_TYPE_NAME = "waermeplanung:aa_waermeversorgungsgeb_2045";
-    private static final String AE_PROPERTY_NAMES = "schl5,wvg_2025,wvg_2030,wvg_2035,wvg_2040,wvg_2045,geom";
-    private static final String AA_PROPERTY_NAMES = "schl5,wvg_2045_diff";
+    private static final String AD_TYPE_NAME = "waermeplanung:ad_waermeversorgungsgeb_2030";
+    private static final String AC_TYPE_NAME = "waermeplanung:ac_waermeversorgungsgeb_2035";
+    private static final String AB_TYPE_NAME = "waermeplanung:ab_waermeversorgungsgeb_2040";
     private static final String PLANNED_2030_TO_2035 =
             "Wärmenetzgebiet - Erschließungsperspektive zwischen 2030 und 2035";
     private static final String EXTENSION_2030_TO_2035 = "Fernwärme-Erweiterungsgebiet zwischen 2030 und 2035";
@@ -76,12 +82,37 @@ class BerlinHeatSupplyAreaSourceTest {
     }
 
     @Test
-    void given_both_layers_when_read_then_each_layer_is_fetched_with_its_property_names() {
+    void given_five_layers_when_read_then_each_layer_is_fetched_with_only_its_own_year_and_ae_with_the_geometry() {
         sourceServing(load(AE_THREE_AREAS), load(AA_THREE_AREAS)).read();
 
         assertThat(stub.requests())
                 .extracting(request -> request.parameter("TYPENAMES"), request -> request.parameter("PROPERTYNAME"))
-                .contains(tuple(AE_TYPE_NAME, AE_PROPERTY_NAMES), tuple(AA_TYPE_NAME, AA_PROPERTY_NAMES));
+                .contains(
+                        tuple(AE_TYPE_NAME, "schl5,wvg_2025,geom"),
+                        tuple(AD_TYPE_NAME, "schl5,wvg_2030"),
+                        tuple(AC_TYPE_NAME, "schl5,wvg_2035"),
+                        tuple(AB_TYPE_NAME, "schl5,wvg_2040"),
+                        tuple(AA_TYPE_NAME, "schl5,wvg_2045,wvg_2045_diff"));
+    }
+
+    @Test
+    void given_layer_ae_carrying_other_values_for_later_years_when_read_then_each_year_comes_from_its_own_layer() {
+        String ae = replaceOnce(
+                load(AE_THREE_AREAS),
+                "<waermeplanung:wvg_2035>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2035>",
+                "<waermeplanung:wvg_2035>Gebiet der dezentralen Versorgung</waermeplanung:wvg_2035>");
+        String ab = replaceOnce(
+                load(AB_THREE_AREAS),
+                "<waermeplanung:wvg_2040>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2040>",
+                "<waermeplanung:wvg_2040>Gebiet der dezentralen Versorgung</waermeplanung:wvg_2040>");
+
+        SourceReadResult result =
+                sourceServing(Map.of(AE_TYPE_NAME, ae, AB_TYPE_NAME, ab)).read();
+
+        HeatSupplyArea area = areaWithKey(result, KEY_PLANNED_EXTENSION);
+        assertThat(statementOf(area, Year.of(2035)).category()).isEqualTo(HeatSupplyCategory.HEAT_NETWORK_PLANNED);
+        assertThat(statementOf(area, Year.of(2040)).category()).isEqualTo(HeatSupplyCategory.DECENTRALISED);
+        assertThat(result.anomalies()).isEmpty();
     }
 
     @Test
@@ -236,12 +267,12 @@ class BerlinHeatSupplyAreaSourceTest {
 
     @Test
     void given_an_unknown_supply_value_when_read_then_the_statement_is_unknown_and_an_anomaly_is_reported() {
-        String ae = replaceOnce(
-                load(AE_THREE_AREAS),
+        String ac = replaceOnce(
+                load(AC_THREE_AREAS),
                 "<waermeplanung:wvg_2035>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2035>",
                 "<waermeplanung:wvg_2035>Wärmenetzgebiet - Erschließungsperspektive nach 2045</waermeplanung:wvg_2035>");
 
-        SourceReadResult result = sourceServing(ae, load(AA_THREE_AREAS)).read();
+        SourceReadResult result = sourceServing(Map.of(AC_TYPE_NAME, ac)).read();
 
         SupplyStatement statement2035 = statementOf(areaWithKey(result, KEY_PLANNED_EXTENSION), Year.of(2035));
         assertThat(statement2035.category()).isEqualTo(HeatSupplyCategory.UNKNOWN);
@@ -268,8 +299,8 @@ class BerlinHeatSupplyAreaSourceTest {
 
     @Test
     void given_empty_value_elements_when_read_then_they_map_to_no_information_without_an_anomaly() {
-        String ae = replaceOnce(
-                load(AE_THREE_AREAS),
+        String ac = replaceOnce(
+                load(AC_THREE_AREAS),
                 "<waermeplanung:wvg_2035>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2035>",
                 "<waermeplanung:wvg_2035></waermeplanung:wvg_2035>");
         String aa = replaceOnce(
@@ -277,7 +308,8 @@ class BerlinHeatSupplyAreaSourceTest {
                 "<waermeplanung:wvg_2045_diff>" + EXTENSION_2030_TO_2035 + "</waermeplanung:wvg_2045_diff>",
                 "<waermeplanung:wvg_2045_diff></waermeplanung:wvg_2045_diff>");
 
-        SourceReadResult result = sourceServing(ae, aa).read();
+        SourceReadResult result =
+                sourceServing(Map.of(AC_TYPE_NAME, ac, AA_TYPE_NAME, aa)).read();
 
         HeatSupplyArea area = areaWithKey(result, KEY_PLANNED_EXTENSION);
         assertThat(statementOf(area, Year.of(2035)).category()).isEqualTo(HeatSupplyCategory.NO_INFORMATION);
@@ -298,12 +330,26 @@ class BerlinHeatSupplyAreaSourceTest {
         assertThat(area.outlook())
                 .hasSize(5)
                 .allSatisfy(statement -> assertThat(statement.networkKind()).isEmpty());
+        assertThat(statementOf(area, Year.of(2045)).category()).isEqualTo(HeatSupplyCategory.NO_INFORMATION);
         assertThat(result.anomalies())
                 .containsExactly(new SourceAnomaly(KEY_PLANNED_EXTENSION, "aa_waermeversorgungsgeb_2045", "missing"));
     }
 
     @Test
-    void given_a_key_only_in_layer_aa_when_read_then_no_area_is_imported_for_it_and_it_is_reported() {
+    void given_a_key_missing_in_layer_ad_when_read_then_2030_has_no_information_and_it_is_reported() {
+        String ad = pageWithKeys(load(AD_THREE_AREAS), List.of(KEY_EXISTING_NETWORK, KEY_NO_VALUES));
+
+        SourceReadResult result = sourceServing(Map.of(AD_TYPE_NAME, ad)).read();
+
+        HeatSupplyArea area = areaWithKey(result, KEY_PLANNED_EXTENSION);
+        assertThat(statementOf(area, Year.of(2030)).category()).isEqualTo(HeatSupplyCategory.NO_INFORMATION);
+        assertThat(statementOf(area, Year.of(2035)).category()).isEqualTo(HeatSupplyCategory.HEAT_NETWORK_PLANNED);
+        assertThat(result.anomalies())
+                .containsExactly(new SourceAnomaly(KEY_PLANNED_EXTENSION, "ad_waermeversorgungsgeb_2030", "missing"));
+    }
+
+    @Test
+    void given_a_key_only_in_other_layers_when_read_then_no_area_is_imported_for_it_and_it_is_reported_once() {
         String ae = pageWithKeys(load(AE_THREE_AREAS), List.of(KEY_EXISTING_NETWORK, KEY_PLANNED_EXTENSION));
 
         SourceReadResult result = sourceServing(ae, load(AA_THREE_AREAS)).read();
@@ -317,8 +363,8 @@ class BerlinHeatSupplyAreaSourceTest {
 
     @Test
     void given_several_anomalies_when_read_then_they_are_ordered_by_area_key_and_then_by_field() {
-        String ae = replaceOnce(
-                load(AE_THREE_AREAS),
+        String ac = replaceOnce(
+                load(AC_THREE_AREAS),
                 "<waermeplanung:wvg_2035>" + PLANNED_2030_TO_2035 + "</waermeplanung:wvg_2035>",
                 "<waermeplanung:wvg_2035>Neue Kategorie</waermeplanung:wvg_2035>");
         String aa = replaceOnce(
@@ -326,7 +372,8 @@ class BerlinHeatSupplyAreaSourceTest {
                 ">" + EXTENSION_2030_TO_2035 + "<",
                 ">Neues Netzgebiet<");
 
-        SourceReadResult result = sourceServing(ae, aa).read();
+        SourceReadResult result =
+                sourceServing(Map.of(AC_TYPE_NAME, ac, AA_TYPE_NAME, aa)).read();
 
         assertThat(result.anomalies())
                 .containsExactly(
@@ -419,11 +466,25 @@ class BerlinHeatSupplyAreaSourceTest {
         assertThatNullPointerException().isThrownBy(() -> new BerlinHeatSupplyAreaSource(client, parser, null));
     }
 
-    /** Starts a stub that serves the given bodies as the only page of layer ae and aa respectively. */
+    /** Serves the given bodies for layers ae and aa and the recorded responses for ad, ac and ab. */
     private BerlinHeatSupplyAreaSource sourceServing(String aeBody, String aaBody) {
-        stub = WfsStubServer.start(request -> AE_TYPE_NAME.equals(request.parameter("TYPENAMES"))
-                ? firstPageOnly(aeBody).apply(request)
-                : firstPageOnly(aaBody).apply(request));
+        return sourceServing(Map.of(AE_TYPE_NAME, aeBody, AA_TYPE_NAME, aaBody));
+    }
+
+    /**
+     * Starts a stub that serves each layer's body as its only page: the given bodies replace the recorded
+     * responses of the named layers.
+     */
+    private BerlinHeatSupplyAreaSource sourceServing(Map<String, String> replacedLayers) {
+        Map<String, String> bodies = new HashMap<>(Map.of(
+                AE_TYPE_NAME, load(AE_THREE_AREAS),
+                AD_TYPE_NAME, load(AD_THREE_AREAS),
+                AC_TYPE_NAME, load(AC_THREE_AREAS),
+                AB_TYPE_NAME, load(AB_THREE_AREAS),
+                AA_TYPE_NAME, load(AA_THREE_AREAS)));
+        bodies.putAll(replacedLayers);
+        stub = WfsStubServer.start(request ->
+                firstPageOnly(bodies.get(request.parameter("TYPENAMES"))).apply(request));
         return source();
     }
 

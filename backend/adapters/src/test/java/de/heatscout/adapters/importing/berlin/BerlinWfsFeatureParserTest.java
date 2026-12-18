@@ -144,7 +144,7 @@ class BerlinWfsFeatureParserTest {
     }
 
     @Test
-    void given_the_recorded_aa_page_when_parsed_then_features_have_no_geometry_and_their_diff_values() {
+    void given_the_recorded_aa_page_when_parsed_then_features_have_no_geometry_and_their_2045_and_diff_values() {
         List<BerlinWfsFeature> features = parser.parse(load(AA_THREE_AREAS));
 
         assertThat(features)
@@ -153,10 +153,13 @@ class BerlinWfsFeatureParserTest {
         assertThat(features)
                 .allSatisfy(feature -> assertThat(feature.geometry()).isEmpty());
         assertThat(features.get(0).values())
-                .containsExactly(Map.entry("wvg_2045_diff", "Fernwärmebestandsgebiet (2025)"));
+                .containsOnly(
+                        Map.entry("wvg_2045", BESTAND), Map.entry("wvg_2045_diff", "Fernwärmebestandsgebiet (2025)"));
         assertThat(features.get(1).values()).isEmpty();
         assertThat(features.get(2).values())
-                .containsExactly(Map.entry("wvg_2045_diff", "Fernwärme-Erweiterungsgebiet zwischen 2030 und 2035"));
+                .containsOnly(
+                        Map.entry("wvg_2045", PLANNED_2030_TO_2035),
+                        Map.entry("wvg_2045_diff", "Fernwärme-Erweiterungsgebiet zwischen 2030 und 2035"));
     }
 
     @Test
