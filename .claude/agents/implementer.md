@@ -38,7 +38,9 @@ following the confirmed plan.
   production class or a public or protected method that no test covers
   and no listed exception applies, **stop** and report it in German
   (class, method, why it is needed). The test-writer then adds the
-  tests; you do not write or extend tests yourself.
+  tests; you do not write or extend tests yourself. The JaCoCo check in
+  `./gradlew build` fails for any method that no test of the same module
+  executes (ADR-0012).
 - Implement only what the ticket and plan require. No extra features,
   no speculative abstractions.
 - Do not add new dependencies or frameworks without asking first.

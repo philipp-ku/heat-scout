@@ -133,7 +133,8 @@ Backend (in `backend/`): Gradle with Kotlin DSL, convention plugins in
 `build.gradle.kts`.
 
 - `./gradlew build`: compile, all tests (unit, ArchUnit,
-  Testcontainers) and `spotlessCheck`; must be green before a PR
+  Testcontainers), the JaCoCo method coverage check and report
+  (ADR-0012) and `spotlessCheck`; must be green before a PR
 - `./gradlew test`: tests only
 - `./gradlew spotlessApply`: format the Java code (palantir-java-format)
 
@@ -158,7 +159,23 @@ Frontend (in `frontend/`):
 Binding for all production code under `backend/*/src/main/java`.
 The first rule (one test class per production class, with the
 exceptions below) is checked automatically by an ArchUnit test in
-`architecture-tests`; method coverage is checked in review.
+`architecture-tests`. Method coverage is checked by the JaCoCo
+verification in `./gradlew build` (ADR-0012): every method of a
+production class must be executed by a test of the same module; only
+`ApiApplication` and the `main` method of `ImportApplication` are
+excluded. Whether a test also checks the result stays a review topic.
+
+- **Reports:** per module in `build/reports/jacoco/test/html`, for the
+  whole backend in
+  `coverage-report/build/reports/jacoco/testCodeCoverageReport/html`.
+- **No `Generated` annotations.** Annotations whose simple name contains
+  `Generated` hide code from JaCoCo and are forbidden in production code
+  (ArchUnit rule).
+- **Configuration classes only in the application modules.** Classes
+  with `@Configuration` (including meta-annotated ones such as
+  `@SpringBootApplication`) or `@ConfigurationProperties` live only in
+  `app-api` and `app-import`, where the context test executes them
+  (ArchUnit rule).
 
 - **One test class per production class.** Every production class has a
   test class named `<ClassName>Test` in the same package of the same
@@ -204,12 +221,15 @@ covers it also adds that context test if it does not exist yet.
   Hand-written methods in records and enums are not exempt.
 - Simple getters and setters that only read or assign a field, and
   constructors that only assign their arguments to fields (including
-  `super(...)` calls). Accessors and constructors with logic
-  (validation, normalisation, defensive copies, derived values) are not
-  exempt.
+  `super(...)` calls); they need no test of their own, but must be
+  executed by a test of the same module. Accessors and constructors with
+  logic (validation, normalisation, defensive copies, derived values)
+  are not exempt.
 - Interfaces without `default` or `static` methods (ports); they are
   tested through their implementations
-- Exception classes whose constructors only pass arguments to `super`
+- Exception classes whose constructors only pass arguments to `super`;
+  they need no test of their own, but must be executed by a test of the
+  same module
 - Test fixtures and test support code under `src/test`
 
 ## Architecture decisions (ADRs)
