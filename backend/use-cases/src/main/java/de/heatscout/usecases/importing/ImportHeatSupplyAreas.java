@@ -25,10 +25,12 @@ public final class ImportHeatSupplyAreas {
      * Runs one import.
      *
      * @return the summary of the run
-     * @throws ImportFailedException if the source cannot be read or the areas cannot be stored
+     * @throws ImportFailedException if the source cannot be read, returns no areas or the areas cannot
+     *     be stored
      */
     public ImportSummary run() {
         SourceReadResult result = readSource();
+        requireAreas(result);
         long versionId = beginVersion();
         storeAndActivate(versionId, result);
         return ImportSummary.of(versionId, result);
@@ -39,6 +41,13 @@ public final class ImportHeatSupplyAreas {
             return source.read();
         } catch (RuntimeException e) {
             throw new ImportFailedException("Reading source " + sourceId + " failed", e);
+        }
+    }
+
+    /** An empty result would replace the active version with nothing, so it is rejected (#25). */
+    private void requireAreas(SourceReadResult result) {
+        if (result.areas().isEmpty()) {
+            throw new ImportFailedException("Source " + sourceId + " returned no areas");
         }
     }
 

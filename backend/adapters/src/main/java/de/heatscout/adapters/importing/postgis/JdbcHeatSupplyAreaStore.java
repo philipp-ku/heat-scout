@@ -101,6 +101,7 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
         }
         KeyHolder keyHolder = new GeneratedKeyHolder();
         batch.update(keyHolder, ID_COLUMN);
+        // The PostgreSQL driver returns the generated keys in batch order; insertStatements relies on it.
         return keyHolder.getKeyList().stream()
                 .map(JdbcHeatSupplyAreaStore::idOf)
                 .toList();

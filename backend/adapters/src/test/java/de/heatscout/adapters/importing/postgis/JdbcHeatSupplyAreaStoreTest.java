@@ -183,6 +183,20 @@ class JdbcHeatSupplyAreaStoreTest {
     }
 
     @Test
+    void given_no_areas_when_stored_then_nothing_is_stored_and_the_version_stays_importing() {
+        long versionId = store.beginVersion(BERLIN);
+
+        store.storeAreas(versionId, List.of());
+
+        assertThat(countRows("heat_supply_area")).isZero();
+        assertThat(jdbc.sql("SELECT status FROM data_version WHERE id = ?")
+                        .param(versionId)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("IMPORTING");
+    }
+
+    @Test
     void given_an_area_with_five_statements_when_stored_then_all_statement_fields_are_stored_and_empty_ones_are_null() {
         long versionId = store.beginVersion(BERLIN);
 

@@ -72,6 +72,19 @@ class ImportHeatSupplyAreasTest {
     }
 
     @Test
+    void given_the_source_returns_no_areas_when_run_then_the_import_fails_and_nothing_is_written() {
+        SourceReadResult empty = new SourceReadResult(List.of(), List.of());
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(empty), store, SOURCE_ID);
+
+        assertThatExceptionOfType(ImportFailedException.class)
+                .isThrownBy(useCase::run)
+                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining("no areas")
+                .withNoCause();
+        assertThat(store.calls).isEmpty();
+    }
+
+    @Test
     void given_begin_version_fails_when_run_then_the_import_fails_and_nothing_else_is_called() {
         IllegalStateException failure = new IllegalStateException("database down");
         store.beginVersionFailure = failure;
