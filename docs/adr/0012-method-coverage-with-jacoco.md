@@ -149,8 +149,10 @@ Details:
 - **Exclusions:** named classes only, no wildcard pattern, so an
   unrelated class ending in `Application` is not hidden. Today:
   `de.heatscout.app.api.ApiApplication` (excluded) and
-  `de.heatscout.app.importer.ImportApplication` (own rule, at most one
-  missed method: `main`). New exclusions need the developer's approval
+  `de.heatscout.app.importer.ImportApplication` (excluded from the
+  general rule and checked by its own rule with at most one missed
+  method; a comment in the convention plugin names `main` as the only
+  accepted one). New exclusions need the developer's approval
   and are listed in the convention plugin with a reason.
 - **Configuration classes:** live only in `app-api` and `app-import`,
   where the mandatory context test executes them. A configuration class
@@ -172,6 +174,17 @@ Details:
 - **CI:** `backend.yml` uploads
   `backend/coverage-report/build/reports/jacoco/testCodeCoverageReport/`
   with `actions/upload-artifact` (also on failure), retention 14 days.
+- **Coverage of the changed code in pull requests:** the backend CI job
+  runs `diff-cover` (Python, Apache 2.0, reads JaCoCo XML) on the
+  aggregated XML report against the pull request's base branch. It
+  writes the line coverage of the changed lines and the list of
+  uncovered changed lines as Markdown to the job summary and as a CI
+  artifact. The Claude review (ADR-0009) reads this result and reports
+  it under "Test results". The section "How it was tested" of the pull
+  request template gets a "Coverage of changed code" line, which Claude
+  fills from the CI result after the first green run. This report
+  informs; it does not fail the build. The method check above stays the
+  only gate.
 - **Known limit:** coverage proves that a method was executed, not that
   a test checked its result. Assertions stay a review topic (reviewer
   agent and developer). Mutation testing could close this gap later and
@@ -193,7 +206,8 @@ Details:
   as a Critical finding.
 - Follow-up work (#35, after acceptance): version in the catalog,
   convention plugin, `coverage-report` module, wiring into `check`,
-  CI artifact, tests added where existing classes miss methods, the
+  CI artifact, `diff-cover` step with job summary, pull request template
+  line and review prompt for the coverage of changed code, tests added where existing classes miss methods, the
   "Testing rules (backend)" and the reviewer agent in `CLAUDE.md`
   updated to name the JaCoCo check, the reworded exception and the
   `Generated` rule, an ArchUnit rule in `architecture-tests` that
