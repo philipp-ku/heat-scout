@@ -11,6 +11,7 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_MULTIPART;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.load;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.page;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.tuple;
@@ -549,6 +550,21 @@ class JdbcHeatSupplyAreaStoreTest {
         }
     }
 
+    @Test
+    void
+            given_a_lock_whose_connection_was_lost_when_released_then_it_does_not_fail_and_the_source_can_be_locked_again() {
+        SourceLock lock = store.tryLock(HAMBURG_TARGET).orElseThrow();
+        terminateBackendsHoldingAdvisoryLocks();
+
+        assertThatCode(lock::close)
+                .as("releasing a lock whose connection is gone")
+                .doesNotThrowAnyException();
+        assertThat(grantedAdvisoryLocks()).as("advisory locks after release").isZero();
+        Optional<SourceLock> again = newStore().tryLock(HAMBURG_TARGET);
+        assertThat(again).isPresent();
+        again.orElseThrow().close();
+    }
+
     // --- storeAreas: all or nothing, #25 criterion 3 ---
 
     @Test
@@ -871,5 +887,12 @@ class JdbcHeatSupplyAreaStoreTest {
             rings += ((Polygon) part).getNumInteriorRing();
         }
         return rings;
+    }
+
+    /** Simulates a lost lock connection: ends every PostgreSQL session that holds an advisory lock (#51 review). */
+    private static void terminateBackendsHoldingAdvisoryLocks() {
+        jdbc.sql("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype = 'advisory' AND granted")
+                .query(Boolean.class)
+                .list();
     }
 }
