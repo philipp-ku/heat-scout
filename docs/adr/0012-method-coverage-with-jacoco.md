@@ -45,10 +45,12 @@ Constraints:
 
 1. JaCoCo with per-module verification of the method counter
    (missed methods = 0) and an aggregated report
-2. JaCoCo report only, no build failure (review reads the report)
-3. JaCoCo plus a custom verification task that reads the XML report and
+2. JaCoCo with verification against the aggregated execution data of all
+   modules
+3. JaCoCo report only, no build failure (review reads the report)
+4. JaCoCo plus a custom verification task that reads the XML report and
    the class files and counts only public and protected methods
-4. External coverage service (e.g. Codecov, SonarQube Cloud)
+5. External coverage service (e.g. Codecov, SonarQube Cloud)
 
 ### Option 1: JaCoCo, per-module verification, aggregated report
 
@@ -69,9 +71,10 @@ How the exceptions in `CLAUDE.md` are handled:
 | Record accessors, `equals`, `hashCode`, `toString` | filtered by JaCoCo (compiler-generated) |
 | Enum `values`, `valueOf` | filtered by JaCoCo |
 | Private empty no-argument constructors | filtered by JaCoCo |
-| Spring Boot application classes (only `main`) | excluded by class name pattern `**/*Application.class`; `main` is not run by the context test |
-| Pure configuration classes (`@Bean` methods, `@ConfigurationProperties` records) | not excluded: the mandatory context test calls every `@Bean` method |
-| Simple getters/setters, field-assigning constructors, exceptions with `super` constructors only | not excluded: they need no test **of their own**, but they must be executed by some test of the same module |
+| Spring Boot application classes (only `main`) | excluded by name: `de.heatscout.app.api.ApiApplication`; `main` is not run by the context test |
+| `ImportApplication` (`main` plus a tested `run`) | not exempt per `CLAUDE.md`; `main` calls `System.exit(run(args))` and cannot run inside a test JVM, so this class gets its own rule with `MISSEDCOUNT` maximum `1` |
+| Pure configuration classes (`@Bean` methods, `@ConfigurationProperties` records) | not excluded: the mandatory context test of the application module calls every `@Bean` method; this works per module because configuration classes live only in `app-api` and `app-import` (`domain`, `use-cases` and `adapters` have no Spring dependency, ADR-0008) |
+| Simple getters/setters, field-assigning constructors, exceptions with `super` constructors only | not excluded: they need no test **of their own**, but they must be executed by some test of the same module (tightens the `CLAUDE.md` exception, see Decision) |
 | Test fixtures, code under `src/test` | not instrumented as production code |
 
 - Pro: uses only Gradle core plugins and the JaCoCo tool version from the
@@ -89,13 +92,27 @@ How the exceptions in `CLAUDE.md` are handled:
   fails the build. Such a member is unused by the tested code and is
   either dead or missing a test of the behaviour that uses it.
 
-### Option 2: report only
+### Option 2: JaCoCo, verification against aggregated execution data
+
+The same plugin and thresholds, but the check reads the execution data
+of all test tasks together, for example in the `coverage-report` module.
+
+- Pro: a configuration class in a library module that is only loaded by
+  an application context test would still count as covered.
+- Con: an adapter method executed only incidentally by an `app-api`
+  context or integration test counts as covered, although the testing
+  rule asks for a test in the same module. The check would be weaker
+  exactly where the class-level ArchUnit rule (#34) is strict.
+- Con: today there is no configuration class outside the application
+  modules, so the pro does not apply.
+
+### Option 3: report only
 
 - Pro: no build failure, no tightening of the rule.
 - Con: the method rule stays a manual review check; the gap of #34
   remains.
 
-### Option 3: custom verification on public and protected methods
+### Option 4: custom verification on public and protected methods
 
 - Pro: matches the wording of the rule exactly, private methods ignored.
 - Con: custom build code (XML parsing, class file reading with ASM,
@@ -104,7 +121,7 @@ How the exceptions in `CLAUDE.md` are handled:
 - Con: the benefit over option 1 is small, because unexecuted private
   methods are dead code.
 
-### Option 4: external coverage service
+### Option 5: external coverage service
 
 - Pro: trend graphs and pull request comments.
 - Con: another account, token and data processor; free tiers and terms
@@ -129,9 +146,25 @@ Details:
 - **Metric and threshold:** element `CLASS`, counter `METHOD`, value
   `MISSEDCOUNT`, maximum `0`. Line and branch coverage are reported but
   not enforced.
-- **Exclusions:** class pattern `**/*Application.class` only. New
-  exclusions need the developer's approval and are listed in the
-  convention plugin with a reason.
+- **Exclusions:** named classes only, no wildcard pattern, so an
+  unrelated class ending in `Application` is not hidden. Today:
+  `de.heatscout.app.api.ApiApplication` (excluded) and
+  `de.heatscout.app.importer.ImportApplication` (own rule, at most one
+  missed method: `main`). New exclusions need the developer's approval
+  and are listed in the convention plugin with a reason.
+- **Configuration classes:** live only in `app-api` and `app-import`,
+  where the mandatory context test executes them. A configuration class
+  in another module needs an ADR (it would add a Spring dependency
+  there) and must be covered by a test of its own module.
+- **Change to a `CLAUDE.md` exception:** simple getters, setters,
+  field-assigning constructors and exception constructors that only call
+  `super` still need no test of their own, but they must be executed by
+  at least one test of the same module. The exception in "Testing rules
+  (backend)" is reworded to "need no test of their own, but must be
+  executed by a test of the same module".
+- **Modules:** `coverage-report` has no sources and is not added to the
+  explicit list of production modules in `architecture-tests`, so the
+  test class check of #34 does not pick it up.
 - **Build:** `check` depends on `jacocoTestCoverageVerification` in each
   production module and on `testCodeCoverageReport` in
   `coverage-report`, so `./gradlew build` creates the report and fails on
@@ -155,11 +188,14 @@ Details:
   build; the fix is a test or removal of dead code.
 - Negative: an annotation whose simple name contains `Generated` (with
   class or runtime retention) hides code from JaCoCo. Such annotations
-  must not be used to bypass the check; the reviewer agent treats this
+  must not be used to bypass the check; an ArchUnit rule forbids them in
+  production code (follow-up work), and the reviewer agent treats this
   as a Critical finding.
 - Follow-up work (#35, after acceptance): version in the catalog,
   convention plugin, `coverage-report` module, wiring into `check`,
   CI artifact, tests added where existing classes miss methods, the
   "Testing rules (backend)" and the reviewer agent in `CLAUDE.md`
-  updated to name the JaCoCo check and the `Generated` rule, and this
-  ADR added to the list of accepted ADRs.
+  updated to name the JaCoCo check, the reworded exception and the
+  `Generated` rule, an ArchUnit rule in `architecture-tests` that
+  forbids annotations whose simple name contains `Generated` in
+  production code, and this ADR added to the list of accepted ADRs.
