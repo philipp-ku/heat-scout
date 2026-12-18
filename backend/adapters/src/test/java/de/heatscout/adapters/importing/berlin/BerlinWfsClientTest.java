@@ -13,8 +13,9 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import com.sun.net.httpserver.HttpServer;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubRequest;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubResponse;
+import de.heatscout.adapters.importing.wfs.WfsStubServer;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import java.io.IOException;
 import java.net.InetAddress;

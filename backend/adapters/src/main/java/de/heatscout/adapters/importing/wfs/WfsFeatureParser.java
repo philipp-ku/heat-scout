@@ -1,7 +1,8 @@
-package de.heatscout.adapters.importing.berlin;
+package de.heatscout.adapters.importing.wfs;
 
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.xml.namespace.QName;
 import javax.xml.parsers.ParserConfigurationException;
@@ -33,59 +35,75 @@ import org.locationtech.jts.geom.PrecisionModel;
 import org.xml.sax.SAXException;
 
 /**
- * Parses a GML 3.2 {@code wfs:FeatureCollection} of the Berlin heat planning WFS into raw features.
+ * Parses a GML 3.2 {@code wfs:FeatureCollection} into raw features of one source namespace.
  *
- * <p>The document is read with StAX; the geometry ({@code geom}) is parsed with GeoTools and returned as
- * a plain JTS {@link MultiPolygon} in EPSG:25833. DTDs, external entities and schema locations are
+ * <p>The document is read with StAX; the geometry is parsed with GeoTools and returned as a plain JTS
+ * {@link MultiPolygon} with the SRID of the source. DTDs, external entities and schema locations are
  * ignored, so parsing never accesses the network.
  */
-public final class BerlinWfsFeatureParser {
+public final class WfsFeatureParser {
 
-    static final String WFS_NAMESPACE = "http://www.opengis.net/wfs/2.0";
-    static final String SOURCE_NAMESPACE = "waermeplanung";
-
-    private static final int SOURCE_SRID = 25833;
-    private static final Set<String> SOURCE_SRS_NAMES =
-            Set.of("urn:ogc:def:crs:EPSG::25833", "EPSG:25833", "http://www.opengis.net/def/crs/EPSG/0/25833");
-    private static final QName MEMBER = new QName(WFS_NAMESPACE, "member");
-    private static final String AREA_KEY = "schl5";
-    private static final String GEOMETRY = "geom";
+    private static final QName MEMBER = new QName(WfsResponses.WFS_NAMESPACE, "member");
     private static final QName SRS_NAME = new QName("srsName");
 
-    private static final XMLInputFactory INPUT_FACTORY = secureInputFactory();
+    private static final XMLInputFactory INPUT_FACTORY = WfsResponses.secureInputFactory();
     private static final XMLOutputFactory OUTPUT_FACTORY = repairingOutputFactory();
     private static final XMLEventFactory EVENT_FACTORY = XMLEventFactory.newFactory();
 
     private final GMLConfiguration gmlConfiguration = new GMLConfiguration();
-    private final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), SOURCE_SRID);
+    private final String sourceNamespace;
+    private final String areaKeyAttribute;
+    private final String geometryAttribute;
+    private final int srid;
+    private final Set<String> srsNames;
+    private final GeometryFactory geometryFactory;
+
+    /**
+     * @param sourceNamespace namespace URI of the feature elements, e.g. {@code waermeplanung}
+     * @param areaKeyAttribute name of the attribute that identifies the area, e.g. {@code schl5}
+     * @param geometryAttribute name of the geometry attribute, e.g. {@code geom}
+     * @param srid EPSG code that every geometry must have
+     */
+    public WfsFeatureParser(String sourceNamespace, String areaKeyAttribute, String geometryAttribute, int srid) {
+        this.sourceNamespace = sourceNamespace;
+        this.areaKeyAttribute = areaKeyAttribute;
+        this.geometryAttribute = geometryAttribute;
+        this.srid = srid;
+        this.srsNames = Set.of(
+                "EPSG:" + srid, "urn:ogc:def:crs:EPSG::" + srid, "http://www.opengis.net/def/crs/EPSG/0/" + srid);
+        this.geometryFactory = new GeometryFactory(new PrecisionModel(), srid);
+    }
 
     /**
      * Parses all {@code wfs:member} features of the document, in document order.
      *
      * @throws HeatSupplySourceException if the document is not well-formed, a feature has no area key or
-     *     a geometry cannot be read or is not in EPSG:25833
+     *     a geometry cannot be read or is not in the CRS of the source
      */
-    public List<BerlinWfsFeature> parse(String featureCollectionXml) {
+    public List<WfsFeature> parse(String featureCollectionXml) {
+        List<WfsFeature> features = new ArrayList<>();
+        parse(() -> INPUT_FACTORY.createXMLEventReader(new StringReader(featureCollectionXml)), features::add);
+        return features;
+    }
+
+    /**
+     * Parses the {@code wfs:member} features of the document while reading it and passes each one to the
+     * consumer, in document order. The stream is not closed. An exception of the consumer stops parsing and
+     * propagates unchanged.
+     *
+     * @throws HeatSupplySourceException if the document is not well-formed, a feature has no area key or
+     *     a geometry cannot be read or is not in the CRS of the source
+     */
+    public void parse(InputStream featureCollectionXml, Consumer<WfsFeature> consumer) {
+        parse(() -> INPUT_FACTORY.createXMLEventReader(featureCollectionXml), consumer);
+    }
+
+    private void parse(EventReaderOpener opener, Consumer<WfsFeature> consumer) {
         try {
-            XMLEventReader reader = INPUT_FACTORY.createXMLEventReader(new StringReader(featureCollectionXml));
-            try {
-                return readMembers(reader);
-            } finally {
-                reader.close();
-            }
+            readMembers(opener.open(), consumer);
         } catch (XMLStreamException e) {
             throw new HeatSupplySourceException("WFS response is not well-formed XML: " + e.getMessage(), e);
         }
-    }
-
-    /** StAX input factory without DTD and external entity support. */
-    static XMLInputFactory secureInputFactory() {
-        XMLInputFactory factory = XMLInputFactory.newFactory();
-        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
-        factory.setProperty(XMLInputFactory.IS_COALESCING, true);
-        return factory;
     }
 
     private static XMLOutputFactory repairingOutputFactory() {
@@ -94,34 +112,37 @@ public final class BerlinWfsFeatureParser {
         return factory;
     }
 
-    private List<BerlinWfsFeature> readMembers(XMLEventReader reader) throws XMLStreamException {
-        List<BerlinWfsFeature> features = new ArrayList<>();
-        while (reader.hasNext()) {
-            XMLEvent event = reader.nextEvent();
-            if (event.isStartElement() && MEMBER.equals(event.asStartElement().getName())) {
-                reader.nextTag();
-                features.add(readFeature(reader));
+    private void readMembers(XMLEventReader reader, Consumer<WfsFeature> consumer) throws XMLStreamException {
+        try {
+            while (reader.hasNext()) {
+                XMLEvent event = reader.nextEvent();
+                if (event.isStartElement()
+                        && MEMBER.equals(event.asStartElement().getName())) {
+                    reader.nextTag();
+                    consumer.accept(readFeature(reader));
+                }
             }
+        } finally {
+            reader.close();
         }
-        return features;
     }
 
-    private BerlinWfsFeature readFeature(XMLEventReader reader) throws XMLStreamException {
+    private WfsFeature readFeature(XMLEventReader reader) throws XMLStreamException {
         Map<String, String> values = new HashMap<>();
         Optional<MultiPolygon> geometry = Optional.empty();
         for (XMLEvent event = reader.nextTag(); event.isStartElement(); event = reader.nextTag()) {
             StartElement child = event.asStartElement();
             String name = child.getName().getLocalPart();
-            if (!SOURCE_NAMESPACE.equals(child.getName().getNamespaceURI())) {
+            if (!sourceNamespace.equals(child.getName().getNamespaceURI())) {
                 skipElement(reader);
-            } else if (GEOMETRY.equals(name)) {
+            } else if (geometryAttribute.equals(name)) {
                 geometry = Optional.of(readGeometry(reader));
             } else {
                 putIfNotBlank(values, name, reader.getElementText());
             }
         }
-        String areaKey = requireAreaKey(values.remove(AREA_KEY));
-        return new BerlinWfsFeature(areaKey, values, geometry);
+        String areaKey = requireAreaKey(values.remove(areaKeyAttribute));
+        return new WfsFeature(areaKey, values, geometry);
     }
 
     /** An empty element carries no value, like an absent one (ADR-0004: null → NO_INFORMATION). */
@@ -131,9 +152,9 @@ public final class BerlinWfsFeatureParser {
         }
     }
 
-    private static String requireAreaKey(String areaKey) {
+    private String requireAreaKey(String areaKey) {
         if (areaKey == null || areaKey.isBlank()) {
-            throw new HeatSupplySourceException("WFS feature without area key " + AREA_KEY);
+            throw new HeatSupplySourceException("WFS feature without area key " + areaKeyAttribute);
         }
         return areaKey;
     }
@@ -163,10 +184,10 @@ public final class BerlinWfsFeatureParser {
         return toMultiPolygon(parseGml(fragment));
     }
 
-    private static void requireSourceSrs(StartElement geometryElement) {
+    private void requireSourceSrs(StartElement geometryElement) {
         Attribute srsName = geometryElement.getAttributeByName(SRS_NAME);
-        if (srsName == null || !SOURCE_SRS_NAMES.contains(srsName.getValue())) {
-            throw new HeatSupplySourceException("WFS geometry is not in EPSG:" + SOURCE_SRID + " but in "
+        if (srsName == null || !srsNames.contains(srsName.getValue())) {
+            throw new HeatSupplySourceException("WFS geometry is not in EPSG:" + srid + " but in "
                     + (srsName == null ? "no CRS" : srsName.getValue()));
         }
     }
@@ -234,5 +255,11 @@ public final class BerlinWfsFeatureParser {
 
     private LinearRing copyRing(LinearRing ring) {
         return geometryFactory.createLinearRing(ring.getCoordinates());
+    }
+
+    /** Creates the StAX reader for one document. */
+    @FunctionalInterface
+    private interface EventReaderOpener {
+        XMLEventReader open() throws XMLStreamException;
     }
 }

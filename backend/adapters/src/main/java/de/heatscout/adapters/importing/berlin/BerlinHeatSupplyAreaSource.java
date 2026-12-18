@@ -1,5 +1,7 @@
 package de.heatscout.adapters.importing.berlin;
 
+import de.heatscout.adapters.importing.wfs.WfsFeature;
+import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.HeatSupplyArea;
 import de.heatscout.domain.shared.heatsupply.NetworkKind;
@@ -38,23 +40,31 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     /** Id of the Berlin heat planning source in docs/data-sources.md. */
     public static final String SOURCE_ID = "DS-BER-01";
 
-    private static final String NAMESPACE_PREFIX = BerlinWfsFeatureParser.SOURCE_NAMESPACE + ":";
-    private static final String AREA_KEY = "schl5";
-    private static final String GEOMETRY = "geom";
+    /** Namespace of the feature elements of the source. */
+    public static final String SOURCE_NAMESPACE = "waermeplanung";
+
+    /** Source attribute that identifies an area in all layers. */
+    public static final String AREA_KEY = "schl5";
+
+    /** Source attribute of the geometry. */
+    public static final String GEOMETRY = "geom";
+
+    /** EPSG code of the source geometries. */
+    public static final int SOURCE_SRID = 25833;
+
+    private static final String NAMESPACE_PREFIX = SOURCE_NAMESPACE + ":";
     private static final String DIFF_ATTRIBUTE = "wvg_2045_diff";
     private static final Year GEOMETRY_YEAR = Year.of(2025);
     private static final Year NETWORK_KIND_YEAR = Year.of(2045);
     private static final Map<Year, String> LAYERS_BY_YEAR = layersByYear();
-    private static final int SOURCE_SRID = 25833;
     private static final Comparator<SourceAnomaly> ANOMALY_ORDER =
             Comparator.comparing(SourceAnomaly::areaKey).thenComparing(SourceAnomaly::field);
 
     private final BerlinWfsClient client;
-    private final BerlinWfsFeatureParser parser;
+    private final WfsFeatureParser parser;
     private final BerlinSupplyValueMapper mapper;
 
-    public BerlinHeatSupplyAreaSource(
-            BerlinWfsClient client, BerlinWfsFeatureParser parser, BerlinSupplyValueMapper mapper) {
+    public BerlinHeatSupplyAreaSource(BerlinWfsClient client, WfsFeatureParser parser, BerlinSupplyValueMapper mapper) {
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.parser = Objects.requireNonNull(parser, "parser must not be null");
         this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
@@ -78,13 +88,13 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
      */
     @Override
     public SourceReadResult read() {
-        Map<Year, SortedMap<String, BerlinWfsFeature>> layers = new LinkedHashMap<>();
+        Map<Year, SortedMap<String, WfsFeature>> layers = new LinkedHashMap<>();
         LAYERS_BY_YEAR.forEach((year, layer) -> layers.put(year, fetchLayer(layer, propertiesOf(year))));
-        SortedMap<String, BerlinWfsFeature> geometryLayer = layers.get(GEOMETRY_YEAR);
+        SortedMap<String, WfsFeature> geometryLayer = layers.get(GEOMETRY_YEAR);
         List<ImportedArea> areas = new ArrayList<>();
         List<SourceAnomaly> anomalies = new ArrayList<>();
         for (String areaKey : geometryLayer.keySet()) {
-            Map<Year, Optional<BerlinWfsFeature>> features = featuresOf(areaKey, layers);
+            Map<Year, Optional<WfsFeature>> features = featuresOf(areaKey, layers);
             areas.add(toImportedArea(geometryLayer.get(areaKey), features));
             anomalies.addAll(anomaliesOf(areaKey, features));
         }
@@ -104,10 +114,10 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         return properties;
     }
 
-    private SortedMap<String, BerlinWfsFeature> fetchLayer(String layer, List<String> propertyNames) {
-        SortedMap<String, BerlinWfsFeature> featuresByKey = new TreeMap<>();
+    private SortedMap<String, WfsFeature> fetchLayer(String layer, List<String> propertyNames) {
+        SortedMap<String, WfsFeature> featuresByKey = new TreeMap<>();
         for (String page : client.fetchAll(NAMESPACE_PREFIX + layer, propertyNames)) {
-            for (BerlinWfsFeature feature : parser.parse(page)) {
+            for (WfsFeature feature : parser.parse(page)) {
                 if (featuresByKey.putIfAbsent(feature.areaKey(), feature) != null) {
                     throw new HeatSupplySourceException(
                             "area key " + feature.areaKey() + " occurs more than once in layer " + layer);
@@ -117,15 +127,14 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         return featuresByKey;
     }
 
-    private static Map<Year, Optional<BerlinWfsFeature>> featuresOf(
-            String areaKey, Map<Year, SortedMap<String, BerlinWfsFeature>> layers) {
-        Map<Year, Optional<BerlinWfsFeature>> features = new LinkedHashMap<>();
+    private static Map<Year, Optional<WfsFeature>> featuresOf(
+            String areaKey, Map<Year, SortedMap<String, WfsFeature>> layers) {
+        Map<Year, Optional<WfsFeature>> features = new LinkedHashMap<>();
         layers.forEach((year, layer) -> features.put(year, Optional.ofNullable(layer.get(areaKey))));
         return features;
     }
 
-    private ImportedArea toImportedArea(
-            BerlinWfsFeature geometryFeature, Map<Year, Optional<BerlinWfsFeature>> features) {
+    private ImportedArea toImportedArea(WfsFeature geometryFeature, Map<Year, Optional<WfsFeature>> features) {
         Optional<NetworkKind> networkKind =
                 features.get(NETWORK_KIND_YEAR).flatMap(feature -> mapper.networkKindOf(diffValueOf(feature)));
         List<SupplyStatement> outlook = new ArrayList<>();
@@ -140,7 +149,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         return NETWORK_KIND_YEAR.equals(year) ? networkKind : Optional.empty();
     }
 
-    private static AreaGeometry geometryOf(BerlinWfsFeature geometryFeature) {
+    private static AreaGeometry geometryOf(WfsFeature geometryFeature) {
         MultiPolygon geometry = geometryFeature
                 .geometry()
                 .orElseThrow(() -> new HeatSupplySourceException("area " + geometryFeature.areaKey() + " in layer "
@@ -148,7 +157,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         return new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID);
     }
 
-    private List<SourceAnomaly> anomaliesOf(String areaKey, Map<Year, Optional<BerlinWfsFeature>> features) {
+    private List<SourceAnomaly> anomaliesOf(String areaKey, Map<Year, Optional<WfsFeature>> features) {
         List<SourceAnomaly> anomalies = new ArrayList<>();
         features.forEach((year, feature) -> {
             if (feature.isEmpty()) {
@@ -164,7 +173,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         return anomalies;
     }
 
-    private Optional<SourceAnomaly> unknownDiffValue(BerlinWfsFeature networkFeature) {
+    private Optional<SourceAnomaly> unknownDiffValue(WfsFeature networkFeature) {
         Optional<String> diffValue = diffValueOf(networkFeature);
         return mapper.isKnownDiffValue(diffValue)
                 ? Optional.empty()
@@ -172,8 +181,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     }
 
     /** Area keys of other layers without a geometry in layer ae: reported once each, not imported. */
-    private static List<SourceAnomaly> keysMissingInGeometryLayer(
-            Map<Year, SortedMap<String, BerlinWfsFeature>> layers) {
+    private static List<SourceAnomaly> keysMissingInGeometryLayer(Map<Year, SortedMap<String, WfsFeature>> layers) {
         Set<String> geometryKeys = layers.get(GEOMETRY_YEAR).keySet();
         return layers.values().stream()
                 .flatMap(layer -> layer.keySet().stream())
@@ -183,11 +191,11 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
                 .toList();
     }
 
-    private static Optional<String> supplyValueOf(Optional<BerlinWfsFeature> feature, Year year) {
+    private static Optional<String> supplyValueOf(Optional<WfsFeature> feature, Year year) {
         return feature.flatMap(present -> present.value(supplyAttribute(year)));
     }
 
-    private static Optional<String> diffValueOf(BerlinWfsFeature networkFeature) {
+    private static Optional<String> diffValueOf(WfsFeature networkFeature) {
         return networkFeature.value(DIFF_ATTRIBUTE);
     }
 

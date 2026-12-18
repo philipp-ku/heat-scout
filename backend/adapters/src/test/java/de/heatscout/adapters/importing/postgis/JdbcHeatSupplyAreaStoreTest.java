@@ -19,10 +19,10 @@ import static org.assertj.core.api.Assertions.within;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.berlin.BerlinSupplyValueMapper;
 import de.heatscout.adapters.importing.berlin.BerlinWfsClient;
-import de.heatscout.adapters.importing.berlin.BerlinWfsFeatureParser;
 import de.heatscout.adapters.importing.berlin.BerlinWfsSettings;
-import de.heatscout.adapters.importing.berlin.WfsStubServer;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubResponse;
+import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
+import de.heatscout.adapters.importing.wfs.WfsStubServer;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -490,7 +490,10 @@ class JdbcHeatSupplyAreaStoreTest {
         });
         BerlinWfsClient client = new BerlinWfsClient(
                 new BerlinWfsSettings(stub.baseUrl(), 5_000, Duration.ofSeconds(5)), WfsStubServer.httpClient());
-        return new BerlinHeatSupplyAreaSource(client, new BerlinWfsFeatureParser(), new BerlinSupplyValueMapper())
+        return new BerlinHeatSupplyAreaSource(
+                        client,
+                        new WfsFeatureParser("waermeplanung", "schl5", "geom", 25833),
+                        new BerlinSupplyValueMapper())
                 .read()
                 .areas();
     }

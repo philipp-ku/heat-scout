@@ -1,4 +1,4 @@
-package de.heatscout.adapters.importing.berlin;
+package de.heatscout.adapters.importing.wfs;
 
 import java.util.Map;
 import java.util.Objects;
@@ -6,15 +6,15 @@ import java.util.Optional;
 import org.locationtech.jts.geom.MultiPolygon;
 
 /**
- * One feature of a layer of the Berlin heat planning WFS, as found in the source.
+ * One feature of a WFS layer, as found in the source.
  *
- * @param areaKey value of the source attribute {@code schl5}
+ * @param areaKey value of the source attribute that identifies the area
  * @param values simple source attributes by name; absent attributes are not contained
- * @param geometry geometry in EPSG:25833; empty for layers fetched without geometry
+ * @param geometry geometry in the CRS of the source; empty for layers fetched without geometry
  */
-public record BerlinWfsFeature(String areaKey, Map<String, String> values, Optional<MultiPolygon> geometry) {
+public record WfsFeature(String areaKey, Map<String, String> values, Optional<MultiPolygon> geometry) {
 
-    public BerlinWfsFeature {
+    public WfsFeature {
         Objects.requireNonNull(areaKey, "areaKey must not be null");
         Objects.requireNonNull(values, "values must not be null");
         Objects.requireNonNull(geometry, "geometry must not be null");

@@ -3,9 +3,9 @@ package de.heatscout.app.importer;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.berlin.BerlinSupplyValueMapper;
 import de.heatscout.adapters.importing.berlin.BerlinWfsClient;
-import de.heatscout.adapters.importing.berlin.BerlinWfsFeatureParser;
 import de.heatscout.adapters.importing.berlin.BerlinWfsSettings;
 import de.heatscout.adapters.importing.postgis.JdbcHeatSupplyAreaStore;
+import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
@@ -34,8 +34,12 @@ public class BerlinImportConfiguration {
     }
 
     @Bean
-    BerlinWfsFeatureParser berlinWfsFeatureParser() {
-        return new BerlinWfsFeatureParser();
+    WfsFeatureParser berlinWfsFeatureParser() {
+        return new WfsFeatureParser(
+                BerlinHeatSupplyAreaSource.SOURCE_NAMESPACE,
+                BerlinHeatSupplyAreaSource.AREA_KEY,
+                BerlinHeatSupplyAreaSource.GEOMETRY,
+                BerlinHeatSupplyAreaSource.SOURCE_SRID);
     }
 
     @Bean
@@ -45,7 +49,7 @@ public class BerlinImportConfiguration {
 
     @Bean
     BerlinHeatSupplyAreaSource berlinHeatSupplyAreaSource(
-            BerlinWfsClient client, BerlinWfsFeatureParser parser, BerlinSupplyValueMapper mapper) {
+            BerlinWfsClient client, WfsFeatureParser parser, BerlinSupplyValueMapper mapper) {
         return new BerlinHeatSupplyAreaSource(client, parser, mapper);
     }
 

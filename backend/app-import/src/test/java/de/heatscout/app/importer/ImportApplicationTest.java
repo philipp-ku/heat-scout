@@ -9,9 +9,9 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.load;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.page;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.heatscout.adapters.importing.berlin.WfsStubServer;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubRequest;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubResponse;
+import de.heatscout.adapters.importing.wfs.WfsStubServer;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import java.sql.Connection;
