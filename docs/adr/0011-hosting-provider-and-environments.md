@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-13
 - **Deciders:** Philipp
-- **Related:** #28, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
+- **Related:** #28, #44, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
 
 ADR-0010 is reserved for the migration tool (#23) and is not written yet.
 
@@ -248,13 +248,32 @@ in a German location and that their prices still match this ADR. If not,
 the decision switches to the netcup fallback below, or the ADR is
 revised.
 
+Availability check on 2026-12-18 (provider pages, checked in a browser):
+
+- Hetzner: all Cost-Optimized plans (CX23, CX33, CX43, CX53 and the Arm
+  CAX plans) were marked "nicht verfügbar", and all Regular Performance
+  plans (CPX) "Produkt aktuell nicht bestellbar". The Storage Box BX11
+  was orderable at €3.81 per month incl. VAT (€3.20 net), as assumed
+  above.
+- netcup ([VPS page](https://www.netcup.com/de/server/vps)), 12-month
+  term: VPS 500 G12.5 (2 vCore, 4 GB, 64 GB) €8.26 net (€9.50 incl.
+  VAT), VPS 1000 G12.5 (4 vCore, 8 GB, 128 GB) €14.50 net (€16.68 incl.
+  VAT). The page offers 1-month terms (more expensive) and 24-month
+  terms (26 % cheaper). The VPS 1000 G12 price in the comparison table
+  above is outdated.
+- Decision of the developer: order nothing until the deployment ticket
+  is planned, then check Hetzner again. The ADR stays `Proposed` until
+  then. No VM is needed before the first deployment.
+
 Reasons: Hetzner has the lowest checked price for the RAM we need, bills
 by the hour without a minimum term, and offers snapshots, backups,
 firewalls and an API. E-A keeps int and prod apart for only about €5 more
 than no int at all, and allows an automatic deployment to int. If Hetzner
 CX plans are not orderable at the time of the first deployment, netcup
-VPS 1000 G12 (prod) and a smaller netcup VPS (int) are the fallback; the
-setup below does not depend on the provider.
+VPS 1000 G12.5 (prod) and VPS 500 G12.5 (int) are the fallback, at about
+€27 net (about €32 incl. VAT) per month for all environments with a
+12-month term (prices of 2026-12-18, including the Storage Box and the
+domain); the setup below does not depend on the provider.
 
 Setup per environment (int and prod identical except size and secrets):
 
