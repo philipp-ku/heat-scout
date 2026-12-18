@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-12-13
 - **Deciders:** Philipp
-- **Related:** #28, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
+- **Related:** #28, #44, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
 
 ADR-0010 is reserved for the migration tool (#23) and is not written yet.
 
@@ -101,6 +101,8 @@ image. This ADR therefore considers x86 servers only.
 5. **Scaleway** instance plus managed PostgreSQL (Paris, Amsterdam)
 6. **Hyperscaler** EU region with managed PostgreSQL (AWS Frankfurt as
    example)
+7. **Contabo** Cloud VPS (region "European Union", German data centres;
+   added on 2026-12-18 after the availability check)
 
 ### Environments
 
@@ -115,7 +117,8 @@ image. This ADR therefore considers x86 servers only.
 | Provider and plan | vCPU / RAM / disk | Price per month | Billing | Backups | Source |
 |---|---|---|---|---|---|
 | Hetzner CX33 | 4 shared / 8 GB / 80 GB, 20 TB traffic | €8.49 + €0.50 IPv4 | hourly, capped at monthly price | automatic backups +20 % of server price; snapshots about €0.0143/GB | [cloudtally.eu](https://cloudtally.eu/hetzner-cloud-prices), [costgoat](https://costgoat.com/pricing/hetzner) (Dec 2026), [sparecores](https://sparecores.com/server/hcloud/cx33) |
-| netcup VPS 1000 G12 | 4 shared / 8 GB / 256 GB | about €8.71 (€10.37 incl. VAT) | monthly, longer terms are cheaper | snapshots in the control panel (terms not checked) | [Valebyte](https://valebyte.com/es/blog/netcup-review-2026-the-price-performance-king-and-its-fine-print/) (Jul 2026) |
+| netcup VPS 1000 G12 (outdated, see the availability check below) | 4 shared / 8 GB / 256 GB | about €8.71 (€10.37 incl. VAT) | monthly, longer terms are cheaper | snapshots in the control panel (terms not checked) | [Valebyte](https://valebyte.com/es/blog/netcup-review-2026-the-price-performance-king-and-its-fine-print/) (Jul 2026) |
+| Contabo Cloud VPS 4 | 4 shared / 8 GB / 100 GB, unlimited traffic (fair use) | about €6.40 (€7.62 incl. VAT) on a 1-month term, plus €2.00 setup | monthly, longer terms are cheaper | automatic backups about €1.65 (€1.96 incl. VAT) | [Contabo configurator](https://contabo.com/de/vps/) (2026-12-18), see option 7 |
 | netcup RS 1000 G12 | 4 dedicated / 8 GB / 256 GB, 3 TB traffic | €14.87 (€12.37 with 12-month term), VAT treatment not stated | monthly | as above | [VPSBenchmarks](https://www.vpsbenchmarks.com/hosters/netcup/plans/rs-1000-g12) (2026) |
 | IONOS VPS L+ | 4 / 8 GB / 240 GB | promotion about $8 for 3 months, regular price about $21–25, unclear | monthly, promotion needs 1-year term | not checked | [ionos.com](https://www.ionos.com/servers/vps), [VPS-Mart](https://www.vps-mart.com/blog/ionos-vps-vs-databasemart-vps) |
 | OVHcloud VPS-2 | specs differ between sources | €11.99 before discounts (since 1 Apr 2026) | monthly, discount with 12-month term | not checked | [next.ink](https://next.ink/225720/ovhcloud-augmente-fortement-le-prix-de-ses-vps-2026-et-ipv4/), [VPSBenchmarks](https://www.vpsbenchmarks.com/hosters/ovhcloud/plans/vps-2) |
@@ -179,6 +182,28 @@ PostGIS was not confirmed.
   Hetzner CX33 (€8.49);
   outbound traffic is billed; US parent company adds a CLOUD Act
   question to the privacy notice (NFR-007). Not suitable for this stage.
+
+### Option 7: Contabo
+
+Prices checked in the Contabo configurator on 2026-12-18
+([Cloud VPS](https://contabo.com/de/vps/)); Contabo shows prices incl.
+19 % VAT. Cloud VPS 4 (4 vCPU, 8 GB, 100 GB SSD, the smallest plan):
+€7.62 per month on a 1-month term plus a €2.38 setup fee, €7.24 on a
+12-month term, €6.85 on a 24-month term; automatic daily backups (ten
+kept) €1.96 per month. One snapshot, a firewall, one IPv4 address and
+unlimited traffic (fair use, 200 Mbit/s port) are included.
+
+- Pro: lower price for 8 GB RAM than Hetzner CX33 (about €6.40 net
+  against €8.49 net), but no hourly billing; monthly term possible.
+- Pro: German company; the region "European Union" is served from its
+  German data centres
+  ([locations](https://contabo.com/de/locations/europe/)); a data
+  processing agreement can be created in the customer control panel
+  ([Contabo docs](https://docs.contabo.com/docs/products/dpa/what-is)).
+- Con: no hourly billing and no smaller plan, so int costs the same as
+  prod and an on-demand int (E-B) brings no saving.
+- Con: shared vCPUs with a reputation for varying performance; imports
+  may run slower. API and Terraform support were not checked.
 
 ### Environment options with Hetzner prices
 
@@ -248,13 +273,46 @@ in a German location and that their prices still match this ADR. If not,
 the decision switches to the netcup fallback below, or the ADR is
 revised.
 
-Reasons: Hetzner has the lowest checked price for the RAM we need, bills
+Availability check on 2026-12-18 (provider pages, checked in a browser):
+
+- Hetzner: all Cost-Optimized plans (CX23, CX33, CX43, CX53 and the Arm
+  CAX plans) were marked "nicht verfügbar", and all Regular Performance
+  plans (CPX) "Produkt aktuell nicht bestellbar". The Storage Box BX11
+  was orderable at €3.81 per month incl. VAT (€3.20 net), as assumed
+  above.
+- netcup ([VPS page](https://www.netcup.com/de/server/vps)), 12-month
+  term: VPS 500 G12.5 (2 vCore, 4 GB, 64 GB) €8.26 net (€9.50 incl.
+  VAT), VPS 1000 G12.5 (4 vCore, 8 GB, 128 GB) €14.50 net (€16.68 incl.
+  VAT). The page offers 1-month terms (more expensive) and 24-month
+  terms (26 % cheaper). The VPS 1000 G12 price in the comparison table
+  above is outdated.
+- Contabo: see option 7. Hetzner's server auction (used dedicated
+  servers) started at about €104 per month incl. VAT for the offers
+  shown, too expensive for this stage.
+- Decision of the developer: order nothing until the deployment ticket
+  is planned, then check Hetzner again. The ADR stays `Proposed` until
+  then. No VM is needed before the first deployment.
+
+Reasons: Hetzner has the lowest checked price for the RAM we need among
+providers with hourly billing and no minimum term (Contabo is cheaper
+but bills monthly, see option 7), bills
 by the hour without a minimum term, and offers snapshots, backups,
-firewalls and an API. E-A keeps int and prod apart for only about €5 more
-than no int at all, and allows an automatic deployment to int. If Hetzner
-CX plans are not orderable at the time of the first deployment, netcup
-VPS 1000 G12 (prod) and a smaller netcup VPS (int) are the fallback; the
-setup below does not depend on the provider.
+firewalls and an API. With Hetzner prices, E-A keeps int and prod apart
+for only about €5 more than no int at all, and allows an automatic
+deployment to int.
+
+If Hetzner CX plans are not orderable at the time of the first
+deployment, the fallbacks are, in this order (prices of 2026-12-18,
+including the Hetzner Storage Box and the domain):
+
+1. **Contabo:** Cloud VPS 4 for prod (with automatic backups) and for
+   int, about €18.70 net (about €22.20 incl. VAT) per month on a 1-month
+   term, plus €4.76 incl. VAT setup fees once.
+2. **netcup:** VPS 1000 G12.5 (prod) and VPS 500 G12.5 (int), about €27
+   net (about €32 incl. VAT) per month on a 12-month term. Snapshots
+   are included; the price of automatic backups was not checked.
+
+The setup below does not depend on the provider.
 
 Setup per environment (int and prod identical except size and secrets):
 
