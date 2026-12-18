@@ -29,6 +29,13 @@ and you never merge.
    or approved in the PR description; for exceptions that rely on a
    context test, check that this test exists. Report each violation as a
    Critical finding titled "Missing tests", naming the class or method.
+   The JaCoCo verification in `./gradlew build` (ADR-0012) already fails
+   on methods that no test executes; you check that the tests also check
+   the results. An annotation whose simple name contains `Generated` in
+   production code, or a new JaCoCo exclusion without the developer's
+   approval, is a Critical finding. Report the coverage of changed code
+   (diff-cover) under "Test results" and list uncovered changed lines as
+   Note.
 3. **Architecture:** Clean Architecture respected? Dependencies only
    pointing inwards? No framework, WFS or HTTP details in the domain or
    use cases?

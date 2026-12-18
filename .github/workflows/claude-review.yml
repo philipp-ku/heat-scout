@@ -56,6 +56,32 @@ jobs:
             echo "CI_STATUS_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # The backend job uploads the coverage of the changed lines (ADR-0012).
+      # It is skipped for pull requests without backend changes, so a missing
+      # artifact is expected.
+      - name: Download coverage of changed code
+        if: steps.auth.outputs.configured == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: diff-coverage
+          path: diff-coverage
+
+      - name: Summarize coverage of changed code
+        if: steps.auth.outputs.configured == 'true'
+        id: coverage
+        run: |
+          if [ -f diff-coverage/diff-coverage.md ]; then
+            report="$(cat diff-coverage/diff-coverage.md)"
+          else
+            report="No backend change, no coverage report."
+          fi
+          {
+            echo "report<<DIFF_COVERAGE_EOF"
+            echo "$report"
+            echo "DIFF_COVERAGE_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Review pull request
         if: steps.auth.outputs.configured == 'true'
         uses: anthropics/claude-code-action@v1
@@ -96,6 +122,15 @@ jobs:
             completed with success, skipped or neutral as a Critical finding
             with its name and status. Use the github_ci tools only to read
             the logs of failed jobs.
+
+            Coverage of changed code: the backend CI job measured the line
+            coverage of the changed backend lines with diff-cover (ADR-0012):
+
+            ${{ steps.coverage.outputs.report }}
+
+            Report this coverage in "Test results". List each uncovered changed
+            line as a Note (file and line). Do not report it as Critical: the
+            JaCoCo method check in the build is the gate.
 
             Write the complete review into your tracking comment with
             mcp__github_comment__update_claude_comment. Do not post other

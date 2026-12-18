@@ -1,6 +1,7 @@
 // Spring Boot entry point: API process (ADR-0008).
 plugins {
     id("heatscout.spring-boot-application")
+    id("heatscout.jacoco-conventions")
 }
 
 dependencies {

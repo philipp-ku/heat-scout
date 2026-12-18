@@ -4,14 +4,17 @@ import static com.tngtech.archunit.base.DescribedPredicate.describe;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMembers;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.CompositeArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.dependencies.SliceAssignment;
@@ -47,6 +50,9 @@ final class ArchitectureRules {
             "org.springframework.boot.autoconfigure.SpringBootApplication";
     private static final String CONFIGURATION = "org.springframework.context.annotation.Configuration";
     private static final String BEAN = "org.springframework.context.annotation.Bean";
+    private static final String CONFIGURATION_PROPERTIES =
+            "org.springframework.boot.context.properties.ConfigurationProperties";
+    private static final String GENERATED = "Generated";
     private static final Set<String> GENERATED_RECORD_METHODS = Set.of("equals", "hashCode", "toString");
 
     /** Classes that need no test class of their own (CLAUDE.md, "Testing rules (backend)", Exceptions). */
@@ -142,6 +148,58 @@ final class ArchitectureRules {
                 .as("every top-level production class below " + rootPackage
                         + " has a test class <ClassName>Test in the same package, unless an exception"
                         + " of the testing rules applies");
+    }
+
+    /**
+     * No class, method, constructor or field below the root package carries an annotation whose
+     * simple name contains {@code Generated}: JaCoCo hides such elements from the method coverage
+     * check (ADR-0012).
+     */
+    static ArchRule noGeneratedAnnotations(String rootPackage) {
+        DescribedPredicate<JavaAnnotation<?>> generatedAnnotation = generatedAnnotation();
+        return CompositeArchRule.of(noClasses()
+                        .that()
+                        .resideInAPackage(rootPackage + "..")
+                        .should()
+                        .beAnnotatedWith(generatedAnnotation))
+                .and(noMembers()
+                        .that()
+                        .areDeclaredInClassesThat()
+                        .resideInAPackage(rootPackage + "..")
+                        .should()
+                        .beAnnotatedWith(generatedAnnotation))
+                .as("no class or member below " + rootPackage
+                        + " is annotated with an annotation whose simple name contains " + GENERATED);
+    }
+
+    /**
+     * Classes annotated or meta-annotated with {@code @Configuration} (including Spring Boot
+     * application classes) and {@code @ConfigurationProperties} classes reside only in the
+     * application modules below {@code <root>.app}, where the mandatory context test executes them
+     * (ADR-0012).
+     */
+    static ArchRule configurationClassesOnlyInApplicationModules(String rootPackage) {
+        return classes()
+                .that()
+                .resideInAPackage(rootPackage + "..")
+                .and(isConfigurationClass())
+                .should()
+                .resideInAPackage(layerPackage(rootPackage, APP))
+                .as("@Configuration and @ConfigurationProperties classes below " + rootPackage + " reside in "
+                        + layerPackage(rootPackage, APP));
+    }
+
+    private static DescribedPredicate<JavaAnnotation<?>> generatedAnnotation() {
+        return describe(
+                "an annotation whose simple name contains " + GENERATED,
+                annotation -> annotation.getRawType().getSimpleName().contains(GENERATED));
+    }
+
+    private static DescribedPredicate<JavaClass> isConfigurationClass() {
+        return describe(
+                "configuration classes",
+                javaClass -> javaClass.isMetaAnnotatedWith(CONFIGURATION)
+                        || javaClass.isAnnotatedWith(CONFIGURATION_PROPERTIES));
     }
 
     private static DescribedPredicate<JavaClass> namedIn(Set<String> classNames) {

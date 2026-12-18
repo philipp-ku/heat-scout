@@ -2,6 +2,7 @@
 // other modules through test fixtures.
 plugins {
     id("heatscout.java-conventions")
+    id("heatscout.jacoco-conventions")
     `java-library`
     `java-test-fixtures`
 }
