@@ -21,8 +21,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Smoke test of the API process (ADR-0008): the application context starts against PostGIS and the
- * health endpoint reports the application and its database as up. Requires {@code
- * management.endpoint.health.show-components=always}.
+ * health endpoint reports the application as up. With the default configuration the actuator only
+ * exposes the health endpoint, and the health endpoint shows the overall status to unauthenticated
+ * callers without component names (issue #17).
  */
 @Testcontainers
 @SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -35,19 +36,37 @@ class ApiApplicationSmokeTest {
     @LocalServerPort
     private int port;
 
+    /**
+     * The overall status aggregates all health indicators, including the database indicator, so an
+     * {@code UP} status still verifies that PostGIS is reachable, even though no components are shown.
+     */
     @Test
-    void givenRunningApiWithPostgis_whenRequestingHealth_thenStatusAndDatabaseAreUp()
+    void givenRunningApiWithPostgis_whenRequestingHealth_thenOnlyOverallStatusUpIsReturned()
             throws IOException, InterruptedException {
         HttpResponse<String> response = get("/actuator/health");
 
         assertThat(response.statusCode()).isEqualTo(200);
         JsonNode health = JsonMapper.builder().build().readTree(response.body());
+        assertThat(health.propertyNames())
+                .as("health contains only the overall status, no component names")
+                .containsExactly("status");
         assertThat(health.path("status").asString()).isEqualTo("UP");
-        assertThat(health.path("components").has("db"))
-                .as("health lists the database component")
-                .isTrue();
-        assertThat(health.path("components").path("db").path("status").asString())
-                .isEqualTo("UP");
+    }
+
+    @Test
+    void givenRunningApiWithPostgis_whenRequestingDatabaseHealthComponent_thenNotFound()
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = get("/actuator/health/db");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void givenRunningApiWithPostgis_whenRequestingActuatorEndpointOtherThanHealth_thenNotFound()
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = get("/actuator/env");
+
+        assertThat(response.statusCode()).isEqualTo(404);
     }
 
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {

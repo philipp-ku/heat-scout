@@ -367,9 +367,9 @@ Setup per environment (int and prod identical except size and secrets):
   - Deployment ticket: Caddy service and production Compose file, image
     registry and CI deployment to int (automatic) and prod (manual),
     systemd timer for the import, backups, uptime check and log rotation.
-  - #17: hide actuator health components from public callers before the
-    API is reachable from the internet (for example a separate
-    management port that Caddy does not expose).
+  - #17: the health endpoint shows only the overall status to every
+    caller (`show-components: never`), so it can serve the public uptime
+    check. The deployment ticket verifies this through Caddy.
   - Measure memory use of API, import and PostGIS on int and adjust VM
     sizes.
   - Check the AVV on the provider page when ordering.
