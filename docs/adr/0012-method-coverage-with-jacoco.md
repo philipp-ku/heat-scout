@@ -1,6 +1,6 @@
 # ADR-0012: Method coverage with JaCoCo
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 - **Deciders:** Philipp
 - **Related:** #35, #30, #34, ADR-0002, ADR-0008, ADR-0009
@@ -175,16 +175,19 @@ Details:
   `backend/coverage-report/build/reports/jacoco/testCodeCoverageReport/`
   with `actions/upload-artifact` (also on failure), retention 14 days.
 - **Coverage of the changed code in pull requests:** the backend CI job
-  runs `diff-cover` (Python, Apache 2.0, reads JaCoCo XML) on the
+  runs `diff-cover` (Python, Apache 2.0, reads JaCoCo XML; installed in
+  the CI job with `pipx` in a pinned version, no Python dependency in the
+  repository) on the
   aggregated XML report against the pull request's base branch. It
   writes the line coverage of the changed lines and the list of
   uncovered changed lines as Markdown to the job summary and as a CI
   artifact. The Claude review (ADR-0009) reads this result and reports
   it under "Test results". The section "How it was tested" of the pull
   request template gets a "Coverage of changed code" line, which Claude
-  fills from the CI result after the first green run. This report
-  informs; it does not fail the build. The method check above stays the
-  only gate.
+  fills from the job summary after the first green CI run; the review
+  only reads and reports the result. The report shows line coverage of
+  the changed lines, not method coverage; it informs and does not fail
+  the build. The method check above stays the only gate.
 - **Known limit:** coverage proves that a method was executed, not that
   a test checked its result. Assertions stay a review topic (reviewer
   agent and developer). Mutation testing could close this gap later and
@@ -206,8 +209,10 @@ Details:
   as a Critical finding.
 - Follow-up work (#35, after acceptance): version in the catalog,
   convention plugin, `coverage-report` module, wiring into `check`,
-  CI artifact, `diff-cover` step with job summary, pull request template
-  line and review prompt for the coverage of changed code, tests added where existing classes miss methods, the
+  CI artifact, `diff-cover` step with job summary, pull request
+  template line and review prompt for the coverage of changed code, an
+  ArchUnit rule that keeps Spring out of `domain`, `use-cases` and
+  `adapters`, tests added where existing classes miss methods, the
   "Testing rules (backend)" and the reviewer agent in `CLAUDE.md`
   updated to name the JaCoCo check, the reworded exception and the
   `Generated` rule, an ArchUnit rule in `architecture-tests` that
