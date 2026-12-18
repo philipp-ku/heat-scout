@@ -118,6 +118,7 @@ image. This ADR therefore considers x86 servers only.
 |---|---|---|---|---|---|
 | Hetzner CX33 | 4 shared / 8 GB / 80 GB, 20 TB traffic | €8.49 + €0.50 IPv4 | hourly, capped at monthly price | automatic backups +20 % of server price; snapshots about €0.0143/GB | [cloudtally.eu](https://cloudtally.eu/hetzner-cloud-prices), [costgoat](https://costgoat.com/pricing/hetzner) (Dec 2026), [sparecores](https://sparecores.com/server/hcloud/cx33) |
 | netcup VPS 1000 G12 (outdated, see the availability check below) | 4 shared / 8 GB / 256 GB | about €8.71 (€10.37 incl. VAT) | monthly, longer terms are cheaper | snapshots in the control panel (terms not checked) | [Valebyte](https://valebyte.com/es/blog/netcup-review-2026-the-price-performance-king-and-its-fine-print/) (Jul 2026) |
+| Contabo Cloud VPS 4 | 4 shared / 8 GB / 100 GB, unlimited traffic (fair use) | about €6.40 (€7.62 incl. VAT) on a 1-month term, plus €2.00 setup | monthly, longer terms are cheaper | automatic backups about €1.65 (€1.96 incl. VAT) | [Contabo configurator](https://contabo.com/de/vps/) (2026-12-18), see option 7 |
 | netcup RS 1000 G12 | 4 dedicated / 8 GB / 256 GB, 3 TB traffic | €14.87 (€12.37 with 12-month term), VAT treatment not stated | monthly | as above | [VPSBenchmarks](https://www.vpsbenchmarks.com/hosters/netcup/plans/rs-1000-g12) (2026) |
 | IONOS VPS L+ | 4 / 8 GB / 240 GB | promotion about $8 for 3 months, regular price about $21–25, unclear | monthly, promotion needs 1-year term | not checked | [ionos.com](https://www.ionos.com/servers/vps), [VPS-Mart](https://www.vps-mart.com/blog/ionos-vps-vs-databasemart-vps) |
 | OVHcloud VPS-2 | specs differ between sources | €11.99 before discounts (since 1 Apr 2026) | monthly, discount with 12-month term | not checked | [next.ink](https://next.ink/225720/ovhcloud-augmente-fortement-le-prix-de-ses-vps-2026-et-ipv4/), [VPSBenchmarks](https://www.vpsbenchmarks.com/hosters/ovhcloud/plans/vps-2) |
@@ -192,7 +193,8 @@ Prices checked in the Contabo configurator on 2026-12-18
 kept) €1.96 per month. One snapshot, a firewall, one IPv4 address and
 unlimited traffic (fair use, 200 Mbit/s port) are included.
 
-- Pro: lowest checked price for 8 GB RAM; monthly term possible.
+- Pro: lower price for 8 GB RAM than Hetzner CX33 (about €6.40 net
+  against €8.49 net), but no hourly billing; monthly term possible.
 - Pro: German company; the region "European Union" is served from its
   German data centres
   ([locations](https://contabo.com/de/locations/europe/)); a data
@@ -291,7 +293,9 @@ Availability check on 2026-12-18 (provider pages, checked in a browser):
   is planned, then check Hetzner again. The ADR stays `Proposed` until
   then. No VM is needed before the first deployment.
 
-Reasons: Hetzner has the lowest checked price for the RAM we need, bills
+Reasons: Hetzner has the lowest checked price for the RAM we need among
+providers with hourly billing and no minimum term (Contabo is cheaper
+but bills monthly, see option 7), bills
 by the hour without a minimum term, and offers snapshots, backups,
 firewalls and an API. With Hetzner prices, E-A keeps int and prod apart
 for only about €5 more than no int at all, and allows an automatic
@@ -305,7 +309,8 @@ including the Hetzner Storage Box and the domain):
    int, about €18.70 net (about €22.20 incl. VAT) per month on a 1-month
    term, plus €4.76 incl. VAT setup fees once.
 2. **netcup:** VPS 1000 G12.5 (prod) and VPS 500 G12.5 (int), about €27
-   net (about €32 incl. VAT) per month on a 12-month term.
+   net (about €32 incl. VAT) per month on a 12-month term. Snapshots
+   are included; the price of automatic backups was not checked.
 
 The setup below does not depend on the provider.
 
