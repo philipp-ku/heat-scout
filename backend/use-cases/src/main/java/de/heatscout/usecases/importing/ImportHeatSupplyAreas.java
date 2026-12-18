@@ -35,10 +35,22 @@ public final class ImportHeatSupplyAreas {
      * Runs one import.
      *
      * @return the summary of the run
-     * @throws ImportFailedException if the source cannot be read, returns no areas or the areas cannot
-     *     be stored
+     * @throws ImportFailedException if another import of the source is running, the source cannot be
+     *     read, returns no areas or the areas cannot be stored
      */
     public ImportSummary run() {
+        try (SourceLock lock = lockSource()) {
+            return importLocked();
+        }
+    }
+
+    private SourceLock lockSource() {
+        return store.tryLock(description.sourceId())
+                .orElseThrow(() -> new ImportFailedException(
+                        "Cannot import source " + description.sourceId() + ": another import of it is running"));
+    }
+
+    private ImportSummary importLocked() {
         SourceReadResult result = readSource();
         requireAreas(result);
         long versionId = beginVersion();

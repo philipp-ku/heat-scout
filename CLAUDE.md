@@ -142,7 +142,9 @@ Local stack (in the repository root, `docker-compose.yml`):
 
 - `docker compose up --build db api`: PostGIS and the API on port
   8080; health at `http://localhost:8080/actuator/health`
-- `docker compose --profile import run --rm import`: one import run
+- `docker compose --profile import run --rm import --source=berlin`: one
+  import run of one source (`berlin` or `hamburg`); runs of different
+  sources may run in parallel
 - `docker compose down -v`: stop and delete the local database
 
 Frontend (in `frontend/`):

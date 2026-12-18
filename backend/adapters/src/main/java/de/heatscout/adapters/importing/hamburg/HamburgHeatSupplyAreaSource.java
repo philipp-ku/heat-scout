@@ -14,6 +14,7 @@ import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceReadResult;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,6 +22,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import org.locationtech.jts.geom.MultiPolygon;
 import org.locationtech.jts.io.WKBWriter;
+import org.locationtech.jts.operation.valid.IsValidOp;
 
 /**
  * Reads the heat supply areas of Hamburg from the target scenario WFS (DS-HH-04). Each area unit ({@code
@@ -41,8 +43,19 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
                     URI.create("https://www.govdata.de/dl-de/by-2-0")),
             Optional.of("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"));
 
+    /** Namespace of the feature elements of the source. */
+    public static final String SOURCE_NAMESPACE = "https://registry.gdi-de.org/id/de.hh.up";
+
+    /** Source attribute that identifies an area unit. */
+    public static final String AREA_KEY = "gebietseinheit";
+
+    /** Source attribute of the geometry. */
+    public static final String GEOMETRY = "geom";
+
+    /** EPSG code of the source geometries. */
+    public static final int SOURCE_SRID = 25832;
+
     private static final String RECOMMENDATION = "empfehlung";
-    private static final int SOURCE_SRID = 25832;
 
     private final HamburgWfsClient client;
     private final WfsFeatureParser parser;
@@ -57,7 +70,8 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
     /**
      * Reads the whole layer; areas and anomalies are sorted by area key. Each feature is converted while the
-     * response is parsed, so the parsed geometries are not kept.
+     * response is parsed, so the parsed geometries are not kept. Invalid geometries are passed on unchanged
+     * and reported as anomaly; they are repaired at storage.
      *
      * @throws HeatSupplySourceException if the layer cannot be read, the number of features differs from
      *     the announced count, an area key occurs twice or an area has no geometry
@@ -77,18 +91,22 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
         }
     }
 
-    private ImportedArea toImportedArea(WfsFeature feature) {
+    private ImportedArea toImportedArea(WfsFeature feature, MultiPolygon geometry) {
         HeatSupplyArea area = new HeatSupplyArea(
                 City.HAMBURG,
                 new SourceReference(SOURCE_ID, feature.areaKey()),
                 List.of(mapper.toStatement(recommendationOf(feature))));
-        return new ImportedArea(area, geometryOf(feature));
+        return new ImportedArea(area, new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID));
     }
 
-    private static AreaGeometry geometryOf(WfsFeature feature) {
-        MultiPolygon geometry = feature.geometry()
+    private static MultiPolygon geometryOf(WfsFeature feature) {
+        return feature.geometry()
                 .orElseThrow(() -> new HeatSupplySourceException("area " + feature.areaKey() + " has no geometry"));
-        return new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID);
+    }
+
+    private static Optional<SourceAnomaly> invalidGeometry(String areaKey, MultiPolygon geometry) {
+        return Optional.ofNullable(new IsValidOp(geometry).getValidationError())
+                .map(error -> new SourceAnomaly(areaKey, GEOMETRY, error.getMessage()));
     }
 
     private Optional<SourceAnomaly> unknownRecommendation(WfsFeature feature) {
@@ -106,13 +124,20 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
     private final class AreaCollector {
 
         private final SortedMap<String, ImportedArea> areasByKey = new TreeMap<>();
-        private final SortedMap<String, SourceAnomaly> anomaliesByKey = new TreeMap<>();
+        private final SortedMap<String, List<SourceAnomaly>> anomaliesByKey = new TreeMap<>();
 
         void add(WfsFeature feature) {
-            if (areasByKey.putIfAbsent(feature.areaKey(), toImportedArea(feature)) != null) {
-                throw new HeatSupplySourceException("area key " + feature.areaKey() + " occurs more than once");
+            String areaKey = feature.areaKey();
+            MultiPolygon geometry = geometryOf(feature);
+            if (areasByKey.putIfAbsent(areaKey, toImportedArea(feature, geometry)) != null) {
+                throw new HeatSupplySourceException("area key " + areaKey + " occurs more than once");
             }
-            unknownRecommendation(feature).ifPresent(anomaly -> anomaliesByKey.put(feature.areaKey(), anomaly));
+            List<SourceAnomaly> anomalies = new ArrayList<>();
+            unknownRecommendation(feature).ifPresent(anomalies::add);
+            invalidGeometry(areaKey, geometry).ifPresent(anomalies::add);
+            if (!anomalies.isEmpty()) {
+                anomaliesByKey.put(areaKey, anomalies);
+            }
         }
 
         int count() {
@@ -120,7 +145,9 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
         }
 
         SourceReadResult result() {
-            return new SourceReadResult(List.copyOf(areasByKey.values()), List.copyOf(anomaliesByKey.values()));
+            List<SourceAnomaly> anomalies =
+                    anomaliesByKey.values().stream().flatMap(List::stream).toList();
+            return new SourceReadResult(List.copyOf(areasByKey.values()), anomalies);
         }
     }
 }

@@ -3,6 +3,7 @@ package de.heatscout.app.importer;
 import de.heatscout.usecases.importing.ImportFailedException;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import de.heatscout.usecases.importing.ImportSummary;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
@@ -10,25 +11,45 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Entry point of the import process: runs an import without a web server and exits (ADR-0008). */
+/**
+ * Entry point of the import process: imports the one source selected by {@code --source=<name>} without a
+ * web server and exits (ADR-0008, #51).
+ */
 @SpringBootApplication
 public class ImportApplication {
 
     private static final Logger LOG = LoggerFactory.getLogger(ImportApplication.class);
     private static final int EXIT_SUCCESS = 0;
     private static final int EXIT_IMPORT_FAILED = 1;
+    private static final int EXIT_USAGE_ERROR = 2;
 
     public static void main(String[] args) {
         System.exit(run(args));
     }
 
-    /** Runs the import and returns the process exit code: 0 on success, 1 if the import failed. */
+    /**
+     * Runs the import of the selected source and returns the process exit code: 0 on success, 1 if the
+     * import failed, 2 if the source argument is missing, repeated or unknown.
+     */
     public static int run(String... args) {
         SpringApplication application = new SpringApplication(ImportApplication.class);
         application.setWebApplicationType(WebApplicationType.NONE);
         ConfigurableApplicationContext context = application.run(args);
-        int exitCode = runImport(context.getBean(ImportHeatSupplyAreas.class));
+        int exitCode = runSelectedImport(context.getBean(ImportSourceSelection.class), args);
         return SpringApplication.exit(context, () -> exitCode);
+    }
+
+    private static int runSelectedImport(ImportSourceSelection selection, String... args) {
+        return selectImport(selection, args).map(ImportApplication::runImport).orElse(EXIT_USAGE_ERROR);
+    }
+
+    private static Optional<ImportHeatSupplyAreas> selectImport(ImportSourceSelection selection, String... args) {
+        try {
+            return Optional.of(selection.select(args));
+        } catch (IllegalArgumentException e) {
+            LOG.error("Usage error: {}", e.getMessage());
+            return Optional.empty();
+        }
     }
 
     private static int runImport(ImportHeatSupplyAreas importHeatSupplyAreas) {
