@@ -2,6 +2,7 @@ package de.heatscout.adapters.importing.wfs;
 
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.xml.namespace.QName;
 import javax.xml.parsers.ParserConfigurationException;
@@ -79,13 +81,26 @@ public final class WfsFeatureParser {
      *     a geometry cannot be read or is not in the CRS of the source
      */
     public List<WfsFeature> parse(String featureCollectionXml) {
+        List<WfsFeature> features = new ArrayList<>();
+        parse(() -> INPUT_FACTORY.createXMLEventReader(new StringReader(featureCollectionXml)), features::add);
+        return features;
+    }
+
+    /**
+     * Parses the {@code wfs:member} features of the document while reading it and passes each one to the
+     * consumer, in document order. The stream is not closed. An exception of the consumer stops parsing and
+     * propagates unchanged.
+     *
+     * @throws HeatSupplySourceException if the document is not well-formed, a feature has no area key or
+     *     a geometry cannot be read or is not in the CRS of the source
+     */
+    public void parse(InputStream featureCollectionXml, Consumer<WfsFeature> consumer) {
+        parse(() -> INPUT_FACTORY.createXMLEventReader(featureCollectionXml), consumer);
+    }
+
+    private void parse(EventReaderOpener opener, Consumer<WfsFeature> consumer) {
         try {
-            XMLEventReader reader = INPUT_FACTORY.createXMLEventReader(new StringReader(featureCollectionXml));
-            try {
-                return readMembers(reader);
-            } finally {
-                reader.close();
-            }
+            readMembers(opener.open(), consumer);
         } catch (XMLStreamException e) {
             throw new HeatSupplySourceException("WFS response is not well-formed XML: " + e.getMessage(), e);
         }
@@ -97,16 +112,19 @@ public final class WfsFeatureParser {
         return factory;
     }
 
-    private List<WfsFeature> readMembers(XMLEventReader reader) throws XMLStreamException {
-        List<WfsFeature> features = new ArrayList<>();
-        while (reader.hasNext()) {
-            XMLEvent event = reader.nextEvent();
-            if (event.isStartElement() && MEMBER.equals(event.asStartElement().getName())) {
-                reader.nextTag();
-                features.add(readFeature(reader));
+    private void readMembers(XMLEventReader reader, Consumer<WfsFeature> consumer) throws XMLStreamException {
+        try {
+            while (reader.hasNext()) {
+                XMLEvent event = reader.nextEvent();
+                if (event.isStartElement()
+                        && MEMBER.equals(event.asStartElement().getName())) {
+                    reader.nextTag();
+                    consumer.accept(readFeature(reader));
+                }
             }
+        } finally {
+            reader.close();
         }
-        return features;
     }
 
     private WfsFeature readFeature(XMLEventReader reader) throws XMLStreamException {
@@ -237,5 +255,11 @@ public final class WfsFeatureParser {
 
     private LinearRing copyRing(LinearRing ring) {
         return geometryFactory.createLinearRing(ring.getCoordinates());
+    }
+
+    /** Creates the StAX reader for one document. */
+    @FunctionalInterface
+    private interface EventReaderOpener {
+        XMLEventReader open() throws XMLStreamException;
     }
 }

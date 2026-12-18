@@ -1,6 +1,5 @@
 package de.heatscout.adapters.importing.hamburg;
 
-import de.heatscout.adapters.importing.hamburg.HamburgWfsClient.HamburgWfsResponse;
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -45,33 +44,18 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
     }
 
     /**
-     * Reads the whole layer; areas and anomalies are sorted by area key.
+     * Reads the whole layer; areas and anomalies are sorted by area key. Each feature is converted while the
+     * response is parsed, so the parsed geometries are not kept.
      *
      * @throws HeatSupplySourceException if the layer cannot be read, the number of features differs from
      *     the announced count, an area key occurs twice or an area has no geometry
      */
     @Override
     public SourceReadResult read() {
-        SortedMap<String, WfsFeature> featuresByKey = fetchFeatures();
-        List<ImportedArea> areas =
-                featuresByKey.values().stream().map(this::toImportedArea).toList();
-        List<SourceAnomaly> anomalies = featuresByKey.values().stream()
-                .flatMap(feature -> unknownRecommendation(feature).stream())
-                .toList();
-        return new SourceReadResult(areas, anomalies);
-    }
-
-    private SortedMap<String, WfsFeature> fetchFeatures() {
-        HamburgWfsResponse response = client.fetchAll();
-        List<WfsFeature> features = parser.parse(response.body());
-        requireAnnouncedCount(features.size(), response.announcedCount());
-        SortedMap<String, WfsFeature> featuresByKey = new TreeMap<>();
-        for (WfsFeature feature : features) {
-            if (featuresByKey.putIfAbsent(feature.areaKey(), feature) != null) {
-                throw new HeatSupplySourceException("area key " + feature.areaKey() + " occurs more than once");
-            }
-        }
-        return featuresByKey;
+        AreaCollector collector = new AreaCollector();
+        long announcedCount = client.fetchAll(in -> parser.parse(in, collector::add));
+        requireAnnouncedCount(collector.count(), announcedCount);
+        return collector.result();
     }
 
     private static void requireAnnouncedCount(int parsed, long announced) {
@@ -104,5 +88,27 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
     private static Optional<String> recommendationOf(WfsFeature feature) {
         return feature.value(RECOMMENDATION);
+    }
+
+    /** Collects the converted areas and the anomalies by area key while the response is parsed. */
+    private final class AreaCollector {
+
+        private final SortedMap<String, ImportedArea> areasByKey = new TreeMap<>();
+        private final SortedMap<String, SourceAnomaly> anomaliesByKey = new TreeMap<>();
+
+        void add(WfsFeature feature) {
+            if (areasByKey.putIfAbsent(feature.areaKey(), toImportedArea(feature)) != null) {
+                throw new HeatSupplySourceException("area key " + feature.areaKey() + " occurs more than once");
+            }
+            unknownRecommendation(feature).ifPresent(anomaly -> anomaliesByKey.put(feature.areaKey(), anomaly));
+        }
+
+        int count() {
+            return areasByKey.size();
+        }
+
+        SourceReadResult result() {
+            return new SourceReadResult(List.copyOf(areasByKey.values()), List.copyOf(anomaliesByKey.values()));
+        }
     }
 }

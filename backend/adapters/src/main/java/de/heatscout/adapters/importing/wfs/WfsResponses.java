@@ -1,6 +1,7 @@
 package de.heatscout.adapters.importing.wfs;
 
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,15 +44,24 @@ public final class WfsResponses {
      */
     public static FeatureCollectionHeader header(String body) {
         try {
-            XMLStreamReader reader = INPUT_FACTORY.createXMLStreamReader(new StringReader(body));
-            try {
-                reader.nextTag();
-                return headerOf(reader);
-            } finally {
-                reader.close();
-            }
+            return headerOf(INPUT_FACTORY.createXMLStreamReader(new StringReader(body)));
         } catch (XMLStreamException e) {
-            throw new HeatSupplySourceException("WFS response is not well-formed XML: " + e.getMessage(), e);
+            throw notWellFormed(e);
+        }
+    }
+
+    /**
+     * Reads the paging attributes of a {@code wfs:FeatureCollection} root element from a stream. Only the
+     * beginning of the stream up to the root element is consumed; the stream is not closed.
+     *
+     * @throws HeatSupplySourceException if the body is an exception report, has another root element or is
+     *     not well-formed XML
+     */
+    public static FeatureCollectionHeader header(InputStream body) {
+        try {
+            return headerOf(INPUT_FACTORY.createXMLStreamReader(body));
+        } catch (XMLStreamException e) {
+            throw notWellFormed(e);
         }
     }
 
@@ -72,7 +82,16 @@ public final class WfsResponses {
         }
     }
 
-    private static FeatureCollectionHeader headerOf(XMLStreamReader root) throws XMLStreamException {
+    private static FeatureCollectionHeader headerOf(XMLStreamReader reader) throws XMLStreamException {
+        try {
+            reader.nextTag();
+            return rootHeader(reader);
+        } finally {
+            reader.close();
+        }
+    }
+
+    private static FeatureCollectionHeader rootHeader(XMLStreamReader root) throws XMLStreamException {
         if (EXCEPTION_REPORT.equals(root.getName())) {
             throw new HeatSupplySourceException("WFS answered with an exception report: " + exceptionTexts(root));
         }
@@ -81,6 +100,10 @@ public final class WfsResponses {
         }
         return new FeatureCollectionHeader(
                 root.getAttributeValue(null, "numberMatched"), root.getAttributeValue(null, "numberReturned"));
+    }
+
+    private static HeatSupplySourceException notWellFormed(XMLStreamException e) {
+        return new HeatSupplySourceException("WFS response is not well-formed XML: " + e.getMessage(), e);
     }
 
     private static String exceptionTexts(XMLStreamReader reader) throws XMLStreamException {
