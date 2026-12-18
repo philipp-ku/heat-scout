@@ -1,4 +1,4 @@
-package de.heatscout.adapters.importing.berlin;
+package de.heatscout.adapters.importing.wfs;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -21,13 +21,13 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 
 /**
- * Test support: local stand-in for the Berlin WFS on 127.0.0.1 with a random port. Records every
- * request with its decoded query parameters and answers through a responder function. Not production
- * code.
+ * Test support: local stand-in for a WFS (Berlin, Hamburg) on 127.0.0.1 with a random port. Records
+ * every request with its decoded query parameters and answers through a responder function. Not
+ * production code.
  */
 public final class WfsStubServer implements AutoCloseable {
 
-    public static final String PATH = "/services/wfs/waermeplanung";
+    public static final String PATH = "/wfs";
     public static final String CONTENT_TYPE = "text/xml; subtype=gml/3.2";
 
     private final HttpServer server;
@@ -80,6 +80,10 @@ public final class WfsStubServer implements AutoCloseable {
             if (!sleep(response.delay())) {
                 return;
             }
+            if (!response.bodyStall().isZero()) {
+                stallAfterHeaders(exchange, response);
+                return;
+            }
             byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", CONTENT_TYPE);
             exchange.sendResponseHeaders(response.status(), body.length == 0 ? -1 : body.length);
@@ -89,6 +93,14 @@ public final class WfsStubServer implements AutoCloseable {
                 }
             }
         }
+    }
+
+    /** Sends the headers of a response with a body, then waits without sending any body byte. */
+    private static void stallAfterHeaders(HttpExchange exchange, StubResponse response) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", CONTENT_TYPE);
+        exchange.sendResponseHeaders(response.status(), 0);
+        exchange.getResponseBody().flush();
+        sleep(response.bodyStall());
     }
 
     private static boolean sleep(Duration delay) {
@@ -135,19 +147,27 @@ public final class WfsStubServer implements AutoCloseable {
         }
     }
 
-    /** Response of the stub; {@code delay} is waited before answering. */
-    public record StubResponse(int status, String body, Duration delay) {
+    /**
+     * Response of the stub; {@code delay} is waited before answering. If {@code bodyStall} is not zero,
+     * the headers are sent and then the stub waits that long without sending the body.
+     */
+    public record StubResponse(int status, String body, Duration delay, Duration bodyStall) {
 
         public static StubResponse ok(String body) {
-            return new StubResponse(200, body, Duration.ZERO);
+            return new StubResponse(200, body, Duration.ZERO, Duration.ZERO);
         }
 
         public static StubResponse status(int status, String body) {
-            return new StubResponse(status, body, Duration.ZERO);
+            return new StubResponse(status, body, Duration.ZERO, Duration.ZERO);
+        }
+
+        /** HTTP 200 whose headers arrive at once but whose body does not arrive within {@code stall}. */
+        public static StubResponse stallingAfterHeaders(Duration stall) {
+            return new StubResponse(200, "", Duration.ZERO, stall);
         }
 
         public StubResponse delayedBy(Duration delay) {
-            return new StubResponse(status, body, delay);
+            return new StubResponse(status, body, delay, bodyStall);
         }
     }
 }

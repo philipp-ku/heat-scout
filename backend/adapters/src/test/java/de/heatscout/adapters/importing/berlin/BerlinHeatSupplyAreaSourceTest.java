@@ -18,8 +18,11 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.tuple;
 
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubRequest;
-import de.heatscout.adapters.importing.berlin.WfsStubServer.StubResponse;
+import de.heatscout.adapters.importing.wfs.WfsFeature;
+import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
+import de.heatscout.adapters.importing.wfs.WfsStubServer;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.ExpectedPeriod;
 import de.heatscout.domain.shared.heatsupply.HeatSupplyArea;
@@ -65,7 +68,7 @@ class BerlinHeatSupplyAreaSourceTest {
 
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"([^\"]*)\"");
 
-    private final BerlinWfsFeatureParser parser = new BerlinWfsFeatureParser();
+    private final WfsFeatureParser parser = new WfsFeatureParser("waermeplanung", "schl5", "geom", 25833);
     private final BerlinSupplyValueMapper mapper = new BerlinSupplyValueMapper();
     private WfsStubServer stub;
 
@@ -240,7 +243,7 @@ class BerlinHeatSupplyAreaSourceTest {
     void given_three_areas_when_read_then_each_geometry_is_the_parsed_multipolygon_as_wkb_with_srid_25833()
             throws ParseException {
         String ae = load(AE_THREE_AREAS);
-        List<BerlinWfsFeature> parsed = parser.parse(ae);
+        List<WfsFeature> parsed = parser.parse(ae);
 
         SourceReadResult result = sourceServing(ae, load(AA_THREE_AREAS)).read();
 

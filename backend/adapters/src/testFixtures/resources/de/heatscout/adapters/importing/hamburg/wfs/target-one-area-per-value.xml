@@ -1,0 +1,224 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd https://registry.gdi-de.org/id/de.hh.up https://geodienste.hamburg.de/wfs_zielszenario_kwp?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-18T10:18:03Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_52433">
+      <de.hh.up:gebietseinheit>BG09818</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Dezentrale Wärmeversorgung</de.hh.up:empfehlung>
+      <de.hh.up:kommentar>Hier ist eine dezentrale Wärmeversorgung die am besten geeignete Wärmeversorgungsart. Damit wird hier wahrscheinlich jedes Gebäude dezentral, d.h. mit einer eigenen Heizungsanlage (z.B. Wärmepumpe) versorgt werden. Die Stadt Hamburg unterstützt Sie dabei, siehe "Ihr Weg zur Umsetzung". Wärmenetzlösungen sind in der Regel unwirtschaftlich, siehe Karte „Eignung Wärmeversorgungsarten“.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#0000ff</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>113</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_52433_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_52433_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_d8d00d26-5b0c-4536-89c5-ec704a4090f2" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>576287.766 5944400.103 576258.364 5944395.617 576251.872 5944438.227 576281.289 5944442.599 576287.766 5944400.103</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_52770">
+      <de.hh.up:gebietseinheit>BG04995</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Für dezentral und Wärmenetz gleichwertig geeignet</de.hh.up:empfehlung>
+      <de.hh.up:kommentar>Die Wärmeversorgungsarten "Dezentral" oder "Wärmenetzversorgung" sind hier gleich bewertet und sind damit gleich geeignet. In diesem Attribut-Fenster finden Sie, ob in Ihrer Gebietseinheit ein Ausbauvorschlag eines Wärmenetzbetreibers vorliegt mit Kontaktdaten. Nehmen Sie Kontakt auf, um einen Wärmenetzanschluss zu prüfen. Wir empfehlen Ihnen auch die dezentrale Wärmeversorgung zu prüfen. Sie finden die Eignung in der Karte „Eignung Wärmeversorgungsarten“. Sollte für Ihr Gebiet kein Ausbauvorschlag eines Wärmenetzbetreibers vorliegen, dann kommen auch gemeinschaftliche Wärmelösungen mit Ihrer Eigeninitiative in Frage. Die Stadt Hamburg unterstützt Sie dabei, siehe "Ihr Weg zur Umsetzung".</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#b50294</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>450</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_52770_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_52770_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_65cc4624-01f6-45fc-8d20-77e53db7153c" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>554205.565 5936029.113 554230.991 5936036.824 554251.144 5935992.224 554224.316 5935987.472 554219.877 5935990.023 554205.565 5936029.113</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_52874">
+      <de.hh.up:gebietseinheit>BG11124</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Wärmenetzausbau ab 2030</de.hh.up:empfehlung>
+      <de.hh.up:betreiber_vorschlag>Hamburger Energiewerke GmbH</de.hh.up:betreiber_vorschlag>
+      <de.hh.up:link_betreiber_a>https://www.hausanschluss-hamburg.de/kunde/fernwaerme</de.hh.up:link_betreiber_a>
+      <de.hh.up:kommentar>Hier ist eine Wärmenetzversorgung die am besten geeignete Wärmeversorgungsart. Für dieses Gebiet hat ein (oder mehrere) Wärmenetzbetreiber der Stadt einen Vorschlag unterbreitet, der voraussichtlich ab dem angegebenen Stützjahr umgesetzt werden soll. Dieser Vorschlag ist unverbindlich, damit einher geht keine Verpflichtung für den Wärmenetzausbau und den Anschluss an das Wärmenetz. Kontaktieren Sie bei Interesse direkt den Wärmenetzbetreiber. In diesem Atrribut-Fenster finden Sie die bekannten Kontaktdaten.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#fcae91</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>554</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_52874_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_52874_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_3abfd07e-647c-44d0-a383-b350c2fca8a5" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>572248.235 5936544.220 572300.618 5936561.377 572323.713 5936490.358 572271.408 5936473.053 572248.235 5936544.220</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_55267">
+      <de.hh.up:gebietseinheit>BG10108</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Wärmenetzausbau ab 2026</de.hh.up:empfehlung>
+      <de.hh.up:betreiber_vorschlag>HanseWerk Natur GmbH</de.hh.up:betreiber_vorschlag>
+      <de.hh.up:link_betreiber_a>https://www.hansewerk-natur.com/anfrage-anschluss</de.hh.up:link_betreiber_a>
+      <de.hh.up:kommentar>Hier ist eine Wärmenetzversorgung die am besten geeignete Wärmeversorgungsart. Für dieses Gebiet hat ein (oder mehrere) Wärmenetzbetreiber der Stadt einen Vorschlag unterbreitet, der voraussichtlich ab dem angegebenen Stützjahr umgesetzt werden soll. Dieser Vorschlag ist unverbindlich, damit einher geht keine Verpflichtung für den Wärmenetzausbau und den Anschluss an das Wärmenetz. Kontaktieren Sie bei Interesse direkt den Wärmenetzbetreiber. In diesem Atrribut-Fenster finden Sie die bekannten Kontaktdaten.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#fb6a4a</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>2947</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_55267_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_55267_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_53fdaf3e-b095-4571-ab02-d4839402378f" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>573823.198 5940745.029 573793.624 5940730.272 573765.515 5940785.365 573809.968 5940807.544 573823.198 5940745.029</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_63927">
+      <de.hh.up:gebietseinheit>BG15786</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Vorhandenes Wärmenetz und Wärmenetzverdichtung</de.hh.up:empfehlung>
+      <de.hh.up:betreiber>N.N.</de.hh.up:betreiber>
+      <de.hh.up:kommentar>In diesem Gebiet wird bereits mindestens ein Gebäude über ein Wärmenetz versorgt. Kontaktieren Sie bei Interesse direkt den Wärmenetzbetreiber. In diesem Atrribut-Fenster finden Sie die bekannten Kontaktdaten. Wir empfehlen auch die Prüfung dezentraler Wärmeversorgungsoptionen. Sie finden die Eignung in der Karte „Eignung Wärmeversorgungsarten“.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#8d0015</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>11607</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_63927_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_63927_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_ae84428e-7b4f-43a2-9a43-dd30b245935e" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>576423.793 5937385.862 576397.679 5937457.675 576357.348 5937565.494 576471.031 5937612.597 576536.714 5937427.923 576423.793 5937385.862</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_72740">
+      <de.hh.up:gebietseinheit>BG25019</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Wärmenetzausbau, Eigeninitiative notwendig</de.hh.up:empfehlung>
+      <de.hh.up:kommentar>Hier ist eine Wärmenetzversorgung die am besten geeignete Wärmeversorgungsart. Jedoch gibt es für diese Gebietseinheit keinen konkreten Vorschlag eines Wärmenetzbetreibers, dort ein Wärmenetz auszubauen. Es besteht jedoch eine Möglichkeit für nachbarschaftliche Lösungen. Dafür ist Ihre Eigeninitiative gefragt, um die Nachbarschaft zusammenzubringen. Hamburg unterstützt Sie dabei, siehe "Ihr Weg zur Umsetzung". In diesem Gebiet besteht auch eine grundsätzliche Eignung für dezentrale Wärmeversorgung, prüfen Sie auch diese Option.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#ffdb99</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>20420</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_72740_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_72740_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_222125e9-8fa2-4487-805e-22a1d7328851" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>578213.278 5926589.689 578116.298 5926663.604 578155.684 5926715.279 578252.664 5926641.367 578213.278 5926589.689</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_75947">
+      <de.hh.up:gebietseinheit>BG04476</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Wärmenetzausbau ab 2035</de.hh.up:empfehlung>
+      <de.hh.up:betreiber_vorschlag>Hamburger Energiewerke GmbH</de.hh.up:betreiber_vorschlag>
+      <de.hh.up:link_betreiber_a>https://www.hausanschluss-hamburg.de/kunde/fernwaerme</de.hh.up:link_betreiber_a>
+      <de.hh.up:kommentar>Hier ist eine Wärmenetzversorgung die am besten geeignete Wärmeversorgungsart. Für dieses Gebiet hat ein (oder mehrere) Wärmenetzbetreiber der Stadt einen Vorschlag unterbreitet, der voraussichtlich ab dem angegebenen Stützjahr umgesetzt werden soll. Dieser Vorschlag ist unverbindlich, damit einher geht keine Verpflichtung für den Wärmenetzausbau und den Anschluss an das Wärmenetz. Kontaktieren Sie bei Interesse direkt den Wärmenetzbetreiber. In diesem Atrribut-Fenster finden Sie die bekannten Kontaktdaten.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#ffdcc7</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>23627</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_75947_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_75947_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_411c953c-df94-48db-a6ac-561dced025da" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>555157.376 5937014.197 555155.821 5936934.616 555041.483 5936954.527 555047.952 5937021.443 555157.376 5937014.197</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_78480">
+      <de.hh.up:gebietseinheit>EBG0010</de.hh.up:gebietseinheit>
+      <de.hh.up:kommentar>Städtebauliche Planung: Gebietsentwicklung Diekmoor</de.hh.up:kommentar>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/bezirke/hamburg-nord/diekmoor-74122</de.hh.up:weitere_infos>
+      <de.hh.up:farbcode>#FFFFFF</de.hh.up:farbcode>
+      <de.hh.up:farbcode_schraffur>#333333</de.hh.up:farbcode_schraffur>
+      <de.hh.up:objectid>26160</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_78480_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_78480_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_6a27c0a5-572e-41e2-87bd-65479fb20f50" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>567098.906 5946379.606 567123.891 5946459.148 567147.345 5946523.393 567173.477 5946826.772 567236.829 5946819.761 567363.790 5946767.753 567267.170 5946350.942 567266.874 5946349.899 567265.167 5946340.176 567259.261 5946321.652 567246.129 5946273.446 567233.610 5946228.734 567213.983 5946228.466 567163.506 5946228.264 567162.200 5946228.259 567153.993 5946227.281 567152.596 5946234.780 567147.031 5946242.679 567142.278 5946247.101 567127.335 5946255.652 567082.200 5946297.741 567062.195 5946293.946 567080.551 5946341.365 567098.906 5946379.606</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+</wfs:FeatureCollection>

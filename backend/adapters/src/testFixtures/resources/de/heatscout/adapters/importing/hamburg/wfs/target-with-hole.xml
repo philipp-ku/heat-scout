@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd https://registry.gdi-de.org/id/de.hh.up https://geodienste.hamburg.de/wfs_zielszenario_kwp?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-18T10:18:10Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up" gml:id="DE.HH.UP_ZIELSZENARIO_70856">
+      <de.hh.up:gebietseinheit>BG23093</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Dezentrale Wärmeversorgung</de.hh.up:empfehlung>
+      <de.hh.up:kommentar>Hier ist eine dezentrale Wärmeversorgung die am besten geeignete Wärmeversorgungsart. Damit wird hier wahrscheinlich jedes Gebäude dezentral, d.h. mit einer eigenen Heizungsanlage (z.B. Wärmepumpe) versorgt werden. Die Stadt Hamburg unterstützt Sie dabei, siehe "Ihr Weg zur Umsetzung". Wärmenetzlösungen sind in der Regel unwirtschaftlich, siehe Karte „Eignung Wärmeversorgungsarten“.</de.hh.up:kommentar>
+      <de.hh.up:link_building_website>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/gebaeudewaerme-1097306</de.hh.up:link_building_website>
+      <de.hh.up:weitere_infos>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung</de.hh.up:weitere_infos>
+      <de.hh.up:faq>https://www.hamburg.de/politik-und-verwaltung/behoerden/bukea/themen/energie/kommunale-waermeplanung/faqs/faqs-entwurf-zielszenario</de.hh.up:faq>
+      <de.hh.up:farbcode>#0000ff</de.hh.up:farbcode>
+      <de.hh.up:transparenz>0.75</de.hh.up:transparenz>
+      <de.hh.up:objectid>18536</de.hh.up:objectid>
+      <de.hh.up:geom>
+        <!--Inlined geometry 'DE.HH.UP_ZIELSZENARIO_70856_DE.HH.UP_GEOM'-->
+        <gml:MultiSurface gml:id="DE.HH.UP_ZIELSZENARIO_70856_DE.HH.UP_GEOM" srsName="EPSG:25832">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="GEOMETRY_0b50ca83-e5e0-4ff0-aa7c-646ec2f3f7e6" srsName="EPSG:25832">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>581832.168 5923065.641 581867.967 5923056.222 581866.285 5923051.677 581864.276 5923047.089 581860.530 5923039.924 581852.522 5923027.065 581850.475 5923026.553 581849.141 5923024.436 581843.407 5923014.036 581750.937 5923043.532 581750.861 5923043.556 581758.316 5923057.681 581767.067 5923076.320 581769.846 5923081.248 581778.176 5923105.936 581779.828 5923105.544 581808.985 5923098.637 581837.548 5923091.872 581832.193 5923065.761 581832.168 5923065.641</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+              <gml:interior>
+                <gml:LinearRing>
+                  <gml:posList>581775.866 5923096.471 581777.346 5923102.537 581771.615 5923080.472 581775.866 5923096.471</gml:posList>
+                </gml:LinearRing>
+              </gml:interior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </de.hh.up:geom>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+</wfs:FeatureCollection>
