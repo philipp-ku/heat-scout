@@ -12,6 +12,9 @@ import java.util.Objects;
  */
 public record SourceAnomaly(String areaKey, String field, String value) {
 
+    /** Marker value for an area key that is missing in a source layer. */
+    public static final String MISSING = "missing";
+
     public SourceAnomaly {
         requireNotBlank(areaKey, "areaKey");
         requireNotBlank(field, "field");

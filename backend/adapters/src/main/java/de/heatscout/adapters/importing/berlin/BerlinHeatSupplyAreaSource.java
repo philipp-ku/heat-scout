@@ -35,7 +35,9 @@ import org.locationtech.jts.io.WKBWriter;
  */
 public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
-    private static final String SOURCE_ID = "DS-BER-01";
+    /** Id of the Berlin heat planning source in docs/data-sources.md. */
+    public static final String SOURCE_ID = "DS-BER-01";
+
     private static final String NAMESPACE_PREFIX = BerlinWfsFeatureParser.SOURCE_NAMESPACE + ":";
     private static final String AREA_KEY = "schl5";
     private static final String GEOMETRY = "geom";
@@ -43,7 +45,6 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     private static final Year GEOMETRY_YEAR = Year.of(2025);
     private static final Year NETWORK_KIND_YEAR = Year.of(2045);
     private static final Map<Year, String> LAYERS_BY_YEAR = layersByYear();
-    private static final String MISSING = "missing";
     private static final int SOURCE_SRID = 25833;
     private static final Comparator<SourceAnomaly> ANOMALY_ORDER =
             Comparator.comparing(SourceAnomaly::areaKey).thenComparing(SourceAnomaly::field);
@@ -151,7 +152,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
         List<SourceAnomaly> anomalies = new ArrayList<>();
         features.forEach((year, feature) -> {
             if (feature.isEmpty()) {
-                anomalies.add(new SourceAnomaly(areaKey, LAYERS_BY_YEAR.get(year), MISSING));
+                anomalies.add(new SourceAnomaly(areaKey, LAYERS_BY_YEAR.get(year), SourceAnomaly.MISSING));
                 return;
             }
             Optional<String> value = supplyValueOf(feature, year);
@@ -178,7 +179,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
                 .flatMap(layer -> layer.keySet().stream())
                 .filter(areaKey -> !geometryKeys.contains(areaKey))
                 .distinct()
-                .map(areaKey -> new SourceAnomaly(areaKey, LAYERS_BY_YEAR.get(GEOMETRY_YEAR), MISSING))
+                .map(areaKey -> new SourceAnomaly(areaKey, LAYERS_BY_YEAR.get(GEOMETRY_YEAR), SourceAnomaly.MISSING))
                 .toList();
     }
 

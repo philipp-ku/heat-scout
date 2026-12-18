@@ -11,6 +11,8 @@ dependencies {
     api(project(":use-cases"))
 
     implementation(libs.geotools.xsd.gml3)
+    implementation(platform(libs.spring.boot.dependencies))
+    implementation(libs.spring.jdbc)
 
     testFixturesApi(platform(libs.spring.boot.dependencies))
     testFixturesApi(libs.testcontainers.postgresql)

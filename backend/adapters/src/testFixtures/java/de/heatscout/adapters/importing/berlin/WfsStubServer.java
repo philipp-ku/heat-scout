@@ -25,10 +25,10 @@ import java.util.function.Function;
  * request with its decoded query parameters and answers through a responder function. Not production
  * code.
  */
-final class WfsStubServer implements AutoCloseable {
+public final class WfsStubServer implements AutoCloseable {
 
-    static final String PATH = "/services/wfs/waermeplanung";
-    static final String CONTENT_TYPE = "text/xml; subtype=gml/3.2";
+    public static final String PATH = "/services/wfs/waermeplanung";
+    public static final String CONTENT_TYPE = "text/xml; subtype=gml/3.2";
 
     private final HttpServer server;
     private final ExecutorService executor;
@@ -42,7 +42,7 @@ final class WfsStubServer implements AutoCloseable {
         server.start();
     }
 
-    static WfsStubServer start(Function<StubRequest, StubResponse> responder) {
+    public static WfsStubServer start(Function<StubRequest, StubResponse> responder) {
         try {
             return new WfsStubServer(responder);
         } catch (IOException e) {
@@ -51,15 +51,15 @@ final class WfsStubServer implements AutoCloseable {
     }
 
     /** HTTP client that never uses the proxy configured for the JVM. */
-    static HttpClient httpClient() {
+    public static HttpClient httpClient() {
         return HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build();
     }
 
-    URI baseUrl() {
+    public URI baseUrl() {
         return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + PATH);
     }
 
-    List<StubRequest> requests() {
+    public List<StubRequest> requests() {
         return List.copyOf(requests);
     }
 
@@ -124,29 +124,29 @@ final class WfsStubServer implements AutoCloseable {
     }
 
     /** One received request with its decoded query parameters. */
-    record StubRequest(String method, String path, Map<String, String> parameters) {
+    public record StubRequest(String method, String path, Map<String, String> parameters) {
 
-        String parameter(String name) {
+        public String parameter(String name) {
             return parameters.get(name);
         }
 
-        int startIndex() {
+        public int startIndex() {
             return Integer.parseInt(parameters.getOrDefault("STARTINDEX", "-1"));
         }
     }
 
     /** Response of the stub; {@code delay} is waited before answering. */
-    record StubResponse(int status, String body, Duration delay) {
+    public record StubResponse(int status, String body, Duration delay) {
 
-        static StubResponse ok(String body) {
+        public static StubResponse ok(String body) {
             return new StubResponse(200, body, Duration.ZERO);
         }
 
-        static StubResponse status(int status, String body) {
+        public static StubResponse status(int status, String body) {
             return new StubResponse(status, body, Duration.ZERO);
         }
 
-        StubResponse delayedBy(Duration delay) {
+        public StubResponse delayedBy(Duration delay) {
             return new StubResponse(status, body, delay);
         }
     }

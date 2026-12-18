@@ -24,6 +24,11 @@ class SourceAnomalyTest {
     }
 
     @Test
+    void given_the_missing_marker_then_it_is_the_text_missing() {
+        assertThat(SourceAnomaly.MISSING).isEqualTo("missing");
+    }
+
+    @Test
     void given_a_null_area_key_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new SourceAnomaly(null, FIELD, VALUE));
     }
