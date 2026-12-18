@@ -5,3 +5,12 @@ spring:
   # fails at startup. Set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
   # and SPRING_DATASOURCE_PASSWORD (docker-compose.yml does this locally).
   # The API owns the schema (#23), so the import process runs no migrations.
+
+heatscout:
+  import:
+    berlin:
+      wfs:
+        # Same values as BerlinWfsSettings.defaults() (DS-BER-01).
+        base-url: https://gdi.berlin.de/services/wfs/waermeplanung
+        page-size: 5000
+        timeout: 60s
