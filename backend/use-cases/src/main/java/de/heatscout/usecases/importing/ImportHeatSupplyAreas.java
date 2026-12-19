@@ -7,7 +7,8 @@ import java.util.Optional;
 
 /**
  * Use case: reads all heat supply areas of one source and stores them as a new data version, which is
- * activated only after everything has been stored (ADR-0008).
+ * activated only after everything has been stored (ADR-0008). Afterwards the old data versions of the
+ * source are deleted (#58).
  */
 public final class ImportHeatSupplyAreas {
 
@@ -64,7 +65,7 @@ public final class ImportHeatSupplyAreas {
         requireAreas(result);
         long versionId = beginVersion();
         storeAndActivate(versionId, result);
-        return ImportSummary.of(versionId, result);
+        return deleteOldVersions(versionId, result);
     }
 
     private SourceReadResult readSource() {
@@ -103,6 +104,20 @@ public final class ImportHeatSupplyAreas {
             markFailed(versionId, e);
             throw new ImportFailedException(
                     "Storing data version " + versionId + " of source " + description.sourceId() + " failed", e);
+        }
+    }
+
+    /**
+     * The new version is already active, so a failing cleanup does not fail the run; it is reported in the
+     * summary and the next run tries again.
+     */
+    private ImportSummary deleteOldVersions(long versionId, SourceReadResult result) {
+        try {
+            int deletedVersionCount = store.deleteOldVersions(description.sourceId());
+            return ImportSummary.of(versionId, result, deletedVersionCount, Optional.empty());
+        } catch (RuntimeException e) {
+            return ImportSummary.of(
+                    versionId, result, 0, Optional.of(Objects.requireNonNullElse(e.getMessage(), e.toString())));
         }
     }
 

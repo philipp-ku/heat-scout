@@ -29,7 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Stores imported heat supply areas in PostGIS through JDBC; invalid geometries are repaired with {@code
  * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code
- * ST_Transform} (ADR-0005), versions are switched after success (ADR-0008). Import runs of the same
+ * ST_Transform} (ADR-0005), versions are switched after success and old versions deleted afterwards
+ * (ADR-0008, #58). Import runs of the same
  * source are kept apart by a PostgreSQL session advisory lock per source.
  */
 public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
@@ -67,6 +68,16 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
             """;
 
     private static final String MARK_VERSION_FAILED = "UPDATE data_version SET status = 'FAILED' WHERE id = ?";
+
+    /** Areas and statements of the deleted versions go with them through {@code ON DELETE CASCADE}. */
+    private static final String DELETE_OLD_VERSIONS = """
+            DELETE FROM data_version old
+            WHERE old.source_id = ?
+              AND (old.status = 'IMPORTING'
+                   OR (old.status IN ('SUPERSEDED', 'FAILED')
+                       AND old.id < (SELECT max(newest.id) FROM data_version newest
+                                     WHERE newest.source_id = old.source_id AND newest.status = old.status)))
+            """;
 
     private static final Log LOG = LogFactory.getLog(JdbcHeatSupplyAreaStore.class);
 
@@ -161,6 +172,12 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     @Override
     public void markFailed(long versionId) {
         jdbcClient.sql(MARK_VERSION_FAILED).param(versionId).update();
+    }
+
+    /** Deletes in one statement and thus in one transaction. */
+    @Override
+    public int deleteOldVersions(String sourceId) {
+        return jdbcClient.sql(DELETE_OLD_VERSIONS).param(sourceId).update();
     }
 
     /**

@@ -32,12 +32,26 @@ class ImportSummaryTest {
 
     private static final String TOO_FEW_POINTS = "Too few distinct points in geometry component";
 
+    private static final String CLEANUP_FAILURE = "connection lost";
+
     // --- of: counts (#25 criterion 1 and 4) ---
 
     @Test
+    void given_a_deleted_version_count_and_a_cleanup_failure_when_summarised_then_both_are_kept() {
+        ImportSummary summary = ImportSummary.of(
+                VERSION_ID,
+                new SourceReadResult(List.of(fiveYearArea("k1")), List.of()),
+                3,
+                Optional.of(CLEANUP_FAILURE));
+
+        assertThat(summary.deletedVersionCount()).isEqualTo(3);
+        assertThat(summary.cleanupFailure()).contains(CLEANUP_FAILURE);
+    }
+
+    @Test
     void given_a_result_when_summarised_then_the_version_id_is_kept() {
-        ImportSummary summary =
-                ImportSummary.of(VERSION_ID, new SourceReadResult(List.of(fiveYearArea("k1")), List.of()));
+        ImportSummary summary = ImportSummary.of(
+                VERSION_ID, new SourceReadResult(List.of(fiveYearArea("k1")), List.of()), 0, Optional.empty());
 
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
     }
@@ -47,7 +61,7 @@ class ImportSummaryTest {
         SourceReadResult result = new SourceReadResult(
                 List.of(fiveYearArea("k1"), fiveYearArea("k2"), twoStatementArea("k3")), List.of());
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.areaCount()).isEqualTo(3);
         assertThat(summary.statementCount()).isEqualTo(12);
@@ -64,7 +78,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k2", "wvg_2030", "Alte Kategorie"),
                         new SourceAnomaly("k3", "wvg_2035", "Neue Kategorie")));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.unknownSourceValues()).containsExactly("Alte Kategorie", "Neue Kategorie");
     }
@@ -77,7 +91,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k1", MISSING_LAYER, SourceAnomaly.MISSING),
                         new SourceAnomaly("k2", "wvg_2045_diff", "Neues Netzgebiet")));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.unknownSourceValues()).containsExactly("Neues Netzgebiet");
     }
@@ -92,7 +106,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k3", "wvg_2035", "Andere Kategorie"),
                         new SourceAnomaly("k4", "wvg_2030", "Neue Kategorie")));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.anomalyCountsByField())
                 .containsExactly(entry(MISSING_LAYER, 1L), entry("wvg_2030", 1L), entry("wvg_2035", 2L));
@@ -100,7 +114,8 @@ class ImportSummaryTest {
 
     @Test
     void given_an_empty_result_when_summarised_then_counts_are_zero_and_collections_empty() {
-        ImportSummary summary = ImportSummary.of(VERSION_ID, new SourceReadResult(List.of(), List.of()));
+        ImportSummary summary =
+                ImportSummary.of(VERSION_ID, new SourceReadResult(List.of(), List.of()), 0, Optional.empty());
 
         assertThat(summary.areaCount()).isZero();
         assertThat(summary.statementCount()).isZero();
@@ -117,7 +132,7 @@ class ImportSummaryTest {
                 List.of(fiveYearArea("k1")),
                 List.of(new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.unknownSourceValues()).isEmpty();
         assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
@@ -132,7 +147,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
                         new SourceAnomaly("k2", "wvg_2035", "Alte Kategorie")));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.unknownSourceValues()).containsExactly("Alte Kategorie", "Neue Kategorie");
         assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
@@ -147,7 +162,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
                         new SourceAnomaly("k3", SourceAnomaly.GEOMETRY_FIELD, TOO_FEW_POINTS)));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION, TOO_FEW_POINTS);
     }
@@ -160,7 +175,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k1", MISSING_LAYER, SourceAnomaly.MISSING),
                         new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.unknownSourceValues()).isEmpty();
         assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
@@ -174,7 +189,7 @@ class ImportSummaryTest {
                         new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
                         new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
 
-        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result, 0, Optional.empty());
 
         assertThat(summary.anomalyCountsByField()).containsExactly(entry(SourceAnomaly.GEOMETRY_FIELD, 2L));
     }
@@ -184,7 +199,14 @@ class ImportSummaryTest {
     @Test
     void given_valid_values_when_created_then_all_are_kept() {
         ImportSummary summary = new ImportSummary(
-                VERSION_ID, 3, 15, List.of("x"), List.of(RING_SELF_INTERSECTION), Map.of("wvg_2030", 1L));
+                VERSION_ID,
+                3,
+                15,
+                List.of("x"),
+                List.of(RING_SELF_INTERSECTION),
+                Map.of("wvg_2030", 1L),
+                2,
+                Optional.of(CLEANUP_FAILURE));
 
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.areaCount()).isEqualTo(3);
@@ -192,36 +214,64 @@ class ImportSummaryTest {
         assertThat(summary.unknownSourceValues()).containsExactly("x");
         assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
         assertThat(summary.anomalyCountsByField()).containsExactly(entry("wvg_2030", 1L));
+        assertThat(summary.deletedVersionCount()).isEqualTo(2);
+        assertThat(summary.cleanupFailure()).contains(CLEANUP_FAILURE);
+    }
+
+    // --- compact constructor: deleted old data versions and cleanup failure (#58) ---
+
+    @Test
+    void given_a_negative_deleted_version_count_when_created_then_it_fails() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), Map.of(), -1, Optional.empty()));
+    }
+
+    @Test
+    void given_a_null_cleanup_failure_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), Map.of(), 0, null));
+    }
+
+    @Test
+    void given_no_deleted_versions_and_no_cleanup_failure_when_created_then_both_are_kept() {
+        ImportSummary summary =
+                new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), Map.of(), 0, Optional.empty());
+
+        assertThat(summary.deletedVersionCount()).isZero();
+        assertThat(summary.cleanupFailure()).isEmpty();
     }
 
     @Test
     void given_a_negative_area_count_when_created_then_it_fails() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, -1, 0, List.of(), List.of(), Map.of()));
+                .isThrownBy(() ->
+                        new ImportSummary(VERSION_ID, -1, 0, List.of(), List.of(), Map.of(), 0, Optional.empty()));
     }
 
     @Test
     void given_a_negative_statement_count_when_created_then_it_fails() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, -1, List.of(), List.of(), Map.of()));
+                .isThrownBy(() ->
+                        new ImportSummary(VERSION_ID, 0, -1, List.of(), List.of(), Map.of(), 0, Optional.empty()));
     }
 
     @Test
     void given_null_unknown_source_values_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, null, List.of(), Map.of()));
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, null, List.of(), Map.of(), 0, Optional.empty()));
     }
 
     @Test
     void given_null_geometry_problems_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), null, Map.of()));
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), null, Map.of(), 0, Optional.empty()));
     }
 
     @Test
     void given_null_anomaly_counts_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), null));
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), null, 0, Optional.empty()));
     }
 
     @Test
@@ -229,7 +279,7 @@ class ImportSummaryTest {
         List<String> values = new ArrayList<>(List.of("x"));
         List<String> problems = new ArrayList<>(List.of(RING_SELF_INTERSECTION));
         Map<String, Long> counts = new LinkedHashMap<>(Map.of("wvg_2030", 1L));
-        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, values, problems, counts);
+        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, values, problems, counts, 0, Optional.empty());
 
         values.add("y");
         problems.add(TOO_FEW_POINTS);
@@ -248,7 +298,9 @@ class ImportSummaryTest {
                 5,
                 new ArrayList<>(List.of("x")),
                 new ArrayList<>(List.of(RING_SELF_INTERSECTION)),
-                new LinkedHashMap<>(Map.of("f", 1L)));
+                new LinkedHashMap<>(Map.of("f", 1L)),
+                0,
+                Optional.empty());
 
         assertThatExceptionOfType(UnsupportedOperationException.class)
                 .isThrownBy(() -> summary.unknownSourceValues().add("y"));
@@ -265,7 +317,7 @@ class ImportSummaryTest {
         counts.put("ad_waermeversorgungsgeb_2030", 1L);
         counts.put("wvg_2030", 3L);
 
-        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, List.of(), List.of(), counts);
+        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, List.of(), List.of(), counts, 0, Optional.empty());
 
         assertThat(summary.anomalyCountsByField().keySet())
                 .containsExactly("ad_waermeversorgungsgeb_2030", "wvg_2030", "wvg_2035");
@@ -280,22 +332,34 @@ class ImportSummaryTest {
         counts.put("wvg_2030", 1L);
         counts.put("ad_waermeversorgungsgeb_2030", 2L);
         counts.put(SourceAnomaly.GEOMETRY_FIELD, 1L);
-        ImportSummary summary =
-                new ImportSummary(7L, 3, 15, List.of("x", "y"), List.of(RING_SELF_INTERSECTION), counts);
+        ImportSummary summary = new ImportSummary(
+                7L, 3, 15, List.of("x", "y"), List.of(RING_SELF_INTERSECTION), counts, 2, Optional.empty());
 
         assertThat(summary.toLogText())
                 .isEqualTo("Imported data version 7: 3 areas, 15 statements, unknown source values [x, y], "
                         + "geometry problems [Ring Self-intersection], "
-                        + "anomalies {ad_waermeversorgungsgeb_2030=2, geometry=1, wvg_2030=1}");
+                        + "anomalies {ad_waermeversorgungsgeb_2030=2, geometry=1, wvg_2030=1}, "
+                        + "deleted 2 old data versions");
+    }
+
+    @Test
+    void given_a_cleanup_failure_when_rendered_as_log_text_then_the_failure_message_follows_the_deleted_count() {
+        ImportSummary summary =
+                new ImportSummary(7L, 3, 15, List.of(), List.of(), Map.of(), 0, Optional.of(CLEANUP_FAILURE));
+
+        assertThat(summary.toLogText())
+                .isEqualTo("Imported data version 7: 3 areas, 15 statements, unknown source values [], "
+                        + "geometry problems [], anomalies {}, deleted 0 old data versions, "
+                        + "cleanup of old data versions failed: connection lost");
     }
 
     @Test
     void given_an_empty_summary_when_rendered_as_log_text_then_empty_brackets_are_shown() {
-        ImportSummary summary = new ImportSummary(1L, 0, 0, List.of(), List.of(), Map.of());
+        ImportSummary summary = new ImportSummary(1L, 0, 0, List.of(), List.of(), Map.of(), 0, Optional.empty());
 
         assertThat(summary.toLogText())
                 .isEqualTo("Imported data version 1: 0 areas, 0 statements, unknown source values [], "
-                        + "geometry problems [], anomalies {}");
+                        + "geometry problems [], anomalies {}, deleted 0 old data versions");
     }
 
     // --- test data ---

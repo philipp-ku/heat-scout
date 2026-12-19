@@ -87,10 +87,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * PostGIS integration test of the persistence adapter (#25, #52, #51): data versions with their source
+ * PostGIS integration test of the persistence adapter (#25, #52, #51, #58): data versions with their source
  * metadata (license, attribution, data date), storing areas with their
  * statements, the transformation from EPSG:25833 and EPSG:25832 to EPSG:4326 including the repair of
- * invalid geometries (ADR-0005), the version switch (ADR-0008) and the import lock per source. The schema
+ * invalid geometries (ADR-0005), the version switch (ADR-0008), the deletion of old data versions and the
+ * import lock per source. The schema
  * is applied without Liquibase through {@link PostgisSchema}.
  */
 @Testcontainers
@@ -662,7 +663,169 @@ class JdbcHeatSupplyAreaStoreTest {
         assertThat(statusOf(active)).isEqualTo("ACTIVE");
     }
 
+    // --- deleteOldVersions: #58 criterion 1, 2 and 4 ---
+
+    @Test
+    void
+            given_active_superseded_failed_and_orphaned_versions_when_deleting_old_versions_then_active_newest_superseded_and_newest_failed_remain() {
+        BerlinHistory berlin = berlinHistory();
+
+        store.deleteOldVersions(BERLIN);
+
+        assertThat(versionsOf(BERLIN))
+                .containsExactlyInAnyOrder(
+                        tuple(berlin.newestSuperseded(), "SUPERSEDED"),
+                        tuple(berlin.newestFailed(), "FAILED"),
+                        tuple(berlin.active(), "ACTIVE"));
+    }
+
+    @Test
+    void
+            given_active_superseded_failed_and_orphaned_versions_when_deleting_old_versions_then_the_number_of_deleted_versions_is_returned() {
+        berlinHistory();
+
+        int deleted = store.deleteOldVersions(BERLIN);
+
+        assertThat(deleted)
+                .as("two older SUPERSEDED, one older FAILED, one orphaned IMPORTING")
+                .isEqualTo(4);
+    }
+
+    @Test
+    void
+            given_active_superseded_failed_and_orphaned_versions_when_deleting_old_versions_then_the_areas_and_statements_of_deleted_versions_are_gone() {
+        BerlinHistory berlin = berlinHistory();
+
+        store.deleteOldVersions(BERLIN);
+
+        assertThat(jdbc.sql("SELECT data_version_id FROM heat_supply_area")
+                        .query(Long.class)
+                        .list())
+                .containsExactlyInAnyOrder(berlin.active(), berlin.newestSuperseded(), berlin.newestFailed());
+        assertThat(countRows("supply_statement"))
+                .as("five statements for each of the three remaining areas")
+                .isEqualTo(15);
+    }
+
+    @Test
+    void
+            given_versions_of_another_source_when_deleting_old_versions_of_one_source_then_the_other_source_is_unchanged() {
+        long hamburgFirst = storedVersion(HAMBURG_TARGET);
+        store.activate(hamburgFirst);
+        long hamburgSecond = storedVersion(HAMBURG_TARGET);
+        store.activate(hamburgSecond);
+        long hamburgThird = storedVersion(HAMBURG_TARGET);
+        store.activate(hamburgThird);
+        long hamburgFailedFirst = storedVersion(HAMBURG_TARGET);
+        store.markFailed(hamburgFailedFirst);
+        long hamburgFailedSecond = storedVersion(HAMBURG_TARGET);
+        store.markFailed(hamburgFailedSecond);
+        long hamburgImporting = storedVersion(HAMBURG_TARGET);
+        berlinHistory();
+
+        store.deleteOldVersions(BERLIN);
+
+        assertThat(versionsOf(HAMBURG_TARGET))
+                .containsExactlyInAnyOrder(
+                        tuple(hamburgFirst, "SUPERSEDED"),
+                        tuple(hamburgSecond, "SUPERSEDED"),
+                        tuple(hamburgThird, "ACTIVE"),
+                        tuple(hamburgFailedFirst, "FAILED"),
+                        tuple(hamburgFailedSecond, "FAILED"),
+                        tuple(hamburgImporting, "IMPORTING"));
+        assertThat(areaCountOf(HAMBURG_TARGET)).isEqualTo(6);
+    }
+
+    @Test
+    void given_an_importing_version_of_another_source_when_deleting_old_versions_then_it_is_kept() {
+        long hamburgImporting = storedVersion(HAMBURG_TARGET);
+        long berlinActive = storedVersion(BERLIN);
+        store.activate(berlinActive);
+        storedVersion(BERLIN); // orphan of a crashed Berlin run
+
+        int deleted = store.deleteOldVersions(BERLIN);
+
+        assertThat(deleted).isEqualTo(1);
+        assertThat(versionsOf(HAMBURG_TARGET)).containsExactly(tuple(hamburgImporting, "IMPORTING"));
+        assertThat(versionsOf(BERLIN)).containsExactly(tuple(berlinActive, "ACTIVE"));
+    }
+
+    @Test
+    void given_only_an_active_version_when_deleting_old_versions_then_nothing_is_deleted_and_zero_is_returned() {
+        long active = storedVersion(BERLIN);
+        store.activate(active);
+
+        int deleted = store.deleteOldVersions(BERLIN);
+
+        assertThat(deleted).isZero();
+        assertThat(versionsOf(BERLIN)).containsExactly(tuple(active, "ACTIVE"));
+        assertThat(areaCountOf(BERLIN)).isEqualTo(1);
+    }
+
+    @Test
+    void given_exactly_one_superseded_and_one_failed_version_when_deleting_old_versions_then_both_stay() {
+        long superseded = storedVersion(BERLIN);
+        store.activate(superseded);
+        long failed = storedVersion(BERLIN);
+        store.markFailed(failed);
+        long active = storedVersion(BERLIN);
+        store.activate(active);
+
+        int deleted = store.deleteOldVersions(BERLIN);
+
+        assertThat(deleted).isZero();
+        assertThat(versionsOf(BERLIN))
+                .containsExactlyInAnyOrder(
+                        tuple(superseded, "SUPERSEDED"), tuple(failed, "FAILED"), tuple(active, "ACTIVE"));
+        assertThat(areaCountOf(BERLIN)).isEqualTo(3);
+    }
+
     // --- helpers ---
+
+    /**
+     * Ids of the Berlin versions created by {@link #berlinHistory()} that must survive the cleanup; the
+     * deleted ones are only counted.
+     */
+    private record BerlinHistory(long newestSuperseded, long newestFailed, long active) {}
+
+    /**
+     * Creates seven Berlin versions, each with one area of five statements, in this id order: SUPERSEDED,
+     * FAILED, IMPORTING (orphan of a crashed run), SUPERSEDED, SUPERSEDED, FAILED, ACTIVE.
+     */
+    private BerlinHistory berlinHistory() {
+        long supersededFirst = storedVersion(BERLIN);
+        store.activate(supersededFirst);
+        long failedFirst = storedVersion(BERLIN);
+        store.markFailed(failedFirst);
+        storedVersion(BERLIN);
+        store.activate(storedVersion(BERLIN));
+        long supersededNewest = storedVersion(BERLIN);
+        store.activate(supersededNewest);
+        long failedNewest = storedVersion(BERLIN);
+        store.markFailed(failedNewest);
+        long active = storedVersion(BERLIN);
+        store.activate(active);
+        assertThat(versionsOf(BERLIN))
+                .as("Berlin versions before the cleanup")
+                .extracting(version -> version.toArray()[1])
+                .containsExactly("SUPERSEDED", "FAILED", "IMPORTING", "SUPERSEDED", "SUPERSEDED", "FAILED", "ACTIVE");
+        return new BerlinHistory(supersededNewest, failedNewest, active);
+    }
+
+    /** Id and status of every version of the source, ordered by id. */
+    private static List<Tuple> versionsOf(String sourceId) {
+        return jdbc.sql("SELECT id, status FROM data_version WHERE source_id = ? ORDER BY id")
+                .param(sourceId)
+                .query((rs, rowNum) -> tuple(rs.getLong(1), rs.getString(2)))
+                .list();
+    }
+
+    private static long areaCountOf(String sourceId) {
+        return jdbc.sql("""
+                        SELECT count(*) FROM heat_supply_area a JOIN data_version v ON v.id = a.data_version_id
+                        WHERE v.source_id = ?
+                        """).param(sourceId).query(Long.class).single();
+    }
 
     private static HeatSupplyAreaStore newStore() {
         return new JdbcHeatSupplyAreaStore(jdbc, transactionTemplate, dataSource);

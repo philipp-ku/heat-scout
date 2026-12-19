@@ -54,7 +54,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails or the database is unreachable,
@@ -81,6 +81,11 @@ class ImportApplicationTest {
      */
     private static final String CONTEXT_STARTED = "Started \\S+ in ";
 
+    /** Trigger that makes every deletion of a data version fail, so the cleanup fails (#58 criterion 3). */
+    private static final String BLOCK_DELETE_TRIGGER = "block_data_version_delete";
+
+    private static final String BLOCK_DELETE_MESSAGE = "deleting data versions blocked by the test";
+
     private static final int HAMBURG_AREAS = HamburgWfsFixtures.KEYS_IN_DOCUMENT_ORDER.size();
     private static final ZoneId BERLIN_ZONE = ZoneId.of("Europe/Berlin");
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"([^\"]*)\"");
@@ -106,6 +111,7 @@ class ImportApplicationTest {
 
     @BeforeEach
     void cleanTables() throws SQLException {
+        execute("DROP TRIGGER IF EXISTS " + BLOCK_DELETE_TRIGGER + " ON data_version");
         execute("TRUNCATE data_version CASCADE");
     }
 
@@ -303,6 +309,83 @@ class ImportApplicationTest {
         assertThat(activeAreaCount(HAMBURG_SOURCE_ID)).isEqualTo(HAMBURG_AREAS);
     }
 
+    // --- #58 criterion 1 and 2: old data versions are deleted after a successful run ---
+
+    @Test
+    void givenThreeBerlinRunsInARow_whenTheThirdRunEnds_thenOnlyItsActiveVersionAndTheSecondAsSupersededRemain(
+            CapturedOutput output) throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long first = activeVersionId(BERLIN_SOURCE_ID);
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long second = activeVersionId(BERLIN_SOURCE_ID);
+
+        int exitCode = runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN);
+
+        assertThat(exitCode).isZero();
+        long third = activeVersionId(BERLIN_SOURCE_ID);
+        assertThat(versionCount(BERLIN_SOURCE_ID)).isEqualTo(2);
+        assertThat(singleLong(
+                        "SELECT id FROM data_version WHERE source_id = ? AND status = 'SUPERSEDED'", BERLIN_SOURCE_ID))
+                .isEqualTo(second);
+        assertThat(third).isNotIn(first, second);
+        assertThat(singleLong("SELECT count(*) FROM data_version WHERE id = " + first))
+                .as("rows of the first version")
+                .isZero();
+        assertThat(singleLong("SELECT count(*) FROM heat_supply_area WHERE data_version_id = " + first))
+                .as("areas of the first version")
+                .isZero();
+        assertThat(output).contains("deleted 1 old data versions");
+    }
+
+    @Test
+    void givenBerlinVersionsIncludingAnOrphan_whenHamburgRunsThreeTimes_thenTheBerlinVersionsAreUnchanged()
+            throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        execute("""
+                INSERT INTO data_version (source_id, status, license_id, license_name, license_url, data_date,
+                                          data_date_kind)
+                VALUES ('DS-BER-01', 'IMPORTING', 'dl-de/zero-2-0', 'Datenlizenz Deutschland – Zero – Version 2.0',
+                        'https://www.govdata.de/dl-de/zero-2-0', DATE '2026-12-18', 'IMPORT_DATE')
+                """);
+        List<String> berlinBefore = versionsOf(BERLIN_SOURCE_ID);
+
+        for (int run = 1; run <= 3; run++) {
+            assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_HAMBURG))
+                    .as("exit code of Hamburg run %d", run)
+                    .isZero();
+        }
+
+        assertThat(berlinBefore).hasSize(3);
+        assertThat(versionsOf(BERLIN_SOURCE_ID)).isEqualTo(berlinBefore);
+        assertThat(versionCount(HAMBURG_SOURCE_ID))
+                .as("Hamburg versions after its own cleanup")
+                .isEqualTo(2);
+    }
+
+    // --- #58 criterion 3: a failing cleanup keeps the new version and the run successful ---
+
+    @Test
+    void givenTheCleanupFails_whenTheImportRuns_thenExitCodeIsZeroTheNewVersionIsActiveAndAWarningIsLogged(
+            CapturedOutput output) throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long previous = activeVersionId(BERLIN_SOURCE_ID);
+        blockDeletingDataVersions();
+
+        int exitCode = runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN);
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_SOURCE_ID)).isNotEqualTo(previous);
+        assertThat(activeAreaCount(BERLIN_SOURCE_ID)).isEqualTo(3);
+        assertThat(versionCount(BERLIN_SOURCE_ID))
+                .as("no version deleted by the failed cleanup")
+                .isEqualTo(3);
+        // The WARN line names the failure; the database message may follow on a later line of the same entry.
+        assertThat(output)
+                .containsPattern("(?s)\\bWARN\\b[^\\n]*cleanup of old data versions failed: .*" + BLOCK_DELETE_MESSAGE);
+    }
+
     // --- #51 decision 1: usage errors end with exit code 2 and write nothing ---
 
     @Test
@@ -491,6 +574,30 @@ class ImportApplicationTest {
         try (Connection connection = connect();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.execute();
+        }
+    }
+
+    /** Installs a trigger that rejects every deletion of a data version; {@link #cleanTables()} drops it. */
+    private static void blockDeletingDataVersions() throws SQLException {
+        execute("CREATE OR REPLACE FUNCTION " + BLOCK_DELETE_TRIGGER + "() RETURNS trigger LANGUAGE plpgsql AS"
+                + " $$ BEGIN RAISE EXCEPTION '" + BLOCK_DELETE_MESSAGE + "'; END $$");
+        execute("CREATE TRIGGER " + BLOCK_DELETE_TRIGGER + " BEFORE DELETE ON data_version FOR EACH ROW"
+                + " EXECUTE FUNCTION " + BLOCK_DELETE_TRIGGER + "()");
+    }
+
+    /** Id and status of every version of the source as {@code id:status}, ordered by id. */
+    private static List<String> versionsOf(String sourceId) throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT id, status FROM data_version WHERE source_id = ? ORDER BY id")) {
+            statement.setString(1, sourceId);
+            try (ResultSet result = statement.executeQuery()) {
+                List<String> versions = new ArrayList<>();
+                while (result.next()) {
+                    versions.add(result.getLong(1) + ":" + result.getString(2));
+                }
+                return versions;
+            }
         }
     }
 
