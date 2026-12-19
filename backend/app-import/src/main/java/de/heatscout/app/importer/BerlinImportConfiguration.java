@@ -37,7 +37,15 @@ public class BerlinImportConfiguration {
 
     @Bean
     ImportHeatSupplyAreas importBerlinHeatSupplyAreas(
-            BerlinHeatSupplyAreaSource source, HeatSupplyAreaStore store, Clock clock) {
-        return new ImportHeatSupplyAreas(source, store, BerlinHeatSupplyAreaSource.DESCRIPTION, clock);
+            BerlinHeatSupplyAreaSource source,
+            HeatSupplyAreaStore store,
+            Clock clock,
+            ImportPlausibilityProperties plausibility) {
+        return new ImportHeatSupplyAreas(
+                source,
+                store,
+                BerlinHeatSupplyAreaSource.DESCRIPTION,
+                clock,
+                plausibility.maxAreaDropFor(ImportSourceNames.BERLIN));
     }
 }

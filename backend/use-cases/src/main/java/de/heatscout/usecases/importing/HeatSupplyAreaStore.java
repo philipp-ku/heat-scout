@@ -2,6 +2,7 @@ package de.heatscout.usecases.importing;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Port to the storage of imported heat supply areas. Every import run writes into its own data
@@ -15,6 +16,13 @@ public interface HeatSupplyAreaStore {
      * @return the lock, or empty if another import of the source holds it
      */
     Optional<SourceLock> tryLock(String sourceId);
+
+    /**
+     * Counts the areas of the active data version of the given source.
+     *
+     * @return the number of areas, or empty if the source has no active version
+     */
+    OptionalInt countActiveAreas(String sourceId);
 
     /**
      * Creates a new data version in status IMPORTING with the given metadata of its source and returns

@@ -60,8 +60,10 @@ import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
@@ -87,11 +89,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * PostGIS integration test of the persistence adapter (#25, #52, #51, #58): data versions with their source
+ * PostGIS integration test of the persistence adapter (#25, #52, #51, #58, #59): data versions with their source
  * metadata (license, attribution, data date), storing areas with their
  * statements, the transformation from EPSG:25833 and EPSG:25832 to EPSG:4326 including the repair of
- * invalid geometries (ADR-0005), the version switch (ADR-0008), the deletion of old data versions and the
- * import lock per source. The schema
+ * invalid geometries (ADR-0005), the version switch (ADR-0008), the deletion of old data versions, the
+ * count of the areas of the active version and the import lock per source. The schema
  * is applied without Liquibase through {@link PostgisSchema}.
  */
 @Testcontainers
@@ -780,6 +782,54 @@ class JdbcHeatSupplyAreaStoreTest {
         assertThat(areaCountOf(BERLIN)).isEqualTo(3);
     }
 
+    // --- countActiveAreas: #59 ---
+
+    @Test
+    void given_no_version_of_the_source_when_counting_active_areas_then_it_is_empty() {
+        assertThat(store.countActiveAreas(BERLIN)).isEmpty();
+    }
+
+    @Test
+    void given_an_active_version_with_three_areas_when_counting_active_areas_then_it_is_three() {
+        store.activate(versionWithAreas(BERLIN, 3));
+
+        assertThat(store.countActiveAreas(BERLIN)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void
+            given_superseded_failed_and_importing_versions_and_another_active_source_when_counting_active_areas_then_only_the_active_version_of_the_source_counts() {
+        store.activate(versionWithAreas(BERLIN, 4));
+        store.markFailed(versionWithAreas(BERLIN, 5));
+        store.activate(versionWithAreas(BERLIN, 3));
+        versionWithAreas(BERLIN, 6); // IMPORTING
+        store.activate(versionWithAreas(HAMBURG_TARGET, 7));
+        assertThat(versionsOf(BERLIN))
+                .as("Berlin versions before counting")
+                .extracting(version -> version.toArray()[1])
+                .containsExactly("SUPERSEDED", "FAILED", "ACTIVE", "IMPORTING");
+
+        assertThat(store.countActiveAreas(BERLIN)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void given_only_versions_that_are_not_active_when_counting_active_areas_then_it_is_empty() {
+        store.markFailed(versionWithAreas(BERLIN, 2));
+        versionWithAreas(BERLIN, 2); // IMPORTING
+        store.activate(versionWithAreas(HAMBURG_TARGET, 2));
+
+        assertThat(store.countActiveAreas(BERLIN)).isEmpty();
+    }
+
+    @Test
+    void given_an_active_version_without_areas_when_counting_active_areas_then_it_is_zero() {
+        long versionId = store.beginVersion(BERLIN_METADATA);
+        store.storeAreas(versionId, List.of());
+        store.activate(versionId);
+
+        assertThat(store.countActiveAreas(BERLIN)).isEqualTo(OptionalInt.of(0));
+    }
+
     // --- helpers ---
 
     /**
@@ -840,6 +890,16 @@ class JdbcHeatSupplyAreaStoreTest {
     private long storedVersion(String sourceId) {
         long versionId = store.beginVersion(metadataOf(sourceId));
         store.storeAreas(versionId, List.of(handBuiltArea("0100980021000400")));
+        return versionId;
+    }
+
+    /** A version of the source in status IMPORTING with the given number of areas with distinct keys. */
+    private long versionWithAreas(String sourceId, int areaCount) {
+        long versionId = store.beginVersion(metadataOf(sourceId));
+        List<ImportedArea> areas = IntStream.range(0, areaCount)
+                .mapToObj(index -> handBuiltArea(String.format("01009800210%05d", index)))
+                .toList();
+        store.storeAreas(versionId, areas);
         return versionId;
     }
 

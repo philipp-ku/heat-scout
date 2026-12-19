@@ -9,6 +9,7 @@ import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.License;
+import de.heatscout.usecases.importing.MaxAreaDrop;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;
 import de.heatscout.usecases.importing.SourceReadResult;
@@ -21,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -104,7 +106,8 @@ class ImportSourceSelectionTest {
                 () -> new SourceReadResult(List.of(), List.of()),
                 new UnusedStore(),
                 description,
-                Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC),
+                new MaxAreaDrop(MaxAreaDrop.DEFAULT_PERCENT));
     }
 
     /** Fails on every call, as selecting a source must not touch the store. */
@@ -113,6 +116,11 @@ class ImportSourceSelectionTest {
         @Override
         public Optional<SourceLock> tryLock(String sourceId) {
             throw new UnsupportedOperationException("selection must not lock");
+        }
+
+        @Override
+        public OptionalInt countActiveAreas(String sourceId) {
+            throw new UnsupportedOperationException("selection must not read the store");
         }
 
         @Override

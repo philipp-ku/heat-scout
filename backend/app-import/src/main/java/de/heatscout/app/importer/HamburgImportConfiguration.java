@@ -37,7 +37,15 @@ public class HamburgImportConfiguration {
 
     @Bean
     ImportHeatSupplyAreas importHamburgHeatSupplyAreas(
-            HamburgHeatSupplyAreaSource source, HeatSupplyAreaStore store, Clock clock) {
-        return new ImportHeatSupplyAreas(source, store, HamburgHeatSupplyAreaSource.DESCRIPTION, clock);
+            HamburgHeatSupplyAreaSource source,
+            HeatSupplyAreaStore store,
+            Clock clock,
+            ImportPlausibilityProperties plausibility) {
+        return new ImportHeatSupplyAreas(
+                source,
+                store,
+                HamburgHeatSupplyAreaSource.DESCRIPTION,
+                clock,
+                plausibility.maxAreaDropFor(ImportSourceNames.HAMBURG));
     }
 }
