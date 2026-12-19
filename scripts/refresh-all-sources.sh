@@ -5,14 +5,16 @@
 # Requires Bash 4 or later (macOS ships Bash 3.2; install a newer one, e.g. with Homebrew).
 #
 # Steps:
-#   1. builds the import image once, so the parallel runs do not build it concurrently
+#   1. builds the api and import images once, so the API migrates the current schema and the parallel
+#      runs do not build the import image concurrently
 #   2. starts db and api and waits until they are healthy (the API owns the schema)
 #   3. asks the import application for its sources (--list-sources); an error or an empty list aborts
 #   4. runs one import per source in parallel; every output line carries the prefix "[<source>] "
 #   5. prints the exit status per source
 #
 # Exit status: 0 if every source succeeded, 1 if at least one source failed, another non-zero status if a
-# step before the imports failed. INT and TERM stop the running imports.
+# step before the imports failed. INT and TERM stop the running imports; the script then exits with 130
+# (INT) or 143 (TERM).
 set -euo pipefail
 
 readonly IMPORT_RUN=(docker compose --profile import run --rm --no-deps import)
@@ -22,7 +24,7 @@ declare -A pids=()
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 prepare_stack() {
-    docker compose --profile import build import
+    docker compose --profile import build api import
     docker compose up -d --wait db api
 }
 
@@ -49,14 +51,14 @@ run_import() {
 }
 
 stop_imports() {
-    local pid
+    local exit_status="$1" pid
     for pid in "${pids[@]}"; do
         pkill -TERM -P "$pid" 2>/dev/null || true
         kill -TERM "$pid" 2>/dev/null || true
     done
     wait || true
     echo "refresh-all-sources: interrupted, stopped the running imports" >&2
-    exit 130
+    exit "$exit_status"
 }
 
 start_imports() {
@@ -88,7 +90,8 @@ main() {
     sources_output="$(list_sources)"
     local sources
     mapfile -t sources <<<"$sources_output"
-    trap stop_imports INT TERM
+    trap 'stop_imports 130' INT
+    trap 'stop_imports 143' TERM
     start_imports "${sources[@]}"
     wait_and_summarize "${sources[@]}"
 }

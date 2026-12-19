@@ -146,9 +146,9 @@ Local stack (in the repository root, `docker-compose.yml`):
   import run of one source (`berlin` or `hamburg`); runs of different
   sources may run in parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;
-  builds the import image, starts db and api, runs one import per source
-  in parallel, prints the exit status per source and exits with 1 if any
-  source failed
+  builds the api and import images, starts db and api, runs one import
+  per source in parallel, prints the exit status per source and exits
+  with 1 if any source failed
 - `docker compose down -v`: stop and delete the local database
 
 Scripts (in `scripts/`; Bash 4 or later and shellcheck must be installed

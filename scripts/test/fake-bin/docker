@@ -4,7 +4,7 @@
 # It answers only the docker compose calls of refresh-all-sources.sh, logs every call to
 # $FAKE_DOCKER_LOG and is configured with environment variables:
 #
-#   FAKE_BUILD_EXIT          exit code of the image build (default 0)
+#   FAKE_BUILD_EXIT          exit code of the build of the api and import images (default 0)
 #   FAKE_UP_EXIT             exit code of "up -d --wait db api" (default 0)
 #   FAKE_LIST_EXIT           exit code of "--list-sources" (default 0)
 #   FAKE_SOURCES             sources printed by "--list-sources", separated by spaces
@@ -67,13 +67,17 @@ import_run() {
     if [[ -n "$stderr_lines" ]]; then
         printf '%s\n' "$stderr_lines" >&2
     fi
-    sleep "$(setting "FAKE_DELAY_$source" 0)"
+    # Sleep in the background, so a TERM stops the run at once and leaves no sleep behind.
+    sleep "$(setting "FAKE_DELAY_$source" 0)" &
+    local sleeper=$!
+    trap 'kill "$sleeper" 2>/dev/null; exit 143' TERM
+    wait "$sleeper"
     touch "$FAKE_STATE_DIR/finished-$source"
     exit "$(setting "FAKE_EXIT_$source" 0)"
 }
 
 case "$CALL" in
-    "compose "*"build import")
+    "compose --profile import build api import")
         exit "${FAKE_BUILD_EXIT:-0}"
         ;;
     "compose up -d --wait db api")

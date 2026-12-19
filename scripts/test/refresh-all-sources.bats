@@ -28,6 +28,15 @@ assert_no_import_started() {
     assert_output ''
 }
 
+# Waits up to 10 seconds until the fake docker has written the marker $1.
+wait_for_marker() {
+    local deadline=$((SECONDS + 10))
+    until [[ -e "$FAKE_STATE_DIR/$1" ]]; do
+        ((SECONDS < deadline)) || fail "marker $1 not written within 10 seconds"
+        sleep 0.1
+    done
+}
+
 assert_docker_called() {
     run grep -Fx -- "$1" "$FAKE_DOCKER_LOG"
     assert_success
@@ -117,14 +126,13 @@ assert_docker_called() {
 
 # --- preparation steps: a failing build or stack start aborts before any import ---
 
-@test "given the image build fails, when the refresh runs, then no import starts and the exit status is non-zero" {
+@test "given the build of the api and import images fails, when the refresh runs, then no import starts and the exit status is non-zero" {
     export FAKE_BUILD_EXIT=1
 
     run "$SCRIPT"
 
     assert_failure
-    run grep -E -- '^compose .*build import$' "$FAKE_DOCKER_LOG"
-    assert_success
+    assert_docker_called 'compose --profile import build api import'
     assert_no_import_started
 }
 
@@ -156,4 +164,27 @@ assert_docker_called() {
     refute_line 'berlin line two'
     refute_line 'berlin error line'
     refute_line 'hamburg line one'
+}
+
+# --- interruption: INT and TERM stop the running imports ---
+
+@test "given two long-running imports, when the refresh receives TERM, then it stops both runs and exits 143" {
+    export FAKE_DELAY_berlin=30
+    export FAKE_DELAY_hamburg=30
+    "$SCRIPT" >"$BATS_TEST_TMPDIR/output.log" 2>&1 3>&- &
+    local script_pid=$!
+    wait_for_marker started-berlin
+    wait_for_marker started-hamburg
+
+    kill -TERM "$script_pid"
+    local status=0
+    wait "$script_pid" || status=$?
+
+    assert_equal "$status" 143
+    run cat "$BATS_TEST_TMPDIR/output.log"
+    assert_output --partial 'interrupted, stopped the running imports'
+    assert [ ! -e "$FAKE_STATE_DIR/finished-berlin" ]
+    assert [ ! -e "$FAKE_STATE_DIR/finished-hamburg" ]
+    run pgrep -f "$BATS_TEST_DIRNAME/fake-bin/docker"
+    assert_failure
 }
