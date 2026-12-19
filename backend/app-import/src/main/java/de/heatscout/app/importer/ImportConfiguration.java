@@ -38,11 +38,11 @@ public class ImportConfiguration {
         return Clock.system(ZoneId.of("Europe/Berlin"));
     }
 
-    /** The names are the values of the program argument {@code --source} (#51). */
+    /** The names are the values of the program argument {@code --source}, see {@link ImportSourceNames} (#51). */
     @Bean
     ImportSourceSelection importSourceSelection(
             @Qualifier("importBerlinHeatSupplyAreas") ImportHeatSupplyAreas berlin,
             @Qualifier("importHamburgHeatSupplyAreas") ImportHeatSupplyAreas hamburg) {
-        return new ImportSourceSelection(Map.of("berlin", berlin, "hamburg", hamburg));
+        return new ImportSourceSelection(Map.of(ImportSourceNames.BERLIN, berlin, ImportSourceNames.HAMBURG, hamburg));
     }
 }

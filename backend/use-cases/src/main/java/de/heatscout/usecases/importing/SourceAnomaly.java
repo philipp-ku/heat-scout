@@ -4,7 +4,8 @@ import java.util.Objects;
 
 /**
  * Something in the source that was imported with a fallback and must be reported, e.g. an unknown
- * value of a source attribute or an area key that is missing in one of the source layers.
+ * value of a source attribute, an area key that is missing in one of the source layers or an invalid
+ * geometry.
  *
  * @param areaKey key of the affected area in the source
  * @param field source attribute or layer the anomaly refers to
@@ -14,6 +15,9 @@ public record SourceAnomaly(String areaKey, String field, String value) {
 
     /** Marker value for an area key that is missing in a source layer. */
     public static final String MISSING = "missing";
+
+    /** Field of an anomaly that reports an invalid source geometry; its value is the validation message. */
+    public static final String GEOMETRY_FIELD = "geometry";
 
     public SourceAnomaly {
         requireNotBlank(areaKey, "areaKey");
