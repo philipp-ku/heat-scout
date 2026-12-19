@@ -250,6 +250,24 @@ class ImportHeatSupplyAreasTest {
         assertThat(store.beganMetadata).isNull();
     }
 
+    // --- #57 criterion 2: a failing lock acquisition fails the import ---
+
+    @Test
+    void given_acquiring_the_lock_throws_when_run_then_the_import_fails_with_that_cause_without_reading_or_writing() {
+        IllegalStateException failure = new IllegalStateException("database unreachable");
+        store.tryLockFailure = failure;
+        ImportHeatSupplyAreas useCase =
+                new ImportHeatSupplyAreas(recordingSourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class)
+                .isThrownBy(useCase::run)
+                .withMessageContaining(SOURCE_ID)
+                .withCause(failure);
+        assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
+        assertThat(store.calls).isEmpty();
+        assertThat(store.beganMetadata).isNull();
+    }
+
     @Test
     void given_the_source_fails_when_run_then_the_lock_is_released() {
         ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(
@@ -371,6 +389,7 @@ class ImportHeatSupplyAreasTest {
         private final List<String> calls = new ArrayList<>();
         private final List<String> events = new ArrayList<>();
         private boolean lockBusy;
+        private RuntimeException tryLockFailure;
         private List<ImportedArea> storedAreas = List.of();
         private DataVersionMetadata beganMetadata;
         private RuntimeException beginVersionFailure;
@@ -381,6 +400,7 @@ class ImportHeatSupplyAreasTest {
         @Override
         public Optional<SourceLock> tryLock(String sourceId) {
             events.add("tryLock(" + sourceId + ")");
+            failIfSet(tryLockFailure);
             if (lockBusy) {
                 return Optional.empty();
             }

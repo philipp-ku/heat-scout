@@ -406,7 +406,8 @@ class HamburgHeatSupplyAreaSourceTest {
     // --- #51: invalid geometries are imported and reported ---
 
     @Test
-    void given_the_recorded_area_with_a_ring_self_intersection_when_read_then_it_is_imported_and_reported_as_anomaly() {
+    void
+            given_the_recorded_area_with_a_ring_self_intersection_when_read_then_it_is_imported_and_reported_as_geometry_anomaly() {
         SourceReadResult result = sourceServing("1", load(TARGET_INVALID_RING)).read();
 
         assertThat(result.areas())
@@ -415,7 +416,8 @@ class HamburgHeatSupplyAreaSourceTest {
         assertThat(areaWithKey(result, KEY_INVALID_RING).outlook())
                 .containsExactly(statement(HeatSupplyCategory.HEAT_NETWORK_EXISTING, null, null));
         assertThat(result.anomalies())
-                .containsExactly(new SourceAnomaly(KEY_INVALID_RING, "geom", RING_SELF_INTERSECTION));
+                .containsExactly(
+                        new SourceAnomaly(KEY_INVALID_RING, SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION));
     }
 
     @Test
@@ -448,7 +450,7 @@ class HamburgHeatSupplyAreaSourceTest {
         assertThat(result.anomalies())
                 .containsExactlyInAnyOrder(
                         new SourceAnomaly(KEY_INVALID_RING, "empfehlung", UNKNOWN_VALUE),
-                        new SourceAnomaly(KEY_INVALID_RING, "geom", RING_SELF_INTERSECTION));
+                        new SourceAnomaly(KEY_INVALID_RING, SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION));
     }
 
     @Test
@@ -462,12 +464,12 @@ class HamburgHeatSupplyAreaSourceTest {
     }
 
     @Test
-    void given_eight_valid_recorded_geometries_when_read_then_no_geom_anomaly_is_reported() {
+    void given_eight_valid_recorded_geometries_when_read_then_no_geometry_anomaly_is_reported() {
         SourceReadResult result =
                 sourceServing("8", load(TARGET_ONE_AREA_PER_VALUE)).read();
 
         assertThat(result.areas()).hasSize(8);
-        assertThat(result.anomalies()).extracting(SourceAnomaly::field).doesNotContain("geom");
+        assertThat(result.anomalies()).extracting(SourceAnomaly::field).doesNotContain(SourceAnomaly.GEOMETRY_FIELD);
     }
 
     @Test

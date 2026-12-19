@@ -29,6 +29,11 @@ class SourceAnomalyTest {
     }
 
     @Test
+    void given_the_geometry_field_then_it_is_the_text_geometry() {
+        assertThat(SourceAnomaly.GEOMETRY_FIELD).isEqualTo("geometry");
+    }
+
+    @Test
     void given_a_null_area_key_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new SourceAnomaly(null, FIELD, VALUE));
     }

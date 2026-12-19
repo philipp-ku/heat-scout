@@ -3,6 +3,7 @@ package de.heatscout.usecases.importing;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Use case: reads all heat supply areas of one source and stores them as a new data version, which is
@@ -36,7 +37,7 @@ public final class ImportHeatSupplyAreas {
      *
      * @return the summary of the run
      * @throws ImportFailedException if another import of the source is running, the source cannot be
-     *     read, returns no areas or the areas cannot be stored
+     *     locked or read, returns no areas or the areas cannot be stored
      */
     public ImportSummary run() {
         try (SourceLock lock = lockSource()) {
@@ -45,9 +46,17 @@ public final class ImportHeatSupplyAreas {
     }
 
     private SourceLock lockSource() {
-        return store.tryLock(description.sourceId())
+        return tryLock()
                 .orElseThrow(() -> new ImportFailedException(
                         "Cannot import source " + description.sourceId() + ": another import of it is running"));
+    }
+
+    private Optional<SourceLock> tryLock() {
+        try {
+            return store.tryLock(description.sourceId());
+        } catch (RuntimeException e) {
+            throw new ImportFailedException("Locking source " + description.sourceId() + " failed", e);
+        }
     }
 
     private ImportSummary importLocked() {

@@ -29,27 +29,30 @@ public class ImportApplication {
 
     /**
      * Runs the import of the selected source and returns the process exit code: 0 on success, 1 if the
-     * import failed, 2 if the source argument is missing, repeated or unknown.
+     * import failed, 2 if the source argument is missing, repeated or unknown. The source argument is checked
+     * before the Spring context starts (#57).
      */
     public static int run(String... args) {
-        SpringApplication application = new SpringApplication(ImportApplication.class);
-        application.setWebApplicationType(WebApplicationType.NONE);
-        ConfigurableApplicationContext context = application.run(args);
-        int exitCode = runSelectedImport(context.getBean(ImportSourceSelection.class), args);
-        return SpringApplication.exit(context, () -> exitCode);
+        return parseSourceName(args)
+                .map(sourceName -> runInContext(sourceName, args))
+                .orElse(EXIT_USAGE_ERROR);
     }
 
-    private static int runSelectedImport(ImportSourceSelection selection, String... args) {
-        return selectImport(selection, args).map(ImportApplication::runImport).orElse(EXIT_USAGE_ERROR);
-    }
-
-    private static Optional<ImportHeatSupplyAreas> selectImport(ImportSourceSelection selection, String... args) {
+    private static Optional<String> parseSourceName(String... args) {
         try {
-            return Optional.of(selection.select(args));
+            return Optional.of(SourceArgument.parse(args));
         } catch (IllegalArgumentException e) {
             LOG.error("Usage error: {}", e.getMessage());
             return Optional.empty();
         }
+    }
+
+    private static int runInContext(String sourceName, String... args) {
+        SpringApplication application = new SpringApplication(ImportApplication.class);
+        application.setWebApplicationType(WebApplicationType.NONE);
+        ConfigurableApplicationContext context = application.run(args);
+        int exitCode = runImport(context.getBean(ImportSourceSelection.class).select(sourceName));
+        return SpringApplication.exit(context, () -> exitCode);
     }
 
     private static int runImport(ImportHeatSupplyAreas importHeatSupplyAreas) {

@@ -106,7 +106,7 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
     private static Optional<SourceAnomaly> invalidGeometry(String areaKey, MultiPolygon geometry) {
         return Optional.ofNullable(new IsValidOp(geometry).getValidationError())
-                .map(error -> new SourceAnomaly(areaKey, GEOMETRY, error.getMessage()));
+                .map(error -> new SourceAnomaly(areaKey, SourceAnomaly.GEOMETRY_FIELD, error.getMessage()));
     }
 
     private Optional<SourceAnomaly> unknownRecommendation(WfsFeature feature) {
