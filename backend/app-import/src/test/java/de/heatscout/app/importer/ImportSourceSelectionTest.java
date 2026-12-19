@@ -134,5 +134,10 @@ class ImportSourceSelectionTest {
         public void markFailed(long versionId) {
             throw new UnsupportedOperationException("selection must not write");
         }
+
+        @Override
+        public int deleteOldVersions(String sourceId) {
+            throw new UnsupportedOperationException("selection must not write");
+        }
     }
 }

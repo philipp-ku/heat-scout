@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Unit test of the import use case with hand-written fakes (#25, #52, #51, ADR-0008). */
+/** Unit test of the import use case with hand-written fakes (#25, #52, #51, #58, ADR-0008). */
 class ImportHeatSupplyAreasTest {
 
     private static final String SOURCE_ID = "DS-BER-01";
@@ -57,7 +57,8 @@ class ImportHeatSupplyAreasTest {
                 .containsExactly(
                         "beginVersion(" + SOURCE_ID + ")",
                         "storeAreas(" + VERSION_ID + ")",
-                        "activate(" + VERSION_ID + ")");
+                        "activate(" + VERSION_ID + ")",
+                        "deleteOldVersions(" + SOURCE_ID + ")");
         assertThat(store.storedAreas).isEqualTo(RESULT.areas());
     }
 
@@ -65,7 +66,7 @@ class ImportHeatSupplyAreasTest {
     void given_the_source_returns_areas_when_run_then_the_summary_describes_the_stored_version() {
         ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
 
-        assertThat(summary).isEqualTo(ImportSummary.of(VERSION_ID, RESULT));
+        assertThat(summary).isEqualTo(ImportSummary.of(VERSION_ID, RESULT, 0, Optional.empty()));
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.areaCount()).isEqualTo(2);
         assertThat(summary.statementCount()).isEqualTo(10);
@@ -231,6 +232,7 @@ class ImportHeatSupplyAreasTest {
                         "beginVersion(" + SOURCE_ID + ")",
                         "storeAreas(" + VERSION_ID + ")",
                         "activate(" + VERSION_ID + ")",
+                        "deleteOldVersions(" + SOURCE_ID + ")",
                         "unlock(" + SOURCE_ID + ")");
     }
 
@@ -325,6 +327,91 @@ class ImportHeatSupplyAreasTest {
         assertLockedAndReleasedOnce();
     }
 
+    // --- #58 criterion 1 and 2: old data versions of the source are deleted after activating ---
+
+    @Test
+    void given_activating_succeeds_when_run_then_old_versions_of_the_source_are_deleted_before_the_lock_is_released() {
+        new ImportHeatSupplyAreas(recordingSourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(store.events)
+                .containsSubsequence(
+                        "activate(" + VERSION_ID + ")",
+                        "deleteOldVersions(" + SOURCE_ID + ")",
+                        "unlock(" + SOURCE_ID + ")");
+        assertThat(store.events)
+                .filteredOn(event -> event.startsWith("deleteOldVersions("))
+                .containsExactly("deleteOldVersions(" + SOURCE_ID + ")");
+    }
+
+    @Test
+    void given_the_store_deletes_four_old_versions_when_run_then_the_summary_carries_the_count_and_no_failure() {
+        store.deletedVersionCount = 4;
+
+        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(summary.deletedVersionCount()).isEqualTo(4);
+        assertThat(summary.cleanupFailure()).isEmpty();
+        assertThat(summary.versionId()).isEqualTo(VERSION_ID);
+    }
+
+    @Test
+    void given_reading_the_source_fails_when_run_then_no_old_versions_are_deleted() {
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(
+                sourceThrowing(new HeatSupplySourceException("WFS answered HTTP 500")), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertNoOldVersionsDeleted();
+    }
+
+    @Test
+    void given_storing_fails_when_run_then_no_old_versions_are_deleted() {
+        store.storeAreasFailure = new IllegalStateException("unique constraint violated");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertNoOldVersionsDeleted();
+    }
+
+    @Test
+    void given_activating_fails_when_run_then_no_old_versions_are_deleted() {
+        store.activateFailure = new IllegalStateException("version is not importing");
+        ImportHeatSupplyAreas useCase = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK);
+
+        assertThatExceptionOfType(ImportFailedException.class).isThrownBy(useCase::run);
+        assertNoOldVersionsDeleted();
+    }
+
+    // --- #58 criterion 3: a failing cleanup keeps the new version active and the run successful ---
+
+    @Test
+    void given_deleting_old_versions_fails_when_run_then_the_summary_reports_the_failure_and_no_deleted_versions() {
+        store.deleteOldVersionsFailure = new IllegalStateException("connection lost");
+
+        ImportSummary summary = new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(summary.versionId()).isEqualTo(VERSION_ID);
+        assertThat(summary.areaCount()).isEqualTo(2);
+        assertThat(summary.deletedVersionCount()).isZero();
+        assertThat(summary.cleanupFailure())
+                .hasValueSatisfying(failure -> assertThat(failure).contains("connection lost"));
+    }
+
+    @Test
+    void
+            given_deleting_old_versions_fails_when_run_then_the_new_version_is_not_marked_failed_and_the_lock_is_released() {
+        store.deleteOldVersionsFailure = new IllegalStateException("connection lost");
+
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK).run();
+
+        assertThat(store.calls)
+                .containsExactly(
+                        "beginVersion(" + SOURCE_ID + ")",
+                        "storeAreas(" + VERSION_ID + ")",
+                        "activate(" + VERSION_ID + ")",
+                        "deleteOldVersions(" + SOURCE_ID + ")");
+        assertLockedAndReleasedOnce();
+    }
+
     // --- constructor ---
 
     @Test
@@ -364,6 +451,10 @@ class ImportHeatSupplyAreasTest {
         };
     }
 
+    private void assertNoOldVersionsDeleted() {
+        assertThat(store.events).noneMatch(event -> event.startsWith("deleteOldVersions("));
+    }
+
     /** The lock of the source was taken first and released exactly once, as the last call to the store. */
     private void assertLockedAndReleasedOnce() {
         assertThat(store.events).startsWith("tryLock(" + SOURCE_ID + ")");
@@ -396,6 +487,8 @@ class ImportHeatSupplyAreasTest {
         private RuntimeException storeAreasFailure;
         private RuntimeException activateFailure;
         private RuntimeException markFailedFailure;
+        private int deletedVersionCount;
+        private RuntimeException deleteOldVersionsFailure;
 
         @Override
         public Optional<SourceLock> tryLock(String sourceId) {
@@ -432,6 +525,13 @@ class ImportHeatSupplyAreasTest {
         public void markFailed(long versionId) {
             record("markFailed(" + versionId + ")");
             failIfSet(markFailedFailure);
+        }
+
+        @Override
+        public int deleteOldVersions(String sourceId) {
+            record("deleteOldVersions(" + sourceId + ")");
+            failIfSet(deleteOldVersionsFailure);
+            return deletedVersionCount;
         }
 
         private void record(String call) {
