@@ -5,11 +5,15 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.AB_THREE_AREAS;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.AC_THREE_AREAS;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.AD_THREE_AREAS;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.AE_THREE_AREAS;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_EXISTING_NETWORK;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_PLANNED_EXTENSION;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.load;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.page;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.pageWithKeys;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.hits;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
@@ -36,6 +40,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -54,10 +59,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
- * code 0, keeps the previous version and exits with code 1 if the WFS fails or the database is unreachable,
+ * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
+ * run reads implausibly few areas (#59),
  * and exits with code 2 before the Spring context starts if the source argument is missing or unknown (#57). The API owns the schema (#23), so the test
  * applies it without Liquibase and the import process never runs migrations. {@code main} is expected to
  * call {@code System.exit(run(args))}, so the test calls {@code run} directly instead of terminating the
@@ -95,6 +101,10 @@ class ImportApplicationTest {
             "waermeplanung:ac_waermeversorgungsgeb_2035", load(AC_THREE_AREAS),
             "waermeplanung:ab_waermeversorgungsgeb_2040", load(AB_THREE_AREAS),
             "waermeplanung:aa_waermeversorgungsgeb_2045", load(AA_THREE_AREAS));
+    /** The Berlin layers with only two of the three areas, i.e. fewer than 80 % of them (#59). */
+    private static final Map<String, String> BERLIN_LAYERS_TWO_AREAS = twoOfThreeAreas(BERLIN_LAYERS);
+
+    private static final String BERLIN_MAX_AREA_DROP_PERCENT = "--heatscout.import.max-area-drop-percent.berlin=";
 
     @Container
     private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
@@ -386,6 +396,79 @@ class ImportApplicationTest {
                 .containsPattern("(?s)\\bWARN\\b[^\\n]*cleanup of old data versions failed: .*" + BLOCK_DELETE_MESSAGE);
     }
 
+    // --- #59 criterion 1: a run with an implausible drop in areas is rejected ---
+
+    @Test
+    void
+            givenAnActiveBerlinVersionWithThreeAreas_whenTheWfsReturnsOnlyTwo_thenExitCodeIsOneAFailedVersionWithTwoAreasExistsAndTheOldOneStaysTheOnlyActiveOne(
+                    CapturedOutput output) throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long activeVersionId = activeVersionId(BERLIN_SOURCE_ID);
+
+        int exitCode = runImport(berlinWfsWithTwoAreas(), hamburgWfs(), SOURCE_BERLIN);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(BERLIN_SOURCE_ID)).isEqualTo(activeVersionId);
+        assertThat(activeVersionCount(BERLIN_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeAreaCount(BERLIN_SOURCE_ID)).isEqualTo(3);
+        assertThat(singleLong(
+                        "SELECT count(*) FROM data_version WHERE source_id = ? AND status = 'FAILED'",
+                        BERLIN_SOURCE_ID))
+                .isEqualTo(1);
+        assertThat(singleLong(
+                        "SELECT count(*) FROM heat_supply_area a JOIN data_version v ON v.id = a.data_version_id"
+                                + " WHERE v.source_id = ? AND v.status = 'FAILED'",
+                        BERLIN_SOURCE_ID))
+                .as("areas kept in the rejected version")
+                .isEqualTo(2);
+        assertThat(output)
+                .contains("Import failed")
+                .contains(BERLIN_SOURCE_ID)
+                .contains("2 areas")
+                .contains("3 areas");
+    }
+
+    // --- #59 criterion 4: the threshold is configured per source ---
+
+    @Test
+    void
+            givenABerlinMaxAreaDropOf50Percent_whenTheWfsReturnsOnlyTwoOfThreeAreas_thenExitCodeIsZeroAndTheNewVersionIsActive()
+                    throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long previous = activeVersionId(BERLIN_SOURCE_ID);
+
+        int exitCode =
+                runImport(berlinWfsWithTwoAreas(), hamburgWfs(), SOURCE_BERLIN, BERLIN_MAX_AREA_DROP_PERCENT + "50");
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_SOURCE_ID)).isNotEqualTo(previous);
+        assertThat(activeVersionCount(BERLIN_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeAreaCount(BERLIN_SOURCE_ID)).isEqualTo(2);
+    }
+
+    @Test
+    void givenNoMaxAreaDropConfigured_whenTheContextStarts_thenBothSourcesUseTheDefaultOf20Percent() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            ImportPlausibilityProperties properties = context.getBean(ImportPlausibilityProperties.class);
+
+            assertThat(properties.maxAreaDropPercent())
+                    .containsEntry(ImportSourceNames.BERLIN, 20)
+                    .containsEntry(ImportSourceNames.HAMBURG, 20);
+        }
+    }
+
+    @Test
+    void givenAMaxAreaDropOf101Percent_whenTheContextStarts_thenItDoesNotStart() {
+        assertThatThrownBy(() -> startAndCloseContext(BERLIN_MAX_AREA_DROP_PERCENT + "101"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void givenAMaxAreaDropOfMinus1Percent_whenTheContextStarts_thenItDoesNotStart() {
+        assertThatThrownBy(() -> startAndCloseContext(BERLIN_MAX_AREA_DROP_PERCENT + "-1"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
+    }
+
     // --- #51 decision 1: usage errors end with exit code 2 and write nothing ---
 
     @Test
@@ -510,10 +593,17 @@ class ImportApplicationTest {
     }
 
     /** Starts the import context with the default WFS properties; starting it must not run an import. */
-    private static ConfigurableApplicationContext startContext() {
+    private static ConfigurableApplicationContext startContext(String... extraArguments) {
         return new SpringApplicationBuilder(ImportApplication.class)
                 .web(WebApplicationType.NONE)
-                .run(datasourceArguments());
+                .run(Stream.of(datasourceArguments(), extraArguments)
+                        .flatMap(Arrays::stream)
+                        .toArray(String[]::new));
+    }
+
+    /** Starts the import context with the given extra arguments and closes it again if it started. */
+    private static void startAndCloseContext(String... extraArguments) {
+        startContext(extraArguments).close();
     }
 
     /**
@@ -552,6 +642,20 @@ class ImportApplicationTest {
             String body = BERLIN_LAYERS.get(request.parameter("TYPENAMES"));
             return request.startIndex() == 0 ? StubResponse.ok(body) : StubResponse.ok(emptyPageLike(body));
         });
+    }
+
+    /** Serves each Berlin layer with only two of its three recorded areas as its only page (#59). */
+    private WfsStubServer berlinWfsWithTwoAreas() {
+        return wfsAnswering(request -> {
+            String body = BERLIN_LAYERS_TWO_AREAS.get(request.parameter("TYPENAMES"));
+            return request.startIndex() == 0 ? StubResponse.ok(body) : StubResponse.ok(emptyPageLike(body));
+        });
+    }
+
+    private static Map<String, String> twoOfThreeAreas(Map<String, String> layers) {
+        List<String> keys = List.of(KEY_EXISTING_NETWORK, KEY_PLANNED_EXTENSION);
+        return layers.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, layer -> pageWithKeys(layer.getValue(), keys)));
     }
 
     private WfsStubServer wfsAnswering(Function<StubRequest, StubResponse> responder) {
