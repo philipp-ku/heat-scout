@@ -32,8 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code
  * ST_Transform} (ADR-0005), versions are switched after success and old versions deleted afterwards
  * (ADR-0008, #58), and the areas of the active version are counted for the plausibility check (#59). Import
- * runs of the same
- * source are kept apart by a PostgreSQL session advisory lock per source.
+ * runs of the same source are kept apart by a PostgreSQL session advisory lock per source.
  */
 public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 

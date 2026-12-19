@@ -10,7 +10,8 @@ import java.util.OptionalInt;
  * Use case: reads all heat supply areas of one source and stores them as a new data version, which is
  * activated only after everything has been stored (ADR-0008). A run that reads implausibly few areas
  * compared to the active version is stored as a failed version and not activated (#59). After an activation
- * the old data versions of the source are deleted (#58).
+ * the old data versions of the source are deleted (#58); failed versions of repeatedly rejected runs therefore
+ * stay until the next activation of the source.
  */
 public final class ImportHeatSupplyAreas {
 
@@ -144,7 +145,7 @@ public final class ImportHeatSupplyAreas {
             return;
         }
         ImportFailedException failure = new ImportFailedException("Source " + description.sourceId() + " returned "
-                + newCount + " areas, fewer than " + (100 - maxAreaDrop.percent()) + " % of the "
+                + newCount + " areas, fewer than " + maxAreaDrop.minimumSharePercent() + " % of the "
                 + activeAreaCount.getAsInt() + " areas of the active version");
         markFailed(versionId, failure);
         throw failure;

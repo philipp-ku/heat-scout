@@ -25,6 +25,7 @@ import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import de.heatscout.usecases.importing.License;
+import de.heatscout.usecases.importing.MaxAreaDrop;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -452,8 +453,8 @@ class ImportApplicationTest {
             ImportPlausibilityProperties properties = context.getBean(ImportPlausibilityProperties.class);
 
             assertThat(properties.maxAreaDropPercent())
-                    .containsEntry(ImportSourceNames.BERLIN, 20)
-                    .containsEntry(ImportSourceNames.HAMBURG, 20);
+                    .containsEntry(ImportSourceNames.BERLIN, MaxAreaDrop.DEFAULT_PERCENT)
+                    .containsEntry(ImportSourceNames.HAMBURG, MaxAreaDrop.DEFAULT_PERCENT);
         }
     }
 
@@ -467,6 +468,14 @@ class ImportApplicationTest {
     void givenAMaxAreaDropOfMinus1Percent_whenTheContextStarts_thenItDoesNotStart() {
         assertThatThrownBy(() -> startAndCloseContext(BERLIN_MAX_AREA_DROP_PERCENT + "-1"))
                 .hasRootCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void givenNoMaxAreaDropForBerlin_whenTheContextStarts_thenItDoesNotStartAndNamesTheMissingProperty() {
+        assertThatThrownBy(() -> startAndCloseContext(BERLIN_MAX_AREA_DROP_PERCENT))
+                .hasRootCauseInstanceOf(IllegalStateException.class)
+                .rootCause()
+                .hasMessageContaining("heatscout.import.max-area-drop-percent.berlin must be set");
     }
 
     // --- #51 decision 1: usage errors end with exit code 2 and write nothing ---

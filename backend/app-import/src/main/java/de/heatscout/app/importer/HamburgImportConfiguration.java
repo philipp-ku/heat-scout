@@ -7,10 +7,8 @@ import de.heatscout.adapters.importing.hamburg.HamburgWfsSettings;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
-import de.heatscout.usecases.importing.MaxAreaDrop;
 import java.net.http.HttpClient;
 import java.time.Clock;
-import java.util.Objects;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,10 +41,11 @@ public class HamburgImportConfiguration {
             HeatSupplyAreaStore store,
             Clock clock,
             ImportPlausibilityProperties plausibility) {
-        Integer maxAreaDropPercent = Objects.requireNonNull(
-                plausibility.maxAreaDropPercent().get(ImportSourceNames.HAMBURG),
-                "heatscout.import.max-area-drop-percent.hamburg must be set");
         return new ImportHeatSupplyAreas(
-                source, store, HamburgHeatSupplyAreaSource.DESCRIPTION, clock, new MaxAreaDrop(maxAreaDropPercent));
+                source,
+                store,
+                HamburgHeatSupplyAreaSource.DESCRIPTION,
+                clock,
+                plausibility.maxAreaDropFor(ImportSourceNames.HAMBURG));
     }
 }

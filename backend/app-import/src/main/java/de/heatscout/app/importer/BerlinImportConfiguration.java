@@ -7,10 +7,8 @@ import de.heatscout.adapters.importing.berlin.BerlinWfsSettings;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
-import de.heatscout.usecases.importing.MaxAreaDrop;
 import java.net.http.HttpClient;
 import java.time.Clock;
-import java.util.Objects;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,10 +41,11 @@ public class BerlinImportConfiguration {
             HeatSupplyAreaStore store,
             Clock clock,
             ImportPlausibilityProperties plausibility) {
-        Integer maxAreaDropPercent = Objects.requireNonNull(
-                plausibility.maxAreaDropPercent().get(ImportSourceNames.BERLIN),
-                "heatscout.import.max-area-drop-percent.berlin must be set");
         return new ImportHeatSupplyAreas(
-                source, store, BerlinHeatSupplyAreaSource.DESCRIPTION, clock, new MaxAreaDrop(maxAreaDropPercent));
+                source,
+                store,
+                BerlinHeatSupplyAreaSource.DESCRIPTION,
+                clock,
+                plausibility.maxAreaDropFor(ImportSourceNames.BERLIN));
     }
 }

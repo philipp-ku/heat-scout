@@ -1,5 +1,6 @@
 package de.heatscout.app.importer;
 
+import de.heatscout.usecases.importing.MaxAreaDrop;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -10,4 +11,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *     percent, by source name (see {@link ImportSourceNames})
  */
 @ConfigurationProperties("heatscout.import")
-public record ImportPlausibilityProperties(Map<String, Integer> maxAreaDropPercent) {}
+public record ImportPlausibilityProperties(Map<String, Integer> maxAreaDropPercent) {
+
+    /**
+     * Returns the largest acceptable drop in areas of the given source.
+     *
+     * @throws IllegalStateException if no value is configured for the source
+     * @throws IllegalArgumentException if the configured value is outside 0–100
+     */
+    public MaxAreaDrop maxAreaDropFor(String sourceName) {
+        Integer percent = maxAreaDropPercent == null ? null : maxAreaDropPercent.get(sourceName);
+        if (percent == null) {
+            throw new IllegalStateException("heatscout.import.max-area-drop-percent." + sourceName + " must be set");
+        }
+        return new MaxAreaDrop(percent);
+    }
+}

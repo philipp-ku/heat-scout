@@ -106,4 +106,11 @@ class MaxAreaDropTest {
         assertThat(new MaxAreaDrop(0).isImplausible(Integer.MAX_VALUE, Integer.MAX_VALUE - 1))
                 .isTrue();
     }
+
+    @Test
+    void given_a_drop_when_asked_for_the_minimum_share_then_it_is_100_minus_the_drop() {
+        assertThat(DEFAULT.minimumSharePercent()).isEqualTo(80);
+        assertThat(new MaxAreaDrop(0).minimumSharePercent()).isEqualTo(100);
+        assertThat(new MaxAreaDrop(100).minimumSharePercent()).isZero();
+    }
 }

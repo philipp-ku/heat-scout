@@ -19,6 +19,11 @@ public record MaxAreaDrop(int percent) {
         }
     }
 
+    /** Returns the smallest share of the active areas, in whole percent, that a plausible run reads. */
+    public int minimumSharePercent() {
+        return HUNDRED_PERCENT - percent;
+    }
+
     /**
      * Checks a run against the active version; the arithmetic is exact and cannot overflow.
      *
@@ -27,6 +32,6 @@ public record MaxAreaDrop(int percent) {
      * @return whether the run read fewer than {@code (100 - percent) %} of the active areas
      */
     public boolean isImplausible(int activeCount, int newCount) {
-        return (long) newCount * HUNDRED_PERCENT < (long) activeCount * (HUNDRED_PERCENT - percent);
+        return (long) newCount * HUNDRED_PERCENT < (long) activeCount * minimumSharePercent();
     }
 }
