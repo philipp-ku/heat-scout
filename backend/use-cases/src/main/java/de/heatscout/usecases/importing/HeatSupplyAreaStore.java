@@ -30,4 +30,14 @@ public interface HeatSupplyAreaStore {
 
     /** Marks the given data version as failed. */
     void markFailed(long versionId);
+
+    /**
+     * Deletes the old data versions of the given source with their areas and statements: all versions in
+     * status IMPORTING, which the source lock reveals as orphans of crashed runs, and all versions in status
+     * SUPERSEDED and FAILED except the newest of each status. The active version and the versions of other
+     * sources are never deleted; all or nothing.
+     *
+     * @return the number of deleted data versions
+     */
+    int deleteOldVersions(String sourceId);
 }

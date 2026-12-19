@@ -59,6 +59,9 @@ public class ImportApplication {
         try {
             ImportSummary summary = importHeatSupplyAreas.run();
             LOG.info(summary.toLogText());
+            summary.cleanupFailure()
+                    .ifPresent(failure ->
+                            LOG.warn("Import succeeded, but cleanup of old data versions failed: {}", failure));
             return EXIT_SUCCESS;
         } catch (ImportFailedException e) {
             LOG.error("Import failed: {}", e.getMessage(), e);
