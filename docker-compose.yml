@@ -4,6 +4,7 @@
 #   docker compose up -d db api                      # database and API
 #   docker compose --profile import run --rm import --source=berlin   # import Berlin
 #   docker compose --profile import run --rm import --source=hamburg  # import Hamburg
+#   ./scripts/refresh-all-sources.sh                 # import all sources in parallel
 
 services:
   db:
