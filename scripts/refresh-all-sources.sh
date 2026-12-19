@@ -2,6 +2,7 @@
 # Refreshes the data of all import sources with one command (#60, US-106).
 #
 # Usage: ./scripts/refresh-all-sources.sh   (from any directory; it works in the repository root)
+# Requires Bash 4 or later (macOS ships Bash 3.2; install a newer one, e.g. with Homebrew).
 #
 # Steps:
 #   1. builds the import image once, so the parallel runs do not build it concurrently
