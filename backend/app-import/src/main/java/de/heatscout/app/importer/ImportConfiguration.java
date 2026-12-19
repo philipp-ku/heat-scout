@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Wires what the imports of all sources share and the selection of the one source a run imports. */
 @Configuration
+@EnableConfigurationProperties(ImportPlausibilityProperties.class)
 public class ImportConfiguration {
 
     /** Connect timeout of all WFS; the request timeouts are configured per source. */

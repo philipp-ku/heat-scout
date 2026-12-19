@@ -4,11 +4,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * Use case: reads all heat supply areas of one source and stores them as a new data version, which is
- * activated only after everything has been stored (ADR-0008). Afterwards the old data versions of the
- * source are deleted (#58).
+ * activated only after everything has been stored (ADR-0008). A run that reads implausibly few areas
+ * compared to the active version is stored as a failed version and not activated (#59). After an activation
+ * the old data versions of the source are deleted (#58).
  */
 public final class ImportHeatSupplyAreas {
 
@@ -16,6 +18,7 @@ public final class ImportHeatSupplyAreas {
     private final HeatSupplyAreaStore store;
     private final SourceDescription description;
     private final Clock clock;
+    private final MaxAreaDrop maxAreaDrop;
 
     /**
      * Creates the use case.
@@ -24,13 +27,19 @@ public final class ImportHeatSupplyAreas {
      * @param store the store to write the data version into
      * @param description description of the source, stored with the data version
      * @param clock clock whose date in its zone becomes the import date of the data version
+     * @param maxAreaDrop largest acceptable drop in the number of areas against the active version
      */
     public ImportHeatSupplyAreas(
-            HeatSupplyAreaSource source, HeatSupplyAreaStore store, SourceDescription description, Clock clock) {
+            HeatSupplyAreaSource source,
+            HeatSupplyAreaStore store,
+            SourceDescription description,
+            Clock clock,
+            MaxAreaDrop maxAreaDrop) {
         this.source = Objects.requireNonNull(source, "source must not be null");
         this.store = Objects.requireNonNull(store, "store must not be null");
         this.description = Objects.requireNonNull(description, "description must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.maxAreaDrop = Objects.requireNonNull(maxAreaDrop, "maxAreaDrop must not be null");
     }
 
     /**
@@ -38,7 +47,7 @@ public final class ImportHeatSupplyAreas {
      *
      * @return the summary of the run
      * @throws ImportFailedException if another import of the source is running, the source cannot be
-     *     locked or read, returns no areas or the areas cannot be stored
+     *     locked or read, returns no areas or implausibly few areas, or the areas cannot be stored
      */
     public ImportSummary run() {
         try (SourceLock lock = lockSource()) {
@@ -63,8 +72,9 @@ public final class ImportHeatSupplyAreas {
     private ImportSummary importLocked() {
         SourceReadResult result = readSource();
         requireAreas(result);
+        OptionalInt activeAreaCount = countActiveAreas();
         long versionId = beginVersion();
-        storeAndActivate(versionId, result);
+        storeAndActivate(versionId, result, activeAreaCount);
         return deleteOldVersions(versionId, result);
     }
 
@@ -83,6 +93,15 @@ public final class ImportHeatSupplyAreas {
         }
     }
 
+    private OptionalInt countActiveAreas() {
+        try {
+            return store.countActiveAreas(description.sourceId());
+        } catch (RuntimeException e) {
+            throw new ImportFailedException(
+                    "Counting the active areas of source " + description.sourceId() + " failed", e);
+        }
+    }
+
     private long beginVersion() {
         try {
             return store.beginVersion(metadata());
@@ -96,15 +115,39 @@ public final class ImportHeatSupplyAreas {
         return new DataVersionMetadata(description, new DataDate(LocalDate.now(clock), DataDateKind.IMPORT_DATE));
     }
 
-    private void storeAndActivate(long versionId, SourceReadResult result) {
+    private void storeAndActivate(long versionId, SourceReadResult result, OptionalInt activeAreaCount) {
         try {
             store.storeAreas(versionId, result.areas());
+        } catch (RuntimeException e) {
+            throw storingFailed(versionId, e);
+        }
+        rejectImplausibleDrop(versionId, result.areas().size(), activeAreaCount);
+        try {
             store.activate(versionId);
         } catch (RuntimeException e) {
-            markFailed(versionId, e);
-            throw new ImportFailedException(
-                    "Storing data version " + versionId + " of source " + description.sourceId() + " failed", e);
+            throw storingFailed(versionId, e);
         }
+    }
+
+    private ImportFailedException storingFailed(long versionId, RuntimeException failure) {
+        markFailed(versionId, failure);
+        return new ImportFailedException(
+                "Storing data version " + versionId + " of source " + description.sourceId() + " failed", failure);
+    }
+
+    /**
+     * The rejected version keeps its stored areas for diagnosis (#59); without an active version, i.e. on the
+     * first import, there is nothing to compare with.
+     */
+    private void rejectImplausibleDrop(long versionId, int newCount, OptionalInt activeAreaCount) {
+        if (activeAreaCount.isEmpty() || !maxAreaDrop.isImplausible(activeAreaCount.getAsInt(), newCount)) {
+            return;
+        }
+        ImportFailedException failure = new ImportFailedException("Source " + description.sourceId() + " returned "
+                + newCount + " areas, fewer than " + (100 - maxAreaDrop.percent()) + " % of the "
+                + activeAreaCount.getAsInt() + " areas of the active version");
+        markFailed(versionId, failure);
+        throw failure;
     }
 
     /**
