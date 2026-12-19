@@ -3,6 +3,7 @@ package de.heatscout.app.importer;
 import de.heatscout.usecases.importing.ImportFailedException;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import de.heatscout.usecases.importing.ImportSummary;
+import java.util.Arrays;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +14,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * Entry point of the import process: imports the one source selected by {@code --source=<name>} without a
- * web server and exits (ADR-0008, #51).
+ * web server and exits (ADR-0008, #51). With {@code --list-sources} it prints the known source names one per
+ * line on stdout and exits without starting the Spring context (#60).
  */
 @SpringBootApplication
 public class ImportApplication {
@@ -22,6 +24,7 @@ public class ImportApplication {
     private static final int EXIT_SUCCESS = 0;
     private static final int EXIT_IMPORT_FAILED = 1;
     private static final int EXIT_USAGE_ERROR = 2;
+    private static final String LIST_SOURCES_OPTION = "--list-sources";
 
     public static void main(String[] args) {
         System.exit(run(args));
@@ -30,12 +33,28 @@ public class ImportApplication {
     /**
      * Runs the import of the selected source and returns the process exit code: 0 on success, 1 if the
      * import failed, 2 if the source argument is missing, repeated or unknown. The source argument is checked
-     * before the Spring context starts (#57).
+     * before the Spring context starts (#57). With {@code --list-sources} it only prints the known source
+     * names and returns 0, or 2 if a source argument is given as well (#60).
      */
     public static int run(String... args) {
+        if (Arrays.asList(args).contains(LIST_SOURCES_OPTION)) {
+            return listSources(args);
+        }
         return parseSourceName(args)
                 .map(sourceName -> runInContext(sourceName, args))
                 .orElse(EXIT_USAGE_ERROR);
+    }
+
+    private static int listSources(String... args) {
+        if (Arrays.stream(args).anyMatch(arg -> arg.startsWith(SourceArgument.SOURCE_OPTION))) {
+            LOG.error(
+                    "Usage error: {} cannot be combined with {}<name>",
+                    LIST_SOURCES_OPTION,
+                    SourceArgument.SOURCE_OPTION);
+            return EXIT_USAGE_ERROR;
+        }
+        ImportSourceNames.ALL.forEach(System.out::println);
+        return EXIT_SUCCESS;
     }
 
     private static Optional<String> parseSourceName(String... args) {

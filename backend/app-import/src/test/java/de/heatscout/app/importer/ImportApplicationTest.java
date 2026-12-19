@@ -10,6 +10,7 @@ import static de.heatscout.adapters.importing.berlin.WfsFixtures.KEY_PLANNED_EXT
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.load;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.page;
 import static de.heatscout.adapters.importing.berlin.WfsFixtures.pageWithKeys;
+import static de.heatscout.adapters.importing.berlin.WfsFixtures.replaceOnce;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE;
 import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.hits;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,12 +61,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
  * run reads implausibly few areas (#59),
- * and exits with code 2 before the Spring context starts if the source argument is missing or unknown (#57). The API owns the schema (#23), so the test
+ * and exits with code 2 before the Spring context starts if the source argument is missing or unknown (#57).
+ * {@code --list-sources} prints the known source names without starting the context (#60). The API owns the schema (#23), so the test
  * applies it without Liquibase and the import process never runs migrations. {@code main} is expected to
  * call {@code System.exit(run(args))}, so the test calls {@code run} directly instead of terminating the
  * test JVM.
@@ -106,6 +108,19 @@ class ImportApplicationTest {
     private static final Map<String, String> BERLIN_LAYERS_TWO_AREAS = twoOfThreeAreas(BERLIN_LAYERS);
 
     private static final String BERLIN_MAX_AREA_DROP_PERCENT = "--heatscout.import.max-area-drop-percent.berlin=";
+
+    private static final String LIST_SOURCES = "--list-sources";
+    private static final String BERLIN_LAYER_2030 = "waermeplanung:ad_waermeversorgungsgeb_2030";
+    private static final String BERLIN_VALUE_2030_BEFORE =
+            "<waermeplanung:wvg_2030>Prüfgebiet - hohe Wärmenetzeignung</waermeplanung:wvg_2030>";
+    private static final String BERLIN_VALUE_2030_AFTER =
+            "<waermeplanung:wvg_2030>Gebiet der dezentralen Versorgung</waermeplanung:wvg_2030>";
+    /**
+     * The Berlin layers with one changed value: the 2030 category of the planned extension area changes from a
+     * possible heat network to decentralised supply; no area is removed, so the #59 check accepts the run.
+     */
+    private static final Map<String, String> BERLIN_LAYERS_ONE_CHANGED_CATEGORY =
+            withChangedCategory2030(BERLIN_LAYERS);
 
     @Container
     private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
@@ -537,6 +552,146 @@ class ImportApplicationTest {
         assertThat(hamburg.requests()).as("requests to the Hamburg WFS").isEmpty();
     }
 
+    // --- #60: --list-sources prints the sources the refresh script starts ---
+
+    @Test
+    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyBerlinAndHamburgExitsZeroAndStartsNoContext(
+            CapturedOutput output) {
+        int exitCode = ImportApplication.run(LIST_SOURCES);
+
+        assertThat(exitCode).isZero();
+        assertThat(output.getOut().lines().toList())
+                .containsExactly("berlin", "hamburg")
+                .containsExactlyElementsOf(ImportSourceNames.ALL);
+        assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
+    }
+
+    @Test
+    void givenListSourcesAndSourceBerlin_whenImportProcessRuns_thenExitCodeIsTwoAndNothingIsImported(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runImport(berlin, hamburg, LIST_SOURCES, SOURCE_BERLIN);
+
+        assertThat(exitCode).isEqualTo(2);
+        assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
+        assertThat(berlin.requests()).isEmpty();
+        assertThat(hamburg.requests()).isEmpty();
+        assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
+    }
+
+    // --- #60 / US-106 criterion 1: a run with unchanged data activates an equal new version ---
+
+    @Test
+    void
+            givenAnImportedBerlinVersion_whenTheImportRunsAgainWithUnchangedData_thenANewActiveVersionEqualsTheNowSupersededOne()
+                    throws SQLException {
+        assertRerunWithUnchangedDataActivatesAnEqualVersion(SOURCE_BERLIN, BERLIN_SOURCE_ID, 3, 15);
+    }
+
+    @Test
+    void
+            givenAnImportedHamburgVersion_whenTheImportRunsAgainWithUnchangedData_thenANewActiveVersionEqualsTheNowSupersededOne()
+                    throws SQLException {
+        assertRerunWithUnchangedDataActivatesAnEqualVersion(
+                SOURCE_HAMBURG, HAMBURG_SOURCE_ID, HAMBURG_AREAS, HAMBURG_AREAS);
+    }
+
+    // --- #60 / US-106 criterion 2: a run with changed data activates the new state ---
+
+    @Test
+    void
+            givenAnImportedBerlinVersion_whenOneCategoryChangesAndTheImportRuns_thenTheActiveVersionShowsTheNewValueTheRestUnchangedAndTodayAsDataDate()
+                    throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long previous = activeVersionId(BERLIN_SOURCE_ID);
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runImport(berlinWfsServing(BERLIN_LAYERS_ONE_CHANGED_CATEGORY), hamburgWfs(), SOURCE_BERLIN);
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(BERLIN_SOURCE_ID);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(category2030OfPlannedExtension(previous)).isEqualTo("HEAT_NETWORK_POSSIBLE");
+        assertThat(category2030OfPlannedExtension(current)).isEqualTo("DECENTRALISED");
+        assertThat(withoutStatement2030OfPlannedExtension(statementsOf(current)))
+                .as("all other statements")
+                .hasSize(14)
+                .isEqualTo(withoutStatement2030OfPlannedExtension(statementsOf(previous)));
+        assertThat(areaKeysOf(current)).hasSize(3).isEqualTo(areaKeysOf(previous));
+        assertThat(equalGeometryCount(previous, current)).isEqualTo(3);
+        assertThat(dataDateOf(current)).isBetween(before, after);
+        assertThat(dataDateKindOf(current)).isEqualTo("IMPORT_DATE");
+    }
+
+    // --- #60 / US-106 criterion 3: a failing source keeps its version, the other source is refreshed ---
+
+    @Test
+    void
+            givenBothSourcesActive_whenBerlinAnswersHttp500AndHamburgRunsAfterIt_thenBerlinKeepsItsVersionAndHamburgHasANewOne()
+                    throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_HAMBURG)).isZero();
+
+        assertFailingBerlinKeepsItsVersionWhileHamburgIsRefreshed(
+                wfsAnswering(request -> StubResponse.status(500, "")));
+    }
+
+    @Test
+    void
+            givenBothSourcesActive_whenBerlinReturnsAnImplausibleDropAndHamburgRunsAfterIt_thenBerlinKeepsItsVersionAndHamburgHasANewOne()
+                    throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_HAMBURG)).isZero();
+
+        assertFailingBerlinKeepsItsVersionWhileHamburgIsRefreshed(berlinWfsWithTwoAreas());
+    }
+
+    private void assertRerunWithUnchangedDataActivatesAnEqualVersion(
+            String sourceArgument, String sourceId, int areas, int statements) throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), sourceArgument)).isZero();
+        long previous = activeVersionId(sourceId);
+
+        int exitCode = runImport(berlinWfs(), hamburgWfs(), sourceArgument);
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(sourceId);
+        assertThat(current).as("id of the new active version").isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(areaKeysOf(current)).hasSize(areas).isEqualTo(areaKeysOf(previous));
+        assertThat(equalGeometryCount(previous, current))
+                .as("areas with the same key and an equal geometry (ST_Equals)")
+                .isEqualTo(areas);
+        assertThat(statementsOf(current)).hasSize(statements).isEqualTo(statementsOf(previous));
+    }
+
+    /**
+     * Runs Berlin against the given failing WFS, then Hamburg against its fixture WFS, and checks that only Hamburg
+     * gets a new active version. The runs are sequential: two {@code SpringApplication.run} calls in one JVM
+     * initialise the global logging system concurrently and fail intermittently ("Unable to find Spring
+     * Environment in logger context"), so the plan's fallback applies; the Bats tests of
+     * {@code scripts/refresh-all-sources.sh} prove the parallel start.
+     */
+    private void assertFailingBerlinKeepsItsVersionWhileHamburgIsRefreshed(WfsStubServer failingBerlin)
+            throws SQLException {
+        long berlinBefore = activeVersionId(BERLIN_SOURCE_ID);
+        long hamburgBefore = activeVersionId(HAMBURG_SOURCE_ID);
+
+        int berlinExitCode = runImport(failingBerlin, hamburgWfs(), SOURCE_BERLIN);
+        int hamburgExitCode = runImport(berlinWfs(), hamburgWfs(), SOURCE_HAMBURG);
+
+        assertThat(berlinExitCode).as("exit code of the Berlin run").isEqualTo(1);
+        assertThat(hamburgExitCode).as("exit code of the Hamburg run").isZero();
+        assertThat(activeVersionId(BERLIN_SOURCE_ID)).isEqualTo(berlinBefore);
+        assertThat(activeVersionCount(BERLIN_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeAreaCount(BERLIN_SOURCE_ID)).isEqualTo(3);
+        assertThat(activeVersionId(HAMBURG_SOURCE_ID)).isNotEqualTo(hamburgBefore);
+        assertThat(activeVersionCount(HAMBURG_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeAreaCount(HAMBURG_SOURCE_ID)).isEqualTo(HAMBURG_AREAS);
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -647,16 +802,18 @@ class ImportApplicationTest {
 
     /** Serves the recorded three-areas response of each layer as its only page. */
     private WfsStubServer berlinWfs() {
-        return wfsAnswering(request -> {
-            String body = BERLIN_LAYERS.get(request.parameter("TYPENAMES"));
-            return request.startIndex() == 0 ? StubResponse.ok(body) : StubResponse.ok(emptyPageLike(body));
-        });
+        return berlinWfsServing(BERLIN_LAYERS);
     }
 
     /** Serves each Berlin layer with only two of its three recorded areas as its only page (#59). */
     private WfsStubServer berlinWfsWithTwoAreas() {
+        return berlinWfsServing(BERLIN_LAYERS_TWO_AREAS);
+    }
+
+    /** Serves the given response per Berlin layer (type name) as its only page. */
+    private WfsStubServer berlinWfsServing(Map<String, String> layers) {
         return wfsAnswering(request -> {
-            String body = BERLIN_LAYERS_TWO_AREAS.get(request.parameter("TYPENAMES"));
+            String body = layers.get(request.parameter("TYPENAMES"));
             return request.startIndex() == 0 ? StubResponse.ok(body) : StubResponse.ok(emptyPageLike(body));
         });
     }
@@ -665,6 +822,15 @@ class ImportApplicationTest {
         List<String> keys = List.of(KEY_EXISTING_NETWORK, KEY_PLANNED_EXTENSION);
         return layers.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, layer -> pageWithKeys(layer.getValue(), keys)));
+    }
+
+    private static Map<String, String> withChangedCategory2030(Map<String, String> layers) {
+        return layers.entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        layer -> BERLIN_LAYER_2030.equals(layer.getKey())
+                                ? replaceOnce(layer.getValue(), BERLIN_VALUE_2030_BEFORE, BERLIN_VALUE_2030_AFTER)
+                                : layer.getValue()));
     }
 
     private WfsStubServer wfsAnswering(Function<StubRequest, StubResponse> responder) {
@@ -712,6 +878,86 @@ class ImportApplicationTest {
                 return versions;
             }
         }
+    }
+
+    private static String statusOf(long versionId) throws SQLException {
+        return singleString("SELECT status FROM data_version WHERE id = ?", versionId);
+    }
+
+    private static LocalDate dataDateOf(long versionId) throws SQLException {
+        return LocalDate.parse(singleString("SELECT data_date::text FROM data_version WHERE id = ?", versionId));
+    }
+
+    private static String dataDateKindOf(long versionId) throws SQLException {
+        return singleString("SELECT data_date_kind FROM data_version WHERE id = ?", versionId);
+    }
+
+    private static String category2030OfPlannedExtension(long versionId) throws SQLException {
+        return singleString(
+                "SELECT s.category FROM supply_statement s JOIN heat_supply_area a ON a.id = s.area_id"
+                        + " WHERE a.data_version_id = ? AND a.area_key = '" + KEY_PLANNED_EXTENSION + "'"
+                        + " AND s.reference_year = 2030",
+                versionId);
+    }
+
+    private static List<String> withoutStatement2030OfPlannedExtension(List<String> statements) {
+        String changed = KEY_PLANNED_EXTENSION + "|2030|";
+        return statements.stream()
+                .filter(statement -> !statement.startsWith(changed))
+                .toList();
+    }
+
+    /** City and key of every area of the version as {@code city|key}, sorted. */
+    private static List<String> areaKeysOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT city || '|' || area_key FROM heat_supply_area WHERE data_version_id = ? ORDER BY 1", versionId);
+    }
+
+    /**
+     * Every statement of the version without database ids as {@code key|year|kind|category|qualifier|from|until|
+     * networkKind}, sorted.
+     */
+    private static List<String> statementsOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.area_key, s.reference_year, s.kind, s.category,"
+                        + " coalesce(s.qualifier, '-'), coalesce(s.expected_from::text, '-'),"
+                        + " coalesce(s.expected_until::text, '-'), coalesce(s.network_kind, '-'))"
+                        + " FROM supply_statement s JOIN heat_supply_area a ON a.id = s.area_id"
+                        + " WHERE a.data_version_id = ? ORDER BY 1",
+                versionId);
+    }
+
+    /** Number of areas of the first version that have an area with the same key and an equal geometry in the other. */
+    private static long equalGeometryCount(long versionId, long otherVersionId) throws SQLException {
+        return Long.parseLong(singleString(
+                "SELECT count(*)::text FROM heat_supply_area x JOIN heat_supply_area y ON y.area_key = x.area_key"
+                        + " WHERE x.data_version_id = ? AND y.data_version_id = ? AND ST_Equals(x.geom, y.geom)",
+                versionId,
+                otherVersionId));
+    }
+
+    /** Runs a query with the given id parameters and returns the first column of all rows. */
+    private static List<String> stringRows(String sql, long... ids) throws SQLException {
+        try (Connection connection = connect();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < ids.length; i++) {
+                statement.setLong(i + 1, ids[i]);
+            }
+            try (ResultSet result = statement.executeQuery()) {
+                List<String> rows = new ArrayList<>();
+                while (result.next()) {
+                    rows.add(result.getString(1));
+                }
+                return rows;
+            }
+        }
+    }
+
+    /** Runs a query with the given id parameters and returns its single text result. */
+    private static String singleString(String sql, long... ids) throws SQLException {
+        List<String> rows = stringRows(sql, ids);
+        assertThat(rows).as("rows of: " + sql).hasSize(1);
+        return rows.getFirst();
     }
 
     private static long activeVersionId(String sourceId) throws SQLException {

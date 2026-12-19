@@ -9,7 +9,8 @@ import java.util.List;
  */
 public final class SourceArgument {
 
-    private static final String SOURCE_OPTION = "--source=";
+    /** Prefix of the program argument that names the source. */
+    static final String SOURCE_OPTION = "--source=";
 
     private SourceArgument() {}
 

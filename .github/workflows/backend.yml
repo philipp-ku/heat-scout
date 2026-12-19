@@ -1,6 +1,7 @@
 # Backend CI: compile, tests (unit, ArchUnit, Testcontainers), JaCoCo method
-# coverage check and Spotless check for backend/ (ADR-0007, ADR-0012). Runs
-# only when the backend changes.
+# coverage check and Spotless check for backend/ (ADR-0007, ADR-0012), plus
+# shellcheck and the Bats tests of scripts/ (#60). Runs only when the backend
+# or scripts/ change.
 name: Backend
 
 on:
@@ -12,6 +13,7 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
       - "docker-compose.yml"
+      - "scripts/**"
 
 permissions:
   contents: read
@@ -83,3 +85,27 @@ jobs:
 
       - name: Build images of the API and import process
         run: docker compose build api import
+
+  refresh-script:
+    # shellcheck and the Bats tests of scripts/refresh-all-sources.sh (#60).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+
+      - name: Check the scripts with shellcheck
+        run: shellcheck scripts/refresh-all-sources.sh scripts/test/fake-bin/docker
+
+      - name: Install Bats
+        working-directory: scripts
+        run: npm ci
+
+      - name: Run the Bats tests
+        working-directory: scripts
+        run: npm test
