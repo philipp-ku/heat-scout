@@ -24,13 +24,11 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of the selection of the one source an import run imports (#51, decision 1): the program
- * argument {@code --source=<name>} selects exactly one import; a missing, unknown or repeated argument is a
- * usage error whose message lists the known sources.
+ * Unit test of the selection of the one source an import run imports (#51 decision 1, #57): the source name
+ * parsed from {@code --source=<name>} by {@link SourceArgument} selects exactly one import; an unknown name
+ * fails with a message that lists the known sources.
  */
 class ImportSourceSelectionTest {
-
-    private static final String DATASOURCE_URL = "--spring.datasource.url=jdbc:postgresql://localhost/heatscout";
 
     private final ImportHeatSupplyAreas berlinImport = importOf("DS-BER-01");
     private final ImportHeatSupplyAreas hamburgImport = importOf("DS-HH-04");
@@ -40,67 +38,20 @@ class ImportSourceSelectionTest {
     // --- select: one source per run ---
 
     @Test
-    void given_source_hamburg_when_selecting_then_the_hamburg_import_is_returned() {
-        assertThat(selection.select("--source=hamburg")).isSameAs(hamburgImport);
+    void given_the_name_hamburg_when_selecting_then_the_hamburg_import_is_returned() {
+        assertThat(selection.select("hamburg")).isSameAs(hamburgImport);
     }
 
     @Test
-    void given_source_berlin_when_selecting_then_the_berlin_import_is_returned() {
-        assertThat(selection.select("--source=berlin")).isSameAs(berlinImport);
+    void given_the_name_berlin_when_selecting_then_the_berlin_import_is_returned() {
+        assertThat(selection.select("berlin")).isSameAs(berlinImport);
     }
 
     @Test
-    void given_the_source_between_other_program_arguments_when_selecting_then_the_other_arguments_are_ignored() {
-        assertThat(selection.select(DATASOURCE_URL, "--source=hamburg", "--spring.datasource.username=import"))
-                .isSameAs(hamburgImport);
-    }
-
-    // --- select: usage errors (exit code 2) ---
-
-    @Test
-    void given_no_source_argument_when_selecting_then_it_fails_with_a_message_listing_the_known_sources() {
+    void given_an_unknown_name_when_selecting_then_it_fails_with_a_message_naming_it_and_listing_the_known_sources() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> selection.select(DATASOURCE_URL))
-                .withMessageContaining("--source")
-                .withMessageContaining("berlin, hamburg");
-    }
-
-    @Test
-    void given_no_arguments_at_all_when_selecting_then_it_fails_with_a_message_listing_the_known_sources() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(selection::select)
-                .withMessageContaining("--source")
-                .withMessageContaining("berlin, hamburg");
-    }
-
-    @Test
-    void given_an_unknown_source_when_selecting_then_it_fails_with_a_message_naming_it_and_listing_the_known_sources() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> selection.select("--source=bremen"))
+                .isThrownBy(() -> selection.select("bremen"))
                 .withMessageContaining("bremen")
-                .withMessageContaining("berlin, hamburg");
-    }
-
-    @Test
-    void given_an_empty_source_name_when_selecting_then_it_fails_with_a_message_listing_the_known_sources() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> selection.select("--source="))
-                .withMessageContaining("berlin, hamburg");
-    }
-
-    @Test
-    void given_two_different_sources_when_selecting_then_it_fails_with_a_message_listing_the_known_sources() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> selection.select("--source=berlin", "--source=hamburg"))
-                .withMessageContaining("--source")
-                .withMessageContaining("berlin, hamburg");
-    }
-
-    @Test
-    void given_the_same_source_twice_when_selecting_then_it_fails_as_the_argument_is_given_more_than_once() {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> selection.select("--source=hamburg", "--source=hamburg"))
-                .withMessageContaining("--source")
                 .withMessageContaining("berlin, hamburg");
     }
 
@@ -135,7 +86,7 @@ class ImportSourceSelectionTest {
         imports.put("hamburg", hamburgImport);
 
         assertThat(copied.sourceNames()).containsExactly("berlin");
-        assertThatIllegalArgumentException().isThrownBy(() -> copied.select("--source=hamburg"));
+        assertThatIllegalArgumentException().isThrownBy(() -> copied.select("hamburg"));
     }
 
     // --- test data ---

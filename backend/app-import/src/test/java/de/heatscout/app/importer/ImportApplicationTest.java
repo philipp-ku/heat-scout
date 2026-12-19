@@ -57,8 +57,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * End-to-end test of the import process (ADR-0008, #25, #52, #51): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
- * code 0, keeps the previous version and exits with code 1 if the WFS fails, and exits with code 2 without
- * writing anything if the source argument is missing or unknown. The API owns the schema (#23), so the test
+ * code 0, keeps the previous version and exits with code 1 if the WFS fails or the database is unreachable,
+ * and exits with code 2 before the Spring context starts if the source argument is missing or unknown (#57). The API owns the schema (#23), so the test
  * applies it without Liquibase and the import process never runs migrations. {@code main} is expected to
  * call {@code System.exit(run(args))}, so the test calls {@code run} directly instead of terminating the
  * test JVM.
@@ -74,6 +74,13 @@ class ImportApplicationTest {
     private static final String HAMBURG_SOURCE_ID = "DS-HH-04";
     private static final String SOURCE_BERLIN = "--source=berlin";
     private static final String SOURCE_HAMBURG = "--source=hamburg";
+    /**
+     * Matches the line Spring Boot logs once the context has started (#57 criterion 3: usage errors come
+     * before it). It names the deduced main class, which is the Gradle test worker in tests, so the class
+     * name is not part of the pattern.
+     */
+    private static final String CONTEXT_STARTED = "Started \\S+ in ";
+
     private static final int HAMBURG_AREAS = HamburgWfsFixtures.KEYS_IN_DOCUMENT_ORDER.size();
     private static final ZoneId BERLIN_ZONE = ZoneId.of("Europe/Berlin");
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"([^\"]*)\"");
@@ -310,7 +317,7 @@ class ImportApplicationTest {
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
         assertThat(berlin.requests()).isEmpty();
         assertThat(hamburg.requests()).isEmpty();
-        assertThat(output).contains("berlin, hamburg");
+        assertThat(output).contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
     }
 
     @Test
@@ -325,15 +332,34 @@ class ImportApplicationTest {
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
         assertThat(berlin.requests()).isEmpty();
         assertThat(hamburg.requests()).isEmpty();
-        assertThat(output).contains("bremen").contains("berlin, hamburg");
+        assertThat(output).contains("bremen").contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
     }
 
     @Test
-    void givenTheSourceArgumentTwice_whenImportProcessRuns_thenExitCodeIsTwoAndNothingIsWritten() throws SQLException {
+    void givenTheSourceArgumentTwice_whenImportProcessRuns_thenExitCodeIsTwoAndNothingIsWritten(CapturedOutput output)
+            throws SQLException {
         int exitCode = runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN, SOURCE_HAMBURG);
 
         assertThat(exitCode).isEqualTo(2);
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
+        assertThat(output).contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
+    }
+
+    // --- #57 criterion 2: a failing lock acquisition ends with exit code 1 ---
+
+    @Test
+    void
+            givenSourceBerlinAndAnUnreachableDatabase_whenImportProcessRuns_thenExitCodeIsOneTheFailureIsLoggedAndNoWfsIsCalled(
+                    CapturedOutput output) {
+        WfsStubServer berlin = berlinWfs();
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runImport(unreachableDatasourceArguments(), berlin, hamburg, SOURCE_BERLIN);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(BERLIN_SOURCE_ID);
+        assertThat(berlin.requests()).as("requests to the Berlin WFS").isEmpty();
+        assertThat(hamburg.requests()).as("requests to the Hamburg WFS").isEmpty();
     }
 
     // --- context: wiring of both sources (#51) ---
@@ -358,6 +384,9 @@ class ImportApplicationTest {
             ImportSourceSelection selection = context.getBean(ImportSourceSelection.class);
 
             assertThat(selection.sourceNames()).containsExactly("berlin", "hamburg");
+            assertThat(selection.sourceNames())
+                    .as("wired sources match the names checked before the context starts")
+                    .containsExactlyElementsOf(ImportSourceNames.ALL);
         }
         assertThat(totalVersionCount())
                 .as("data versions after starting the context")
@@ -381,12 +410,18 @@ class ImportApplicationTest {
 
     /** Runs the import process against the stubs with the given extra arguments, e.g. the source. */
     private int runImport(WfsStubServer berlin, WfsStubServer hamburg, String... sourceArguments) {
+        return runImport(datasourceArguments(), berlin, hamburg, sourceArguments);
+    }
+
+    /** Runs the import process against the given datasource and the stubs with the given extra arguments. */
+    private int runImport(
+            String[] datasourceArguments, WfsStubServer berlin, WfsStubServer hamburg, String... sourceArguments) {
         String[] wfsArguments = {
             "--heatscout.import.berlin.wfs.base-url=" + berlin.baseUrl(),
             "--heatscout.import.hamburg.wfs.base-url=" + hamburg.baseUrl(),
             "--heatscout.import.hamburg.wfs.download-directory=" + hamburgDownloadDirectory
         };
-        return ImportApplication.run(Stream.of(datasourceArguments(), wfsArguments, sourceArguments)
+        return ImportApplication.run(Stream.of(datasourceArguments, wfsArguments, sourceArguments)
                 .flatMap(Arrays::stream)
                 .toArray(String[]::new));
     }
@@ -396,6 +431,19 @@ class ImportApplicationTest {
         return new SpringApplicationBuilder(ImportApplication.class)
                 .web(WebApplicationType.NONE)
                 .run(datasourceArguments());
+    }
+
+    /**
+     * A datasource on a port nothing listens on; the short connection timeout keeps the failing lock
+     * acquisition fast.
+     */
+    private static String[] unreachableDatasourceArguments() {
+        return new String[] {
+            "--spring.datasource.url=jdbc:postgresql://localhost:1/none",
+            "--spring.datasource.username=none",
+            "--spring.datasource.password=none",
+            "--spring.datasource.hikari.connection-timeout=1000"
+        };
     }
 
     private static String[] datasourceArguments() {

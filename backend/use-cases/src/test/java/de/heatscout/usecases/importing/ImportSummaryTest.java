@@ -27,6 +27,10 @@ class ImportSummaryTest {
 
     private static final long VERSION_ID = 7L;
     private static final String MISSING_LAYER = "aa_waermeversorgungsgeb_2045";
+    /** Validation messages of JTS, as reported by the sources for invalid geometries. */
+    private static final String RING_SELF_INTERSECTION = "Ring Self-intersection";
+
+    private static final String TOO_FEW_POINTS = "Too few distinct points in geometry component";
 
     // --- of: counts (#25 criterion 1 and 4) ---
 
@@ -101,64 +105,155 @@ class ImportSummaryTest {
         assertThat(summary.areaCount()).isZero();
         assertThat(summary.statementCount()).isZero();
         assertThat(summary.unknownSourceValues()).isEmpty();
+        assertThat(summary.geometryProblems()).isEmpty();
         assertThat(summary.anomalyCountsByField()).isEmpty();
+    }
+
+    // --- of: geometry problems in their own list (#57 criterion 1) ---
+
+    @Test
+    void given_only_geometry_anomalies_when_summarised_then_their_reasons_are_geometry_problems_not_unknown_values() {
+        SourceReadResult result = new SourceReadResult(
+                List.of(fiveYearArea("k1")),
+                List.of(new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
+
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+
+        assertThat(summary.unknownSourceValues()).isEmpty();
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
+    }
+
+    @Test
+    void given_geometry_and_unknown_value_anomalies_when_summarised_then_each_lands_in_its_own_list() {
+        SourceReadResult result = new SourceReadResult(
+                List.of(fiveYearArea("k1")),
+                List.of(
+                        new SourceAnomaly("k1", "empfehlung", "Neue Kategorie"),
+                        new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
+                        new SourceAnomaly("k2", "wvg_2035", "Alte Kategorie")));
+
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+
+        assertThat(summary.unknownSourceValues()).containsExactly("Alte Kategorie", "Neue Kategorie");
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
+    }
+
+    @Test
+    void given_geometry_anomalies_with_a_duplicate_reason_when_summarised_then_the_reasons_are_distinct_and_sorted() {
+        SourceReadResult result = new SourceReadResult(
+                List.of(fiveYearArea("k1")),
+                List.of(
+                        new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, TOO_FEW_POINTS),
+                        new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
+                        new SourceAnomaly("k3", SourceAnomaly.GEOMETRY_FIELD, TOO_FEW_POINTS)));
+
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION, TOO_FEW_POINTS);
+    }
+
+    @Test
+    void given_a_missing_marker_and_a_geometry_anomaly_when_summarised_then_the_marker_is_in_neither_list() {
+        SourceReadResult result = new SourceReadResult(
+                List.of(fiveYearArea("k1")),
+                List.of(
+                        new SourceAnomaly("k1", MISSING_LAYER, SourceAnomaly.MISSING),
+                        new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
+
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+
+        assertThat(summary.unknownSourceValues()).isEmpty();
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
+    }
+
+    @Test
+    void given_geometry_anomalies_when_summarised_then_they_are_still_counted_under_the_geometry_field() {
+        SourceReadResult result = new SourceReadResult(
+                List.of(fiveYearArea("k1")),
+                List.of(
+                        new SourceAnomaly("k1", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION),
+                        new SourceAnomaly("k2", SourceAnomaly.GEOMETRY_FIELD, RING_SELF_INTERSECTION)));
+
+        ImportSummary summary = ImportSummary.of(VERSION_ID, result);
+
+        assertThat(summary.anomalyCountsByField()).containsExactly(entry(SourceAnomaly.GEOMETRY_FIELD, 2L));
     }
 
     // --- compact constructor ---
 
     @Test
     void given_valid_values_when_created_then_all_are_kept() {
-        ImportSummary summary = new ImportSummary(VERSION_ID, 3, 15, List.of("x"), Map.of("wvg_2030", 1L));
+        ImportSummary summary = new ImportSummary(
+                VERSION_ID, 3, 15, List.of("x"), List.of(RING_SELF_INTERSECTION), Map.of("wvg_2030", 1L));
 
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.areaCount()).isEqualTo(3);
         assertThat(summary.statementCount()).isEqualTo(15);
         assertThat(summary.unknownSourceValues()).containsExactly("x");
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
         assertThat(summary.anomalyCountsByField()).containsExactly(entry("wvg_2030", 1L));
     }
 
     @Test
     void given_a_negative_area_count_when_created_then_it_fails() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, -1, 0, List.of(), Map.of()));
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, -1, 0, List.of(), List.of(), Map.of()));
     }
 
     @Test
     void given_a_negative_statement_count_when_created_then_it_fails() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, -1, List.of(), Map.of()));
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, -1, List.of(), List.of(), Map.of()));
     }
 
     @Test
     void given_null_unknown_source_values_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, null, Map.of()));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, null, List.of(), Map.of()));
+    }
+
+    @Test
+    void given_null_geometry_problems_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), null, Map.of()));
     }
 
     @Test
     void given_null_anomaly_counts_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ImportSummary(VERSION_ID, 0, 0, List.of(), List.of(), null));
     }
 
     @Test
     void given_the_inputs_are_changed_after_creation_when_reading_then_the_changes_are_not_visible() {
         List<String> values = new ArrayList<>(List.of("x"));
+        List<String> problems = new ArrayList<>(List.of(RING_SELF_INTERSECTION));
         Map<String, Long> counts = new LinkedHashMap<>(Map.of("wvg_2030", 1L));
-        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, values, counts);
+        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, values, problems, counts);
 
         values.add("y");
+        problems.add(TOO_FEW_POINTS);
         counts.put("wvg_2035", 2L);
 
         assertThat(summary.unknownSourceValues()).containsExactly("x");
+        assertThat(summary.geometryProblems()).containsExactly(RING_SELF_INTERSECTION);
         assertThat(summary.anomalyCountsByField()).containsExactly(entry("wvg_2030", 1L));
     }
 
     @Test
     void given_a_summary_when_modifying_its_collections_then_it_fails() {
         ImportSummary summary = new ImportSummary(
-                VERSION_ID, 1, 5, new ArrayList<>(List.of("x")), new LinkedHashMap<>(Map.of("f", 1L)));
+                VERSION_ID,
+                1,
+                5,
+                new ArrayList<>(List.of("x")),
+                new ArrayList<>(List.of(RING_SELF_INTERSECTION)),
+                new LinkedHashMap<>(Map.of("f", 1L)));
 
         assertThatExceptionOfType(UnsupportedOperationException.class)
                 .isThrownBy(() -> summary.unknownSourceValues().add("y"));
+        assertThatExceptionOfType(UnsupportedOperationException.class)
+                .isThrownBy(() -> summary.geometryProblems().add(TOO_FEW_POINTS));
         assertThatExceptionOfType(UnsupportedOperationException.class)
                 .isThrownBy(() -> summary.anomalyCountsByField().put("g", 2L));
     }
@@ -170,7 +265,7 @@ class ImportSummaryTest {
         counts.put("ad_waermeversorgungsgeb_2030", 1L);
         counts.put("wvg_2030", 3L);
 
-        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, List.of(), counts);
+        ImportSummary summary = new ImportSummary(VERSION_ID, 1, 5, List.of(), List.of(), counts);
 
         assertThat(summary.anomalyCountsByField().keySet())
                 .containsExactly("ad_waermeversorgungsgeb_2030", "wvg_2030", "wvg_2035");
@@ -179,23 +274,28 @@ class ImportSummaryTest {
     // --- toLogText (#25 criterion 4) ---
 
     @Test
-    void given_a_filled_summary_when_rendered_as_log_text_then_it_is_one_line_with_counts_values_and_anomalies() {
+    void
+            given_a_filled_summary_when_rendered_as_log_text_then_it_is_one_line_with_counts_values_geometry_problems_and_anomalies() {
         Map<String, Long> counts = new LinkedHashMap<>();
         counts.put("wvg_2030", 1L);
         counts.put("ad_waermeversorgungsgeb_2030", 2L);
-        ImportSummary summary = new ImportSummary(7L, 3, 15, List.of("x", "y"), counts);
+        counts.put(SourceAnomaly.GEOMETRY_FIELD, 1L);
+        ImportSummary summary =
+                new ImportSummary(7L, 3, 15, List.of("x", "y"), List.of(RING_SELF_INTERSECTION), counts);
 
         assertThat(summary.toLogText())
                 .isEqualTo("Imported data version 7: 3 areas, 15 statements, unknown source values [x, y], "
-                        + "anomalies {ad_waermeversorgungsgeb_2030=2, wvg_2030=1}");
+                        + "geometry problems [Ring Self-intersection], "
+                        + "anomalies {ad_waermeversorgungsgeb_2030=2, geometry=1, wvg_2030=1}");
     }
 
     @Test
     void given_an_empty_summary_when_rendered_as_log_text_then_empty_brackets_are_shown() {
-        ImportSummary summary = new ImportSummary(1L, 0, 0, List.of(), Map.of());
+        ImportSummary summary = new ImportSummary(1L, 0, 0, List.of(), List.of(), Map.of());
 
         assertThat(summary.toLogText())
-                .isEqualTo("Imported data version 1: 0 areas, 0 statements, unknown source values [], anomalies {}");
+                .isEqualTo("Imported data version 1: 0 areas, 0 statements, unknown source values [], "
+                        + "geometry problems [], anomalies {}");
     }
 
     // --- test data ---
