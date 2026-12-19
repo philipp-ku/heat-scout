@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Test double for the docker CLI, used by refresh-all-sources.bats (#60). Not production code.
+#
+# It answers only the docker compose calls of refresh-all-sources.sh, logs every call to
+# $FAKE_DOCKER_LOG and is configured with environment variables:
+#
+#   FAKE_BUILD_EXIT          exit code of the image build (default 0)
+#   FAKE_UP_EXIT             exit code of "up -d --wait db api" (default 0)
+#   FAKE_LIST_EXIT           exit code of "--list-sources" (default 0)
+#   FAKE_SOURCES             sources printed by "--list-sources", separated by spaces
+#                            (default "berlin hamburg"; set it to "" for an empty list)
+#   FAKE_EXIT_<name>         exit code of the import run of source <name> (default 0)
+#   FAKE_DELAY_<name>        seconds the run of <name> sleeps before it ends (default 0)
+#   FAKE_OUTPUT_<name>       stdout lines of the run of <name>, separated by newlines
+#   FAKE_STDERR_<name>       stderr lines of the run of <name>, separated by newlines
+#   FAKE_BARRIER             if 1, each run waits until every source of FAKE_SOURCES has started
+#                            (timeout FAKE_BARRIER_TIMEOUT seconds, default 10) and fails otherwise
+#
+# Each run writes the markers started-<name> and finished-<name> to $FAKE_STATE_DIR.
+set -euo pipefail
+
+: "${FAKE_DOCKER_LOG:?FAKE_DOCKER_LOG must be set}"
+: "${FAKE_STATE_DIR:?FAKE_STATE_DIR must be set}"
+
+readonly IMPORT_RUN="compose --profile import run --rm --no-deps import"
+
+readonly CALL="$*"
+
+printf '%s\n' "$CALL" >>"$FAKE_DOCKER_LOG"
+
+sources() {
+    local names
+    read -ra names <<<"${FAKE_SOURCES-berlin hamburg}"
+    if ((${#names[@]} > 0)); then
+        printf '%s\n' "${names[@]}"
+    fi
+}
+
+wait_for_all_sources_started() {
+    local deadline=$((SECONDS + ${FAKE_BARRIER_TIMEOUT:-10}))
+    local source
+    for source in $(sources); do
+        until [[ -e "$FAKE_STATE_DIR/started-$source" ]]; do
+            if ((SECONDS >= deadline)); then
+                echo "fake docker: barrier timeout, $source did not start" >&2
+                exit 99
+            fi
+            sleep 0.1
+        done
+    done
+}
+
+setting() {
+    local name="$1"
+    printf '%s' "${!name:-${2:-}}"
+}
+
+import_run() {
+    local source="$1"
+    touch "$FAKE_STATE_DIR/started-$source"
+    if [[ "${FAKE_BARRIER:-0}" == 1 ]]; then
+        wait_for_all_sources_started
+    fi
+    printf '%s\n' "$(setting "FAKE_OUTPUT_$source" "importing $source")"
+    local stderr_lines
+    stderr_lines="$(setting "FAKE_STDERR_$source")"
+    if [[ -n "$stderr_lines" ]]; then
+        printf '%s\n' "$stderr_lines" >&2
+    fi
+    sleep "$(setting "FAKE_DELAY_$source" 0)"
+    touch "$FAKE_STATE_DIR/finished-$source"
+    exit "$(setting "FAKE_EXIT_$source" 0)"
+}
+
+case "$CALL" in
+    "compose "*"build import")
+        exit "${FAKE_BUILD_EXIT:-0}"
+        ;;
+    "compose up -d --wait db api")
+        exit "${FAKE_UP_EXIT:-0}"
+        ;;
+    "$IMPORT_RUN --list-sources")
+        sources
+        exit "${FAKE_LIST_EXIT:-0}"
+        ;;
+    "$IMPORT_RUN --source="*)
+        import_run "${CALL#"$IMPORT_RUN --source="}"
+        ;;
+    *)
+        echo "fake docker: unexpected call: docker $CALL" >&2
+        exit 97
+        ;;
+esac

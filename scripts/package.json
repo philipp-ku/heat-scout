@@ -1,0 +1,13 @@
+{
+  "name": "heatscout-scripts",
+  "private": true,
+  "description": "Test tooling for the shell scripts in this directory (Bats).",
+  "scripts": {
+    "test": "bats test"
+  },
+  "devDependencies": {
+    "bats": "1.13.0",
+    "bats-assert": "2.2.4",
+    "bats-support": "0.3.0"
+  }
+}
