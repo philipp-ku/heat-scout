@@ -26,7 +26,7 @@ that applies there, how it develops over time, and where it lies on a map.
 - **Priority:** Must
 - **Effort:** M
 - **Depends on:** none
-- **Data source:** Geocoding service (to be decided, Q-003)
+- **Data source:** DS-BER-02, DS-HH-05
 
 As a homeowner I want to enter my address so that I can find out what the
 heat plan says about my location.
@@ -47,8 +47,9 @@ heat plan says about my location.
    **Then** the address is not written to logs and not stored permanently
    (NFR-001, NFR-002).
 
-**Notes:** Geocoding service see Q-003; it must be added to data-sources.md
-and decided by ADR before use.
+**Notes:** Addresses are resolved with our own address index built from
+the official address points of Berlin (DS-BER-02) and Hamburg (DS-HH-05),
+decided in ADR-0003 (Q-003). No external geocoding service is used.
 
 ### US-202: Show the heat supply area for the address
 
@@ -127,21 +128,30 @@ target statement for 2040 per area, no values per base year (ADR-0004).
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-201
-- **Data source:** none
+- **Data source:** DS-BER-02, DS-HH-05
 
 As a user outside Berlin and Hamburg I want a clear message so that I know
 the app does not cover my location yet.
 
 **Acceptance criteria**
 
-1. **Given** an address outside Berlin and Hamburg
+1. **Given** an input with a postcode that does not occur in the address
+   index of Berlin and Hamburg
    **When** I search for it
    **Then** I see a message that only Berlin and Hamburg are covered so far.
-2. **Given** that message
+2. **Given** an input without such a postcode that cannot be resolved
+   **When** I search for it
+   **Then** I see that the address was not found, together with the hint
+   that only Berlin and Hamburg are covered so far.
+3. **Given** one of these messages
    **When** it is shown
    **Then** no heat supply area and no building data are shown.
 
-**Notes:** none
+**Notes:** The address index only holds addresses of Berlin and Hamburg, so
+an address elsewhere cannot be told apart from a mistyped address by the
+index alone. The postcode check and the hint on "not found" were decided in
+Q-023. The set of covered postcodes is taken from the address index, not
+maintained by hand.
 
 ### US-205: Interactive map with the areas and the searched location
 
@@ -170,5 +180,8 @@ areas on a map so that I understand the situation in my neighbourhood.
    **Then** the attributions of the base map and of all shown data sources are
    visible.
 
-**Notes:** Effort L: split into tickets before planning. The map library and
-base map provider require an ADR and an entry in data-sources.md.
+**Notes:** Effort L: split into tickets #75 (vector tiles), #76 (base map
+and attributions) and #77 (area styling, legend, year selector, marker).
+Map library, base map and tile delivery are decided in ADR-0002 and
+ADR-0006: MapLibre GL JS, a self-hosted Protomaps PMTiles base map
+(DS-MAP-01) and heat layers served with PostGIS `ST_AsMVT`.
