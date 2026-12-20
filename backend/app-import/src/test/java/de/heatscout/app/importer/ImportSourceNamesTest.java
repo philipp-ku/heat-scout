@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class ImportSourceNamesTest {
 
     @Test
-    void given_the_known_sources_then_they_are_berlin_and_hamburg_in_this_order() {
-        assertThat(ImportSourceNames.ALL).containsExactly("berlin", "hamburg");
+    void given_the_known_sources_then_they_are_berlin_berlin_addresses_and_hamburg_in_this_order() {
+        assertThat(ImportSourceNames.ALL).containsExactly("berlin", "berlin-addresses", "hamburg");
     }
 
     @Test

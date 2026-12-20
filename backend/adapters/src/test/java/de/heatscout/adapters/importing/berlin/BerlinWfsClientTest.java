@@ -24,6 +24,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -273,6 +274,65 @@ class BerlinWfsClientTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    // --- #69: paging sorted by another attribute and handed over page by page ---
+
+    @Test
+    void given_the_sort_attribute_adr_ident_when_fetching_then_every_request_is_sorted_by_it() {
+        stub = WfsStubServer.start(byStartIndex(Map.of(
+                0, page(TEMPLATE, "3", List.of(MEMBER_1, MEMBER_2)),
+                2, page(TEMPLATE, "3", List.of(MEMBER_3)))));
+        BerlinWfsClient client = new BerlinWfsClient(
+                new BerlinWfsSettings(stub.baseUrl(), 2, TIMEOUT), WfsStubServer.httpClient(), "adr_ident");
+
+        client.fetchAll(TYPE_NAME, PROPERTY_NAMES);
+
+        assertThat(stub.requests())
+                .hasSize(2)
+                .allSatisfy(request -> assertThat(request.parameter("SORTBY")).isEqualTo("adr_ident ASC"));
+    }
+
+    @Test
+    void given_two_pages_when_fetching_pages_then_each_page_is_handed_over_before_the_next_is_requested() {
+        String firstPage = page(TEMPLATE, "3", List.of(MEMBER_1, MEMBER_2));
+        String secondPage = page(TEMPLATE, "3", List.of(MEMBER_3));
+        BerlinWfsClient client = clientFor(2, byStartIndex(Map.of(0, firstPage, 2, secondPage)));
+        List<String> received = new ArrayList<>();
+        List<Integer> requestsAtHandOver = new ArrayList<>();
+
+        client.fetchPages(TYPE_NAME, PROPERTY_NAMES, body -> {
+            received.add(body);
+            requestsAtHandOver.add(stub.requests().size());
+        });
+
+        assertThat(received).containsExactly(firstPage, secondPage);
+        assertThat(requestsAtHandOver).containsExactly(1, 2);
+        assertThat(stub.requests()).extracting(StubRequest::startIndex).containsExactly(0, 2);
+    }
+
+    @Test
+    void
+            given_the_consumer_fails_on_the_first_page_when_fetching_pages_then_the_failure_propagates_and_no_page_follows() {
+        BerlinWfsClient client = clientFor(
+                2,
+                byStartIndex(Map.of(
+                        0, page(TEMPLATE, "3", List.of(MEMBER_1, MEMBER_2)),
+                        2, page(TEMPLATE, "3", List.of(MEMBER_3)))));
+        IllegalStateException failure = new IllegalStateException("store failed");
+
+        assertThatExceptionOfType(IllegalStateException.class)
+                .isThrownBy(() -> client.fetchPages(TYPE_NAME, PROPERTY_NAMES, body -> {
+                    throw failure;
+                }))
+                .isSameAs(failure);
+        assertThat(stub.requests()).hasSize(1);
+    }
+
+    @Test
+    void given_a_null_sort_attribute_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new BerlinWfsClient(BerlinWfsSettings.defaults(), WfsStubServer.httpClient(), null));
     }
 
     @Test

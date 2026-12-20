@@ -22,8 +22,9 @@ public final class DataSourcesDocument {
     /** {@code docs/data-sources.md}, seen from {@code backend/<module>}. */
     public static final Path DEFAULT_PATH = Path.of("..", "..", "docs", "data-sources.md");
 
-    /** License cell: "name (id), &lt;url&gt;". */
-    private static final Pattern LICENSE_CELL = Pattern.compile("^(.+?) \\(([^()]+)\\), <(https?://[^>]+)>$");
+    /** License cell: "name (id), &lt;url&gt;", optionally followed by a note in parentheses, e.g. its origin. */
+    private static final Pattern LICENSE_CELL =
+            Pattern.compile("^(.+?) \\(([^()]+)\\), <(https?://[^>]+)>(?: \\([^()]*\\))?$");
 
     private static final String REQUIRED_MARKER = "**Required:**";
     private static final Pattern QUOTED_TEXT = Pattern.compile("\"([^\"]+)\"");

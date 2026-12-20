@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:adressen_rbs="adressen_rbs" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" next="https://gdi.berlin.de/services/wfs/adressen_rbs?PROPERTYNAME=adr_ident%2Cstrnam%2Chausnr%2Chausnrz%2Cpostleit%2Cot_name%2Cbez_name%2Cgeom&amp;REQUEST=GetFeature&amp;SORTBY=adr_ident%20ASC&amp;VERSION=2.0.0&amp;TYPENAMES=adressen_rbs%3Aadressen_rbs&amp;COUNT=2&amp;SERVICE=WFS&amp;STARTINDEX=2" numberMatched="404378" numberReturned="2" timeStamp="2026-12-20T11:20:25.798+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd adressen_rbs https://gdi.berlin.de/services/wfs/adressen_rbs?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=adressen_rbs%3Aadressen_rbs http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>378832.089 5825529.649</gml:lowerCorner>
+      <gml:upperCorner>378838.4 5825530.229</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <adressen_rbs:adressen_rbs gml:id="adressen_rbs.0000000001">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>378832.089 5825529.649</gml:lowerCorner>
+          <gml:upperCorner>378832.089 5825529.649</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <adressen_rbs:adr_ident>0000000001</adressen_rbs:adr_ident>
+      <adressen_rbs:strnam>Werderstraße</adressen_rbs:strnam>
+      <adressen_rbs:hausnr>20</adressen_rbs:hausnr>
+      <adressen_rbs:postleit>13587</adressen_rbs:postleit>
+      <adressen_rbs:ot_name>Hakenfelde</adressen_rbs:ot_name>
+      <adressen_rbs:bez_name>Spandau</adressen_rbs:bez_name>
+      <adressen_rbs:geom>
+        <gml:Point srsName="urn:ogc:def:crs:EPSG::25833" gml:id="adressen_rbs.0000000001.geom">
+          <gml:pos>378832.089 5825529.649</gml:pos>
+        </gml:Point>
+      </adressen_rbs:geom>
+    </adressen_rbs:adressen_rbs>
+  </wfs:member>
+  <wfs:member>
+    <adressen_rbs:adressen_rbs gml:id="adressen_rbs.0000000002">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>378838.4 5825530.229</gml:lowerCorner>
+          <gml:upperCorner>378838.4 5825530.229</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <adressen_rbs:adr_ident>0000000002</adressen_rbs:adr_ident>
+      <adressen_rbs:strnam>Werderstraße</adressen_rbs:strnam>
+      <adressen_rbs:hausnr>20</adressen_rbs:hausnr>
+      <adressen_rbs:hausnrz>A</adressen_rbs:hausnrz>
+      <adressen_rbs:postleit>13587</adressen_rbs:postleit>
+      <adressen_rbs:ot_name>Hakenfelde</adressen_rbs:ot_name>
+      <adressen_rbs:bez_name>Spandau</adressen_rbs:bez_name>
+      <adressen_rbs:geom>
+        <gml:Point srsName="urn:ogc:def:crs:EPSG::25833" gml:id="adressen_rbs.0000000002.geom">
+          <gml:pos>378838.4 5825530.229</gml:pos>
+        </gml:Point>
+      </adressen_rbs:geom>
+    </adressen_rbs:adressen_rbs>
+  </wfs:member>
+</wfs:FeatureCollection>

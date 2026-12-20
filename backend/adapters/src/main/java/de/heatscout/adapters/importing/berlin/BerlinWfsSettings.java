@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Connection settings for the Berlin heat planning WFS.
+ * Connection settings for a Berlin WFS: the heat planning service (DS-BER-01) or the address points (DS-BER-02).
  *
  * @param baseUrl absolute {@code http} or {@code https} URL of the service endpoint
  * @param pageSize number of features requested per page (1 to 1,000,000)
@@ -28,7 +28,7 @@ public record BerlinWfsSettings(URI baseUrl, int pageSize, Duration timeout) {
         requirePositive(timeout);
     }
 
-    /** Settings for the public Berlin service: 5,000 features per page and 60 seconds per request. */
+    /** Settings for the public Berlin heat planning service: 5,000 features per page and 60 seconds per request. */
     public static BerlinWfsSettings defaults() {
         return new BerlinWfsSettings(DEFAULT_BASE_URL, DEFAULT_PAGE_SIZE, DEFAULT_TIMEOUT);
     }

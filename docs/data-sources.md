@@ -93,7 +93,7 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
 | Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:3857`, `EPSG:4258` |
-| Layers used | None yet. Chosen source for geocoding per ADR-0003 (accepted): `adressen_rbs:adressen_rbs` (address points, 404,355 features on 2026-12-12) |
+| Layers used | `adressen_rbs:adressen_rbs` (address points, 404,378 features on 2026-12-20), used by the import of the address index (US-201, #69) as chosen for geocoding per ADR-0003; attributes `adr_ident` (key), `strnam`, `hausnr`, `hausnrz`, `postleit`, `ot_name`, `bez_name`, `geom` (point) |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=3754c6e2-7abe-4b2c-bd80-1772fa5d5a61> |
 | Update frequency | Unknown |
 | Notes | Attributes include `strnam`, `hausnr`, `hausnrz`, `postleit`, `ot_name`, `bez_name`, `str_typ`, `blk`. Also contains objects that are not buildings (attribute `str_typ`, for example waters or allotments). Output formats include JSON. |

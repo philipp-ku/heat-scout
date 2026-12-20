@@ -101,7 +101,10 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
 
     private static MultiPolygon geometryOf(WfsFeature feature) {
         return feature.geometry()
-                .orElseThrow(() -> new HeatSupplySourceException("area " + feature.areaKey() + " has no geometry"));
+                .filter(MultiPolygon.class::isInstance)
+                .map(MultiPolygon.class::cast)
+                .orElseThrow(
+                        () -> new HeatSupplySourceException("area " + feature.areaKey() + " has no polygon geometry"));
     }
 
     private static Optional<SourceAnomaly> invalidGeometry(String areaKey, MultiPolygon geometry) {

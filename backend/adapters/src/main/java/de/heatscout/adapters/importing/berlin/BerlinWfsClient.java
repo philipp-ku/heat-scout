@@ -12,20 +12,39 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
+import java.util.function.Consumer;
 
 /**
- * Fetches all features of a layer of the Berlin heat planning WFS 2.0 page by page with {@code COUNT}
- * and {@code STARTINDEX}, sorted by the area key {@code schl5} so that paging is stable.
+ * Fetches all features of a layer of a Berlin WFS 2.0 page by page with {@code COUNT} and {@code STARTINDEX}, sorted
+ * by a key attribute so that paging is stable: {@code schl5} for the heat planning layers, {@code adr_ident} for the
+ * address points.
  */
 public final class BerlinWfsClient {
 
+    /** Sort attribute of the heat planning layers, the area key. */
+    private static final String HEAT_PLANNING_SORT_ATTRIBUTE = "schl5";
+
     private final BerlinWfsSettings settings;
     private final WfsHttpClient httpClient;
+    private final String sortAttribute;
 
+    /** Creates a client for the heat planning layers, sorted by the area key {@code schl5}. */
     public BerlinWfsClient(BerlinWfsSettings settings, HttpClient httpClient) {
+        this(settings, httpClient, HEAT_PLANNING_SORT_ATTRIBUTE);
+    }
+
+    /**
+     * Creates a client.
+     *
+     * @param settings connection settings of the service
+     * @param httpClient client for the requests
+     * @param sortAttribute attribute that orders the features of a layer uniquely, e.g. {@code adr_ident}
+     */
+    public BerlinWfsClient(BerlinWfsSettings settings, HttpClient httpClient, String sortAttribute) {
         this.settings = Objects.requireNonNull(settings, "settings must not be null");
         this.httpClient = new WfsHttpClient(
                 Objects.requireNonNull(httpClient, "httpClient must not be null"), settings.timeout());
+        this.sortAttribute = Objects.requireNonNull(sortAttribute, "sortAttribute must not be null");
     }
 
     /**
@@ -38,20 +57,33 @@ public final class BerlinWfsClient {
      */
     public List<String> fetchAll(String typeName, List<String> propertyNames) {
         List<String> bodies = new ArrayList<>();
+        fetchPages(typeName, propertyNames, bodies::add);
+        return bodies;
+    }
+
+    /**
+     * Fetches all pages of a layer and hands each non-empty page to the consumer before the next page is requested,
+     * so only one page is held at a time. An exception of the consumer stops fetching and propagates unchanged.
+     *
+     * @param typeName qualified feature type name, e.g. {@code adressen_rbs:adressen_rbs}
+     * @param propertyNames attributes to fetch; all attributes if empty
+     * @param pageConsumer receives the response body of each non-empty page, in order
+     * @throws HeatSupplySourceException if any page cannot be fetched or the pages are inconsistent
+     */
+    public void fetchPages(String typeName, List<String> propertyNames, Consumer<String> pageConsumer) {
         long received = 0;
         Page page = fetchPage(typeName, propertyNames, received);
         String numberMatched = page.numberMatched();
         while (page.hasFeatures()) {
-            bodies.add(page.body());
+            pageConsumer.accept(page.body());
             received += page.numberReturned();
             if (page.isLast(received)) {
-                return bodies;
+                return;
             }
             page = fetchPage(typeName, propertyNames, received);
             requireSameNumberMatched(numberMatched, page, typeName);
         }
         requireAllAnnouncedFeatures(page, received, typeName);
-        return bodies;
     }
 
     private Page fetchPage(String typeName, List<String> propertyNames, long startIndex) {
@@ -69,7 +101,7 @@ public final class BerlinWfsClient {
         if (!propertyNames.isEmpty()) {
             parameters.put("PROPERTYNAME", String.join(",", propertyNames));
         }
-        parameters.put("SORTBY", "schl5 ASC");
+        parameters.put("SORTBY", sortAttribute + " ASC");
         parameters.put("COUNT", String.valueOf(settings.pageSize()));
         parameters.put("STARTINDEX", String.valueOf(startIndex));
         return WfsHttpClient.uri(settings.baseUrl(), parameters);

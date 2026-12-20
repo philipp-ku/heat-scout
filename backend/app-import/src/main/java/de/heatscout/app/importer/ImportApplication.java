@@ -1,8 +1,8 @@
 package de.heatscout.app.importer;
 
 import de.heatscout.usecases.importing.ImportFailedException;
-import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
-import de.heatscout.usecases.importing.ImportSummary;
+import de.heatscout.usecases.importing.ImportReport;
+import de.heatscout.usecases.importing.ImportRun;
 import java.util.Arrays;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -74,11 +74,11 @@ public class ImportApplication {
         return SpringApplication.exit(context, () -> exitCode);
     }
 
-    private static int runImport(ImportHeatSupplyAreas importHeatSupplyAreas) {
+    private static int runImport(ImportRun importRun) {
         try {
-            ImportSummary summary = importHeatSupplyAreas.run();
-            LOG.info(summary.toLogText());
-            summary.cleanupFailure()
+            ImportReport report = importRun.run();
+            LOG.info(report.toLogText());
+            report.cleanupFailure()
                     .ifPresent(failure ->
                             LOG.warn("Import succeeded, but cleanup of old data versions failed: {}", failure));
             return EXIT_SUCCESS;

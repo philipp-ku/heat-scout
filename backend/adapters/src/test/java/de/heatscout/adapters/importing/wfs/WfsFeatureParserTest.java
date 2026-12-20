@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.WfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
@@ -29,8 +30,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 
 class WfsFeatureParserTest {
@@ -123,7 +126,7 @@ class WfsFeatureParserTest {
         void given_a_single_polygon_area_when_parsed_then_its_geometry_is_a_multipolygon_in_epsg_25833() {
             WfsFeature feature = featureWithKey(parser.parse(load(AE_THREE_AREAS)), KEY_EXISTING_NETWORK);
 
-            MultiPolygon geometry = feature.geometry().orElseThrow();
+            MultiPolygon geometry = (MultiPolygon) feature.geometry().orElseThrow();
             Polygon polygon = (Polygon) geometry.getGeometryN(0);
             assertThat(geometry.getSRID()).isEqualTo(25833);
             assertThat(geometry.getNumGeometries()).isEqualTo(1);
@@ -146,7 +149,8 @@ class WfsFeatureParserTest {
             List<WfsFeature> features = parser.parse(load(AE_MULTIPART_WITH_HOLES));
 
             assertThat(features).extracting(WfsFeature::areaKey).containsExactly(KEY_MULTIPART);
-            MultiPolygon geometry = features.getFirst().geometry().orElseThrow();
+            MultiPolygon geometry =
+                    (MultiPolygon) features.getFirst().geometry().orElseThrow();
             assertThat(geometry.getSRID()).isEqualTo(25833);
             assertThat(geometry.getNumGeometries()).isEqualTo(3);
             Polygon first = (Polygon) geometry.getGeometryN(0);
@@ -165,7 +169,7 @@ class WfsFeatureParserTest {
 
         @Test
         void given_a_multipart_area_when_parsed_then_coordinates_are_exactly_easting_then_northing_from_the_pos_list() {
-            MultiPolygon geometry = parser.parse(load(AE_MULTIPART_WITH_HOLES))
+            MultiPolygon geometry = (MultiPolygon) parser.parse(load(AE_MULTIPART_WITH_HOLES))
                     .getFirst()
                     .geometry()
                     .orElseThrow();
@@ -226,7 +230,8 @@ class WfsFeatureParserTest {
             String xml = load(AE_MULTIPART_WITH_HOLES)
                     .replace(BERLIN_SRS, "srsName=\"" + srsName + "\" gml:id=\"ae_waermeversorgungsgeb_2025.");
 
-            MultiPolygon geometry = parser.parse(xml).getFirst().geometry().orElseThrow();
+            MultiPolygon geometry =
+                    (MultiPolygon) parser.parse(xml).getFirst().geometry().orElseThrow();
 
             assertThat(geometry.getSRID()).isEqualTo(25833);
             assertThat(geometry.getNumGeometries()).isEqualTo(3);
@@ -444,7 +449,7 @@ class WfsFeatureParserTest {
             List<WfsFeature> features = parser.parse(load(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE));
 
             assertThat(features).hasSize(8).allSatisfy(feature -> {
-                MultiPolygon geometry = feature.geometry().orElseThrow();
+                MultiPolygon geometry = (MultiPolygon) feature.geometry().orElseThrow();
                 assertThat(geometry.getSRID()).isEqualTo(25832);
                 assertThat(geometry.getNumGeometries()).isEqualTo(1);
                 assertThat(((Polygon) geometry.getGeometryN(0)).getNumInteriorRing())
@@ -470,7 +475,8 @@ class WfsFeatureParserTest {
             List<WfsFeature> features = parser.parse(load(HamburgWfsFixtures.TARGET_MULTIPART));
 
             assertThat(features).extracting(WfsFeature::areaKey).containsExactly(HamburgWfsFixtures.KEY_MULTIPART);
-            MultiPolygon geometry = features.getFirst().geometry().orElseThrow();
+            MultiPolygon geometry =
+                    (MultiPolygon) features.getFirst().geometry().orElseThrow();
             assertThat(geometry.getSRID()).isEqualTo(25832);
             assertThat(geometry.getNumGeometries()).isEqualTo(2);
             Polygon first = (Polygon) geometry.getGeometryN(0);
@@ -488,7 +494,8 @@ class WfsFeatureParserTest {
             List<WfsFeature> features = parser.parse(load(HamburgWfsFixtures.TARGET_WITH_HOLE));
 
             assertThat(features).extracting(WfsFeature::areaKey).containsExactly(HamburgWfsFixtures.KEY_WITH_HOLE);
-            MultiPolygon geometry = features.getFirst().geometry().orElseThrow();
+            MultiPolygon geometry =
+                    (MultiPolygon) features.getFirst().geometry().orElseThrow();
             assertThat(geometry.getSRID()).isEqualTo(25832);
             assertThat(geometry.getNumGeometries()).isEqualTo(1);
             Polygon polygon = (Polygon) geometry.getGeometryN(0);
@@ -505,7 +512,8 @@ class WfsFeatureParserTest {
         void given_another_notation_of_epsg_25832_when_parsed_then_the_geometry_is_accepted(String srsName) {
             String xml = withMultiSurfaceSrs(load(HamburgWfsFixtures.TARGET_MULTIPART), "srsName=\"" + srsName + "\"");
 
-            MultiPolygon geometry = parser.parse(xml).getFirst().geometry().orElseThrow();
+            MultiPolygon geometry =
+                    (MultiPolygon) parser.parse(xml).getFirst().geometry().orElseThrow();
 
             assertThat(geometry.getSRID()).isEqualTo(25832);
             assertThat(geometry.getNumGeometries()).isEqualTo(2);
@@ -655,6 +663,82 @@ class WfsFeatureParserTest {
                     .as("precondition: srsName of gml:MultiSurface replaced")
                     .isNotEqualTo(xml);
             return replaced;
+        }
+    }
+
+    /**
+     * DS-BER-02 (#69): the generalised parser reads point geometries and is configured with another key attribute,
+     * {@code adr_ident}, in namespace {@code adressen_rbs} and EPSG:25833.
+     */
+    @Nested
+    class BerlinAddressConfiguration {
+
+        private static final String POINT_SRS = "<gml:Point srsName=\"urn:ogc:def:crs:EPSG::25833\"";
+
+        private final WfsFeatureParser parser = new WfsFeatureParser("adressen_rbs", "adr_ident", "geom", 25833);
+
+        @Test
+        void
+                given_the_recorded_address_when_parsed_then_its_geometry_is_a_point_in_epsg_25833_with_the_exact_position() {
+            WfsFeature feature = parser.parse(BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.RATHAUSSTRASSE_15))
+                    .getFirst();
+
+            Geometry geometry = feature.geometry().orElseThrow();
+            assertThat(geometry).isInstanceOf(Point.class);
+            assertThat(geometry.getSRID()).isEqualTo(25833);
+            assertThat(geometry.getCoordinate())
+                    .isEqualTo(new Coordinate(
+                            BerlinAddressWfsFixtures.RATHAUSSTRASSE_15_EASTING,
+                            BerlinAddressWfsFixtures.RATHAUSSTRASSE_15_NORTHING));
+        }
+
+        @Test
+        void given_the_key_attribute_adr_ident_when_parsed_then_it_is_the_key_and_not_part_of_the_values() {
+            WfsFeature feature = parser.parse(BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.RATHAUSSTRASSE_15))
+                    .getFirst();
+
+            assertThat(feature.areaKey()).isEqualTo(BerlinAddressWfsFixtures.KEY_RATHAUSSTRASSE_15);
+            assertThat(feature.values())
+                    .doesNotContainKeys("adr_ident", "geom")
+                    .containsOnly(
+                            Map.entry("strnam", "Rathausstraße"),
+                            Map.entry("hausnr", "15"),
+                            Map.entry("postleit", "10178"),
+                            Map.entry("ot_name", "Mitte"),
+                            Map.entry("bez_name", "Mitte"));
+        }
+
+        @Test
+        void given_the_recorded_first_page_when_parsed_then_an_absent_suffix_is_absent_and_a_present_one_is_read() {
+            List<WfsFeature> features =
+                    parser.parse(BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.FIRST_PAGE));
+
+            assertThat(features)
+                    .extracting(WfsFeature::areaKey, feature -> feature.value("hausnrz"))
+                    .containsExactly(
+                            tuple(BerlinAddressWfsFixtures.KEY_WERDERSTRASSE_20, Optional.empty()),
+                            tuple(BerlinAddressWfsFixtures.KEY_WERDERSTRASSE_20A, Optional.of("A")));
+            assertThat(features)
+                    .allSatisfy(feature -> assertThat(feature.geometry())
+                            .hasValueSatisfying(geometry -> assertThat(geometry).isInstanceOf(Point.class)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"urn:ogc:def:crs:EPSG::4326", "EPSG:25832", "urn:ogc:def:crs:EPSG::3857"})
+        void given_a_point_in_a_foreign_crs_when_parsed_then_it_fails(String srsName) {
+            String xml = BerlinAddressWfsFixtures.replaceOnce(
+                    BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.RATHAUSSTRASSE_15),
+                    POINT_SRS,
+                    "<gml:Point srsName=\"" + srsName + "\"");
+
+            assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(() -> parser.parse(xml));
+        }
+
+        @Test
+        void given_the_recorded_address_as_a_stream_when_parsed_then_the_consumer_gets_the_same_point_feature() {
+            String xml = BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.RATHAUSSTRASSE_15);
+
+            assertThat(parseStreaming(parser, xml)).containsExactlyElementsOf(parser.parse(xml));
         }
     }
 }

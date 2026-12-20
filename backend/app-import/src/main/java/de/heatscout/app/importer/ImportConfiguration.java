@@ -1,6 +1,8 @@
 package de.heatscout.app.importer;
 
+import de.heatscout.adapters.importing.postgis.JdbcAddressStore;
 import de.heatscout.adapters.importing.postgis.JdbcHeatSupplyAreaStore;
+import de.heatscout.usecases.importing.ImportAddresses;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import java.net.http.HttpClient;
 import java.time.Clock;
@@ -34,6 +36,12 @@ public class ImportConfiguration {
         return new JdbcHeatSupplyAreaStore(jdbcClient, transactionTemplate, dataSource);
     }
 
+    @Bean
+    JdbcAddressStore addressStore(
+            JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
+        return new JdbcAddressStore(jdbcClient, transactionTemplate, dataSource);
+    }
+
     /** The import date of a data version is the calendar date in Berlin (US-105). */
     @Bean
     Clock clock() {
@@ -44,7 +52,14 @@ public class ImportConfiguration {
     @Bean
     ImportSourceSelection importSourceSelection(
             @Qualifier("importBerlinHeatSupplyAreas") ImportHeatSupplyAreas berlin,
-            @Qualifier("importHamburgHeatSupplyAreas") ImportHeatSupplyAreas hamburg) {
-        return new ImportSourceSelection(Map.of(ImportSourceNames.BERLIN, berlin, ImportSourceNames.HAMBURG, hamburg));
+            @Qualifier("importHamburgHeatSupplyAreas") ImportHeatSupplyAreas hamburg,
+            ImportAddresses berlinAddresses) {
+        return new ImportSourceSelection(Map.of(
+                ImportSourceNames.BERLIN,
+                berlin,
+                ImportSourceNames.BERLIN_ADDRESSES,
+                berlinAddresses,
+                ImportSourceNames.HAMBURG,
+                hamburg));
     }
 }

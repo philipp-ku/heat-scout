@@ -16,6 +16,8 @@ import static de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures.hits;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.heatscout.adapters.importing.berlin.BerlinAddressSource;
+import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
@@ -37,6 +39,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -83,6 +86,18 @@ class ImportApplicationTest {
     private static final String HAMBURG_SOURCE_ID = "DS-HH-04";
     private static final String SOURCE_BERLIN = "--source=berlin";
     private static final String SOURCE_HAMBURG = "--source=hamburg";
+    private static final String SOURCE_BERLIN_ADDRESSES = "--source=berlin-addresses";
+    private static final String BERLIN_ADDRESSES_SOURCE_ID = "DS-BER-02";
+    /** The known source names as listed in usage errors (#57). */
+    private static final String KNOWN_SOURCES = "berlin, berlin-addresses, hamburg";
+    /**
+     * Street names and a district of the recorded addresses in every spelling the import produces (source value and
+     * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
+     * numbers or postcodes are not checked on their own: they also occur in timestamps, ports and container ids of
+     * the log; a logged address would show its street name.
+     */
+    private static final List<String> ADDRESS_TEXTS = List.of(
+            "Werderstraße", "werderstr", "Werderstr", "Rathausstraße", "rathausstr", "Rathausstr", "Hakenfelde");
     /**
      * Matches the line Spring Boot logs once the context has started (#57 criterion 3: usage errors come
      * before it). It names the deduced main class, which is the Gradle test worker in tests, so the class
@@ -97,6 +112,7 @@ class ImportApplicationTest {
 
     private static final int HAMBURG_AREAS = HamburgWfsFixtures.KEYS_IN_DOCUMENT_ORDER.size();
     private static final ZoneId BERLIN_ZONE = ZoneId.of("Europe/Berlin");
+    private static final int ADDRESS_PAGE_SIZE = 2;
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"([^\"]*)\"");
     private static final Map<String, String> BERLIN_LAYERS = Map.of(
             "waermeplanung:ae_waermeversorgungsgeb_2025", load(AE_THREE_AREAS),
@@ -507,7 +523,7 @@ class ImportApplicationTest {
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
         assertThat(berlin.requests()).isEmpty();
         assertThat(hamburg.requests()).isEmpty();
-        assertThat(output).contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
+        assertThat(output).contains(KNOWN_SOURCES).doesNotContainPattern(CONTEXT_STARTED);
     }
 
     @Test
@@ -522,7 +538,7 @@ class ImportApplicationTest {
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
         assertThat(berlin.requests()).isEmpty();
         assertThat(hamburg.requests()).isEmpty();
-        assertThat(output).contains("bremen").contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
+        assertThat(output).contains("bremen").contains(KNOWN_SOURCES).doesNotContainPattern(CONTEXT_STARTED);
     }
 
     @Test
@@ -532,7 +548,7 @@ class ImportApplicationTest {
 
         assertThat(exitCode).isEqualTo(2);
         assertThat(totalVersionCount()).as("data versions after a usage error").isZero();
-        assertThat(output).contains("berlin, hamburg").doesNotContainPattern(CONTEXT_STARTED);
+        assertThat(output).contains(KNOWN_SOURCES).doesNotContainPattern(CONTEXT_STARTED);
     }
 
     // --- #57 criterion 2: a failing lock acquisition ends with exit code 1 ---
@@ -555,13 +571,14 @@ class ImportApplicationTest {
     // --- #60: --list-sources prints the sources the refresh script starts ---
 
     @Test
-    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyBerlinAndHamburgExitsZeroAndStartsNoContext(
-            CapturedOutput output) {
+    void
+            givenListSources_whenImportProcessRuns_thenItPrintsExactlyBerlinBerlinAddressesAndHamburgExitsZeroAndStartsNoContext(
+                    CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
         assertThat(exitCode).isZero();
         assertThat(output.getOut().lines().toList())
-                .containsExactly("berlin", "hamburg")
+                .containsExactly("berlin", "berlin-addresses", "hamburg")
                 .containsExactlyElementsOf(ImportSourceNames.ALL);
         assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
     }
@@ -692,6 +709,105 @@ class ImportApplicationTest {
         assertThat(activeAreaCount(HAMBURG_SOURCE_ID)).isEqualTo(HAMBURG_AREAS);
     }
 
+    // --- #69: the Berlin address index is its own source berlin-addresses ---
+
+    @Test
+    void
+            givenReachableAddressWfs_whenImportRunsWithSourceBerlinAddresses_thenExitCodeIsZeroAndAllAddressesAreInTheActiveVersion()
+                    throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+
+        int exitCode = runAddressImport(berlin, addressWfs(addressPages(threeAddressMembers())));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionCount(BERLIN_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+        assertThat(stringRows(
+                        "SELECT concat_ws('|', a.source_key, a.street, a.house_number,"
+                                + " coalesce(a.house_number_suffix, ''), a.postcode, a.district, a.borough)"
+                                + " FROM address a JOIN data_version v ON v.id = a.data_version_id"
+                                + " WHERE v.status = 'ACTIVE' AND v.id = ? ORDER BY 1",
+                        activeVersionId(BERLIN_ADDRESSES_SOURCE_ID)))
+                .containsExactly(
+                        "0000000001|Werderstraße|20||13587|Hakenfelde|Spandau",
+                        "0000000002|Werderstraße|20|A|13587|Hakenfelde|Spandau",
+                        "0000144008|Rathausstraße|15||10178|Mitte|Mitte");
+        assertThat(singleLong(
+                        "SELECT count(*) FROM address a JOIN data_version v ON v.id = a.data_version_id"
+                                + " WHERE v.source_id = ? AND v.status = 'ACTIVE' AND ST_SRID(a.geom) = 4326"
+                                + " AND GeometryType(a.geom) = 'POINT' AND a.search_text <> ''",
+                        BERLIN_ADDRESSES_SOURCE_ID))
+                .as("addresses with a point in EPSG:4326 and a search text")
+                .isEqualTo(3);
+        assertThat(berlin.requests())
+                .as("requests to the Berlin heat planning WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceBerlinAddresses_whenImportProcessRuns_thenTheActiveVersionHoldsTheDsBer02License()
+            throws SQLException {
+        int exitCode = runAddressImport(berlinWfs(), addressWfs(addressPages(threeAddressMembers())));
+
+        assertThat(exitCode).isZero();
+        License license = BerlinAddressSource.DESCRIPTION.license();
+        assertThat(stringRows(
+                        "SELECT concat_ws('|', license_id, license_url, coalesce(attribution_text, '-'), data_date_kind)"
+                                + " FROM data_version WHERE id = ?",
+                        activeVersionId(BERLIN_ADDRESSES_SOURCE_ID)))
+                .containsExactly(license.id() + "|" + license.url() + "|-|IMPORT_DATE");
+    }
+
+    @Test
+    void givenAnActiveAddressVersion_whenTheAddressImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runAddressImport(berlinWfs(), addressWfs(addressPages(threeAddressMembers()))))
+                .isZero();
+        long previous = activeVersionId(BERLIN_ADDRESSES_SOURCE_ID);
+
+        int exitCode = runAddressImport(berlinWfs(), addressWfs(addressPages(threeAddressMembers())));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_ADDRESSES_SOURCE_ID)).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void givenNoMaxAreaDropConfigured_whenTheContextStarts_thenBerlinAddressesUsesTheDefaultOf20Percent() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            ImportPlausibilityProperties properties = context.getBean(ImportPlausibilityProperties.class);
+
+            assertThat(properties.maxAreaDropPercent()).containsEntry("berlin-addresses", MaxAreaDrop.DEFAULT_PERCENT);
+        }
+    }
+
+    @Test
+    void givenAnAddressImportWithAnAnomaly_whenItRuns_thenTheLogContainsNoStreetNameOrStreetWithHouseNumber(
+            CapturedOutput output) {
+        List<String> members = new ArrayList<>(threeAddressMembers());
+        members.set(
+                2,
+                BerlinAddressWfsFixtures.replaceOnce(
+                        members.get(2), "      <adressen_rbs:postleit>10178</adressen_rbs:postleit>\n", ""));
+
+        int exitCode = runAddressImport(berlinWfs(), addressWfs(addressPages(members)));
+
+        assertThat(exitCode).isZero();
+        assertThat(output).contains("2 addresses");
+        assertThat(output.getAll()).doesNotContain(ADDRESS_TEXTS.toArray(String[]::new));
+    }
+
+    @Test
+    void givenTheAddressWfsAnswersHttp500_whenTheAddressImportRuns_thenExitCodeIsOneAndTheLogContainsNoAddress(
+            CapturedOutput output) throws SQLException {
+        int exitCode = runAddressImport(berlinWfs(), wfsAnswering(request -> StubResponse.status(500, "")));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionCount(BERLIN_ADDRESSES_SOURCE_ID)).isZero();
+        assertThat(output).contains("Import failed").contains(BERLIN_ADDRESSES_SOURCE_ID);
+        assertThat(output.getAll()).doesNotContain(ADDRESS_TEXTS.toArray(String[]::new));
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -708,12 +824,11 @@ class ImportApplicationTest {
     }
 
     @Test
-    void givenTheImportContext_whenItStarts_thenBerlinAndHamburgCanBeSelectedAndNothingIsImportedYet()
-            throws SQLException {
+    void givenTheImportContext_whenItStarts_thenAllSourcesCanBeSelectedAndNothingIsImportedYet() throws SQLException {
         try (ConfigurableApplicationContext context = startContext()) {
             ImportSourceSelection selection = context.getBean(ImportSourceSelection.class);
 
-            assertThat(selection.sourceNames()).containsExactly("berlin", "hamburg");
+            assertThat(selection.sourceNames()).containsExactly("berlin", "berlin-addresses", "hamburg");
             assertThat(selection.sourceNames())
                     .as("wired sources match the names checked before the context starts")
                     .containsExactlyElementsOf(ImportSourceNames.ALL);
@@ -831,6 +946,45 @@ class ImportApplicationTest {
                         layer -> BERLIN_LAYER_2030.equals(layer.getKey())
                                 ? replaceOnce(layer.getValue(), BERLIN_VALUE_2030_BEFORE, BERLIN_VALUE_2030_AFTER)
                                 : layer.getValue()));
+    }
+
+    /** Runs the address import against the given address stub with two addresses per page. */
+    private int runAddressImport(WfsStubServer berlin, WfsStubServer addresses) {
+        return runImport(
+                berlin,
+                hamburgWfs(),
+                "--heatscout.import.berlin-addresses.wfs.base-url=" + addresses.baseUrl(),
+                "--heatscout.import.berlin-addresses.wfs.page-size=" + ADDRESS_PAGE_SIZE,
+                SOURCE_BERLIN_ADDRESSES);
+    }
+
+    /** Werderstraße 20, Werderstraße 20 A and Rathausstraße 15 as recorded, in adr_ident order. */
+    private static List<String> threeAddressMembers() {
+        return BerlinAddressWfsFixtures.allMembers();
+    }
+
+    /** The members as pages of {@link #ADDRESS_PAGE_SIZE} by STARTINDEX, numberMatched = member count. */
+    private static Map<Integer, String> addressPages(List<String> members) {
+        String numberMatched = String.valueOf(members.size());
+        Map<Integer, String> pages = new HashMap<>();
+        for (int start = 0; start < members.size(); start += ADDRESS_PAGE_SIZE) {
+            pages.put(
+                    start,
+                    BerlinAddressWfsFixtures.page(
+                            numberMatched,
+                            members.subList(start, Math.min(start + ADDRESS_PAGE_SIZE, members.size()))));
+        }
+        return pages;
+    }
+
+    /** Serves the page of the requested STARTINDEX of the address layer; HTTP 404 for anything else. */
+    private WfsStubServer addressWfs(Map<Integer, String> pagesByStartIndex) {
+        return wfsAnswering(request -> {
+            String body = BerlinAddressWfsFixtures.TYPE_NAME.equals(request.parameter("TYPENAMES"))
+                    ? pagesByStartIndex.get(request.startIndex())
+                    : null;
+            return body == null ? StubResponse.status(404, "unexpected request") : StubResponse.ok(body);
+        });
     }
 
     private WfsStubServer wfsAnswering(Function<StubRequest, StubResponse> responder) {

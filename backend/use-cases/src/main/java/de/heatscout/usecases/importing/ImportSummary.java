@@ -11,7 +11,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Summary of a successful import run.
+ * Summary of a successful heat supply import run.
  *
  * @param versionId id of the stored and activated data version
  * @param areaCount number of stored areas
@@ -30,7 +30,8 @@ public record ImportSummary(
         List<String> geometryProblems,
         Map<String, Long> anomalyCountsByField,
         int deletedVersionCount,
-        Optional<String> cleanupFailure) {
+        Optional<String> cleanupFailure)
+        implements ImportReport {
 
     public ImportSummary {
         requireNotNegative(areaCount, "areaCount");
@@ -66,6 +67,7 @@ public record ImportSummary(
      * One log line with the counts, the unknown source values, the geometry problems, the anomalies per
      * field, the number of deleted old data versions and the cleanup failure, if any.
      */
+    @Override
     public String toLogText() {
         return "Imported data version " + versionId + ": " + areaCount + " areas, " + statementCount
                 + " statements, unknown source values " + unknownSourceValues + ", geometry problems "
