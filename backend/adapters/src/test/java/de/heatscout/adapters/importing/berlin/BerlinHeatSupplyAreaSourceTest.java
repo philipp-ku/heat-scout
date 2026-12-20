@@ -285,7 +285,7 @@ class BerlinHeatSupplyAreaSourceTest {
         assertThat(result.areas()).hasSize(3);
         for (ImportedArea imported : result.areas()) {
             String key = imported.area().sourceRef().areaKey();
-            MultiPolygon expected = parsed.stream()
+            MultiPolygon expected = (MultiPolygon) parsed.stream()
                     .filter(feature -> feature.areaKey().equals(key))
                     .findFirst()
                     .orElseThrow()

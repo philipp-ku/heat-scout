@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:adressen_rbs="adressen_rbs" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="1" numberReturned="1" timeStamp="2026-12-20T11:24:09.586+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd adressen_rbs https://gdi.berlin.de/services/wfs/adressen_rbs?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=adressen_rbs%3Aadressen_rbs http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>391993.918 5819903.527</gml:lowerCorner>
+      <gml:upperCorner>391993.918 5819903.527</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <adressen_rbs:adressen_rbs gml:id="adressen_rbs.0000144008">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>391993.918 5819903.527</gml:lowerCorner>
+          <gml:upperCorner>391993.918 5819903.527</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <adressen_rbs:adr_ident>0000144008</adressen_rbs:adr_ident>
+      <adressen_rbs:strnam>Rathausstraße</adressen_rbs:strnam>
+      <adressen_rbs:hausnr>15</adressen_rbs:hausnr>
+      <adressen_rbs:postleit>10178</adressen_rbs:postleit>
+      <adressen_rbs:ot_name>Mitte</adressen_rbs:ot_name>
+      <adressen_rbs:bez_name>Mitte</adressen_rbs:bez_name>
+      <adressen_rbs:geom>
+        <gml:Point srsName="urn:ogc:def:crs:EPSG::25833" gml:id="adressen_rbs.0000144008.geom">
+          <gml:pos>391993.918 5819903.527</gml:pos>
+        </gml:Point>
+      </adressen_rbs:geom>
+    </adressen_rbs:adressen_rbs>
+  </wfs:member>
+</wfs:FeatureCollection>

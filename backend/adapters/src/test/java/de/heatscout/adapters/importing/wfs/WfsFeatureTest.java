@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 
@@ -33,6 +34,16 @@ class WfsFeatureTest {
         assertThat(feature.areaKey()).isEqualTo(AREA_KEY);
         assertThat(feature.values()).isEqualTo(VALUES);
         assertThat(feature.geometry()).containsSame(geometry);
+    }
+
+    @Test
+    void given_a_point_geometry_when_created_then_it_is_kept() {
+        Point point =
+                new GeometryFactory(new PrecisionModel(), 25833).createPoint(new Coordinate(391993.918, 5819903.527));
+
+        WfsFeature feature = new WfsFeature("0000144008", Map.of("strnam", "Rathausstraße"), Optional.of(point));
+
+        assertThat(feature.geometry()).containsSame(point);
     }
 
     @Test

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
+import de.heatscout.usecases.importing.ImportRun;
 import de.heatscout.usecases.importing.ImportedArea;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.MaxAreaDrop;
@@ -55,6 +56,21 @@ class ImportSourceSelectionTest {
                 .isThrownBy(() -> selection.select("bremen"))
                 .withMessageContaining("bremen")
                 .withMessageContaining("berlin, hamburg");
+    }
+
+    // --- #69: every import run can be selected, e.g. the address import ---
+
+    @Test
+    void given_an_address_import_run_next_to_the_heat_supply_imports_when_selecting_it_then_that_run_is_returned() {
+        ImportRun addressImport = () -> {
+            throw new UnsupportedOperationException("selection must not run an import");
+        };
+        ImportSourceSelection withAddresses = new ImportSourceSelection(
+                Map.of("berlin", berlinImport, "berlin-addresses", addressImport, "hamburg", hamburgImport));
+
+        assertThat(withAddresses.select("berlin-addresses")).isSameAs(addressImport);
+        assertThat(withAddresses.select("berlin")).isSameAs(berlinImport);
+        assertThat(withAddresses.sourceNames()).containsExactly("berlin", "berlin-addresses", "hamburg");
     }
 
     // --- sourceNames ---

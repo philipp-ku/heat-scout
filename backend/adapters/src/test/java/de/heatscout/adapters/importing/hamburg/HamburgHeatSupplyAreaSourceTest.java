@@ -530,7 +530,7 @@ class HamburgHeatSupplyAreaSourceTest {
     }
 
     private static MultiPolygon geometryOf(List<WfsFeature> features, String areaKey) {
-        return features.stream()
+        return (MultiPolygon) features.stream()
                 .filter(feature -> feature.areaKey().equals(areaKey))
                 .findFirst()
                 .orElseThrow()
