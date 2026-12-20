@@ -16,6 +16,9 @@ public record SourceAnomaly(String areaKey, String field, String value) {
     /** Marker value for an area key that is missing in a source layer. */
     public static final String MISSING = "missing";
 
+    /** Marker value for a source value that is present but invalid, used where the raw value must not be reported. */
+    public static final String INVALID = "invalid";
+
     /** Field of an anomaly that reports an invalid source geometry; its value is the validation message. */
     public static final String GEOMETRY_FIELD = "geometry";
 

@@ -17,14 +17,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.locationtech.jts.io.WKBWriter;
 
 /**
  * Reads the Berlin address points (DS-BER-02) from the WFS {@code adressen_rbs} page by page, sorted by the address
  * key {@code adr_ident}, and hands each page over as one batch (ADR-0003). The WFS attributes are mapped to an
  * {@link Address} here: {@code strnam} street, {@code hausnr} house number, {@code hausnrz} suffix, {@code postleit}
- * postcode, {@code ot_name} district, {@code bez_name} borough. A feature without one of the required values is
- * skipped and reported as an anomaly. Every address type ({@code str_typ}) is imported.
+ * postcode, {@code ot_name} district, {@code bez_name} borough. A feature without one of the required values or
+ * the geometry is skipped and reported as {@link SourceAnomaly#MISSING}; a feature whose house number is not a
+ * positive number or whose postcode does not have five digits is skipped and reported as
+ * {@link SourceAnomaly#INVALID}, without the raw value (NFR-001). Every address type ({@code str_typ}) is imported.
  */
 public final class BerlinAddressSource implements AddressSource {
 
@@ -59,6 +62,8 @@ public final class BerlinAddressSource implements AddressSource {
     private static final String POSTCODE = "postleit";
     private static final String DISTRICT = "ot_name";
     private static final String BOROUGH = "bez_name";
+    private static final Pattern HOUSE_NUMBER_PATTERN = Pattern.compile("\\d{1,9}");
+    private static final Pattern POSTCODE_PATTERN = Pattern.compile("\\d{5}");
     private static final List<String> REQUIRED_VALUES = List.of(STREET, HOUSE_NUMBER, POSTCODE, DISTRICT, BOROUGH);
     private static final List<String> PROPERTY_NAMES =
             List.of(ADDRESS_KEY, STREET, HOUSE_NUMBER, HOUSE_NUMBER_SUFFIX, POSTCODE, DISTRICT, BOROUGH, GEOMETRY);
@@ -81,8 +86,7 @@ public final class BerlinAddressSource implements AddressSource {
      * Reads all address points and hands over the addresses of each page as one batch before the next page is
      * requested.
      *
-     * @throws HeatSupplySourceException if a page cannot be read, the pages are inconsistent or a house number is
-     *     not numeric
+     * @throws HeatSupplySourceException if a page cannot be read or the pages are inconsistent
      */
     @Override
     public List<SourceAnomaly> read(Consumer<List<ImportedAddress>> batchConsumer) {
@@ -93,15 +97,35 @@ public final class BerlinAddressSource implements AddressSource {
 
     private List<ImportedAddress> addressesOf(String page, List<SourceAnomaly> anomalies) {
         List<ImportedAddress> addresses = new ArrayList<>();
+        WKBWriter wkbWriter = new WKBWriter(2);
         for (WfsFeature feature : parser.parse(page)) {
-            List<SourceAnomaly> missing = missingValuesOf(feature);
-            if (missing.isEmpty()) {
-                addresses.add(toImportedAddress(feature));
+            List<SourceAnomaly> problems = missingValuesOf(feature);
+            if (problems.isEmpty()) {
+                problems = invalidValuesOf(feature);
+            }
+            if (problems.isEmpty()) {
+                addresses.add(toImportedAddress(feature, wkbWriter));
             } else {
-                anomalies.addAll(missing);
+                anomalies.addAll(problems);
             }
         }
         return addresses;
+    }
+
+    /** Reports only the attribute, never the raw value, because it is part of an address (NFR-001). */
+    private static List<SourceAnomaly> invalidValuesOf(WfsFeature feature) {
+        List<SourceAnomaly> invalid = new ArrayList<>();
+        if (!isPositiveNumber(requiredValue(feature, HOUSE_NUMBER))) {
+            invalid.add(new SourceAnomaly(feature.areaKey(), HOUSE_NUMBER, SourceAnomaly.INVALID));
+        }
+        if (!POSTCODE_PATTERN.matcher(requiredValue(feature, POSTCODE)).matches()) {
+            invalid.add(new SourceAnomaly(feature.areaKey(), POSTCODE, SourceAnomaly.INVALID));
+        }
+        return invalid;
+    }
+
+    private static boolean isPositiveNumber(String value) {
+        return HOUSE_NUMBER_PATTERN.matcher(value).matches() && Integer.parseInt(value) > 0;
     }
 
     private static List<SourceAnomaly> missingValuesOf(WfsFeature feature) {
@@ -119,30 +143,21 @@ public final class BerlinAddressSource implements AddressSource {
         return new SourceAnomaly(feature.areaKey(), attribute, SourceAnomaly.MISSING);
     }
 
-    private static ImportedAddress toImportedAddress(WfsFeature feature) {
+    private static ImportedAddress toImportedAddress(WfsFeature feature, WKBWriter wkbWriter) {
         Address address = new Address(
                 City.BERLIN,
                 feature.areaKey(),
                 requiredValue(feature, STREET),
-                houseNumberOf(feature),
+                Integer.parseInt(requiredValue(feature, HOUSE_NUMBER)),
                 feature.value(HOUSE_NUMBER_SUFFIX),
                 requiredValue(feature, POSTCODE),
                 requiredValue(feature, DISTRICT),
                 requiredValue(feature, BOROUGH));
-        byte[] wkb = new WKBWriter(2).write(feature.geometry().orElseThrow());
+        byte[] wkb = wkbWriter.write(feature.geometry().orElseThrow());
         return new ImportedAddress(address, new AreaGeometry(wkb, SOURCE_SRID));
     }
 
     private static String requiredValue(WfsFeature feature, String attribute) {
         return feature.value(attribute).orElseThrow();
-    }
-
-    /** The message names no address (NFR-001). */
-    private static int houseNumberOf(WfsFeature feature) {
-        try {
-            return Integer.parseInt(requiredValue(feature, HOUSE_NUMBER));
-        } catch (NumberFormatException e) {
-            throw new HeatSupplySourceException("WFS address feature has a non-numeric " + HOUSE_NUMBER, e);
-        }
     }
 }
