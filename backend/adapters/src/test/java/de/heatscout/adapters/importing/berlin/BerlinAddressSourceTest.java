@@ -33,6 +33,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
@@ -51,6 +52,9 @@ class BerlinAddressSourceTest {
     private static final int PAGE_SIZE = 2;
     private static final List<String> MAPPED_ATTRIBUTES =
             List.of("adr_ident", "strnam", "hausnr", "hausnrz", "postleit", "ot_name", "bez_name", "geom");
+
+    /** Reason of an anomaly for a present but invalid value, analogous to {@link SourceAnomaly#MISSING}. */
+    private static final String INVALID = "invalid";
 
     private final WfsFeatureParser parser = new WfsFeatureParser("adressen_rbs", "adr_ident", "geom", 25833);
     private WfsStubServer stub;
@@ -163,6 +167,77 @@ class BerlinAddressSourceTest {
                 .containsExactly(KEY_WERDERSTRASSE_20, KEY_WERDERSTRASSE_20A);
         assertThat(anomalies)
                 .containsExactly(new SourceAnomaly(KEY_RATHAUSSTRASSE_15, attribute, SourceAnomaly.MISSING));
+    }
+
+    @Test
+    void given_a_feature_without_geometry_when_read_then_it_is_skipped_and_its_geometry_is_reported_as_missing() {
+        String rathausWithoutGeometry = withoutGeometry(member(KEY_RATHAUSSTRASSE_15));
+        Map<Integer, String> pages = Map.of(
+                0, page("3", List.of(member(KEY_WERDERSTRASSE_20), member(KEY_WERDERSTRASSE_20A))),
+                2, page("3", List.of(rathausWithoutGeometry)));
+        List<ImportedAddress> addresses = new ArrayList<>();
+
+        List<SourceAnomaly> anomalies = sourceServing(pages).read(addresses::addAll);
+
+        assertThat(addresses)
+                .extracting(imported -> imported.address().sourceKey())
+                .containsExactly(KEY_WERDERSTRASSE_20, KEY_WERDERSTRASSE_20A);
+        assertThat(anomalies)
+                .containsExactly(
+                        new SourceAnomaly(KEY_RATHAUSSTRASSE_15, BerlinAddressSource.GEOMETRY, SourceAnomaly.MISSING));
+    }
+
+    // --- invalid value (#69, approved for PR #80): anomaly and skipped instead of aborting the import ---
+
+    @ParameterizedTest(name = "{0} = {1}")
+    @CsvSource({"hausnr, 12x", "hausnr, abc", "hausnr, 0", "postleit, 1017"})
+    void given_a_feature_with_an_invalid_value_when_read_then_it_is_skipped_and_reported_as_invalid(
+            String attribute, String invalidValue) {
+        Map<Integer, String> pages = pagesWithRathausValue(attribute, invalidValue);
+        List<ImportedAddress> addresses = new ArrayList<>();
+
+        List<SourceAnomaly> anomalies = sourceServing(pages).read(addresses::addAll);
+
+        assertThat(addresses)
+                .extracting(imported -> imported.address().sourceKey())
+                .containsExactly(KEY_WERDERSTRASSE_20, KEY_WERDERSTRASSE_20A);
+        assertThat(anomalies).containsExactly(new SourceAnomaly(KEY_RATHAUSSTRASSE_15, attribute, INVALID));
+    }
+
+    @Test
+    void given_an_invalid_value_in_the_middle_of_a_page_when_read_then_the_other_features_of_that_page_are_delivered() {
+        String werder20aWithInvalidHouseNumber = withValue(member(KEY_WERDERSTRASSE_20A), "hausnr", "abc");
+        Map<Integer, String> pages = Map.of(
+                0, page("3", List.of(member(KEY_WERDERSTRASSE_20), werder20aWithInvalidHouseNumber)),
+                2, page("3", List.of(member(KEY_RATHAUSSTRASSE_15))));
+        List<List<String>> batches = new ArrayList<>();
+
+        List<SourceAnomaly> anomalies = sourceServing(pages)
+                .read(batch -> batches.add(batch.stream()
+                        .map(imported -> imported.address().sourceKey())
+                        .toList()));
+
+        assertThat(batches).containsExactly(List.of(KEY_WERDERSTRASSE_20), List.of(KEY_RATHAUSSTRASSE_15));
+        assertThat(anomalies).containsExactly(new SourceAnomaly(KEY_WERDERSTRASSE_20A, "hausnr", INVALID));
+    }
+
+    @ParameterizedTest(name = "{0} = {1}")
+    @CsvSource({"hausnr, 12x", "postleit, 1017"})
+    void given_an_invalid_value_when_reported_then_the_anomaly_names_no_street_and_no_raw_value(
+            String attribute, String invalidValue) {
+        Map<Integer, String> pages = pagesWithRathausValue(attribute, invalidValue);
+
+        List<SourceAnomaly> anomalies = sourceServing(pages).read(batch -> {});
+
+        assertThat(anomalies).singleElement().satisfies(anomaly -> {
+            assertThat(anomaly.areaKey()).isEqualTo(KEY_RATHAUSSTRASSE_15);
+            assertThat(anomaly.field()).isEqualTo(attribute);
+            assertThat(anomaly.value()).isEqualTo(INVALID);
+            assertThat(anomaly.toString())
+                    .doesNotContain("Rathausstraße")
+                    .doesNotContain(invalidValue)
+                    .doesNotContain("10178");
+        });
     }
 
     // --- paging sorted by adr_ident with only the needed attributes ---
@@ -278,6 +353,33 @@ class BerlinAddressSourceTest {
                 .filter(imported -> imported.address().sourceKey().equals(key))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no address with adr_ident " + key));
+    }
+
+    /** Werderstraße 20 and 20 A on page 1, Rathausstraße 15 with the given attribute value on page 2. */
+    private static Map<Integer, String> pagesWithRathausValue(String attribute, String value) {
+        return Map.of(
+                0, page("3", List.of(member(KEY_WERDERSTRASSE_20), member(KEY_WERDERSTRASSE_20A))),
+                2, page("3", List.of(withValue(member(KEY_RATHAUSSTRASSE_15), attribute, value))));
+    }
+
+    /** Replaces the value of the given attribute element of a recorded member. */
+    private static String withValue(String member, String attribute, String value) {
+        String start = "<adressen_rbs:" + attribute + ">";
+        String end = "</adressen_rbs:" + attribute + ">";
+        int from = member.indexOf(start);
+        assertThat(from).as("precondition: member has %s", attribute).isNotNegative();
+        int to = member.indexOf(end, from) + end.length();
+        return replaceOnce(member, member.substring(from, to), start + value + end);
+    }
+
+    /** Removes the geom element with its point, including its lines, from a recorded member. */
+    private static String withoutGeometry(String member) {
+        String start = "      <adressen_rbs:geom>";
+        String end = "</adressen_rbs:geom>\n";
+        int from = member.indexOf(start);
+        assertThat(from).as("precondition: member has geom").isNotNegative();
+        int to = member.indexOf(end, from) + end.length();
+        return replaceOnce(member, member.substring(from, to), "");
     }
 
     /** Removes the element of the given attribute, including its line, from a recorded member. */
