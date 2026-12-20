@@ -139,7 +139,8 @@ the app does not cover my location yet.
    index of Berlin and Hamburg
    **When** I search for it
    **Then** I see a message that only Berlin and Hamburg are covered so far.
-2. **Given** an input without such a postcode that cannot be resolved
+2. **Given** an input that cannot be resolved and whose postcode, if any,
+   occurs in the address index
    **When** I search for it
    **Then** I see that the address was not found, together with the hint
    that only Berlin and Hamburg are covered so far.
@@ -151,7 +152,8 @@ the app does not cover my location yet.
 an address elsewhere cannot be told apart from a mistyped address by the
 index alone. The postcode check and the hint on "not found" were decided in
 Q-023. The set of covered postcodes is taken from the address index, not
-maintained by hand.
+maintained by hand. An input that names another city but has no postcode
+is treated as "not found" (criterion 2).
 
 ### US-205: Interactive map with the areas and the searched location
 
