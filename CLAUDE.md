@@ -50,6 +50,10 @@ a referral to qualified installers.
   - Test coverage: JaCoCo method check per module, diff-cover report for
     pull requests
     ([ADR-0012](docs/adr/0012-method-coverage-with-jacoco.md))
+  - API contract: REST/JSON under `/api/v1`, code-first OpenAPI with
+    springdoc, committed `api/openapi.json`, TypeScript types generated with
+    openapi-typescript; addresses and locations only in POST bodies
+    ([ADR-0013](docs/adr/0013-api-contract-with-code-first-openapi.md))
 
 ## Data sources
 
@@ -310,6 +314,8 @@ Decision Records in `docs/adr/`.
     database migrations with Liquibase
   - [ADR-0012](docs/adr/0012-method-coverage-with-jacoco.md): method
     coverage with JaCoCo
+  - [ADR-0013](docs/adr/0013-api-contract-with-code-first-openapi.md):
+    API contract with code-first OpenAPI
 
 ## Development process
 
