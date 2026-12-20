@@ -47,6 +47,10 @@ entry points. Tested on 2026-12-20 with a small OpenAPI 3.1 document:
 - `@hey-api/openapi-ts` 0.99.0 installs, but fails at start with
   `Cannot read properties of undefined (reading 'AnyKeyword')`, because it
   uses `ts.SyntaxKind` from TypeScript 7.
+- Reproduction: a scratch package with `typescript` `~7.0.2` plus one
+  generator as dev dependencies, `npm install`, then the generator's CLI
+  on the document (`openapi-typescript spec.json -o out.d.ts`,
+  `openapi-ts -i spec.json -o gen`).
 - `openapi-typescript` 7.13.0 in a separate tool package with its own
   `typescript` 5.9.3 generates a `.d.ts` file that TypeScript 7.0.2
   compiles in strict mode; a wrong enum value is reported as a type error.
@@ -97,7 +101,7 @@ entry points. Tested on 2026-12-20 with a small OpenAPI 3.1 document:
 
 ## Decision
 
-Proposed: **Option 1, code-first OpenAPI.** Decision input from Philipp on
+Chosen option: **Option 1, code-first OpenAPI.** Decision input from Philipp on
 2026-12-19 (decision card in the planning thread of Epic 2).
 
 **Style**
@@ -118,8 +122,15 @@ Proposed: **Option 1, code-first OpenAPI.** Decision input from Philipp on
 - The typed address and the exact location of a searched address are
   never part of a URL path or query string. The address search and the
   area lookup are `POST` requests with a JSON body.
-- Request bodies are not logged. Vector tile URLs (ADR-0006) contain only
-  tile coordinates; their logging rule stays as in ADR-0006.
+- Request bodies are not logged. No request or payload logging filter is
+  enabled for these endpoints (for example Spring's
+  `CommonsRequestLoggingFilter` or Tomcat access logs with body or query
+  fields), and controllers and adapters do not log the address or the
+  location. #71 and #72 each add a test that runs a search or lookup and
+  asserts that the captured log output contains neither the typed text nor
+  the coordinates.
+- Vector tile URLs (ADR-0006) contain only tile coordinates; their logging
+  rule stays as in ADR-0006.
 
 **Backend**
 
@@ -128,12 +139,16 @@ Proposed: **Option 1, code-first OpenAPI.** Decision input from Philipp on
   the adapter module that contains the controllers. No Swagger UI.
 - The OpenAPI document (OpenAPI 3.1, JSON) is committed as
   `api/openapi.json` in the repository root, next to `backend/` and
-  `frontend/` (an addition to the layout of ADR-0007).
+  `frontend/` (an addition to the layout of ADR-0007). The committed file
+  is the only published form of the contract.
 - A backend test starts the API context, reads the generated document and
   fails when it differs from `api/openapi.json`. Updating the committed
   file is one documented command; the implementation ticket (#71) chooses
   the exact mechanism.
-- The document endpoint (`/v3/api-docs`) is disabled in production.
+- The document endpoint (`/v3/api-docs`) is disabled in production. The
+  drift test enables it in its own test context, so neither the drift
+  test nor the frontend code generation needs a running production API;
+  the frontend generates its types from the committed file only.
 
 **Frontend**
 
@@ -141,7 +156,12 @@ Proposed: **Option 1, code-first OpenAPI.** Decision input from Philipp on
   `frontend/src/api/schema.d.ts`. It runs from its own tool package
   `frontend/tools/openapi-codegen/` with its own lockfile and a pinned
   TypeScript 5, because it does not run with TypeScript 7 (see Context).
-  An npm script in `frontend/` runs it.
+  This tool package is also an addition to the layout of ADR-0007. An npm
+  script in `frontend/` runs it.
+- The frontend CI installs both packages with `npm ci` (in `frontend/` and
+  in `frontend/tools/openapi-codegen/`). The repository has no automated
+  dependency update tool today; if one is added, it must cover both
+  lockfiles.
 - The frontend CI regenerates the file and fails when it differs from the
   committed one.
 - Requests use `fetch` with the generated types. A runtime client library
@@ -166,12 +186,17 @@ Proposed: **Option 1, code-first OpenAPI.** Decision input from Philipp on
   only for code generation. When `openapi-typescript` supports
   TypeScript 7, it moves into `frontend/package.json` without a new ADR.
 - Negative: reviews must check that every response case of an endpoint is
-  described (the reviewer agent checks this for new endpoints).
+  described.
+- Option 2 (contract-first) is worth revisiting in a new ADR when the
+  first external consumer of the B2B API is planned, because a public
+  contract then changes more slowly than the code.
 - Follow-up work:
   - #71 adds springdoc, `api/openapi.json`, the drift test, the
     production switch and the CI path rule.
   - #73 adds the tool package, the generated types and the frontend drift
     check.
-  - CLAUDE.md lists ADR-0013 under the tech stack and the accepted ADRs,
-    and adds the regenerate commands under "Build, test and lint", once
-    accepted and implemented.
+  - CLAUDE.md lists ADR-0013 under the tech stack and the accepted ADRs
+    in the pull request that accepts it; the regenerate commands follow
+    under "Build, test and lint" with #71 and #73.
+  - #71 adds a check for documented response cases to
+    `.claude/agents/reviewer.md`.
