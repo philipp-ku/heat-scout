@@ -1,6 +1,6 @@
 # ADR-0013: API contract with code-first OpenAPI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-20
 - **Deciders:** Philipp
 - **Related:** #68, #71, #72, #73, #74, US-201, US-202, US-203, US-204,
@@ -102,7 +102,8 @@ entry points. Tested on 2026-12-20 with a small OpenAPI 3.1 document:
 ## Decision
 
 Chosen option: **Option 1, code-first OpenAPI.** Decision input from Philipp on
-2026-12-19 (decision card in the planning thread of Epic 2).
+2026-12-19 (decision card in the planning thread of Epic 2); accepted by
+Philipp on 2026-12-20.
 
 **Style**
 
