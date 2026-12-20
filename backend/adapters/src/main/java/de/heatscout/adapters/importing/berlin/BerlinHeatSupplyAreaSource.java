@@ -164,8 +164,10 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     private static AreaGeometry geometryOf(WfsFeature geometryFeature) {
         MultiPolygon geometry = geometryFeature
                 .geometry()
+                .filter(MultiPolygon.class::isInstance)
+                .map(MultiPolygon.class::cast)
                 .orElseThrow(() -> new HeatSupplySourceException("area " + geometryFeature.areaKey() + " in layer "
-                        + LAYERS_BY_YEAR.get(GEOMETRY_YEAR) + " has no geometry"));
+                        + LAYERS_BY_YEAR.get(GEOMETRY_YEAR) + " has no polygon geometry"));
         return new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID);
     }
 

@@ -3,16 +3,17 @@ package de.heatscout.adapters.importing.wfs;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.Geometry;
 
 /**
  * One feature of a WFS layer, as found in the source.
  *
- * @param areaKey value of the source attribute that identifies the area
+ * @param areaKey value of the source attribute that identifies the feature, e.g. an area or an address
  * @param values simple source attributes by name; absent attributes are not contained
- * @param geometry geometry in the CRS of the source; empty for layers fetched without geometry
+ * @param geometry geometry in the CRS of the source, a multi polygon for areas and a point for addresses; empty for
+ *     layers fetched without geometry
  */
-public record WfsFeature(String areaKey, Map<String, String> values, Optional<MultiPolygon> geometry) {
+public record WfsFeature(String areaKey, Map<String, String> values, Optional<Geometry> geometry) {
 
     public WfsFeature {
         Objects.requireNonNull(areaKey, "areaKey must not be null");

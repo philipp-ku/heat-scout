@@ -8,11 +8,14 @@ public final class ImportSourceNames {
     /** Name of the Berlin source. */
     static final String BERLIN = "berlin";
 
+    /** Name of the Berlin address source (#69). */
+    static final String BERLIN_ADDRESSES = "berlin-addresses";
+
     /** Name of the Hamburg source. */
     static final String HAMBURG = "hamburg";
 
     /** All known source names in ascending order. */
-    public static final List<String> ALL = List.of(BERLIN, HAMBURG);
+    public static final List<String> ALL = List.of(BERLIN, BERLIN_ADDRESSES, HAMBURG);
 
     private ImportSourceNames() {}
 }

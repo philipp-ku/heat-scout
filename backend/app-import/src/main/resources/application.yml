@@ -8,17 +8,25 @@ spring:
 
 heatscout:
   import:
-    # Largest acceptable drop in the number of areas against the active version
-    # in whole percent (0-100), per source name (#59); a run below it is stored
-    # as a FAILED version and not activated. 20 equals MaxAreaDrop.DEFAULT_PERCENT.
+    # Largest acceptable drop in the number of areas (or addresses) against the
+    # active version in whole percent (0-100), per source name (#59); a run below
+    # it is stored as a FAILED version and not activated. 20 equals
+    # MaxAreaDrop.DEFAULT_PERCENT.
     # Override per source, e.g. HEATSCOUT_IMPORT_MAXAREADROPPERCENT_BERLIN=30.
     max-area-drop-percent:
       berlin: 20
+      berlin-addresses: 20
       hamburg: 20
     berlin:
       wfs:
         # Same values as BerlinWfsSettings.defaults() (DS-BER-01).
         base-url: https://gdi.berlin.de/services/wfs/waermeplanung
+        page-size: 5000
+        timeout: 60s
+    berlin-addresses:
+      wfs:
+        # Address points of the address index (DS-BER-02, #69).
+        base-url: https://gdi.berlin.de/services/wfs/adressen_rbs
         page-size: 5000
         timeout: 60s
     hamburg:

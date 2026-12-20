@@ -27,9 +27,11 @@ import javax.xml.stream.events.StartElement;
 import javax.xml.stream.events.XMLEvent;
 import org.geotools.gml3.v3_2.GMLConfiguration;
 import org.geotools.xsd.Parser;
+import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.xml.sax.SAXException;
@@ -37,8 +39,8 @@ import org.xml.sax.SAXException;
 /**
  * Parses a GML 3.2 {@code wfs:FeatureCollection} into raw features of one source namespace.
  *
- * <p>The document is read with StAX; the geometry is parsed with GeoTools and returned as a plain JTS
- * {@link MultiPolygon} with the SRID of the source. DTDs, external entities and schema locations are
+ * <p>The document is read with StAX; the geometry is parsed with GeoTools and returned as a plain JTS geometry
+ * with the SRID of the source: polygons as a {@link MultiPolygon}, points as a {@link Point}. DTDs, external entities and schema locations are
  * ignored, so parsing never accesses the network.
  */
 public final class WfsFeatureParser {
@@ -60,7 +62,8 @@ public final class WfsFeatureParser {
 
     /**
      * @param sourceNamespace namespace URI of the feature elements, e.g. {@code waermeplanung}
-     * @param areaKeyAttribute name of the attribute that identifies the area, e.g. {@code schl5}
+     * @param areaKeyAttribute name of the attribute that identifies the feature, e.g. {@code schl5} or {@code
+     *     adr_ident}
      * @param geometryAttribute name of the geometry attribute, e.g. {@code geom}
      * @param srid EPSG code that every geometry must have
      */
@@ -129,7 +132,7 @@ public final class WfsFeatureParser {
 
     private WfsFeature readFeature(XMLEventReader reader) throws XMLStreamException {
         Map<String, String> values = new HashMap<>();
-        Optional<MultiPolygon> geometry = Optional.empty();
+        Optional<Geometry> geometry = Optional.empty();
         for (XMLEvent event = reader.nextTag(); event.isStartElement(); event = reader.nextTag()) {
             StartElement child = event.asStartElement();
             String name = child.getName().getLocalPart();
@@ -172,7 +175,7 @@ public final class WfsFeatureParser {
         return event.isEndElement() ? -1 : 0;
     }
 
-    private MultiPolygon readGeometry(XMLEventReader reader) throws XMLStreamException {
+    private Geometry readGeometry(XMLEventReader reader) throws XMLStreamException {
         XMLEvent content = reader.nextTag();
         if (!content.isStartElement()) {
             throw new HeatSupplySourceException("WFS feature has an empty geometry element");
@@ -181,7 +184,7 @@ public final class WfsFeatureParser {
         requireSourceSrs(geometryElement);
         String fragment = copyElement(withoutSrsName(geometryElement), reader);
         reader.nextTag();
-        return toMultiPolygon(parseGml(fragment));
+        return toJts(parseGml(fragment));
     }
 
     private void requireSourceSrs(StartElement geometryElement) {
@@ -227,7 +230,15 @@ public final class WfsFeatureParser {
         }
     }
 
-    /** Copies the GeoTools result into a plain JTS multi polygon; a single polygon is wrapped. */
+    /** Copies the GeoTools result into a plain JTS point or multi polygon. */
+    private Geometry toJts(Object parsed) {
+        if (parsed instanceof Point point) {
+            return geometryFactory.createPoint(point.getCoordinate());
+        }
+        return toMultiPolygon(parsed);
+    }
+
+    /** Copies a polygon or multi polygon into a plain JTS multi polygon; a single polygon is wrapped. */
     private MultiPolygon toMultiPolygon(Object parsed) {
         Polygon[] polygons = polygonsOf(parsed).stream().map(this::copyPolygon).toArray(Polygon[]::new);
         return geometryFactory.createMultiPolygon(polygons);
@@ -242,7 +253,7 @@ public final class WfsFeatureParser {
                     .mapToObj(index -> (Polygon) multiPolygon.getGeometryN(index))
                     .toList();
         }
-        throw new HeatSupplySourceException("WFS geometry is not a polygon or multi polygon but " + parsed);
+        throw new HeatSupplySourceException("WFS geometry is not a point, polygon or multi polygon but " + parsed);
     }
 
     private Polygon copyPolygon(Polygon polygon) {

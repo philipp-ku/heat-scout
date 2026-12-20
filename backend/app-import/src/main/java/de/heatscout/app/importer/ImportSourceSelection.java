@@ -1,6 +1,6 @@
 package de.heatscout.app.importer;
 
-import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
+import de.heatscout.usecases.importing.ImportRun;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -14,14 +14,14 @@ import java.util.TreeMap;
  */
 public final class ImportSourceSelection {
 
-    private final SortedMap<String, ImportHeatSupplyAreas> importsBySource;
+    private final SortedMap<String, ImportRun> importsBySource;
 
     /**
      * Creates the selection.
      *
      * @param importsBySource the import of each source by its name; must not be empty
      */
-    public ImportSourceSelection(Map<String, ImportHeatSupplyAreas> importsBySource) {
+    public ImportSourceSelection(Map<String, ? extends ImportRun> importsBySource) {
         Objects.requireNonNull(importsBySource, "importsBySource must not be null");
         if (importsBySource.isEmpty()) {
             throw new IllegalArgumentException("importsBySource must not be empty");
@@ -39,8 +39,8 @@ public final class ImportSourceSelection {
      *
      * @throws IllegalArgumentException if the name is no known source; the message lists the known sources
      */
-    public ImportHeatSupplyAreas select(String sourceName) {
-        ImportHeatSupplyAreas selected = importsBySource.get(sourceName);
+    public ImportRun select(String sourceName) {
+        ImportRun selected = importsBySource.get(sourceName);
         if (selected == null) {
             throw new IllegalArgumentException("Unknown source '" + sourceName + "'; " + knownSources());
         }
