@@ -1,5 +1,6 @@
 package de.heatscout.adapters.importing.berlin;
 
+import de.heatscout.adapters.importing.wfs.WfsAddressChecks;
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.domain.shared.address.Address;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 import org.locationtech.jts.io.WKBWriter;
 
 /**
@@ -62,9 +62,8 @@ public final class BerlinAddressSource implements AddressSource {
     private static final String POSTCODE = "postleit";
     private static final String DISTRICT = "ot_name";
     private static final String BOROUGH = "bez_name";
-    private static final Pattern HOUSE_NUMBER_PATTERN = Pattern.compile("\\d{1,9}");
-    private static final Pattern POSTCODE_PATTERN = Pattern.compile("\\d{5}");
-    private static final List<String> REQUIRED_VALUES = List.of(STREET, HOUSE_NUMBER, POSTCODE, DISTRICT, BOROUGH);
+    private static final WfsAddressChecks CHECKS = new WfsAddressChecks(
+            List.of(STREET, HOUSE_NUMBER, POSTCODE, DISTRICT, BOROUGH), HOUSE_NUMBER, POSTCODE, GEOMETRY);
     private static final List<String> PROPERTY_NAMES =
             List.of(ADDRESS_KEY, STREET, HOUSE_NUMBER, HOUSE_NUMBER_SUFFIX, POSTCODE, DISTRICT, BOROUGH, GEOMETRY);
 
@@ -99,10 +98,7 @@ public final class BerlinAddressSource implements AddressSource {
         List<ImportedAddress> addresses = new ArrayList<>();
         WKBWriter wkbWriter = new WKBWriter(2);
         for (WfsFeature feature : parser.parse(page)) {
-            List<SourceAnomaly> problems = missingValuesOf(feature);
-            if (problems.isEmpty()) {
-                problems = invalidValuesOf(feature);
-            }
+            List<SourceAnomaly> problems = CHECKS.anomaliesOf(feature);
             if (problems.isEmpty()) {
                 addresses.add(toImportedAddress(feature, wkbWriter));
             } else {
@@ -110,37 +106,6 @@ public final class BerlinAddressSource implements AddressSource {
             }
         }
         return addresses;
-    }
-
-    /** Reports only the attribute, never the raw value, because it is part of an address (NFR-001). */
-    private static List<SourceAnomaly> invalidValuesOf(WfsFeature feature) {
-        List<SourceAnomaly> invalid = new ArrayList<>();
-        if (!isPositiveNumber(requiredValue(feature, HOUSE_NUMBER))) {
-            invalid.add(new SourceAnomaly(feature.areaKey(), HOUSE_NUMBER, SourceAnomaly.INVALID));
-        }
-        if (!POSTCODE_PATTERN.matcher(requiredValue(feature, POSTCODE)).matches()) {
-            invalid.add(new SourceAnomaly(feature.areaKey(), POSTCODE, SourceAnomaly.INVALID));
-        }
-        return invalid;
-    }
-
-    private static boolean isPositiveNumber(String value) {
-        return HOUSE_NUMBER_PATTERN.matcher(value).matches() && Integer.parseInt(value) > 0;
-    }
-
-    private static List<SourceAnomaly> missingValuesOf(WfsFeature feature) {
-        List<SourceAnomaly> missing = new ArrayList<>(REQUIRED_VALUES.stream()
-                .filter(attribute -> feature.value(attribute).isEmpty())
-                .map(attribute -> missingValue(feature, attribute))
-                .toList());
-        if (feature.geometry().isEmpty()) {
-            missing.add(missingValue(feature, GEOMETRY));
-        }
-        return missing;
-    }
-
-    private static SourceAnomaly missingValue(WfsFeature feature, String attribute) {
-        return new SourceAnomaly(feature.areaKey(), attribute, SourceAnomaly.MISSING);
     }
 
     private static ImportedAddress toImportedAddress(WfsFeature feature, WKBWriter wkbWriter) {

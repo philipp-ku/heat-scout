@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Connection settings for the Hamburg target scenario WFS (DS-HH-04).
+ * Connection settings for a Hamburg WFS, e.g. the target scenario WFS (DS-HH-04) or {@code HH_WFS_DOG} (DS-HH-05).
  *
  * @param baseUrl absolute {@code http} or {@code https} URL of the service endpoint
  * @param timeout timeout of each single request including the complete body, strictly positive

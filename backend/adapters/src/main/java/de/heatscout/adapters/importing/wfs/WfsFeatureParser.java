@@ -37,7 +37,9 @@ import org.locationtech.jts.geom.PrecisionModel;
 import org.xml.sax.SAXException;
 
 /**
- * Parses a GML 3.2 {@code wfs:FeatureCollection} into raw features of one source namespace.
+ * Parses a GML 3.2 {@code wfs:FeatureCollection} into raw features of one source namespace. The attributes are
+ * the simple elements of the source namespace; the geometry element is given by its qualified name and may be in
+ * another namespace. Elements of other namespaces are skipped.
  *
  * <p>The document is read with StAX; the geometry is parsed with GeoTools and returned as a plain JTS geometry
  * with the SRID of the source: polygons as a {@link MultiPolygon}, points as a {@link Point}. DTDs, external entities and schema locations are
@@ -55,7 +57,7 @@ public final class WfsFeatureParser {
     private final GMLConfiguration gmlConfiguration = new GMLConfiguration();
     private final String sourceNamespace;
     private final String areaKeyAttribute;
-    private final String geometryAttribute;
+    private final QName geometryElement;
     private final int srid;
     private final Set<String> srsNames;
     private final GeometryFactory geometryFactory;
@@ -64,13 +66,25 @@ public final class WfsFeatureParser {
      * @param sourceNamespace namespace URI of the feature elements, e.g. {@code waermeplanung}
      * @param areaKeyAttribute name of the attribute that identifies the feature, e.g. {@code schl5} or {@code
      *     adr_ident}
-     * @param geometryAttribute name of the geometry attribute, e.g. {@code geom}
+     * @param geometryAttribute name of the geometry attribute in the source namespace, e.g. {@code geom}
      * @param srid EPSG code that every geometry must have
      */
     public WfsFeatureParser(String sourceNamespace, String areaKeyAttribute, String geometryAttribute, int srid) {
+        this(sourceNamespace, areaKeyAttribute, new QName(sourceNamespace, geometryAttribute), srid);
+    }
+
+    /**
+     * @param sourceNamespace namespace URI of the feature elements, e.g. {@code
+     *     http://www.adv-online.de/namespaces/adv/dog}
+     * @param areaKeyAttribute name of the attribute that identifies the feature, e.g. {@code hausschluessel}
+     * @param geometryElement qualified name of the geometry element, which may be in another namespace than the
+     *     attributes, e.g. {@code iso19112:position}
+     * @param srid EPSG code that every geometry must have
+     */
+    public WfsFeatureParser(String sourceNamespace, String areaKeyAttribute, QName geometryElement, int srid) {
         this.sourceNamespace = sourceNamespace;
         this.areaKeyAttribute = areaKeyAttribute;
-        this.geometryAttribute = geometryAttribute;
+        this.geometryElement = geometryElement;
         this.srid = srid;
         this.srsNames = Set.of(
                 "EPSG:" + srid, "urn:ogc:def:crs:EPSG::" + srid, "http://www.opengis.net/def/crs/EPSG/0/" + srid);
@@ -134,14 +148,13 @@ public final class WfsFeatureParser {
         Map<String, String> values = new HashMap<>();
         Optional<Geometry> geometry = Optional.empty();
         for (XMLEvent event = reader.nextTag(); event.isStartElement(); event = reader.nextTag()) {
-            StartElement child = event.asStartElement();
-            String name = child.getName().getLocalPart();
-            if (!sourceNamespace.equals(child.getName().getNamespaceURI())) {
-                skipElement(reader);
-            } else if (geometryAttribute.equals(name)) {
+            QName name = event.asStartElement().getName();
+            if (geometryElement.equals(name)) {
                 geometry = Optional.of(readGeometry(reader));
+            } else if (sourceNamespace.equals(name.getNamespaceURI())) {
+                putIfNotBlank(values, name.getLocalPart(), reader.getElementText());
             } else {
-                putIfNotBlank(values, name, reader.getElementText());
+                skipElement(reader);
             }
         }
         String areaKey = requireAreaKey(values.remove(areaKeyAttribute));
