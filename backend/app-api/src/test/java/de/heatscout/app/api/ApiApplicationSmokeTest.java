@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Smoke test of the API process (ADR-0008): the application context starts against PostGIS and the
  * health endpoint reports the application as up. With the default configuration the actuator only
  * exposes the health endpoint, and the health endpoint shows the overall status to unauthenticated
- * callers without component names (issue #17).
+ * callers without component names (issue #17). The OpenAPI document endpoint is off by default (ADR-0013, #72).
  */
 @Testcontainers
 @SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -65,6 +65,14 @@ class ApiApplicationSmokeTest {
     void givenRunningApiWithPostgis_whenRequestingActuatorEndpointOtherThanHealth_thenNotFound()
             throws IOException, InterruptedException {
         HttpResponse<String> response = get("/actuator/env");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void givenDefaultConfiguration_whenRequestingTheOpenApiDocument_thenNotFound()
+            throws IOException, InterruptedException {
+        HttpResponse<String> response = get("/v3/api-docs");
 
         assertThat(response.statusCode()).isEqualTo(404);
     }

@@ -8,6 +8,7 @@ archunit = "1.5.1"
 jts = "1.20.0"
 geotools = "35.3"
 jacoco = "0.8.16"
+springdoc = "3.3.0"
 
 [libraries]
 # Bill of materials; manages JUnit, AssertJ, Testcontainers and the PostgreSQL driver.
@@ -32,6 +33,12 @@ assertj-core = { module = "org.assertj:assertj-core" }
 
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+
+# OpenAPI document generation for the REST controllers (ADR-0013); no Swagger UI.
+springdoc-openapi-starter-webmvc-api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-api", version.ref = "springdoc" }
+# Servlet API for tests of the Spring MVC exception handler in :adapters (provided by Tomcat in app-api); version from
+# the Spring Boot BOM.
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 

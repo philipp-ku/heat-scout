@@ -13,12 +13,16 @@ dependencies {
     implementation(libs.geotools.xsd.gml3)
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.jdbc)
+    // REST controllers of the search slice and their OpenAPI annotations (ADR-0013); brings spring-webmvc.
+    implementation(libs.springdoc.openapi.starter.webmvc.api)
 
     testFixturesApi(platform(libs.spring.boot.dependencies))
     testFixturesApi(libs.testcontainers.postgresql)
 
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.postgresql)
+    // ResponseEntityExceptionHandler needs the Servlet API at runtime; app-api gets it from Tomcat.
+    testRuntimeOnly(libs.jakarta.servlet.api)
 }
 
 // The source description tests compare the code with docs/data-sources.md (#52), so a change of the

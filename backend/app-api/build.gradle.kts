@@ -26,3 +26,13 @@ dependencies {
 tasks.withType<Test>().configureEach {
     systemProperty("liquibase.analytics.enabled", "false")
 }
+
+// The OpenAPI drift test (ADR-0013) compares the generated document with the committed api/openapi.json, so a
+// change of the file alone must rerun the tests. inputs.files accepts a missing file, so the update run below can
+// create it. Update: ./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi
+tasks.test {
+    inputs.files(rootProject.file("../api/openapi.json"))
+        .withPropertyName("openApiDocument")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("heatscout.openapi.update", providers.gradleProperty("updateOpenApi").isPresent.toString())
+}
