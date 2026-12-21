@@ -20,3 +20,6 @@ databaseChangeLog:
   - include:
       file: 0006-address.sql
       relativeToChangelogFile: true
+  - include:
+      file: 0007-heat-supply-area-geography-index.sql
+      relativeToChangelogFile: true

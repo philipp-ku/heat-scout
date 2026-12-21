@@ -1,6 +1,10 @@
 spring:
   application:
     name: heatscout-api
+  mvc:
+    # Errors are RFC 9457 problem details (ADR-0013).
+    problemdetails:
+      enabled: true
   # The datasource has no defaults on purpose, so a missing configuration
   # fails at startup. Set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
   # and SPRING_DATASOURCE_PASSWORD (docker-compose.yml does this locally).
@@ -19,3 +23,18 @@ management:
       show-components: never
       probes:
         enabled: false
+
+# OpenAPI document of the API (ADR-0013). The endpoint /v3/api-docs is off in
+# production; the drift test enables it and compares the document with the
+# committed api/openapi.json. Sorted keys keep the generated output stable.
+springdoc:
+  api-docs:
+    enabled: false
+    version: openapi_3_1
+  writer-with-order-by-keys: true
+
+heatscout:
+  search:
+    # Areas within this distance around a location are part of a lookup
+    # (Q-005); 0–50 m. Calibration with real addresses: see #72.
+    boundary-tolerance-metres: 10

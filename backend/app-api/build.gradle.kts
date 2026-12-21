@@ -11,6 +11,8 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     // The API owns the schema and applies the changelogs of :adapters at startup (#23, ADR-0010).
     implementation(libs.spring.boot.starter.liquibase)
+    // OpenAPI document of the REST controllers (ADR-0013); OpenApiConfiguration uses its model classes.
+    implementation(libs.springdoc.openapi.starter.webmvc.api)
     runtimeOnly(libs.postgresql)
 
     testImplementation(testFixtures(project(":adapters")))

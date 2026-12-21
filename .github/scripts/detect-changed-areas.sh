@@ -15,6 +15,11 @@ while IFS= read -r path || [ -n "$path" ]; do
       frontend=true
       docs=true
       ;;
+    # api/openapi.json: the backend drift test and the frontend types depend on it (ADR-0013).
+    api/*)
+      backend=true
+      frontend=true
+      ;;
   esac
   case "$path" in
     # docs/data-sources.md: the backend tests compare the source licenses with it (#52).
