@@ -266,6 +266,27 @@ class HeatSupplyAreaLookupApiTest {
         }
     }
 
+    /** ADR-0013, check 7: a body that is not sent as JSON is answered with a documented 415 problem. */
+    @Test
+    void givenBodyWithAnotherContentType_whenLookingUp_thenItIsA415ProblemDetail() throws Exception {
+        HttpResponse<String> response = post(
+                "text/plain", "application/json, application/problem+json", "{\"location\": {\"type\": \"Point\"}}");
+
+        assertProblem(response, 415);
+    }
+
+    /** ADR-0013, check 7: a client that accepts no JSON gets a documented 406 problem. */
+    @Test
+    void givenAcceptHeaderWithoutJson_whenLookingUp_thenItIsA406ProblemDetail() throws Exception {
+        HttpResponse<String> response = post(
+                "application/json",
+                "text/html",
+                "{\"location\": {\"type\": \"Point\", \"coordinates\": [13.4, 52.5]}}");
+
+        assertProblem(response, 406);
+        assertThat(response.body()).doesNotContain("13.4", "52.5");
+    }
+
     /** ADR-0013, NFR-001, NFR-002: neither valid, invalid nor malformed lookups log or echo the coordinates. */
     @Test
     void givenValidInvalidAndMalformedLookups_whenRequestsAreLoggedAtDebug_thenNoCoordinateFragmentIsLogged(
@@ -301,10 +322,15 @@ class HeatSupplyAreaLookupApiTest {
     }
 
     private HttpResponse<String> post(String body) throws IOException, InterruptedException {
+        return post("application/json", "application/json, application/problem+json", body);
+    }
+
+    private HttpResponse<String> post(String contentType, String accept, String body)
+            throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder(uri())
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json, application/problem+json")
+                    .header("Content-Type", contentType)
+                    .header("Accept", accept)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             return client.send(request, HttpResponse.BodyHandlers.ofString());

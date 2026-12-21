@@ -114,11 +114,17 @@ class OpenApiContractTest {
     }
 
     @Test
-    void givenGeneratedDocument_whenInspectingTheLookup_thenItDocumentsPost200400And500WithProblemDetails() {
+    void givenGeneratedDocument_whenInspectingTheLookup_thenItDocumentsPost200400406415And500WithProblemDetails() {
         JsonNode responses =
                 generated.path("paths").path(LOOKUP_PATH).path("post").path("responses");
 
-        assertThat(responses.propertyNames()).contains("200", "400", "500");
+        assertThat(responses.propertyNames()).contains("200", "400", "406", "415", "500");
+        assertThat(responses.path("406").path("content").has(PROBLEM_JSON))
+                .as("406 is documented as %s", PROBLEM_JSON)
+                .isTrue();
+        assertThat(responses.path("415").path("content").has(PROBLEM_JSON))
+                .as("415 is documented as %s", PROBLEM_JSON)
+                .isTrue();
         assertThat(responses.path("400").path("content").has(PROBLEM_JSON))
                 .as("400 is documented as %s", PROBLEM_JSON)
                 .isTrue();
