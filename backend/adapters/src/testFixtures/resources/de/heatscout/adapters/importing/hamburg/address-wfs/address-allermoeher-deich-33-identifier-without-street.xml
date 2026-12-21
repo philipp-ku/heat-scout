@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd http://www.adv-online.de/namespaces/adv/dog https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=text%2Fxml%3B+subtype%3Dgml%2F3.2.1&amp;TYPENAME=dog:Hauskoordinaten&amp;NAMESPACES=xmlns(dog,http%3A%2F%2Fwww.adv-online.de%2Fnamespaces%2Fadv%2Fdog)" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-21T11:24:55Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440775029">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112"> 33,   Hamburg(OT Allermöhe)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440775029_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440775029_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>574158.897 5926605.819</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>6</dog:regierungsbezirk>
+      <dog:hausnummer>33</dog:hausnummer>
+      <dog:hausschluessel>02;6;09;610;0610;A0790;33</dog:hausschluessel>
+      <dog:strassenname>Allermöher Deich</dog:strassenname>
+      <dog:ortsteilname>Allermöhe,OT 0610</dog:ortsteilname>
+      <dog:postleitzahl>21037</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+</wfs:FeatureCollection>

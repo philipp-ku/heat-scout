@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.heatscout.adapters.importing.berlin.BerlinAddressSource;
 import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
+import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsSettings;
@@ -29,12 +30,14 @@ import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.MaxAreaDrop;
+import java.net.URI;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -64,7 +67,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -88,8 +91,34 @@ class ImportApplicationTest {
     private static final String SOURCE_HAMBURG = "--source=hamburg";
     private static final String SOURCE_BERLIN_ADDRESSES = "--source=berlin-addresses";
     private static final String BERLIN_ADDRESSES_SOURCE_ID = "DS-BER-02";
+    private static final String SOURCE_HAMBURG_ADDRESSES = "--source=hamburg-addresses";
+    private static final String HAMBURG_ADDRESSES_SOURCE_ID = "DS-HH-05";
+    private static final int HAMBURG_ADDRESS_BATCH_SIZE = 2;
+    /**
+     * Street names and districts of the recorded Hamburg addresses in the spellings the import produces (source value
+     * and normalised search text), the raw suffixes and the source keys, which contain the house number and suffix;
+     * none of them may be logged (#70, NFR-001). Bare house numbers and postcodes are not checked on their own, see
+     * {@link #ADDRESS_TEXTS}.
+     */
+    private static final List<String> HAMBURG_ADDRESS_TEXTS = List.of(
+            "Rathausmarkt",
+            "rathausmarkt",
+            "Abbestraße",
+            "abbestr",
+            "Gazellenkamp",
+            "gazellenkamp",
+            "Allermöher Deich",
+            "allermoeher",
+            "Hamburg-Altstadt",
+            "Ottensen",
+            "Lokstedt",
+            "a bahnhof",
+            "pav.2a",
+            HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1,
+            HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_0_PAV_2A,
+            HamburgAddressWfsFixtures.KEY_ABBESTRASSE_44_HTH);
     /** The known source names as listed in usage errors (#57). */
-    private static final String KNOWN_SOURCES = "berlin, berlin-addresses, hamburg";
+    private static final String KNOWN_SOURCES = "berlin, berlin-addresses, hamburg, hamburg-addresses";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -572,13 +601,13 @@ class ImportApplicationTest {
 
     @Test
     void
-            givenListSources_whenImportProcessRuns_thenItPrintsExactlyBerlinBerlinAddressesAndHamburgExitsZeroAndStartsNoContext(
+            givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheFourSourcesIncludingHamburgAddressesExitsZeroAndStartsNoContext(
                     CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
         assertThat(exitCode).isZero();
         assertThat(output.getOut().lines().toList())
-                .containsExactly("berlin", "berlin-addresses", "hamburg")
+                .containsExactly("berlin", "berlin-addresses", "hamburg", "hamburg-addresses")
                 .containsExactlyElementsOf(ImportSourceNames.ALL);
         assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
     }
@@ -808,6 +837,177 @@ class ImportApplicationTest {
         assertThat(output.getAll()).doesNotContain(ADDRESS_TEXTS.toArray(String[]::new));
     }
 
+    // --- #70: the Hamburg address index is its own source hamburg-addresses ---
+
+    @Test
+    void
+            givenReachableHamburgAddressWfs_whenImportRunsWithSourceHamburgAddresses_thenExitCodeIsZeroAndAllAddressesAreInTheActiveVersion()
+                    throws SQLException {
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runHamburgAddressImport(hamburg, hamburgAddressWfs(fiveHamburgAddressMembers()));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionCount(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+        assertThat(stringRows(
+                        "SELECT concat_ws('|', a.city, a.source_key, a.street, a.house_number,"
+                                + " coalesce(a.house_number_suffix, ''), a.postcode, a.district, a.borough)"
+                                + " FROM address a WHERE a.data_version_id = ?",
+                        activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID)))
+                .containsExactlyInAnyOrder(
+                        "HAMBURG|02;1;01;102;0102;R0530;1|Rathausmarkt|1||20095|Hamburg-Altstadt|Hamburg-Mitte",
+                        "HAMBURG|02;1;01;102;0102;R0530;1;a bahnhof|Rathausmarkt|1|A BAHNHOF|20095|Hamburg-Altstadt"
+                                + "|Hamburg-Mitte",
+                        "HAMBURG|02;2;04;213;0213;A0050;44;hth|Abbestraße|44|HTH|22765|Ottensen|Altona",
+                        "HAMBURG|02;3;05;317;0317;G0300;74;a|Gazellenkamp|74|A|22529|Lokstedt|Eimsbüttel",
+                        "HAMBURG|02;6;09;610;0610;A0790;33|Allermöher Deich|33||21037|Allermöhe|Bergedorf");
+        assertThat(singleLong(
+                        "SELECT count(*) FROM address a JOIN data_version v ON v.id = a.data_version_id"
+                                + " WHERE v.source_id = ? AND v.status = 'ACTIVE' AND ST_SRID(a.geom) = 4326"
+                                + " AND GeometryType(a.geom) = 'POINT' AND a.search_text <> ''"
+                                + " AND ST_X(a.geom) BETWEEN 9.7 AND 10.4 AND ST_Y(a.geom) BETWEEN 53.3 AND 53.8",
+                        HAMBURG_ADDRESSES_SOURCE_ID))
+                .as("addresses with a point in EPSG:4326 inside Hamburg and a search text")
+                .isEqualTo(5);
+        assertThat(hamburg.requests())
+                .as("requests to the Hamburg target scenario WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceHamburgAddresses_whenImportProcessRuns_thenTheActiveVersionHoldsTheDlDeByLicenseAndTheAttribution()
+            throws SQLException {
+        int exitCode = runHamburgAddressImport(hamburgWfs(), hamburgAddressWfs(fiveHamburgAddressMembers()));
+
+        assertThat(exitCode).isZero();
+        assertThat(stringRows(
+                        "SELECT concat_ws('|', license_id, license_name, license_url, attribution_text, data_date_kind)"
+                                + " FROM data_version WHERE id = ?",
+                        activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID)))
+                .containsExactly("dl-de/by-2-0|Datenlizenz Deutschland – Namensnennung – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/by-2-0"
+                        + "|Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung|IMPORT_DATE");
+    }
+
+    @Test
+    void givenNoMaxAreaDropConfigured_whenTheContextStarts_thenHamburgAddressesUsesTheDefaultOf20Percent() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            ImportPlausibilityProperties properties = context.getBean(ImportPlausibilityProperties.class);
+
+            assertThat(properties.maxAreaDropPercent())
+                    .containsEntry(ImportSourceNames.HAMBURG_ADDRESSES, MaxAreaDrop.DEFAULT_PERCENT)
+                    .containsEntry("hamburg-addresses", 20);
+        }
+    }
+
+    @Test
+    void givenAnActiveHamburgVersion_whenHamburgAddressesRuns_thenTheHamburgVersionIsUntouchedAndItsWfsIsNotCalled()
+            throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_HAMBURG)).isZero();
+        long hamburgVersionId = activeVersionId(HAMBURG_SOURCE_ID);
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runHamburgAddressImport(hamburg, hamburgAddressWfs(fiveHamburgAddressMembers()));
+
+        assertThat(exitCode).isZero();
+        assertThat(hamburg.requests())
+                .as("requests to the Hamburg target scenario WFS")
+                .isEmpty();
+        assertThat(activeVersionId(HAMBURG_SOURCE_ID)).isEqualTo(hamburgVersionId);
+        assertThat(versionCount(HAMBURG_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeAreaCount(HAMBURG_SOURCE_ID)).isEqualTo(HAMBURG_AREAS);
+        assertThat(activeVersionCount(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+    }
+
+    @Test
+    void givenAnActiveHamburgAddressVersion_whenHamburgRuns_thenTheAddressVersionIsUntouchedAndItsWfsIsNotCalled()
+            throws SQLException {
+        assertThat(runHamburgAddressImport(hamburgWfs(), hamburgAddressWfs(fiveHamburgAddressMembers())))
+                .isZero();
+        long addressVersionId = activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID);
+        WfsStubServer addresses = hamburgAddressWfs(fiveHamburgAddressMembers());
+
+        List<String> arguments = new ArrayList<>(hamburgAddressArguments(addresses));
+        arguments.add(SOURCE_HAMBURG);
+
+        int exitCode = runImport(berlinWfs(), hamburgWfs(), arguments.toArray(String[]::new));
+
+        assertThat(exitCode).isZero();
+        assertThat(addresses.requests())
+                .as("requests to the Hamburg address WFS")
+                .isEmpty();
+        assertThat(activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(addressVersionId);
+        assertThat(versionCount(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+        assertThat(activeVersionCount(HAMBURG_SOURCE_ID)).isEqualTo(1);
+    }
+
+    @Test
+    void
+            givenAnActiveHamburgAddressVersion_whenTheAddressWfsAnswersHttp500_thenExitCodeIsOneThePreviousVersionStaysAndTheLogContainsNoAddress(
+                    CapturedOutput output) throws SQLException {
+        assertThat(runHamburgAddressImport(hamburgWfs(), hamburgAddressWfs(fiveHamburgAddressMembers())))
+                .isZero();
+        long previous = activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID);
+        WfsStubServer failing = wfsAnswering(request -> HamburgAddressWfsFixtures.isAddressRequest(request)
+                ? StubResponse.status(500, "")
+                : HamburgAddressWfsFixtures.responder(fiveHamburgAddressMembers())
+                        .apply(request));
+
+        int exitCode = runHamburgAddressImport(hamburgWfs(), failing);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(previous);
+        assertThat(activeVersionCount(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(HAMBURG_ADDRESSES_SOURCE_ID);
+        assertThat(output.getAll()).doesNotContain(HAMBURG_ADDRESS_TEXTS.toArray(String[]::new));
+    }
+
+    @Test
+    void
+            givenAnActiveHamburgAddressVersion_whenTheBoroughRequestFails_thenExitCodeIsOneThePreviousVersionStaysAndNoAddressIsDownloaded()
+                    throws SQLException {
+        assertThat(runHamburgAddressImport(hamburgWfs(), hamburgAddressWfs(fiveHamburgAddressMembers())))
+                .isZero();
+        long previous = activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID);
+        WfsStubServer failingBoroughs = wfsAnswering(request -> HamburgAddressWfsFixtures.isBoroughRequest(request)
+                ? StubResponse.status(500, "")
+                : HamburgAddressWfsFixtures.responder(fiveHamburgAddressMembers())
+                        .apply(request));
+
+        int exitCode = runHamburgAddressImport(hamburgWfs(), failingBoroughs);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(previous);
+        assertThat(activeVersionCount(HAMBURG_ADDRESSES_SOURCE_ID)).isEqualTo(1);
+        assertThat(failingBoroughs.requests()).noneMatch(HamburgAddressWfsFixtures::isAddressRequest);
+    }
+
+    @Test
+    void givenAHamburgAddressImportWithAnAnomaly_whenItRuns_thenTheLogCountsItButContainsNoAddress(
+            CapturedOutput output) {
+        List<String> members = new ArrayList<>(fiveHamburgAddressMembers());
+        members.add(HamburgAddressWfsFixtures.member(HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_0_PAV_2A));
+
+        int exitCode = runHamburgAddressImport(hamburgWfs(), hamburgAddressWfs(members));
+
+        assertThat(exitCode).isZero();
+        assertThat(output).contains("5 addresses").contains("hausnummer=1");
+        assertThat(output.getAll()).doesNotContain(HAMBURG_ADDRESS_TEXTS.toArray(String[]::new));
+    }
+
+    @Test
+    void givenNoHamburgAddressProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            HamburgAddressWfsProperties properties = context.getBean(HamburgAddressWfsProperties.class);
+
+            assertThat(properties.baseUrl()).isEqualTo(URI.create("https://geodienste.hamburg.de/HH_WFS_DOG"));
+            assertThat(properties.timeout()).isEqualTo(Duration.ofMinutes(20));
+            assertThat(properties.downloadDirectory()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+            assertThat(properties.batchSize()).isEqualTo(5000);
+        }
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -828,7 +1028,8 @@ class ImportApplicationTest {
         try (ConfigurableApplicationContext context = startContext()) {
             ImportSourceSelection selection = context.getBean(ImportSourceSelection.class);
 
-            assertThat(selection.sourceNames()).containsExactly("berlin", "berlin-addresses", "hamburg");
+            assertThat(selection.sourceNames())
+                    .containsExactly("berlin", "berlin-addresses", "hamburg", "hamburg-addresses");
             assertThat(selection.sourceNames())
                     .as("wired sources match the names checked before the context starts")
                     .containsExactlyElementsOf(ImportSourceNames.ALL);
@@ -956,6 +1157,39 @@ class ImportApplicationTest {
                 "--heatscout.import.berlin-addresses.wfs.base-url=" + addresses.baseUrl(),
                 "--heatscout.import.berlin-addresses.wfs.page-size=" + ADDRESS_PAGE_SIZE,
                 SOURCE_BERLIN_ADDRESSES);
+    }
+
+    /** Runs the Hamburg address import against the given stub with two addresses per batch. */
+    private int runHamburgAddressImport(WfsStubServer hamburg, WfsStubServer addresses) {
+        List<String> arguments = new ArrayList<>(hamburgAddressArguments(addresses));
+        arguments.add(SOURCE_HAMBURG_ADDRESSES);
+        return runImport(berlinWfs(), hamburg, arguments.toArray(String[]::new));
+    }
+
+    /** Points the Hamburg address source at the given stub; the source argument is not part of it. */
+    private List<String> hamburgAddressArguments(WfsStubServer addresses) {
+        return List.of(
+                "--heatscout.import.hamburg-addresses.wfs.base-url=" + addresses.baseUrl(),
+                "--heatscout.import.hamburg-addresses.wfs.download-directory=" + hamburgDownloadDirectory,
+                "--heatscout.import.hamburg-addresses.wfs.batch-size=" + HAMBURG_ADDRESS_BATCH_SIZE);
+    }
+
+    /** Serves the recorded boroughs and the given address members with matching hits. */
+    private WfsStubServer hamburgAddressWfs(List<String> addressMembers) {
+        return wfsAnswering(HamburgAddressWfsFixtures.responder(addressMembers));
+    }
+
+    /**
+     * Rathausmarkt 1, Rathausmarkt 1 a bahnhof, Abbestraße 44 hth, Gazellenkamp 74 a and Allermöher Deich 33 as
+     * recorded: four Bezirke, single-letter and multi-word suffixes.
+     */
+    private static List<String> fiveHamburgAddressMembers() {
+        return HamburgAddressWfsFixtures.members(
+                HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1,
+                HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1_A_BAHNHOF,
+                HamburgAddressWfsFixtures.KEY_ABBESTRASSE_44_HTH,
+                HamburgAddressWfsFixtures.KEY_GAZELLENKAMP_74_A,
+                HamburgAddressWfsFixtures.KEY_ALLERMOEHER_DEICH_33);
     }
 
     /** Werderstraße 20, Werderstraße 20 A and Rathausstraße 15 as recorded, in adr_ident order. */

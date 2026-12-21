@@ -179,6 +179,21 @@ class WfsResponsesTest {
     }
 
     @Test
+    void given_more_predefined_entity_references_than_the_jdk_default_limit_when_read_then_all_are_resolved()
+            throws XMLStreamException {
+        // HH_WFS_DOG writes several &amp; per feature into xlink:href; JDK 25 counts them against
+        // jdk.xml.maxGeneralEntitySizeLimit (default 100,000), which aborted the first real Hamburg address run.
+        int references = 150_000;
+        String xml = "<root>" + "&amp;".repeat(references) + "</root>";
+
+        StringBuilder text = new StringBuilder();
+        readText(WfsResponses.secureInputFactory(), xml, text);
+
+        assertThat(text).hasSize(references);
+        assertThat(text.chars().allMatch(character -> character == '&')).isTrue();
+    }
+
+    @Test
     void given_an_external_entity_when_read_with_the_secure_input_factory_then_it_is_not_resolved_over_the_network() {
         try (WfsStubServer entityServer = WfsStubServer.start(request -> StubResponse.ok(SECRET))) {
             String xml = "<?xml version=\"1.0\"?>"

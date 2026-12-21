@@ -10,29 +10,47 @@ import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
- * Fetches the layer {@code de.hh.up:zielszenario} of the Hamburg target scenario WFS 2.0 (DS-HH-04). The
- * service does not support paging, so the whole layer is fetched with one GetFeature request; a preceding
- * {@code RESULTTYPE=hits} request gives the number of features, which the GetFeature response does not.
+ * Fetches one layer of a Hamburg WFS 2.0, e.g. {@code de.hh.up:zielszenario} of the target scenario WFS
+ * (DS-HH-04) or {@code dog:Hauskoordinaten} of {@code HH_WFS_DOG} (DS-HH-05). These services do not support
+ * paging, so the whole layer is fetched with one GetFeature request; a preceding {@code RESULTTYPE=hits} request
+ * gives the number of features, which the GetFeature response does not.
  */
 public final class HamburgWfsClient {
 
-    private static final String TYPE_NAME = "de.hh.up:zielszenario";
+    private static final String TARGET_SCENARIO_TYPE_NAME = "de.hh.up:zielszenario";
     private static final Pattern COUNT = Pattern.compile("\\d{1,18}");
     private static final String TEMP_FILE_PREFIX = "heatscout-wfs-";
 
     private final HamburgWfsSettings settings;
     private final WfsHttpClient httpClient;
+    private final String typeName;
+    private final List<String> propertyNames;
 
+    /** Creates a client of the layer {@code de.hh.up:zielszenario} with all properties (DS-HH-04). */
     public HamburgWfsClient(HamburgWfsSettings settings, HttpClient httpClient) {
+        this(settings, httpClient, TARGET_SCENARIO_TYPE_NAME, List.of());
+    }
+
+    /**
+     * Creates a client of the given layer.
+     *
+     * @param typeName layer sent as {@code TYPENAMES}, e.g. {@code dog:Hauskoordinaten}
+     * @param propertyNames properties sent comma-joined as {@code PROPERTYNAME}; empty for all properties
+     */
+    public HamburgWfsClient(
+            HamburgWfsSettings settings, HttpClient httpClient, String typeName, List<String> propertyNames) {
         this.settings = Objects.requireNonNull(settings, "settings must not be null");
         this.httpClient = new WfsHttpClient(
                 Objects.requireNonNull(httpClient, "httpClient must not be null"), settings.timeout());
+        this.typeName = Objects.requireNonNull(typeName, "typeName must not be null");
+        this.propertyNames = List.copyOf(Objects.requireNonNull(propertyNames, "propertyNames must not be null"));
     }
 
     /**
@@ -63,18 +81,21 @@ public final class HamburgWfsClient {
         return parseCount(WfsResponses.header(body).numberMatched());
     }
 
-    private static Map<String, String> getFeatureParameters() {
+    private Map<String, String> getFeatureParameters() {
         Map<String, String> parameters = new LinkedHashMap<>();
         parameters.put("SERVICE", "WFS");
         parameters.put("VERSION", "2.0.0");
         parameters.put("REQUEST", "GetFeature");
-        parameters.put("TYPENAMES", TYPE_NAME);
+        parameters.put("TYPENAMES", typeName);
+        if (!propertyNames.isEmpty()) {
+            parameters.put("PROPERTYNAME", String.join(",", propertyNames));
+        }
         return parameters;
     }
 
-    private static long parseCount(String numberMatched) {
+    private long parseCount(String numberMatched) {
         if (numberMatched == null || !COUNT.matcher(numberMatched).matches()) {
-            throw new HeatSupplySourceException("WFS hits response of " + TYPE_NAME
+            throw new HeatSupplySourceException("WFS hits response of " + typeName
                     + " has no non-negative numberMatched but '" + numberMatched + "'");
         }
         return Long.parseLong(numberMatched);
@@ -85,7 +106,7 @@ public final class HamburgWfsClient {
             return new TemporaryFile(Files.createTempFile(settings.downloadDirectory(), TEMP_FILE_PREFIX, ".xml"));
         } catch (IOException e) {
             throw new HeatSupplySourceException(
-                    "temporary file for " + TYPE_NAME + " cannot be created in " + settings.downloadDirectory(), e);
+                    "temporary file for " + typeName + " cannot be created in " + settings.downloadDirectory(), e);
         }
     }
 

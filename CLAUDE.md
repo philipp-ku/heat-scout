@@ -150,8 +150,8 @@ Local stack (in the repository root, `docker-compose.yml`):
 - `docker compose up --build db api`: PostGIS and the API on port
   8080; health at `http://localhost:8080/actuator/health`
 - `docker compose --profile import run --rm import --source=berlin`: one
-  import run of one source (`berlin` or `hamburg`); runs of different
-  sources may run in parallel
+  import run of one source (`berlin`, `berlin-addresses`, `hamburg` or
+  `hamburg-addresses`); runs of different sources may run in parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;
   builds the api and import images, starts db and api, runs one import
   per source in parallel, prints the exit status per source and exits

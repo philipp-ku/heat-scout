@@ -17,6 +17,7 @@ heatscout:
       berlin: 20
       berlin-addresses: 20
       hamburg: 20
+      hamburg-addresses: 20
     berlin:
       wfs:
         # Same values as BerlinWfsSettings.defaults() (DS-BER-01).
@@ -35,3 +36,11 @@ heatscout:
         base-url: https://geodienste.hamburg.de/wfs_zielszenario_kwp
         timeout: 5m
         download-directory: ${java.io.tmpdir}
+    hamburg-addresses:
+      wfs:
+        # House coordinates and borough names of the address index (DS-HH-05,
+        # #70); the whole layer comes in one response of about 425 MB.
+        base-url: https://geodienste.hamburg.de/HH_WFS_DOG
+        timeout: 20m
+        download-directory: ${java.io.tmpdir}
+        batch-size: 5000

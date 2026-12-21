@@ -21,15 +21,26 @@ public final class WfsResponses {
     private static final QName FEATURE_COLLECTION = new QName(WFS_NAMESPACE, "FeatureCollection");
     private static final QName EXCEPTION_REPORT = new QName(OWS_NAMESPACE, "ExceptionReport");
     private static final QName EXCEPTION_TEXT = new QName(OWS_NAMESPACE, "ExceptionText");
+    private static final String MAX_GENERAL_ENTITY_SIZE_LIMIT = "jdk.xml.maxGeneralEntitySizeLimit";
+    private static final String TOTAL_ENTITY_SIZE_LIMIT = "jdk.xml.totalEntitySizeLimit";
+    private static final String NO_LIMIT = "0";
     private static final XMLInputFactory INPUT_FACTORY = secureInputFactory();
 
     private WfsResponses() {}
 
-    /** StAX input factory without DTD and external entity support, namespace aware and coalescing. */
+    /**
+     * StAX input factory without DTD and external entity support, namespace aware and coalescing.
+     *
+     * <p>Without a DTD only the predefined entities ({@code &amp;}, {@code &lt;}, …) can occur, so the JDK size
+     * limits for general entities are lifted: the JDK counts every predefined reference against them, and large WFS
+     * responses such as {@code HH_WFS_DOG} exceed the default of 100,000.
+     */
     public static XMLInputFactory secureInputFactory() {
         XMLInputFactory factory = XMLInputFactory.newFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        factory.setProperty(MAX_GENERAL_ENTITY_SIZE_LIMIT, NO_LIMIT);
+        factory.setProperty(TOTAL_ENTITY_SIZE_LIMIT, NO_LIMIT);
         factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
         factory.setProperty(XMLInputFactory.IS_COALESCING, true);
         return factory;

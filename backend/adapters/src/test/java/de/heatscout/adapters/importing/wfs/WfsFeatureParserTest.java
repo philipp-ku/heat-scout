@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.WfsFixtures;
+import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import java.io.ByteArrayInputStream;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import javax.xml.namespace.QName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -739,6 +741,124 @@ class WfsFeatureParserTest {
             String xml = BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.RATHAUSSTRASSE_15);
 
             assertThat(parseStreaming(parser, xml)).containsExactlyElementsOf(parser.parse(xml));
+        }
+    }
+
+    /**
+     * DS-HH-05 (#70): the geometry of {@code dog:Hauskoordinaten} is {@code iso19112:position}, i.e. in another
+     * namespace than the attributes, and holds an XML comment before its {@code gml:Point} in EPSG:25832.
+     */
+    @Nested
+    class HamburgAddressConfiguration {
+
+        private static final String DOG = "http://www.adv-online.de/namespaces/adv/dog";
+        private static final String ISO19112 = "http://www.opengis.net/iso19112";
+        private static final QName POSITION = new QName(ISO19112, "position");
+        private static final String POINT_SRS = "srsName=\"urn:ogc:def:crs:EPSG::25832\"";
+
+        private final WfsFeatureParser parser = new WfsFeatureParser(DOG, "hausschluessel", POSITION, 25832);
+
+        private static String rathausmarkt1() {
+            return HamburgAddressWfsFixtures.featureCollection(
+                    List.of(HamburgAddressWfsFixtures.member(HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1)));
+        }
+
+        @Test
+        void
+                given_a_geometry_in_another_namespace_when_parsed_then_it_is_a_point_in_epsg_25832_with_the_exact_position() {
+            WfsFeature feature = parser.parse(rathausmarkt1()).getFirst();
+
+            Geometry geometry = feature.geometry().orElseThrow();
+            assertThat(geometry).isInstanceOf(Point.class);
+            assertThat(geometry.getSRID()).isEqualTo(25832);
+            assertThat(geometry.getCoordinate())
+                    .isEqualTo(new Coordinate(
+                            HamburgAddressWfsFixtures.RATHAUSMARKT_1_EASTING,
+                            HamburgAddressWfsFixtures.RATHAUSMARKT_1_NORTHING));
+        }
+
+        @Test
+        void given_an_xml_comment_before_the_point_when_parsed_then_the_geometry_is_read() {
+            String xml = rathausmarkt1();
+            assertThat(xml).as("precondition: recorded comment in the position").contains("<!--Inlined geometry");
+
+            assertThat(parser.parse(xml).getFirst().geometry()).isPresent();
+        }
+
+        @Test
+        void
+                given_the_recorded_address_when_parsed_then_key_and_dog_attributes_are_read_and_iso19112_elements_are_not() {
+            WfsFeature feature = parser.parse(rathausmarkt1()).getFirst();
+
+            assertThat(feature.areaKey()).isEqualTo(HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1);
+            assertThat(feature.values())
+                    .containsOnly(
+                            Map.entry("regierungsbezirk", "1"),
+                            Map.entry("hausnummer", "1"),
+                            Map.entry("strassenname", "Rathausmarkt"),
+                            Map.entry("ortsteilname", "Hamburg-Altstadt,OT 0102"),
+                            Map.entry("postleitzahl", "20095"));
+        }
+
+        @Test
+        void given_an_element_position_in_the_source_namespace_when_parsed_then_it_is_a_value_and_not_the_geometry() {
+            String member = HamburgAddressWfsFixtures.withoutElement(
+                    HamburgAddressWfsFixtures.member(HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1),
+                    "iso19112:position");
+            member = HamburgAddressWfsFixtures.withExtraElement(
+                    member, "<dog:position>565764.174 5933975.071</dog:position>");
+
+            WfsFeature feature = parser.parse(HamburgAddressWfsFixtures.featureCollection(List.of(member)))
+                    .getFirst();
+
+            assertThat(feature.geometry()).isEmpty();
+            assertThat(feature.value("position")).contains("565764.174 5933975.071");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"urn:ogc:def:crs:EPSG::25833", "EPSG:4326", "urn:ogc:def:crs:EPSG::3857"})
+        void given_a_point_in_a_foreign_crs_when_parsed_then_it_fails(String srsName) {
+            String xml = replaceOnce(rathausmarkt1(), POINT_SRS, "srsName=\"" + srsName + "\"");
+
+            assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(() -> parser.parse(xml));
+        }
+
+        @Test
+        void given_the_recorded_addresses_as_a_stream_when_parsed_then_the_consumer_gets_the_same_features_in_order() {
+            String xml = HamburgAddressWfsFixtures.load(HamburgAddressWfsFixtures.RATHAUSMARKT);
+
+            List<WfsFeature> streamed = parseStreaming(parser, xml);
+
+            assertThat(streamed).hasSize(13).containsExactlyElementsOf(parser.parse(xml));
+            assertThat(streamed)
+                    .allSatisfy(feature -> assertThat(feature.geometry()).isPresent());
+        }
+
+        @Test
+        void
+                given_the_string_constructor_when_parsing_berlin_addresses_then_it_equals_the_qname_constructor_in_the_source_namespace() {
+            String xml = BerlinAddressWfsFixtures.load(BerlinAddressWfsFixtures.FIRST_PAGE);
+            WfsFeatureParser byName = new WfsFeatureParser("adressen_rbs", "adr_ident", "geom", 25833);
+            WfsFeatureParser byQName =
+                    new WfsFeatureParser("adressen_rbs", "adr_ident", new QName("adressen_rbs", "geom"), 25833);
+
+            List<WfsFeature> features = byName.parse(xml);
+
+            assertThat(features)
+                    .hasSize(2)
+                    .allSatisfy(feature -> assertThat(feature.geometry()).isPresent());
+            assertThat(byQName.parse(xml)).containsExactlyElementsOf(features);
+        }
+
+        @Test
+        void
+                given_a_parser_with_the_geometry_in_the_source_namespace_when_parsing_hamburg_then_the_position_is_skipped() {
+            WfsFeatureParser sourceNamespaceGeometry = new WfsFeatureParser(DOG, "hausschluessel", "position", 25832);
+
+            WfsFeature feature = sourceNamespaceGeometry.parse(rathausmarkt1()).getFirst();
+
+            assertThat(feature.geometry()).isEmpty();
+            assertThat(feature.values()).doesNotContainKey("position");
         }
     }
 }

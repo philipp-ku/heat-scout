@@ -1,0 +1,241 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd http://www.adv-online.de/namespaces/adv/dog https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;OUTPUTFORMAT=text%2Fxml%3B+subtype%3Dgml%2F3.2.1&amp;TYPENAME=dog:Hauskoordinaten&amp;NAMESPACES=xmlns(dog,http%3A%2F%2Fwww.adv-online.de%2Fnamespaces%2Fadv%2Fdog)" xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-21T11:24:19Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <!--NOTE: numberReturned attribute should be 'unknown' as well, but this would not validate against the current version of the WFS 2.0 schema (change upcoming). See change request (CR 144): https://portal.opengeospatial.org/files?artifact_id=43925.-->
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989040">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 1a bahnhof, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989040_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989040_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565801.492 5933946.478</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>1</dog:hausnummer>
+      <dog:hausnummernzusatz>a bahnhof</dog:hausnummernzusatz>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;1;a bahnhof</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989041">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 1, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989041_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989041_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565764.174 5933975.071</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>1</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;1</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989042">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 11, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989042_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989042_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565858.990 5933938.359</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>11</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;11</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989043">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 17, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989043_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989043_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565826.056 5933905.470</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>17</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;17</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989044">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 0pav.2a, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989044_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989044_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565807.868 5934043.312</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>0</dog:hausnummer>
+      <dog:hausnummernzusatz>pav.2a</dog:hausnummernzusatz>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;0;pav.2a</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989045">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 0pav.4, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989045_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989045_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565840.436 5934009.207</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>0</dog:hausnummer>
+      <dog:hausnummernzusatz>pav.4</dog:hausnummernzusatz>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;0;pav.4</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989046">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 3, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989046_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989046_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565767.953 5934074.752</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>3</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;3</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989047">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 2, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989047_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989047_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565717.035 5934049.880</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>2</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;2</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989048">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 7, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989048_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989048_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565862.825 5934026.226</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>7</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;7</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989049">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 5, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989049_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989049_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565823.837 5934062.594</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>5</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;5</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989050">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 4, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989050_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989050_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565810.643 5934077.085</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>4</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;4</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989051">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 19, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989051_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989051_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565807.244 5933905.641</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>19</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;19</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+  <wfs:member>
+    <dog:Hauskoordinaten xmlns:dog="http://www.adv-online.de/namespaces/adv/dog" gml:id="HH_HK_440989052">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Rathausmarkt 18, 20095 Hamburg (OT Hamburg-Altstadt)</iso19112:geographicIdentifier>
+      <iso19112:position xmlns:iso19112="http://www.opengis.net/iso19112">
+        <!--Inlined geometry 'HH_HK_440989052_ISO19112_POSITION'-->
+        <gml:Point gml:id="HH_HK_440989052_ISO19112_POSITION" srsName="urn:ogc:def:crs:EPSG::25832">
+          <gml:pos>565817.927 5933905.544</gml:pos>
+        </gml:Point>
+      </iso19112:position>
+      <iso19112:locationType xmlns:iso19112="http://www.opengis.net/iso19112" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=GetFeature&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B+version%3D3.2&amp;STOREDQUERY_ID=urn:ogc:def:query:OGC-WFS::GetFeatureById&amp;ID=HH_SILC_1#HH_SILC_1"/>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+      <dog:hausnummer>18</dog:hausnummer>
+      <dog:hausschluessel>02;1;01;102;0102;R0530;18</dog:hausschluessel>
+      <dog:strassenname>Rathausmarkt</dog:strassenname>
+      <dog:ortsteilname>Hamburg-Altstadt,OT 0102</dog:ortsteilname>
+      <dog:postleitzahl>20095</dog:postleitzahl>
+    </dog:Hauskoordinaten>
+  </wfs:member>
+</wfs:FeatureCollection>
