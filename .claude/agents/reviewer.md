@@ -50,6 +50,12 @@ and you never merge.
    license and attribution rules from `docs/data-sources.md` respected
    (e.g. attribution for Hamburg heat pump potential).
 6. **Conventions:** Conventional Commits, branch name, everything in English.
+7. **API contract (ADR-0013):** every new or changed endpoint documents
+   all its response cases (each success kind and every error status with
+   `application/problem+json`); `api/openapi.json` is updated in the same
+   pull request; addresses and locations are sent only in POST bodies,
+   never in URL paths or query strings, and never logged (including
+   `toString` of request DTOs and exception messages).
 
 Check that CI is green: every CI job of the pull request's head commit
 has finished with success or skipped. In the GitHub review, take the

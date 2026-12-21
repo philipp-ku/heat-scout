@@ -141,6 +141,9 @@ Backend (in `backend/`): Gradle with Kotlin DSL, convention plugins in
   (ADR-0012) and `spotlessCheck`; must be green before a PR
 - `./gradlew test`: tests only
 - `./gradlew spotlessApply`: format the Java code (palantir-java-format)
+- `./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi`:
+  regenerate the committed `api/openapi.json` after an intended API
+  change (ADR-0013); the drift test fails if it is out of date
 
 Local stack (in the repository root, `docker-compose.yml`):
 
