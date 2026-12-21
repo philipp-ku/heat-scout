@@ -11,6 +11,8 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     // The API owns the schema and applies the changelogs of :adapters at startup (#23, ADR-0010).
     implementation(libs.spring.boot.starter.liquibase)
+    // OpenAPI document of the REST controllers (ADR-0013); OpenApiConfiguration uses its model classes.
+    implementation(libs.springdoc.openapi.starter.webmvc.api)
     runtimeOnly(libs.postgresql)
 
     testImplementation(testFixtures(project(":adapters")))
@@ -25,4 +27,14 @@ dependencies {
 // like the Docker image does (LIQUIBASE_ANALYTICS_ENABLED in the Dockerfile).
 tasks.withType<Test>().configureEach {
     systemProperty("liquibase.analytics.enabled", "false")
+}
+
+// The OpenAPI drift test (ADR-0013) compares the generated document with the committed api/openapi.json, so a
+// change of the file alone must rerun the tests. inputs.files accepts a missing file, so the update run below can
+// create it. Update: ./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi
+tasks.test {
+    inputs.files(rootProject.file("../api/openapi.json"))
+        .withPropertyName("openApiDocument")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("heatscout.openapi.update", providers.gradleProperty("updateOpenApi").isPresent.toString())
 }

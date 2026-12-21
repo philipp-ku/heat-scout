@@ -1,0 +1,258 @@
+{
+  "components" : {
+    "schemas" : {
+      "ExpectedPeriodResponse" : {
+        "description" : "Expected connection period; at least one bound is set, an absent bound is omitted.",
+        "properties" : {
+          "from" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "until" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "GeoJsonGeometry" : {
+        "description" : "GeoJSON geometry in EPSG:4326 (RFC 7946). Only the type Point is accepted for now.",
+        "properties" : {
+          "coordinates" : {
+            "description" : "[longitude, latitude] in WGS 84; longitude in [-180, 180], latitude in [-90, 90].",
+            "items" : {
+              "format" : "double",
+              "type" : "number"
+            },
+            "maxItems" : 2,
+            "minItems" : 2,
+            "type" : "array"
+          },
+          "type" : {
+            "description" : "Geometry type.",
+            "enum" : [ "Point" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "coordinates", "type" ],
+        "type" : "object"
+      },
+      "HeatSupplyAreaLookupRequest" : {
+        "description" : "Location to look up.",
+        "properties" : {
+          "location" : {
+            "$ref" : "#/components/schemas/GeoJsonGeometry"
+          }
+        },
+        "required" : [ "location" ],
+        "type" : "object"
+      },
+      "HeatSupplyAreaLookupResponse" : {
+        "description" : "Result of a heat supply area lookup.",
+        "properties" : {
+          "areas" : {
+            "description" : "The primary area (CONTAINS or NEAREST) first, then one NEARBY area per further category; empty for NO_INFORMATION.",
+            "items" : {
+              "$ref" : "#/components/schemas/LookedUpAreaResponse"
+            },
+            "type" : "array"
+          },
+          "boundary" : {
+            "description" : "True if the location lies within the boundary tolerance of an area with a different category; the result then contains at least one NEARBY area.",
+            "type" : "boolean"
+          },
+          "result" : {
+            "description" : "INSIDE: an area contains the location. NEAREST: no area contains the location, the nearest area within the boundary tolerance is returned. NO_INFORMATION: no area contains the location or lies within the boundary tolerance; this is also the answer for locations outside Berlin and Hamburg, because the lookup does not detect the city.",
+            "enum" : [ "INSIDE", "NEAREST", "NO_INFORMATION" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "areas", "boundary", "result" ],
+        "type" : "object"
+      },
+      "LookedUpAreaResponse" : {
+        "description" : "Heat supply area of a lookup result with its outlook statements.",
+        "properties" : {
+          "areaKey" : {
+            "description" : "Key of the area in the data source.",
+            "type" : "string"
+          },
+          "city" : {
+            "enum" : [ "BERLIN", "HAMBURG" ],
+            "type" : "string"
+          },
+          "relation" : {
+            "description" : "CONTAINS: the area contains the location. NEAREST: the nearest area, no area contains the location. NEARBY: a further area of a different category within the boundary tolerance.",
+            "enum" : [ "CONTAINS", "NEAREST", "NEARBY" ],
+            "type" : "string"
+          },
+          "sourceId" : {
+            "description" : "Id of the data source.",
+            "type" : "string"
+          },
+          "statements" : {
+            "description" : "Outlook statements in ascending reference year.",
+            "items" : {
+              "$ref" : "#/components/schemas/SupplyStatementResponse"
+            },
+            "type" : "array"
+          },
+          "uncoveredYears" : {
+            "description" : "Years of the planning horizon 2025, 2030, 2035, 2040 and 2045 for which the heat plan makes no statement; nothing is derived for them.",
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "areaKey", "city", "relation", "sourceId", "statements", "uncoveredYears" ],
+        "type" : "object"
+      },
+      "ProblemDetail" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "format" : "uri",
+            "type" : "string"
+          },
+          "properties" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SupplyStatementResponse" : {
+        "description" : "Outlook statement of a heat plan about an area in a reference year.",
+        "properties" : {
+          "category" : {
+            "enum" : [ "HEAT_NETWORK_EXISTING", "HEAT_NETWORK_PLANNED", "HEAT_NETWORK_POSSIBLE", "DECENTRALISED", "NO_RELEVANT_HEAT_DEMAND", "NO_INFORMATION", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "expectedPeriod" : {
+            "$ref" : "#/components/schemas/ExpectedPeriodResponse",
+            "description" : "Only with category HEAT_NETWORK_PLANNED; omitted if absent."
+          },
+          "kind" : {
+            "enum" : [ "STATUS_QUO", "BASE_YEAR", "TARGET" ],
+            "type" : "string"
+          },
+          "networkKind" : {
+            "description" : "Omitted if absent.",
+            "enum" : [ "DISTRICT_HEATING_EXTENSION", "NEW_HEAT_NETWORK" ],
+            "type" : "string"
+          },
+          "qualifier" : {
+            "description" : "Only with category HEAT_NETWORK_POSSIBLE; omitted if absent.",
+            "enum" : [ "HIGH_SUITABILITY", "SUITABILITY_GIVEN", "OWN_INITIATIVE_REQUIRED", "EQUALLY_SUITED_FOR_DECENTRALISED" ],
+            "type" : "string"
+          },
+          "referenceYear" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "category", "kind", "referenceYear" ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "title" : "HeatScout API",
+    "version" : "v1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/heat-supply-areas/lookup" : {
+      "post" : {
+        "description" : "Returns the area containing the location, or the nearest area within the boundary tolerance, plus one nearby area for each further category within the tolerance (Q-005). \"No information\" is a regular result, not an error. The lookup does not detect the city, so locations outside Berlin and Hamburg return NO_INFORMATION. The location is sent only in the request body and is neither logged nor stored.",
+        "operationId" : "lookUpHeatSupplyArea",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HeatSupplyAreaLookupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeatSupplyAreaLookupResponse"
+                }
+              }
+            },
+            "description" : "Lookup result: INSIDE, NEAREST or NO_INFORMATION, with the boundary flag set if a nearby area of a different category is included."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not readable JSON, or the location is missing or not a GeoJSON Point with a longitude in [-180, 180] and a latitude in [-90, 90]. The problem does not repeat the values."
+          },
+          "406" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The Accept header allows no JSON representation; the problem is still sent as application/problem+json."
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not sent as application/json."
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unexpected error; the problem has a generic detail."
+          }
+        },
+        "summary" : "Look up the heat supply areas at a location",
+        "tags" : [ "Heat supply areas" ]
+      }
+    }
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "tags" : [ {
+    "description" : "Heat supply areas of the municipal heat plans of Berlin and Hamburg.",
+    "name" : "Heat supply areas"
+  } ]
+}

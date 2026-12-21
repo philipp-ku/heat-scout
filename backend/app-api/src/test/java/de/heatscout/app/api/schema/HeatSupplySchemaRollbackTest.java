@@ -31,7 +31,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Rollback of the heat supply schema (#23, #52, ADR-0010): every changeset has a working {@code
  * --rollback}, so rolling back all changesets and updating again succeeds; rolling back the source
- * metadata changeset (0005) drops its columns again.
+ * metadata changeset (0005) drops its columns again, and rolling back the geography index changeset (0007, #72)
+ * drops the index again.
  */
 @Testcontainers
 @SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
@@ -45,6 +46,11 @@ class HeatSupplySchemaRollbackTest {
 
     private static final List<String> SOURCE_METADATA_COLUMNS =
             List.of("license_id", "license_name", "license_url", "attribution_text", "data_date", "data_date_kind");
+
+    /** Changeset that precedes the geography index of the heat supply areas (#72). */
+    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0006-address";
+
+    private static final String GEOGRAPHY_INDEX = "heat_supply_area_geog_idx";
 
     @Container
     @ServiceConnection
@@ -94,6 +100,29 @@ class HeatSupplySchemaRollbackTest {
         assertThat(columnNamesOfDataVersion()).containsAll(SOURCE_METADATA_COLUMNS);
     }
 
+    @Test
+    void givenMigratedDatabase_whenRollingBackTheGeographyIndexChangeSet_thenTheIndexIsDroppedAndUpdatingAddsItAgain()
+            throws Exception {
+        SchemaInspector schema = new SchemaInspector(jdbc);
+        int appliedChangeSets = schema.appliedChangeSetCount();
+        assertThat(hasGeographyIndex(schema)).as("index before the rollback").isTrue();
+
+        rollback(changeSetsAfter(LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX));
+
+        assertThat(schema.tableExists("heat_supply_area")).isTrue();
+        assertThat(hasGeographyIndex(schema)).as("index after the rollback").isFalse();
+
+        update();
+
+        assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
+        assertThat(hasGeographyIndex(schema)).as("index after the update").isTrue();
+    }
+
+    private static boolean hasGeographyIndex(SchemaInspector schema) {
+        return schema.indexDefinitions("heat_supply_area").stream()
+                .anyMatch(definition -> definition.contains(GEOGRAPHY_INDEX));
+    }
+
     private List<String> columnNamesOfDataVersion() {
         return new SchemaInspector(jdbc)
                 .columns("data_version").stream()
@@ -101,7 +130,7 @@ class HeatSupplySchemaRollbackTest {
                         .toList();
     }
 
-    /** Number of changesets applied after the given one, i.e. 0005 and any later changeset. */
+    /** Number of changesets applied after the given one, e.g. 0005 and any later changeset after 0004. */
     private int changeSetsAfter(String changeSetId) {
         Integer count = jdbc.queryForObject(
                 "SELECT count(*) FROM " + SchemaInspector.CHANGELOG_TABLE

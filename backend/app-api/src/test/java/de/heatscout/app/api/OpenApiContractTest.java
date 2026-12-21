@@ -1,0 +1,182 @@
+package de.heatscout.app.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Drift test of the API contract (ADR-0013, #72): the OpenAPI document that springdoc generates must equal the
+ * committed {@code api/openapi.json} (compared as JSON, so formatting and key order do not matter). The document
+ * endpoint is enabled only in this test context; it is off by default (see {@code ApiApplicationSmokeTest}).
+ *
+ * <p>To update the committed file after an intended API change, run
+ *
+ * <pre>
+ * ./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi
+ * </pre>
+ *
+ * which passes the system property {@value #UPDATE_PROPERTY}{@code =true}: the test then writes the generated
+ * document pretty-printed with sorted keys instead of comparing it.
+ */
+@Testcontainers
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "springdoc.api-docs.enabled=true")
+class OpenApiContractTest {
+
+    static final String UPDATE_PROPERTY = "heatscout.openapi.update";
+
+    /** {@code api/openapi.json} in the repository root, seen from {@code backend/app-api}. */
+    private static final Path COMMITTED_DOCUMENT = Path.of("..", "..", "api", "openapi.json");
+
+    private static final String UPDATE_COMMAND =
+            "./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi";
+    private static final String LOOKUP_PATH = "/api/v1/heat-supply-areas/lookup";
+    private static final String PROBLEM_JSON = "application/problem+json";
+
+    private static final JsonMapper JSON = JsonMapper.builder()
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
+            .build();
+
+    @Container
+    @ServiceConnection
+    private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
+
+    @LocalServerPort
+    private int port;
+
+    private JsonNode generated;
+
+    @BeforeEach
+    void readGeneratedDocument() throws IOException, InterruptedException {
+        HttpResponse<String> response = get("/v3/api-docs");
+        assertThat(response.statusCode()).as("status of /v3/api-docs").isEqualTo(200);
+        generated = JSON.readTree(response.body());
+    }
+
+    @Test
+    void givenGeneratedDocument_whenComparedWithTheCommittedFile_thenTheyAreEqual() throws IOException {
+        if (Boolean.getBoolean(UPDATE_PROPERTY)) {
+            write(generated, COMMITTED_DOCUMENT);
+        }
+
+        assertThat(COMMITTED_DOCUMENT)
+                .as("%s is missing; generate it with %s", COMMITTED_DOCUMENT.normalize(), UPDATE_COMMAND)
+                .exists();
+        JsonNode committed = JSON.readTree(Files.readString(COMMITTED_DOCUMENT, StandardCharsets.UTF_8));
+        assertThat(generated)
+                .as(
+                        "the generated OpenAPI document differs from %s; if the API change is intended, run %s",
+                        COMMITTED_DOCUMENT.normalize(), UPDATE_COMMAND)
+                .isEqualTo(committed);
+    }
+
+    @Test
+    void givenGeneratedDocument_whenWrittenInUpdateMode_thenTheFileHoldsTheSameDocumentPrettyPrinted(
+            @TempDir Path directory) throws IOException {
+        Path target = directory.resolve("api").resolve("openapi.json");
+
+        write(generated, target);
+
+        String written = Files.readString(target, StandardCharsets.UTF_8);
+        assertThat(JSON.readTree(written)).isEqualTo(generated);
+        assertThat(written)
+                .as("pretty-printed with a final newline")
+                .contains("\n  \"")
+                .endsWith("}\n");
+    }
+
+    @Test
+    void givenGeneratedDocument_whenInspectingTheLookup_thenItDocumentsPost200400406415And500WithProblemDetails() {
+        JsonNode responses =
+                generated.path("paths").path(LOOKUP_PATH).path("post").path("responses");
+
+        assertThat(responses.propertyNames()).contains("200", "400", "406", "415", "500");
+        assertThat(responses.path("406").path("content").has(PROBLEM_JSON))
+                .as("406 is documented as %s", PROBLEM_JSON)
+                .isTrue();
+        assertThat(responses.path("415").path("content").has(PROBLEM_JSON))
+                .as("415 is documented as %s", PROBLEM_JSON)
+                .isTrue();
+        assertThat(responses.path("400").path("content").has(PROBLEM_JSON))
+                .as("400 is documented as %s", PROBLEM_JSON)
+                .isTrue();
+        assertThat(responses.path("500").path("content").has(PROBLEM_JSON))
+                .as("500 is documented as %s", PROBLEM_JSON)
+                .isTrue();
+        assertThat(generated.path("paths").path(LOOKUP_PATH).has("get"))
+                .as("locations only in POST bodies")
+                .isFalse();
+    }
+
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheResultKindsAndRelationsAreListed() {
+        List<List<String>> enumerations = enumerations(generated);
+
+        assertThat(enumerations).contains(List.of("INSIDE", "NEAREST", "NO_INFORMATION"));
+        assertThat(enumerations).contains(List.of("CONTAINS", "NEAREST", "NEARBY"));
+    }
+
+    @Test
+    void givenGeneratedDocument_whenInspectingInfoAndServers_thenTheyAreStable() {
+        assertThat(generated.path("openapi").asString()).startsWith("3.1");
+        assertThat(generated.path("info").path("title").asString()).isEqualTo("HeatScout API");
+        assertThat(generated.path("info").path("version").asString()).isEqualTo("v1");
+        assertThat(generated.path("servers")).hasSize(1);
+        assertThat(generated.path("servers").get(0).path("url").asString()).isEqualTo("/");
+    }
+
+    private static void write(JsonNode document, Path target) throws IOException {
+        Files.createDirectories(target.toAbsolutePath().getParent());
+        Files.writeString(target, JSON.writeValueAsString(document) + "\n", StandardCharsets.UTF_8);
+    }
+
+    /** All {@code enum} arrays anywhere in the document, in document order. */
+    private static List<List<String>> enumerations(JsonNode node) {
+        List<List<String>> own = node.isObject() && node.path("enum").isArray()
+                ? List.of(StreamSupport.stream(node.path("enum").spliterator(), false)
+                        .map(JsonNode::asString)
+                        .toList())
+                : List.of();
+        List<List<String>> nested = StreamSupport.stream(node.spliterator(), false)
+                .flatMap(child -> enumerations(child).stream())
+                .toList();
+        return Stream.concat(own.stream(), nested.stream()).toList();
+    }
+
+    private HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .GET()
+                    .build();
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+}

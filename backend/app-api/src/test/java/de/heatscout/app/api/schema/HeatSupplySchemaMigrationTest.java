@@ -128,6 +128,14 @@ class HeatSupplySchemaMigrationTest {
                 .anyMatch(definition -> definition.contains("USING gist (geom)"));
     }
 
+    /** Metric distances with ST_DWithin on geography use this index (#72, decision 6A). */
+    @Test
+    void givenMigratedSchema_whenInspectingIndexes_thenGeomHasAGistIndexOnItsGeography() {
+        assertThat(schema.indexDefinitions("heat_supply_area"))
+                .anyMatch(definition -> definition.startsWith("CREATE INDEX heat_supply_area_geog_idx ")
+                        && definition.contains("USING gist (((geom)::geography))"));
+    }
+
     @Test
     void givenMigratedSchema_whenInspectingIndexes_thenDataVersionHasAPartialUniqueIndexOnActiveSource() {
         assertThat(schema.indexDefinitions("data_version"))
