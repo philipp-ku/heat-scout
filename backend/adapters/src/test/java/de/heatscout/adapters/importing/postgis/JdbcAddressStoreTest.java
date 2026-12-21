@@ -2,6 +2,11 @@ package de.heatscout.adapters.importing.postgis;
 
 import static de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures.RATHAUSSTRASSE_15_EASTING;
 import static de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures.RATHAUSSTRASSE_15_NORTHING;
+import static de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures.KEY_RATHAUSMARKT_1;
+import static de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures.RATHAUSMARKT_1_EASTING;
+import static de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures.RATHAUSMARKT_1_LATITUDE;
+import static de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures.RATHAUSMARKT_1_LONGITUDE;
+import static de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures.RATHAUSMARKT_1_NORTHING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.tuple;
@@ -55,7 +60,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * PostGIS integration test of the address persistence adapter (#69, US-201, ADR-0005, ADR-0008): addresses are
  * stored page by page into one data version with their normalised search text and their point transformed from
- * EPSG:25833 to EPSG:4326, the version switch and cleanup of the data version flow apply, the active addresses are
+ * EPSG:25833 (Berlin, #69) or EPSG:25832 (Hamburg, #70) to EPSG:4326, the version switch and cleanup of the data version flow apply, the active addresses are
  * counted for the drop check, and the {@code pg_trgm} index serves a type-ahead search. The schema is applied
  * without Liquibase through {@link PostgisSchema}.
  */
@@ -65,6 +70,7 @@ class JdbcAddressStoreTest {
     private static final String BERLIN_ADDRESSES = "DS-BER-02";
     private static final String HAMBURG_ADDRESSES = "DS-HH-05";
     private static final int SOURCE_SRID = 25833;
+    private static final int HAMBURG_SOURCE_SRID = 25832;
     private static final License ZERO_LICENSE = new License(
             "dl-de/zero-2-0",
             "Datenlizenz Deutschland – Zero – Version 2.0",
@@ -233,6 +239,63 @@ class JdbcAddressStoreTest {
         assertThat((double) values[4])
                 .as("distance in metres to the EPSG:25833 position transformed by PostGIS")
                 .isLessThan(TOLERANCE_METRES);
+    }
+
+    // --- #70 criterion 1: Hamburg point in EPSG:25832 stored in EPSG:4326 (ADR-0005) ---
+
+    @Test
+    void
+            given_rathausmarkt_1_in_epsg_25832_when_stored_then_it_is_a_point_in_epsg_4326_within_1_m_of_the_independently_computed_position() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_ADDRESSES));
+
+        store.storeAddresses(versionId, List.of(rathausmarkt1()));
+
+        Tuple stored = jdbc.sql("""
+                        SELECT ST_SRID(a.geom), GeometryType(a.geom), a.city,
+                               ST_Distance(a.geom::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)
+                        FROM address a WHERE a.data_version_id = ? AND a.source_key = ?
+                        """)
+                .param(RATHAUSMARKT_1_LONGITUDE)
+                .param(RATHAUSMARKT_1_LATITUDE)
+                .param(versionId)
+                .param(KEY_RATHAUSMARKT_1)
+                .query((rs, rowNum) -> tuple(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getDouble(4)))
+                .single();
+        Object[] values = stored.toArray();
+        assertThat(values[0]).as("SRID").isEqualTo(4326);
+        assertThat(values[1]).as("geometry type").isEqualTo("POINT");
+        assertThat(values[2]).as("city").isEqualTo("HAMBURG");
+        assertThat((double) values[3])
+                .as("distance in metres to the independently computed WGS 84 position")
+                .isLessThan(TOLERANCE_METRES);
+    }
+
+    @Test
+    void given_active_berlin_and_hamburg_address_versions_when_counting_each_then_only_its_own_addresses_are_counted() {
+        activeVersionWith(BERLIN_ADDRESSES, threeAddresses());
+        activeVersionWith(HAMBURG_ADDRESSES, List.of(rathausmarkt1(), hamburgAddress("02;1;01;102;0102;R0530;2", 2)));
+
+        assertThat(store.countActiveAddresses(BERLIN_ADDRESSES)).isEqualTo(OptionalInt.of(3));
+        assertThat(store.countActiveAddresses(HAMBURG_ADDRESSES)).isEqualTo(OptionalInt.of(2));
+    }
+
+    @Test
+    void
+            given_old_berlin_and_hamburg_address_versions_when_cleaning_up_hamburg_then_the_berlin_versions_are_untouched() {
+        long berlinFirst = activeVersionWith(BERLIN_ADDRESSES, threeAddresses());
+        long berlinSecond = activeVersionWith(BERLIN_ADDRESSES, threeAddresses());
+        long berlinThird = activeVersionWith(BERLIN_ADDRESSES, threeAddresses());
+        long hamburgFirst = activeVersionWith(HAMBURG_ADDRESSES, List.of(rathausmarkt1()));
+        long hamburgSecond = activeVersionWith(HAMBURG_ADDRESSES, List.of(rathausmarkt1()));
+        long hamburgThird = activeVersionWith(HAMBURG_ADDRESSES, List.of(rathausmarkt1()));
+
+        int deleted = store.deleteOldVersions(HAMBURG_ADDRESSES);
+
+        assertThat(deleted).isEqualTo(1);
+        assertThat(versionIdsOf(HAMBURG_ADDRESSES)).containsExactly(hamburgSecond, hamburgThird);
+        assertThat(addressCountOf(hamburgFirst)).isZero();
+        assertThat(versionIdsOf(BERLIN_ADDRESSES)).containsExactly(berlinFirst, berlinSecond, berlinThird);
+        assertThat(addressCountOf(berlinFirst)).isEqualTo(3);
     }
 
     // --- #69 criterion 3 / #59: count of the active version ---
@@ -555,8 +618,44 @@ class JdbcAddressStoreTest {
                 RATHAUSSTRASSE_15_NORTHING);
     }
 
+    private static ImportedAddress rathausmarkt1() {
+        return imported(
+                new Address(
+                        City.HAMBURG,
+                        KEY_RATHAUSMARKT_1,
+                        "Rathausmarkt",
+                        1,
+                        Optional.empty(),
+                        "20095",
+                        "Hamburg-Altstadt",
+                        "Hamburg-Mitte"),
+                RATHAUSMARKT_1_EASTING,
+                RATHAUSMARKT_1_NORTHING,
+                HAMBURG_SOURCE_SRID);
+    }
+
+    private static ImportedAddress hamburgAddress(String sourceKey, int houseNumber) {
+        return imported(
+                new Address(
+                        City.HAMBURG,
+                        sourceKey,
+                        "Rathausmarkt",
+                        houseNumber,
+                        Optional.empty(),
+                        "20095",
+                        "Hamburg-Altstadt",
+                        "Hamburg-Mitte"),
+                RATHAUSMARKT_1_EASTING + houseNumber,
+                RATHAUSMARKT_1_NORTHING,
+                HAMBURG_SOURCE_SRID);
+    }
+
     private static ImportedAddress imported(Address address, double easting, double northing) {
+        return imported(address, easting, northing, SOURCE_SRID);
+    }
+
+    private static ImportedAddress imported(Address address, double easting, double northing, int srid) {
         byte[] wkb = new WKBWriter(2).write(new GeometryFactory().createPoint(new Coordinate(easting, northing)));
-        return new ImportedAddress(address, new AreaGeometry(wkb, SOURCE_SRID));
+        return new ImportedAddress(address, new AreaGeometry(wkb, srid));
     }
 }

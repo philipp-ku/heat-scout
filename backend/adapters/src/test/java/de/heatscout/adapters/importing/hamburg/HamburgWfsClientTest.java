@@ -52,6 +52,9 @@ class HamburgWfsClientTest {
             + "<wfs:ValueCollection xmlns:wfs=\"http://www.opengis.net/wfs/2.0\""
             + " numberMatched=\"0\" numberReturned=\"0\"/>";
     private static final String TEMP_FILE_PREFIX = "heatscout-wfs-";
+    private static final String ADDRESS_TYPE_NAME = "dog:Hauskoordinaten";
+    private static final List<String> ADDRESS_PROPERTY_NAMES =
+            List.of("iso19112:position", "dog:hausschluessel", "dog:strassenname");
 
     @TempDir
     private Path downloadDirectory;
@@ -320,6 +323,122 @@ class HamburgWfsClientTest {
     @Test
     void given_a_null_http_client_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new HamburgWfsClient(HamburgWfsSettings.defaults(), null));
+    }
+
+    // --- #70: constructor with type name and property names (DS-HH-05) ---
+
+    @Test
+    void given_a_type_name_and_property_names_when_fetching_all_then_both_requests_send_them_comma_joined() {
+        HamburgWfsClient client = clientFor(
+                ADDRESS_TYPE_NAME,
+                ADDRESS_PROPERTY_NAMES,
+                request -> isHits(request)
+                        ? StubResponse.ok(load(HITS))
+                        : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)));
+
+        client.fetchAll(HamburgWfsClientTest::drain);
+
+        assertThat(stub.requests()).hasSize(2);
+        Map<String, String> featureParameters = Map.of(
+                "SERVICE", "WFS",
+                "VERSION", "2.0.0",
+                "REQUEST", "GetFeature",
+                "TYPENAMES", ADDRESS_TYPE_NAME,
+                "PROPERTYNAME", String.join(",", ADDRESS_PROPERTY_NAMES));
+        Map<String, String> hitsParameters = new HashMap<>(featureParameters);
+        hitsParameters.put("RESULTTYPE", "hits");
+        assertThat(stub.requests().get(0).parameters()).containsExactlyInAnyOrderEntriesOf(hitsParameters);
+        assertThat(stub.requests().get(1).parameters()).containsExactlyInAnyOrderEntriesOf(featureParameters);
+    }
+
+    @Test
+    void given_an_empty_property_name_list_when_fetching_all_then_no_propertyname_parameter_is_sent() {
+        HamburgWfsClient client = clientFor(
+                ADDRESS_TYPE_NAME,
+                List.of(),
+                request -> isHits(request)
+                        ? StubResponse.ok(load(HITS))
+                        : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)));
+
+        client.fetchAll(HamburgWfsClientTest::drain);
+
+        assertThat(stub.requests()).hasSize(2).allSatisfy(request -> {
+            assertThat(request.parameters()).doesNotContainKey("PROPERTYNAME");
+            assertThat(request.parameter("TYPENAMES")).isEqualTo(ADDRESS_TYPE_NAME);
+        });
+    }
+
+    @Test
+    void given_a_type_name_and_property_names_when_fetching_all_then_no_paging_sorting_or_output_format_is_sent() {
+        HamburgWfsClient client = clientFor(
+                ADDRESS_TYPE_NAME,
+                ADDRESS_PROPERTY_NAMES,
+                request -> isHits(request)
+                        ? StubResponse.ok(load(HITS))
+                        : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)));
+
+        client.fetchAll(HamburgWfsClientTest::drain);
+
+        assertThat(stub.requests())
+                .allSatisfy(request -> assertThat(request.parameters())
+                        .doesNotContainKeys("COUNT", "STARTINDEX", "SORTBY", "OUTPUTFORMAT"));
+    }
+
+    @Test
+    void given_a_type_name_and_property_names_when_fetching_all_then_the_count_is_returned_and_the_temp_file_deleted() {
+        String body = load(TARGET_ONE_AREA_PER_VALUE);
+        HamburgWfsClient client = clientFor(
+                ADDRESS_TYPE_NAME,
+                ADDRESS_PROPERTY_NAMES,
+                request -> isHits(request) ? StubResponse.ok(hits("302573")) : StubResponse.ok(body));
+        AtomicReference<byte[]> received = new AtomicReference<>();
+
+        long announcedCount = client.fetchAll(in -> received.set(readAll(in)));
+
+        assertThat(announcedCount).isEqualTo(302_573L);
+        assertThat(received.get()).isEqualTo(body.getBytes(StandardCharsets.UTF_8));
+        assertThat(filesIn(downloadDirectory)).isEmpty();
+    }
+
+    @Test
+    void given_a_type_name_and_property_names_and_a_failing_reader_when_fetching_all_then_the_temp_file_is_deleted() {
+        HamburgWfsClient client = clientFor(
+                ADDRESS_TYPE_NAME,
+                ADDRESS_PROPERTY_NAMES,
+                request -> isHits(request)
+                        ? StubResponse.ok(load(HITS))
+                        : StubResponse.ok(load(TARGET_ONE_AREA_PER_VALUE)));
+        IllegalStateException failure = new IllegalStateException("reader failed");
+
+        assertThatThrownBy(() -> client.fetchAll(in -> {
+                    throw failure;
+                }))
+                .isSameAs(failure);
+        assertThat(filesIn(downloadDirectory)).isEmpty();
+    }
+
+    @Test
+    void given_a_null_type_name_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new HamburgWfsClient(
+                        HamburgWfsSettings.defaults(), WfsStubServer.httpClient(), null, ADDRESS_PROPERTY_NAMES));
+    }
+
+    @Test
+    void given_null_property_names_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new HamburgWfsClient(
+                        HamburgWfsSettings.defaults(), WfsStubServer.httpClient(), ADDRESS_TYPE_NAME, null));
+    }
+
+    private HamburgWfsClient clientFor(
+            String typeName, List<String> propertyNames, Function<StubRequest, StubResponse> responder) {
+        stub = WfsStubServer.start(responder);
+        return new HamburgWfsClient(
+                new HamburgWfsSettings(stub.baseUrl(), TIMEOUT, downloadDirectory),
+                WfsStubServer.httpClient(),
+                typeName,
+                propertyNames);
     }
 
     /** Serves the hits body for {@code RESULTTYPE=hits} and the feature body for any other request. */
