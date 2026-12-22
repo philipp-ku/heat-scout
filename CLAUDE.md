@@ -173,6 +173,9 @@ Frontend (in `frontend/`):
 - `npm run typecheck`: TypeScript check
 - `npm test`: Vitest
 - `npm run build`: production build
+- `npm ci --prefix tools/openapi-codegen` once, then `npm run generate:api`:
+  regenerate `src/api/schema.d.ts` from `api/openapi.json` after an API
+  change (ADR-0013); CI fails if the committed file is out of date
 
 ## Testing rules (backend)
 

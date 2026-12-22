@@ -1,0 +1,17 @@
+{
+  "name": "heat-scout-openapi-codegen",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Generates frontend/src/api/schema.d.ts from api/openapi.json (ADR-0013). Separate package because openapi-typescript needs TypeScript 5.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../../api/openapi.json --output ../../src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
