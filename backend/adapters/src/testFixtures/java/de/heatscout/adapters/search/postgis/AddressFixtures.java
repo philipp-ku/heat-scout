@@ -11,7 +11,8 @@ import javax.sql.DataSource;
 
 /**
  * Test support: writes addresses of the address index into the HeatScout schema through plain JDBC (#71). The search
- * text is {@link AddressSearchText#of(Address)}, as the import writes it; the point is given in EPSG:4326, so the
+ * text is {@link AddressSearchText#of(Address)}, as the import writes it, without the city name (#71, decision 4 as
+ * changed on 2026-12-22: the city is a filter column, not part of the search text); the point is given in EPSG:4326, so the
  * expected location of a found address is known exactly. Data versions are written through
  * {@link HeatSupplyAreaFixtures}, because both share the table {@code data_version}. Not production code.
  */

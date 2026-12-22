@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Use case of the address search (#71 criteria 1–4, decisions 3 and 5, Q-023): a postcode that is not in the active
  * address index answers {@code OUTSIDE_COVERAGE} before any similarity search; otherwise the candidates of the port
- * are ranked. Both ports are fakes; no database.
+ * are ranked. The port gets the query text without city words and the cities of the query as a filter (decision 4 as
+ * changed on 2026-12-22; an empty set means all cities). Both ports are fakes; no database.
  */
 class SearchAddressTest {
 
@@ -43,8 +44,8 @@ class SearchAddressTest {
     private List<AddressMatch> candidatesToReturn = List.of();
     private Set<String> uncoveredPostcodes = Set.of();
 
-    private final AddressCandidates candidates = (text, threshold, limit) -> {
-        candidateRequests.add(new CandidateRequest(text, threshold, limit));
+    private final AddressCandidates candidates = (text, cities, threshold, limit) -> {
+        candidateRequests.add(new CandidateRequest(text, Set.copyOf(cities), threshold, limit));
         return candidatesToReturn;
     };
     private final CoveredPostcodes coveredPostcodes = postcodes -> {
@@ -82,23 +83,33 @@ class SearchAddressTest {
     // --- criteria 1, 2 and 4: similarity search ---
 
     @Test
-    void given_a_covered_postcode_when_searching_then_the_port_is_asked_with_text_threshold_and_limit() {
+    void
+            given_a_covered_postcode_and_a_city_word_when_searching_then_the_port_is_asked_with_text_city_threshold_limit() {
         candidatesToReturn = List.of(RATHAUSMARKT_1_MATCH);
 
         AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt 1, 20095 Hamburg"));
 
         assertThat(postcodeRequests).containsExactly(Set.of("20095"));
-        assertThat(candidateRequests).containsExactly(new CandidateRequest("rathausmarkt 1 20095 hamburg", 0.4, 10));
+        assertThat(candidateRequests)
+                .containsExactly(new CandidateRequest("rathausmarkt 1 20095", Set.of(City.HAMBURG), 0.4, 10));
         assertThat(result).isEqualTo(AddressSearchResult.match(RATHAUSMARKT_1_MATCH));
     }
 
     @Test
-    void given_no_postcode_when_searching_then_the_candidates_are_searched_and_ranked() {
+    void given_both_city_words_when_searching_then_the_port_is_asked_with_both_cities() {
+        searchAddress.search(AddressQuery.parse("Torstraße 1 Berlin Hamburg"));
+
+        assertThat(candidateRequests)
+                .containsExactly(new CandidateRequest("torstr 1", Set.of(City.BERLIN, City.HAMBURG), 0.4, 10));
+    }
+
+    @Test
+    void given_no_postcode_and_no_city_word_when_searching_then_all_cities_are_searched_and_ranked() {
         candidatesToReturn = List.of(RATHAUSMARKT_1_MATCH);
 
         AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt"));
 
-        assertThat(candidateRequests).containsExactly(new CandidateRequest("rathausmarkt", 0.4, 10));
+        assertThat(candidateRequests).containsExactly(new CandidateRequest("rathausmarkt", Set.of(), 0.4, 10));
         assertThat(result).isEqualTo(AddressSearchResult.candidates(List.of(RATHAUSMARKT_1_MATCH)));
     }
 
@@ -139,7 +150,7 @@ class SearchAddressTest {
     void given_the_candidates_port_fails_when_searching_then_the_exception_propagates() {
         IllegalStateException failure = new IllegalStateException("database unavailable");
         SearchAddress failing = new SearchAddress(
-                (text, threshold, limit) -> {
+                (text, cities, threshold, limit) -> {
                     throw failure;
                 },
                 coveredPostcodes,
@@ -165,5 +176,5 @@ class SearchAddressTest {
     }
 
     /** One call of the candidates port. */
-    private record CandidateRequest(String text, double threshold, int limit) {}
+    private record CandidateRequest(String text, Set<City> cities, double threshold, int limit) {}
 }

@@ -13,6 +13,7 @@ import de.heatscout.domain.shared.address.AddressSearchText;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,15 +33,17 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * PostGIS integration test of the candidate query of the address search (#71 criteria 1 and 2, decision 1): trigram
  * similarity ({@code strict_word_similarity}, operator {@code <<%}) between the normalised query and the stored
  * search text of the active address versions of both cities, with the threshold set for the transaction only; best
- * first, ties by street, numeric house number, suffix (none first) and postcode; limited. There is no city filter
- * (decision 4 as amended): city words are matched like any other word. Addresses are written through
- * {@link AddressFixtures} with {@code AddressSearchText.of}; the schema is applied without Liquibase.
+ * first, ties by street, numeric house number, suffix (none first) and postcode; limited. The cities of the query
+ * filter the candidates; an empty set means all cities (decision 4 as changed on 2026-12-22: city filter instead of
+ * the city name in the search text). Addresses are written through {@link AddressFixtures} with
+ * {@code AddressSearchText.of}, so their search text has no city name; the schema is applied without Liquibase.
  */
 @Testcontainers
 class JdbcAddressCandidatesTest {
 
     private static final String BERLIN_ADDRESSES = "DS-BER-02";
     private static final String HAMBURG_ADDRESSES = "DS-HH-05";
+    private static final Set<City> ALL_CITIES = Set.of();
     private static final double THRESHOLD = 0.5;
     private static final int LIMIT = 10;
     private static final double SIMILARITY_TOLERANCE = 1e-6;
@@ -97,7 +100,7 @@ class JdbcAddressCandidatesTest {
     void given_the_exact_address_when_searching_then_it_comes_first_with_all_fields_its_point_and_similarity_1() {
         activeHamburg(RATHAUSMARKT_1, RATHAUSMARKT_5);
 
-        List<AddressMatch> result = candidates.search("rathausmarkt 1", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("rathausmarkt 1", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).isNotEmpty();
         AddressMatch first = result.getFirst();
@@ -111,7 +114,7 @@ class JdbcAddressCandidatesTest {
         LocatedAddress unterDenLinden2a = berlin("Unter den Linden", 2, Optional.of("A"), "10117", "Mitte");
         activeBerlin(unterDenLinden2a);
 
-        List<AddressMatch> result = candidates.search("unter den linden 2a", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("unter den linden 2a", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).extracting(AddressMatch::address).containsExactly(unterDenLinden2a.address());
     }
@@ -122,7 +125,7 @@ class JdbcAddressCandidatesTest {
     void given_a_small_typo_when_searching_then_the_address_is_found_with_a_similarity_below_1() {
         activeHamburg(RATHAUSMARKT_1);
 
-        List<AddressMatch> result = candidates.search("rathausmrkt 1", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("rathausmrkt 1", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).singleElement().satisfies(match -> {
             assertThat(match.address()).isEqualTo(RATHAUSMARKT_1.address());
@@ -135,7 +138,7 @@ class JdbcAddressCandidatesTest {
     void given_umlaut_and_strasse_variants_when_searching_the_normalised_text_then_the_address_is_found(String input) {
         activeBerlin(MUELLERSTRASSE_5, RATHAUSSTRASSE_15);
 
-        List<AddressMatch> result = candidates.search(AddressSearchText.normalize(input), THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search(AddressSearchText.normalize(input), ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).first().satisfies(match -> {
             assertThat(match.address()).isEqualTo(MUELLERSTRASSE_5.address());
@@ -148,19 +151,19 @@ class JdbcAddressCandidatesTest {
     void given_sharp_s_or_ss_when_searching_the_normalised_text_then_the_address_is_found(String input) {
         activeBerlin(WEISSENSEER_WEG_12);
 
-        List<AddressMatch> result = candidates.search(AddressSearchText.normalize(input), THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search(AddressSearchText.normalize(input), ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).extracting(AddressMatch::address).containsExactly(WEISSENSEER_WEG_12.address());
     }
 
-    // --- no city filter (decision 4 as amended) ---
+    // --- city filter (decision 4 as changed on 2026-12-22) ---
 
     @Test
-    void given_the_same_street_and_number_in_both_cities_when_searching_then_both_are_found_ordered_by_postcode() {
+    void given_the_same_street_and_number_in_both_cities_when_searching_all_cities_then_both_are_found_by_postcode() {
         activeBerlin(TORSTRASSE_1_BERLIN);
         activeHamburg(TORSTRASSE_1_HAMBURG);
 
-        List<AddressMatch> result = candidates.search("torstr 1", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("torstr 1", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result)
                 .extracting(AddressMatch::address)
@@ -171,15 +174,58 @@ class JdbcAddressCandidatesTest {
     }
 
     @Test
-    void given_a_city_word_in_the_query_when_searching_then_it_is_matched_by_similarity_and_does_not_filter() {
+    void given_the_city_filter_Berlin_when_searching_then_only_the_Berlin_address_is_found() {
         activeBerlin(TORSTRASSE_1_BERLIN);
         activeHamburg(TORSTRASSE_1_HAMBURG);
 
-        List<AddressMatch> result = candidates.search("torstr 1 hamburg", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("torstr 1", Set.of(City.BERLIN), THRESHOLD, LIMIT);
+
+        assertThat(result).extracting(AddressMatch::address).containsExactly(TORSTRASSE_1_BERLIN.address());
+    }
+
+    @Test
+    void given_the_city_filter_Hamburg_when_searching_then_only_the_Hamburg_address_is_found() {
+        activeBerlin(TORSTRASSE_1_BERLIN);
+        activeHamburg(TORSTRASSE_1_HAMBURG);
+
+        List<AddressMatch> result = candidates.search("torstr 1", Set.of(City.HAMBURG), THRESHOLD, LIMIT);
+
+        assertThat(result).extracting(AddressMatch::address).containsExactly(TORSTRASSE_1_HAMBURG.address());
+    }
+
+    @Test
+    void given_the_city_filter_with_both_cities_when_searching_then_the_addresses_of_both_are_found() {
+        activeBerlin(TORSTRASSE_1_BERLIN);
+        activeHamburg(TORSTRASSE_1_HAMBURG);
+
+        List<AddressMatch> result = candidates.search("torstr 1", Set.of(City.BERLIN, City.HAMBURG), THRESHOLD, LIMIT);
 
         assertThat(result)
-                .extracting(match -> match.address().city())
-                .containsExactlyInAnyOrder(City.BERLIN, City.HAMBURG);
+                .extracting(AddressMatch::address)
+                .containsExactly(TORSTRASSE_1_BERLIN.address(), TORSTRASSE_1_HAMBURG.address());
+    }
+
+    @Test
+    void given_a_city_filter_when_the_limit_is_reached_by_the_other_city_then_the_filtered_city_is_still_found() {
+        activeBerlin(IntStream.rangeClosed(1, 5)
+                .mapToObj(number -> berlin("Torstraße", number, "10119", "Mitte"))
+                .toArray(LocatedAddress[]::new));
+        activeHamburg(TORSTRASSE_1_HAMBURG);
+
+        List<AddressMatch> result = candidates.search("torstr", Set.of(City.HAMBURG), THRESHOLD, 2);
+
+        assertThat(result).extracting(AddressMatch::address).containsExactly(TORSTRASSE_1_HAMBURG.address());
+    }
+
+    @Test
+    void given_stored_addresses_when_searching_then_their_search_text_has_no_city_name() {
+        activeBerlin(TORSTRASSE_1_BERLIN);
+        activeHamburg(TORSTRASSE_1_HAMBURG);
+
+        assertThat(jdbc.sql("SELECT search_text FROM address ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .containsExactly("torstr 1 10119 mitte", "torstr 1 22041 wandsbek");
     }
 
     // --- only active versions ---
@@ -191,7 +237,7 @@ class JdbcAddressCandidatesTest {
         fixtures.insertVersionWith(BERLIN_ADDRESSES, "FAILED", List.of(berlin("Torstraße", 4, "10119", "Mitte")));
         activeBerlin(TORSTRASSE_1_BERLIN);
 
-        List<AddressMatch> result = candidates.search("torstr", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("torstr", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).extracting(AddressMatch::address).containsExactly(TORSTRASSE_1_BERLIN.address());
     }
@@ -199,7 +245,7 @@ class JdbcAddressCandidatesTest {
     @Test
     void given_a_version_switch_when_searching_again_then_the_addresses_of_the_new_active_version_are_found() {
         long oldVersion = activeBerlin(TORSTRASSE_1_BERLIN);
-        assertThat(candidates.search("torstr", THRESHOLD, LIMIT))
+        assertThat(candidates.search("torstr", ALL_CITIES, THRESHOLD, LIMIT))
                 .extracting(AddressMatch::address)
                 .containsExactly(TORSTRASSE_1_BERLIN.address());
         LocatedAddress torstrasse2 = berlin("Torstraße", 2, "10119", "Mitte");
@@ -208,7 +254,7 @@ class JdbcAddressCandidatesTest {
         fixtures.setStatus(oldVersion, "SUPERSEDED");
         fixtures.setStatus(newVersion, "ACTIVE");
 
-        assertThat(candidates.search("torstr", THRESHOLD, LIMIT))
+        assertThat(candidates.search("torstr", ALL_CITIES, THRESHOLD, LIMIT))
                 .extracting(AddressMatch::address)
                 .containsExactly(torstrasse2.address());
     }
@@ -220,7 +266,7 @@ class JdbcAddressCandidatesTest {
         activeBerlin(RATHAUSSTRASSE_15);
         activeHamburg(RATHAUSMARKT_1);
 
-        List<AddressMatch> result = candidates.search("rathausmarkt 1", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("rathausmarkt 1", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result).extracting(AddressMatch::address).containsExactly(RATHAUSMARKT_1.address());
     }
@@ -230,7 +276,7 @@ class JdbcAddressCandidatesTest {
         activeBerlin(RATHAUSSTRASSE_15);
         activeHamburg(RATHAUSMARKT_1);
 
-        List<AddressMatch> result = candidates.search("rathausmarkt 1", 0.3, LIMIT);
+        List<AddressMatch> result = candidates.search("rathausmarkt 1", ALL_CITIES, 0.3, LIMIT);
 
         assertThat(result)
                 .extracting(AddressMatch::address)
@@ -241,9 +287,9 @@ class JdbcAddressCandidatesTest {
     @Test
     void given_a_search_with_a_high_threshold_when_searching_again_with_a_lower_one_then_the_lower_one_applies() {
         activeHamburg(RATHAUSMARKT_1);
-        assertThat(candidates.search("rathausmrkt 1", 0.9, LIMIT)).isEmpty();
+        assertThat(candidates.search("rathausmrkt 1", ALL_CITIES, 0.9, LIMIT)).isEmpty();
 
-        assertThat(candidates.search("rathausmrkt 1", THRESHOLD, LIMIT))
+        assertThat(candidates.search("rathausmrkt 1", ALL_CITIES, THRESHOLD, LIMIT))
                 .extracting(AddressMatch::address)
                 .containsExactly(RATHAUSMARKT_1.address());
     }
@@ -256,7 +302,7 @@ class JdbcAddressCandidatesTest {
                 .mapToObj(number -> berlin("Unter den Linden", number, "10117", "Mitte"))
                 .toArray(LocatedAddress[]::new));
 
-        List<AddressMatch> result = candidates.search("unter den linden", THRESHOLD, 5);
+        List<AddressMatch> result = candidates.search("unter den linden", ALL_CITIES, THRESHOLD, 5);
 
         assertThat(result).extracting(match -> match.address().houseNumber()).containsExactly(1, 2, 3, 4, 5);
     }
@@ -265,7 +311,7 @@ class JdbcAddressCandidatesTest {
     void given_different_similarities_when_searching_then_the_most_similar_comes_first() {
         activeHamburg(RATHAUSMARKT_5, RATHAUSMARKT_1);
 
-        List<AddressMatch> result = candidates.search("rathausmarkt 1", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("rathausmarkt 1", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result)
                 .extracting(AddressMatch::address)
@@ -288,7 +334,7 @@ class JdbcAddressCandidatesTest {
                 FRIEDRICHSTRASSE_50,
                 unterDenLinden1);
 
-        List<AddressMatch> result = candidates.search("10117 mitte", THRESHOLD, LIMIT);
+        List<AddressMatch> result = candidates.search("10117 mitte", ALL_CITIES, THRESHOLD, LIMIT);
 
         assertThat(result)
                 .extracting(AddressMatch::address)
@@ -306,7 +352,8 @@ class JdbcAddressCandidatesTest {
     void given_no_similar_address_when_searching_then_the_result_is_empty() {
         activeBerlin(TORSTRASSE_1_BERLIN, FRIEDRICHSTRASSE_50);
 
-        assertThat(candidates.search("xylophonallee 3", THRESHOLD, LIMIT)).isEmpty();
+        assertThat(candidates.search("xylophonallee 3", ALL_CITIES, THRESHOLD, LIMIT))
+                .isEmpty();
     }
 
     // --- index usage (decision 1) ---
@@ -328,7 +375,7 @@ class JdbcAddressCandidatesTest {
         jdbc.sql("ALTER DATABASE " + POSTGIS.getDatabaseName() + " SET enable_seqscan = off")
                 .update();
         try {
-            assertThat(candidates.search("rathausmarkt 1", THRESHOLD, LIMIT))
+            assertThat(candidates.search("rathausmarkt 1", ALL_CITIES, THRESHOLD, LIMIT))
                     .extracting(AddressMatch::address)
                     .containsExactly(RATHAUSMARKT_1.address());
         } finally {
@@ -357,7 +404,7 @@ class JdbcAddressCandidatesTest {
                         INSERT INTO address (data_version_id, city, source_key, street, house_number, postcode,
                                              district, borough, search_text, geom)
                         SELECT ?, 'BERLIN', 'filler-' || n, 'Teststraße ' || (n % 97), n, '10115', 'Mitte', 'Mitte',
-                               'teststr ' || (n % 97) || ' ' || n || ' 10115 mitte berlin',
+                               'teststr ' || (n % 97) || ' ' || n || ' 10115 mitte',
                                ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)
                         FROM generate_series(1, ?) AS n
                         """).param(versionId).param(count).update();

@@ -39,7 +39,7 @@ class AddressSearchControllerTest {
 
     private final List<String> searchedTexts = new ArrayList<>();
     private final List<Set<String>> checkedPostcodes = new ArrayList<>();
-    private final AddressCandidates candidates = (text, threshold, limit) -> {
+    private final AddressCandidates candidates = (text, cities, threshold, limit) -> {
         searchedTexts.add(text);
         return List.of(new AddressMatch(RATHAUSMARKT_1, new Wgs84Point(9.99302, 53.55073), 1.0));
     };

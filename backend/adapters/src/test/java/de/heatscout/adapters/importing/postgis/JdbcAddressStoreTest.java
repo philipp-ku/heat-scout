@@ -181,19 +181,7 @@ class JdbcAddressStoreTest {
                         tuple(
                                 "0000144008",
                                 AddressSearchText.of(rathausstrasse15().address())));
-        assertThat(searchTextOf("0000144008")).isEqualTo("rathausstr 15 10178 mitte berlin");
-    }
-
-    /** #71, decision 4 as amended: the stored search text ends with the normalised city name. */
-    @Test
-    void given_stored_Berlin_and_Hamburg_addresses_when_read_back_then_each_search_text_ends_with_its_city() {
-        long berlinVersion = store.beginVersion(metadataOf(BERLIN_ADDRESSES));
-        store.storeAddresses(berlinVersion, List.of(rathausstrasse15()));
-        long hamburgVersion = store.beginVersion(metadataOf(HAMBURG_ADDRESSES));
-        store.storeAddresses(hamburgVersion, List.of(rathausmarkt1()));
-
-        assertThat(searchTextOf("0000144008")).endsWith(" berlin");
-        assertThat(searchTextOf(KEY_RATHAUSMARKT_1)).isEqualTo("rathausmarkt 1 20095 hamburg altstadt hamburg");
+        assertThat(searchTextOf("0000144008")).isEqualTo("rathausstr 15 10178 mitte");
     }
 
     @Test

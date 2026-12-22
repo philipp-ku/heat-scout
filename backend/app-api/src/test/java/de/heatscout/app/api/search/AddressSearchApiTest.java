@@ -42,7 +42,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * End-to-end test of {@code POST /api/v1/addresses/search} (#71, US-201, US-204, ADR-0013): the API runs against
  * PostGIS with the Liquibase schema and the default configuration (threshold 0.5, limit 10). The active address
- * versions of both cities are written with the search text of {@code AddressSearchText.of}, as the import does. The
+ * versions of both cities are written with the search text of {@code AddressSearchText.of}, as the import does, so
+ * the search text has no city name; city words of the query filter the candidates (decision 4 as changed on
+ * 2026-12-22). The
  * typed text is sent only in the POST body, never in the URL. Web, JDBC and HeatScout loggers run at DEBUG, so the
  * log capture test also sees request and response body logging (NFR-001, NFR-002).
  */
@@ -125,7 +127,9 @@ class AddressSearchApiTest {
                                 RATHAUSMARKT_1_LATITUDE),
                         new LocatedAddress(
                                 hamburgAddress("Rathausmarkt", 5, "20095", "Hamburg-Altstadt"), 9.99312, 53.55080),
-                        new LocatedAddress(hamburgAddress("Torstraße", 1, "22041", "Wandsbek"), 10.07, 53.58)));
+                        new LocatedAddress(hamburgAddress("Torstraße", 1, "22041", "Wandsbek"), 10.07, 53.58),
+                        new LocatedAddress(
+                                hamburgAddress("Neue Große Bergstraße", 1, "22767", "Altona-Altstadt"), 9.93, 53.55)));
     }
 
     // --- criterion 1: a valid address resolves to a single location ---
@@ -179,7 +183,7 @@ class AddressSearchApiTest {
         assertThat(found.path("houseNumberSuffix").asString()).isEqualTo("K");
     }
 
-    /** Decision 4 as amended: the city word is matched against the city name in the search text. */
+    /** Decision 4 as changed on 2026-12-22: the city word is removed from the text and filters the candidates. */
     @Test
     void givenStreetNumberAndBerlin_whenSearching_thenItIsAMatch() throws Exception {
         JsonNode body = searchOk("Unter den Linden 1 Berlin");
@@ -188,7 +192,7 @@ class AddressSearchApiTest {
         assertThat(formattedTexts(body)).containsExactly("Unter den Linden 1, 10117 Berlin");
     }
 
-    /** Decision 4 as amended: Torstraße 1 exists in both cities; the city word makes it unique. */
+    /** Decision 4 as changed on 2026-12-22: Torstraße 1 exists in both cities; the city filter makes it unique. */
     @Test
     void givenStreetNumberAndHamburgForAnAddressInBothCities_whenSearching_thenTheHamburgAddressIsAMatch()
             throws Exception {
@@ -196,6 +200,53 @@ class AddressSearchApiTest {
 
         assertThat(body.path("result").asString()).isEqualTo("MATCH");
         assertThat(formattedTexts(body)).containsExactly("Torstraße 1, 22041 Hamburg");
+    }
+
+    /** Decision 4 as changed on 2026-12-22: a street of both cities plus a city word lists only that city. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "Torstraße Hamburg | HAMBURG | Torstraße 1, 22041 Hamburg",
+                "Berlin Torstraße | BERLIN | Torstraße 1, 10119 Berlin"
+            })
+    void givenStreetOfBothCitiesAndACityWord_whenSearching_thenOnlyAddressesOfThatCityAreCandidates(
+            String query, String expectedCity, String expectedFirst) throws Exception {
+        JsonNode body = searchOk(query);
+
+        assertThat(body.path("result").asString()).isEqualTo("CANDIDATES");
+        assertThat(body.path("addresses")
+                        .valueStream()
+                        .map(address -> address.path("city").asString()))
+                .isNotEmpty()
+                .containsOnly(expectedCity);
+        assertThat(formattedTexts(body)).first().isEqualTo(expectedFirst);
+    }
+
+    /** Decision 4 as changed on 2026-12-22: a district plus a city word lists only addresses of that city. */
+    @Test
+    void givenDistrictAndBerlin_whenSearching_thenOnlyBerlinAddressesAreCandidates() throws Exception {
+        JsonNode body = searchOk("Mitte Berlin");
+
+        assertThat(body.path("result").asString()).isEqualTo("CANDIDATES");
+        assertThat(body.path("addresses")
+                        .valueStream()
+                        .map(address -> address.path("city").asString()))
+                .isNotEmpty()
+                .containsOnly("BERLIN");
+    }
+
+    /**
+     * Decisions 3 and 4: without the city in the search text, all query words of "Große Bergstraße 1" are in the
+     * search text of "Neue Große Bergstraße 1"; the street is longer, so it is no match.
+     */
+    @Test
+    void givenThePartOfALongerStreetNameAndANumber_whenSearching_thenTheLongerStreetIsACandidateNotAMatch()
+            throws Exception {
+        JsonNode body = searchOk("Große Bergstraße 1");
+
+        assertThat(body.path("result").asString()).isEqualTo("CANDIDATES");
+        assertThat(formattedTexts(body)).first().isEqualTo("Neue Große Bergstraße 1, 22767 Hamburg");
     }
 
     // --- criterion 2: ambiguous or incomplete input, variants ---
@@ -284,6 +335,16 @@ class AddressSearchApiTest {
             })
     void givenInvalidOrUnreadableBody_whenSearching_thenItIsA400ProblemDetail(String body) throws Exception {
         assertProblem(post(SEARCH_PATH, body), 400);
+    }
+
+    /** Decisions 4 and 6: city words are removed before the length check, so a city word alone is too short. */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Berlin", "Hamburg", "Berlin Hamburg"})
+    void givenOnlyCityWords_whenSearching_thenItIsA400ProblemDetailWithoutTheValue(String query) throws Exception {
+        HttpResponse<String> response = post(SEARCH_PATH, queryBody(query));
+
+        assertProblem(response, 400);
+        assertThat(response.body()).doesNotContain(query);
     }
 
     @Test

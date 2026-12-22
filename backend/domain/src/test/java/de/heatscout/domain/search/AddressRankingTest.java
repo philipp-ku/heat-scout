@@ -20,7 +20,9 @@ import org.junit.jupiter.api.Test;
  * <ul>
  *   <li>{@code MATCH} if the query has a house number and exactly one candidate contains every query word as a word
  *       of its search text ({@code AddressSearchText.of}, split on spaces), with the address's number plus suffix as
- *       one of the query words; word order does not matter;
+ *       one of the query words and every word of its street among the query words; word order does not matter;
+ *       city words are not query words (decision 4 as changed on 2026-12-22: the city is a filter of the
+ *       candidates, never part of the search text);
  *   <li>otherwise {@code CANDIDATES}, ordered by similarity (descending), then "contains all query words" first,
  *       then street, numeric house number, suffix (none first), postcode, limited;
  *   <li>no candidates: {@code NOT_FOUND}.
@@ -85,15 +87,19 @@ class AddressRankingTest {
         assertThat(result.addresses()).containsExactly(berlin, hamburg, other);
     }
 
+    /**
+     * The city filter passes only the Hamburg candidate; the city word is not part of the query words, because the
+     * search text of an address has no city name.
+     */
     @Test
-    void given_the_same_address_in_both_cities_when_the_query_names_a_city_then_that_address_is_a_match() {
-        AddressMatch berlin = match(TORSTRASSE_1_BERLIN, 0.53);
-        AddressMatch hamburg = match(TORSTRASSE_1_HAMBURG, 0.53);
+    void given_a_city_word_and_only_the_candidate_of_that_city_when_selecting_then_that_address_is_a_match() {
+        AddressMatch hamburg = match(TORSTRASSE_1_HAMBURG, 1.0);
 
-        AddressSearchResult result =
-                AddressRanking.select(AddressQuery.parse("Torstr. 1 Hamburg"), List.of(berlin, hamburg), LIMIT);
+        for (String input : List.of("Torstraße 1 Hamburg", "Torstr. 1 Hamburg", "Hamburg, Torstraße 1")) {
+            AddressSearchResult result = AddressRanking.select(AddressQuery.parse(input), List.of(hamburg), LIMIT);
 
-        assertThat(result).isEqualTo(AddressSearchResult.match(hamburg));
+            assertThat(result).as(input).isEqualTo(AddressSearchResult.match(hamburg));
+        }
     }
 
     @Test
@@ -130,7 +136,7 @@ class AddressRankingTest {
         AddressMatch hamburg = match(TORSTRASSE_1_HAMBURG, 0.55);
 
         AddressSearchResult result =
-                AddressRanking.select(AddressQuery.parse("Torstraße 1 Hamburg"), List.of(berlin, hamburg), LIMIT);
+                AddressRanking.select(AddressQuery.parse("Torstraße 1 22041"), List.of(berlin, hamburg), LIMIT);
 
         assertThat(result).isEqualTo(AddressSearchResult.match(hamburg));
     }
