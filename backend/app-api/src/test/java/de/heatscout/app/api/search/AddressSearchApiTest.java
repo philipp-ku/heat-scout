@@ -41,7 +41,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * End-to-end test of {@code POST /api/v1/addresses/search} (#71, US-201, US-204, ADR-0013): the API runs against
- * PostGIS with the Liquibase schema and the default configuration (threshold 0.5, limit 10). The active address
+ * PostGIS with the Liquibase schema and the default configuration (threshold 0.5, limit 20). The active address
  * versions of both cities are written with the search text of {@code AddressSearchText.of}, as the import does, so
  * the search text has no city name; city words of the query filter the candidates (decision 4 as changed on
  * 2026-12-22). The
@@ -66,7 +66,7 @@ class AddressSearchApiTest {
     private static final String PROBLEM_JSON = "application/problem+json";
     private static final String BERLIN_ADDRESSES = "DS-BER-02";
     private static final String HAMBURG_ADDRESSES = "DS-HH-05";
-    private static final int LIMIT = 10;
+    private static final int LIMIT = 20;
 
     private static final double RATHAUSMARKT_1_LONGITUDE = 9.99302;
     private static final double RATHAUSMARKT_1_LATITUDE = 53.55073;
@@ -96,7 +96,7 @@ class AddressSearchApiTest {
     void insertAddressesOfBothCities() {
         AddressFixtures fixtures = new AddressFixtures(dataSource);
         fixtures.deleteAll();
-        List<LocatedAddress> berlin = new ArrayList<>(IntStream.rangeClosed(1, 12)
+        List<LocatedAddress> berlin = new ArrayList<>(IntStream.rangeClosed(1, 22)
                 .mapToObj(number -> berlin("Unter den Linden", number, Optional.empty(), "10117", "Mitte"))
                 .toList());
         berlin.addAll(List.of(
@@ -262,9 +262,9 @@ class AddressSearchApiTest {
                 .containsExactly("Torstraße 1, 10119 Berlin", "Torstraße 1, 22041 Hamburg");
     }
 
-    /** #71 criterion 2: a street without house number gives a ranked list limited to 10 addresses. */
+    /** #71 criterion 2: a street without house number gives a ranked list limited to 20 addresses. */
     @Test
-    void givenStreetWithoutHouseNumber_whenSearching_thenTenRankedCandidatesAreReturned() throws Exception {
+    void givenStreetWithoutHouseNumber_whenSearching_thenTwentyRankedCandidatesAreReturned() throws Exception {
         JsonNode body = searchOk("Unter den Linden");
 
         assertThat(body.path("result").asString()).isEqualTo("CANDIDATES");
@@ -272,7 +272,8 @@ class AddressSearchApiTest {
                         .valueStream()
                         .map(address -> address.path("houseNumber").asInt())
                         .toList())
-                .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+                .containsExactlyElementsOf(
+                        IntStream.rangeClosed(1, LIMIT).boxed().toList());
     }
 
     /** #71 criterion 2: "Str." / "Straße", missing umlauts and a small typo are found. */

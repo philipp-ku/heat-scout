@@ -23,7 +23,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Context test of the search wiring (#72, #71): {@code SearchConfiguration} and {@code SearchProperties} bind the
  * boundary tolerance from {@code heatscout.search.boundary-tolerance-metres} (10 m in {@code application.yml}) and
  * the address search settings from {@code heatscout.search.address-similarity-threshold} (0.5) and
- * {@code heatscout.search.address-result-limit} (10); a value outside its range stops the start of the API.
+ * {@code heatscout.search.address-result-limit} (20); a value outside its range stops the start of the API.
  */
 @Testcontainers
 @SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
@@ -51,8 +51,8 @@ class SearchConfigurationContextTest {
     }
 
     @Test
-    void givenDefaultConfiguration_whenTheApiStarts_thenTheAddressSearchUsesThreshold05AndLimit10() {
-        assertThat(addressSettings).isEqualTo(new SearchAddressSettings(0.5, 10));
+    void givenDefaultConfiguration_whenTheApiStarts_thenTheAddressSearchUsesThreshold05AndLimit20() {
+        assertThat(addressSettings).isEqualTo(new SearchAddressSettings(0.5, 20));
     }
 
     @ParameterizedTest(name = "{0}")

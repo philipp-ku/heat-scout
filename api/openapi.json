@@ -16,7 +16,7 @@
         "description" : "Result of an address search.",
         "properties" : {
           "addresses" : {
-            "description" : "One address for MATCH, at most 10 ranked addresses for CANDIDATES (configurable), empty for NOT_FOUND and OUTSIDE_COVERAGE.",
+            "description" : "One address for MATCH, at most 20 ranked addresses for CANDIDATES (configurable), empty for NOT_FOUND and OUTSIDE_COVERAGE.",
             "items" : {
               "$ref" : "#/components/schemas/FoundAddressResponse"
             },

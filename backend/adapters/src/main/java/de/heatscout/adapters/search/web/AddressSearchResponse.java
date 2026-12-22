@@ -24,7 +24,7 @@ public record AddressSearchResponse(
         @ArraySchema(
                 arraySchema =
                         @Schema(
-                                description = "One address for MATCH, at most 10 ranked addresses for CANDIDATES"
+                                description = "One address for MATCH, at most 20 ranked addresses for CANDIDATES"
                                         + " (configurable), empty for NOT_FOUND and OUTSIDE_COVERAGE.",
                                 requiredMode = Schema.RequiredMode.REQUIRED))
         List<FoundAddressResponse> addresses) {}
