@@ -3,13 +3,23 @@ package de.heatscout.adapters.search.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.ServletWebRequest;
 
 /**
- * Problem details of the search API (#72, ADR-0013, RFC 9457): an invalid location is a 400, anything unexpected a
- * 500 with a generic detail; nothing from the request or the exception message is echoed (NFR-001, NFR-002).
+ * Problem details of the search API (#72, #71, ADR-0013, RFC 9457): an invalid location or search query is a 400, an
+ * unreadable body a 400 with a generic detail, anything unexpected a 500 with a generic detail; nothing from the
+ * request or the exception message is echoed (NFR-001, NFR-002). That nothing is logged is checked end to end by the
+ * log capture tests of the API in {@code app-api}.
  */
 class ApiProblemHandlerTest {
 
@@ -39,5 +49,41 @@ class ApiProblemHandlerTest {
         assertThat(problem.getDetail())
                 .isNotBlank()
                 .doesNotContain("13.4012", "52.5123", "POINT", "db-host", "query failed");
+    }
+
+    @Test
+    void given_an_invalid_search_query_when_handled_then_it_is_a_400_problem_without_the_typed_text() {
+        InvalidSearchQueryException invalid = catchThrowableOfType(
+                InvalidSearchQueryException.class,
+                () -> new AddressSearchController(null).search(new AddressSearchRequest("Qz")));
+
+        ProblemDetail problem = handler.handleInvalidSearchQuery(invalid);
+
+        assertThat(problem.getStatus()).isEqualTo(400);
+        assertThat(problem.getDetail()).isNotBlank().doesNotContainIgnoringCase("qz");
+    }
+
+    @Test
+    void given_an_unreadable_body_with_the_typed_text_in_the_parser_message_when_handled_then_the_detail_is_generic() {
+        HttpMessageNotReadableException unreadable = new HttpMessageNotReadableException(
+                "JSON parse error: Unrecognized token 'Quendelstieg': was expecting (JSON String, Number, Array,"
+                        + " Object or token 'null', 'true' or 'false')",
+                new MockHttpInputMessage("{\"query\": Quendelstieg 173k}".getBytes(StandardCharsets.UTF_8)));
+
+        ResponseEntity<Object> response = handler.handleHttpMessageNotReadable(
+                unreadable,
+                new HttpHeaders(),
+                HttpStatus.BAD_REQUEST,
+                new ServletWebRequest(new MockHttpServletRequest("POST", "/api/v1/addresses/search")));
+
+        assertThat(response).isNotNull();
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).isInstanceOfSatisfying(ProblemDetail.class, problem -> {
+            assertThat(problem.getStatus()).isEqualTo(400);
+            assertThat(problem.getDetail())
+                    .isNotBlank()
+                    .doesNotContainIgnoringCase("quendel")
+                    .doesNotContain("173k", "Unrecognized token", "JSON parse error");
+        });
     }
 }

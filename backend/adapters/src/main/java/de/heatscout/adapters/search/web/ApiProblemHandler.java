@@ -2,16 +2,21 @@ package de.heatscout.adapters.search.web;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Problem details of the API (RFC 9457, ADR-0013). Spring's standard exceptions, such as unreadable JSON (400) or a
- * wrong method (405), are handled by the base class; an invalid location is a 400 and anything else a 500 with a
- * generic detail. Nothing from the request or from exception messages is echoed or logged (NFR-001, NFR-002).
+ * Problem details of the API (RFC 9457, ADR-0013). Spring's standard exceptions, such as a wrong method (405), are
+ * handled by the base class; unreadable JSON, an invalid location and an invalid search query are a 400 and anything
+ * else a 500 with a generic detail. Nothing from the request or from exception messages is echoed or logged (NFR-001, NFR-002).
  */
 @RestControllerAdvice
 public class ApiProblemHandler extends ResponseEntityExceptionHandler {
@@ -22,6 +27,24 @@ public class ApiProblemHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidLocationException.class)
     public ProblemDetail handleInvalidLocation(InvalidLocationException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /** Answers an invalid search query with a 400 problem; the message of the exception contains no typed text. */
+    @ExceptionHandler(InvalidSearchQueryException.class)
+    public ProblemDetail handleInvalidSearchQuery(InvalidSearchQueryException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /**
+     * Answers an unreadable body with a 400 problem with a generic detail, because the message of the JSON parser may
+     * quote the typed text.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                status, "The request body is not readable JSON of the expected shape.");
+        return handleExceptionInternal(exception, problem, headers, status, request);
     }
 
     /**

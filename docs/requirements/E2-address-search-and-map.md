@@ -153,7 +153,10 @@ an address elsewhere cannot be told apart from a mistyped address by the
 index alone. The postcode check and the hint on "not found" were decided in
 Q-023. The set of covered postcodes is taken from the address index, not
 maintained by hand. An input that names another city but has no postcode
-is treated as "not found" (criterion 2).
+is searched like any other input, so it may return similar addresses of
+Berlin or Hamburg as candidates; the city names Berlin and Hamburg in an
+input restrict the search to that city (#71). The length rule of 3 to 100
+characters applies to the input without these city names.
 
 ### US-205: Interactive map with the areas and the searched location
 

@@ -3,9 +3,12 @@ package de.heatscout.app.api;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings of the heat supply area lookup; the defaults live in {@code application.yml}.
+ * Settings of the heat supply area lookup and the address search; the defaults live in {@code application.yml}.
  *
  * @param boundaryToleranceMetres distance in metres within which areas around a location are considered (Q-005)
+ * @param addressSimilarityThreshold minimum trigram similarity of an address search candidate (#71)
+ * @param addressResultLimit maximum number of addresses of an address search result (#71)
  */
 @ConfigurationProperties("heatscout.search")
-public record SearchProperties(double boundaryToleranceMetres) {}
+public record SearchProperties(
+        double boundaryToleranceMetres, double addressSimilarityThreshold, int addressResultLimit) {}

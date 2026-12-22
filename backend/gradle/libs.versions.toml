@@ -39,6 +39,9 @@ springdoc-openapi-starter-webmvc-api = { module = "org.springdoc:springdoc-opena
 # Servlet API for tests of the Spring MVC exception handler in :adapters (provided by Tomcat in app-api); version from
 # the Spring Boot BOM.
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
+# Test-only in :adapters: mock request and input message for the tests of the Spring MVC exception handler; version
+# from the Spring Boot BOM.
+spring-test = { module = "org.springframework:spring-test" }
 
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
