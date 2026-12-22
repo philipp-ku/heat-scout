@@ -1,0 +1,62 @@
+package de.heatscout.domain.search;
+
+import de.heatscout.domain.shared.address.Address;
+import de.heatscout.domain.shared.address.AddressSearchText;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
+
+/**
+ * Ranks the candidates of an address search and decides the result kind (US-201, #71 decision 3).
+ *
+ * <p>A candidate is <em>complete</em> if every word of the query is a word of its search text. The result is a
+ * {@code MATCH} if the query has a house number and exactly one candidate is complete and has its house number with
+ * suffix among the query words. Otherwise the candidates are ordered by similarity (descending), complete candidates
+ * first, then street, house number, suffix (none first) and postcode.
+ */
+public final class AddressRanking {
+
+    private AddressRanking() {}
+
+    /** Selects the result for the candidates of a query, with at most {@code limit} candidates. */
+    public static AddressSearchResult select(AddressQuery query, List<AddressMatch> candidates, int limit) {
+        if (candidates.isEmpty()) {
+            return AddressSearchResult.notFound();
+        }
+        Predicate<AddressMatch> complete = match -> isComplete(query, match.address());
+        if (query.hasHouseNumber()) {
+            List<AddressMatch> matches = candidates.stream()
+                    .filter(complete.and(match -> hasQueriedHouseNumber(query, match.address())))
+                    .toList();
+            if (matches.size() == 1) {
+                return AddressSearchResult.match(matches.getFirst());
+            }
+        }
+        return AddressSearchResult.candidates(
+                candidates.stream().sorted(ranking(complete)).limit(limit).toList());
+    }
+
+    private static boolean isComplete(AddressQuery query, Address address) {
+        return Arrays.asList(AddressSearchText.of(address).split(" ")).containsAll(query.words());
+    }
+
+    private static boolean hasQueriedHouseNumber(AddressQuery query, Address address) {
+        String houseNumber =
+                (address.houseNumber() + address.houseNumberSuffix().orElse("")).toLowerCase(Locale.ROOT);
+        return query.words().contains(houseNumber);
+    }
+
+    private static Comparator<AddressMatch> ranking(Predicate<AddressMatch> complete) {
+        Comparator<AddressMatch> bySimilarity = Comparator.comparingDouble(AddressMatch::similarity);
+        Comparator<AddressMatch> byCompleteness = Comparator.comparing(complete::test);
+        return bySimilarity
+                .reversed()
+                .thenComparing(byCompleteness.reversed())
+                .thenComparing(match -> match.address().street())
+                .thenComparingInt(match -> match.address().houseNumber())
+                .thenComparing(match -> match.address().houseNumberSuffix().orElse(""))
+                .thenComparing(match -> match.address().postcode());
+    }
+}

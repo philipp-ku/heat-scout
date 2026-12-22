@@ -34,11 +34,15 @@ public final class AddressSearchText {
         return NUMBER_AND_SUFFIX.matcher(normalized).replaceAll("$1$2");
     }
 
-    /** Returns the search text of an address: street, house number with suffix, postcode and district. */
+    /**
+     * Returns the search text of an address: street, house number with suffix, postcode, district and the display
+     * name of its city.
+     */
     public static String of(Address address) {
         Objects.requireNonNull(address, "address must not be null");
         return normalize(address.street() + " " + address.houseNumber()
-                + address.houseNumberSuffix().orElse("") + " " + address.postcode() + " " + address.district());
+                + address.houseNumberSuffix().orElse("") + " " + address.postcode() + " " + address.district() + " "
+                + address.city().displayName());
     }
 
     private static String transliterate(String lowerCase) {

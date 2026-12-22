@@ -1,0 +1,74 @@
+package de.heatscout.adapters.search.postgis;
+
+import de.heatscout.domain.search.AddressMatch;
+import de.heatscout.domain.shared.Wgs84Point;
+import de.heatscout.domain.shared.address.Address;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.usecases.search.AddressCandidates;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Finds addresses of the active address versions by trigram similarity in PostGIS (#71 decision 1, ADR-0003). The
+ * operator {@code <<%} uses the trigram index of the search text; its threshold is set for the current transaction
+ * only, so a pooled connection keeps no setting of an earlier search.
+ */
+public final class JdbcAddressCandidates implements AddressCandidates {
+
+    private static final String SET_THRESHOLD =
+            "SELECT set_config('pg_trgm.strict_word_similarity_threshold', :threshold, true)";
+
+    private static final String CANDIDATES = """
+            SELECT a.city, a.source_key, a.street, a.house_number, a.house_number_suffix, a.postcode,
+                   a.district, a.borough, ST_X(a.geom) AS longitude, ST_Y(a.geom) AS latitude,
+                   strict_word_similarity(:text, a.search_text) AS similarity
+            FROM address a
+            JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
+            WHERE :text <<% a.search_text
+            ORDER BY similarity DESC, a.street, a.house_number, a.house_number_suffix NULLS FIRST, a.postcode
+            LIMIT :limit
+            """;
+
+    private final JdbcClient jdbcClient;
+    private final TransactionTemplate transactionTemplate;
+
+    public JdbcAddressCandidates(JdbcClient jdbcClient, TransactionTemplate transactionTemplate) {
+        this.jdbcClient = jdbcClient;
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    @Override
+    public List<AddressMatch> search(String text, double similarityThreshold, int limit) {
+        return transactionTemplate.execute(status -> {
+            jdbcClient
+                    .sql(SET_THRESHOLD)
+                    .param("threshold", Double.toString(similarityThreshold))
+                    .query(String.class)
+                    .single();
+            return jdbcClient
+                    .sql(CANDIDATES)
+                    .param("text", text)
+                    .param("limit", limit)
+                    .query((resultSet, rowNumber) -> toMatch(resultSet))
+                    .list();
+        });
+    }
+
+    private static AddressMatch toMatch(ResultSet row) throws SQLException {
+        Address address = new Address(
+                City.valueOf(row.getString("city")),
+                row.getString("source_key"),
+                row.getString("street"),
+                row.getInt("house_number"),
+                Optional.ofNullable(row.getString("house_number_suffix")),
+                row.getString("postcode"),
+                row.getString("district"),
+                row.getString("borough"));
+        Wgs84Point location = new Wgs84Point(row.getDouble("longitude"), row.getDouble("latitude"));
+        return new AddressMatch(address, location, row.getDouble("similarity"));
+    }
+}

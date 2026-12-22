@@ -1,6 +1,36 @@
 {
   "components" : {
     "schemas" : {
+      "AddressSearchRequest" : {
+        "description" : "Address text to search.",
+        "properties" : {
+          "query" : {
+            "description" : "Typed address text, e.g. street and house number, optionally with postcode and city. Between 3 and 100 characters after normalisation (lower case, umlauts transliterated, punctuation removed, whitespace collapsed).",
+            "type" : "string"
+          }
+        },
+        "required" : [ "query" ],
+        "type" : "object"
+      },
+      "AddressSearchResponse" : {
+        "description" : "Result of an address search.",
+        "properties" : {
+          "addresses" : {
+            "description" : "One address for MATCH, at most 10 ranked addresses for CANDIDATES (configurable), empty for NOT_FOUND and OUTSIDE_COVERAGE.",
+            "items" : {
+              "$ref" : "#/components/schemas/FoundAddressResponse"
+            },
+            "type" : "array"
+          },
+          "result" : {
+            "description" : "MATCH: exactly one address matches the query. CANDIDATES: addresses that resemble the query, best first. NOT_FOUND: no address of Berlin or Hamburg resembles the query; the address may lie outside the covered cities. OUTSIDE_COVERAGE: the query contains a postcode that no address of Berlin or Hamburg has.",
+            "enum" : [ "MATCH", "CANDIDATES", "NOT_FOUND", "OUTSIDE_COVERAGE" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "addresses", "result" ],
+        "type" : "object"
+      },
       "ExpectedPeriodResponse" : {
         "description" : "Expected connection period; at least one bound is set, an absent bound is omitted.",
         "properties" : {
@@ -13,6 +43,44 @@
             "type" : "integer"
           }
         },
+        "type" : "object"
+      },
+      "FoundAddressResponse" : {
+        "description" : "Address of the address index of Berlin or Hamburg.",
+        "properties" : {
+          "city" : {
+            "enum" : [ "BERLIN", "HAMBURG" ],
+            "type" : "string"
+          },
+          "district" : {
+            "description" : "District (Ortsteil).",
+            "type" : "string"
+          },
+          "formatted" : {
+            "description" : "The address as one line: street, house number with suffix, postcode and city.",
+            "type" : "string"
+          },
+          "houseNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "houseNumberSuffix" : {
+            "description" : "House number suffix in upper case, e.g. A; omitted if absent.",
+            "type" : "string"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/GeoJsonGeometry",
+            "description" : "Location of the address as a GeoJSON Point in EPSG:4326; can be passed unchanged to the heat supply area lookup."
+          },
+          "postcode" : {
+            "description" : "Five-digit postcode.",
+            "type" : "string"
+          },
+          "street" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "city", "district", "formatted", "houseNumber", "location", "postcode", "street" ],
         "type" : "object"
       },
       "GeoJsonGeometry" : {
@@ -177,6 +245,76 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v1/addresses/search" : {
+      "post" : {
+        "description" : "Searches the official address data of Berlin and Hamburg by trigram similarity, so small typos, missing umlauts and \"Str.\"/\"Straße\" variants are found. MATCH, CANDIDATES, NOT_FOUND and OUTSIDE_COVERAGE are regular results, not errors. The typed text is sent only in the request body and is neither logged nor stored.",
+        "operationId" : "searchAddress",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddressSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AddressSearchResponse"
+                }
+              }
+            },
+            "description" : "Search result: MATCH with exactly one address, CANDIDATES with ranked addresses, NOT_FOUND or OUTSIDE_COVERAGE without addresses. NOT_FOUND and OUTSIDE_COVERAGE let the client show that only Berlin and Hamburg are covered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not readable JSON, or the query is missing or has fewer than 3 or more than 100 characters after normalisation. The problem does not repeat the query."
+          },
+          "406" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The Accept header allows no JSON representation; the problem is still sent as application/problem+json."
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not sent as application/json."
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unexpected error; the problem has a generic detail."
+          }
+        },
+        "summary" : "Search an address in Berlin and Hamburg",
+        "tags" : [ "Addresses" ]
+      }
+    },
     "/api/v1/heat-supply-areas/lookup" : {
       "post" : {
         "description" : "Returns the area containing the location, or the nearest area within the boundary tolerance, plus one nearby area for each further category within the tolerance (Q-005). \"No information\" is a regular result, not an error. The lookup does not detect the city, so locations outside Berlin and Hamburg return NO_INFORMATION. The location is sent only in the request body and is neither logged nor stored.",
@@ -254,5 +392,8 @@
   "tags" : [ {
     "description" : "Heat supply areas of the municipal heat plans of Berlin and Hamburg.",
     "name" : "Heat supply areas"
+  }, {
+    "description" : "Address search in the official address data of Berlin and Hamburg.",
+    "name" : "Addresses"
   } ]
 }
