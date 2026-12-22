@@ -1,6 +1,6 @@
 # ADR-0014: Frontend internationalisation with i18next
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Deciders:** Philipp
 - **Related:** #85, #73, #74, #77, US-201, US-204, NFR-005, NFR-008,
@@ -153,9 +153,10 @@ and needs no build tooling. The developer chose it on 2026-12-22.
   first entry whose primary subtag is supported wins, compared without
   regard to case, so `de-DE`, `de-AT` and `de` give German, and
   `["fr-FR", "de-DE"]` gives German too. A list without a supported
-  entry, an empty list and a missing `navigator.languages` give English. This is a
-  small own function, not the `i18next-browser-languagedetector`
-  plugin, and it stores nothing in the browser.
+  entry, an empty list and a missing `navigator.languages` give
+  English. This is a small own function, not the
+  `i18next-browser-languagedetector` plugin, and it stores nothing in
+  the browser.
 - The `lang` attribute of the `html` element follows the active
   language (screen readers, NFR-008).
 - A visible language switch is not part of this decision; it can be

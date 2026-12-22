@@ -14,6 +14,12 @@ a referral to qualified installers.
 - German domain terms may appear in code only where they are official
   data fields (e.g. WFS attribute names such as `wvg_2025`). Map them to
   English names at the adapter boundary.
+- User-facing texts of the web app are never written in components.
+  They live in message catalogs: English is the source catalog
+  (`frontend/src/i18n/locales/en.ts`), German and further languages are
+  translations typed against it
+  ([ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md)).
+  Translation catalogs are the only non-English files of the frontend.
 
 ## Status
 
@@ -54,6 +60,10 @@ a referral to qualified installers.
     springdoc, committed `api/openapi.json`, TypeScript types generated with
     openapi-typescript; addresses and locations only in POST bodies
     ([ADR-0013](docs/adr/0013-api-contract-with-code-first-openapi.md))
+  - Internationalisation: i18next with react-i18next, English source
+    catalog, German translation typed against it, language from the
+    browser with English fallback
+    ([ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md))
 
 ## Data sources
 
@@ -319,6 +329,8 @@ Decision Records in `docs/adr/`.
     coverage with JaCoCo
   - [ADR-0013](docs/adr/0013-api-contract-with-code-first-openapi.md):
     API contract with code-first OpenAPI
+  - [ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md):
+    frontend internationalisation with i18next
 
 ## Development process
 

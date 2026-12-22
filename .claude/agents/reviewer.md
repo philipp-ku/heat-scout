@@ -49,13 +49,19 @@ and you never merge.
    personal data (e.g. addresses) stored or logged without reason,
    license and attribution rules from `docs/data-sources.md` respected
    (e.g. attribution for Hamburg heat pump potential).
-6. **Conventions:** Conventional Commits, branch name, everything in English.
+6. **Conventions:** Conventional Commits, branch name, everything in English
+   except translation catalogs (ADR-0014).
 7. **API contract (ADR-0013):** every new or changed endpoint documents
    all its response cases (each success kind and every error status with
    `application/problem+json`); `api/openapi.json` is updated in the same
    pull request; addresses and locations are sent only in POST bodies,
    never in URL paths or query strings, and never logged (including
    `toString` of request DTOs and exception messages).
+8. **UI texts (ADR-0014):** no user-facing string is written directly in
+   a component; every new key exists in the English source catalog and
+   in every translation; the German wording is correct, natural and
+   consistent with existing texts (formal or informal address used the
+   same way everywhere).
 
 Check that CI is green: every CI job of the pull request's head commit
 has finished with success or skipped. In the GitHub review, take the
