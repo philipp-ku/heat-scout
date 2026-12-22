@@ -58,6 +58,7 @@ class OpenApiContractTest {
     private static final String UPDATE_COMMAND =
             "./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi";
     private static final String LOOKUP_PATH = "/api/v1/heat-supply-areas/lookup";
+    private static final String SEARCH_PATH = "/api/v1/addresses/search";
     private static final String PROBLEM_JSON = "application/problem+json";
 
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -134,6 +135,37 @@ class OpenApiContractTest {
         assertThat(generated.path("paths").path(LOOKUP_PATH).has("get"))
                 .as("locations only in POST bodies")
                 .isFalse();
+    }
+
+    /** #71 criteria 5 and 6: all response cases of the address search; addresses only in the POST body. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheAddressSearch_thenItDocumentsPost200400406415And500() {
+        JsonNode search = generated.path("paths").path(SEARCH_PATH);
+        JsonNode responses = search.path("post").path("responses");
+
+        assertThat(responses.propertyNames()).contains("200", "400", "406", "415", "500");
+        assertThat(responses.path("200").path("content").has("application/json"))
+                .as("200 is documented as application/json")
+                .isTrue();
+        for (String status : List.of("400", "406", "415", "500")) {
+            assertThat(responses.path(status).path("content").has(PROBLEM_JSON))
+                    .as("%s is documented as %s", status, PROBLEM_JSON)
+                    .isTrue();
+        }
+        assertThat(search.path("post").path("requestBody").path("content").has("application/json"))
+                .as("the query is sent as a JSON body")
+                .isTrue();
+        assertThat(search.has("get")).as("addresses only in POST bodies").isFalse();
+        assertThat(search.path("post").path("parameters").isMissingNode()
+                        || search.path("post").path("parameters").isEmpty())
+                .as("no query or path parameters")
+                .isTrue();
+    }
+
+    /** #71 criterion 6: the four result kinds of the address search are documented. */
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheAddressSearchResultKindsAreListed() {
+        assertThat(enumerations(generated)).contains(List.of("MATCH", "CANDIDATES", "NOT_FOUND", "OUTSIDE_COVERAGE"));
     }
 
     @Test

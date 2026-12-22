@@ -21,8 +21,10 @@ dependencies {
 
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.postgresql)
-    // ResponseEntityExceptionHandler needs the Servlet API at runtime; app-api gets it from Tomcat.
-    testRuntimeOnly(libs.jakarta.servlet.api)
+    // ResponseEntityExceptionHandler needs the Servlet API; app-api gets it from Tomcat. The handler tests build a
+    // ServletWebRequest from a mock request of spring-test, so both are needed at compile time of the tests.
+    testImplementation(libs.jakarta.servlet.api)
+    testImplementation(libs.spring.test)
 }
 
 // The source description tests compare the code with docs/data-sources.md (#52), so a change of the
