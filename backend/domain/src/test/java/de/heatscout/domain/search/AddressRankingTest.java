@@ -60,6 +60,18 @@ class AddressRankingTest {
         assertThat(result).isEqualTo(AddressSearchResult.match(rathausmarkt1));
     }
 
+    /** Found in the calibration run: the query words are all in a longer street name of another street. */
+    @Test
+    void given_a_candidate_whose_street_has_words_missing_in_the_query_when_selecting_then_it_is_no_match() {
+        AddressMatch neueGrosseBergstrasse1 =
+                match(hamburg("Neue Große Bergstraße", 1, "22767", "Altona-Altstadt"), 1.0);
+
+        AddressSearchResult result =
+                AddressRanking.select(AddressQuery.parse("Große Bergstraße 1"), List.of(neueGrosseBergstrasse1), LIMIT);
+
+        assertThat(result).isEqualTo(AddressSearchResult.candidates(List.of(neueGrosseBergstrasse1)));
+    }
+
     @Test
     void given_the_same_address_in_both_cities_when_selecting_without_city_then_both_are_candidates_first() {
         AddressMatch berlin = match(TORSTRASSE_1_BERLIN, 1.0);

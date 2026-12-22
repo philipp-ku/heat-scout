@@ -13,7 +13,8 @@ import java.util.function.Predicate;
  *
  * <p>A candidate is <em>complete</em> if every word of the query is a word of its search text. The result is a
  * {@code MATCH} if the query has a house number and exactly one candidate is complete and has its house number with
- * suffix among the query words. Otherwise the candidates are ordered by similarity (descending), complete candidates
+ * suffix and every word of its street among the query words, so a longer street of another name
+ * ("Neue Große Bergstraße") is never a match for its shorter part. Otherwise the candidates are ordered by similarity (descending), complete candidates
  * first, then street, house number, suffix (none first) and postcode.
  */
 public final class AddressRanking {
@@ -28,7 +29,8 @@ public final class AddressRanking {
         Predicate<AddressMatch> complete = match -> isComplete(query, match.address());
         if (query.hasHouseNumber()) {
             List<AddressMatch> matches = candidates.stream()
-                    .filter(complete.and(match -> hasQueriedHouseNumber(query, match.address())))
+                    .filter(complete.and(match -> hasQueriedHouseNumber(query, match.address()))
+                            .and(match -> namesWholeStreet(query, match.address())))
                     .toList();
             if (matches.size() == 1) {
                 return AddressSearchResult.match(matches.getFirst());
@@ -40,6 +42,12 @@ public final class AddressRanking {
 
     private static boolean isComplete(AddressQuery query, Address address) {
         return Arrays.asList(AddressSearchText.of(address).split(" ")).containsAll(query.words());
+    }
+
+    private static boolean namesWholeStreet(AddressQuery query, Address address) {
+        return query.words()
+                .containsAll(Arrays.asList(
+                        AddressSearchText.normalize(address.street()).split(" ")));
     }
 
     private static boolean hasQueriedHouseNumber(AddressQuery query, Address address) {
