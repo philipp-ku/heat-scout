@@ -37,10 +37,16 @@ Checked on 2026-12-22 (npm registry and a scratch package with
 | `react-intl` | 13.0.0 | BSD-3-Clause | Peer dependency `react >=18`. |
 | `@lingui/core`, `@lingui/react`, `@lingui/cli` | 6.13.0 | MIT | Needs a macro (Babel) or compiler plugin and an extraction CLI. |
 
+- Versions, licenses and peer dependencies are from `npm view` on
+  2026-12-22.
 - With `i18next` and `react-i18next`, the keys of an English catalog
   declared as `CustomTypeOptions.resources` are type-checked by
   TypeScript 7.0.2: `t('search.label')` compiles, `t('search.wrong')`
   is a type error.
+- A German catalog typed with the mapped type `Translation` (see
+  Decision) is checked for completeness by TypeScript 7.0.2: a missing
+  key and an extra key are both type errors, while the German texts
+  may differ from the English ones.
 
 ## Decision drivers
 
@@ -65,13 +71,15 @@ Checked on 2026-12-22 (npm registry and a scratch package with
 
 ### Option 1: i18next with react-i18next
 
-- Pro: the most widely used React solution, actively maintained (both
-  packages released in December 2026), MIT.
+- Pro: the most widely used React solution, actively maintained (the
+  latest versions of both packages were published in December 2026,
+  per `npm view <package> time.modified` on 2026-12-22), MIT.
 - Pro: typed keys out of the box with TypeScript 7 (checked above).
 - Pro: interpolation, plurals (`Intl.PluralRules`), nesting and
   fallback language built in; no build plugin.
-- Con: two runtime dependencies (about 640 kB and 490 kB unpacked, most
-  of it not bundled); its own placeholder syntax `{{name}}`, not ICU.
+- Con: two runtime dependencies (about 640 kB and 490 kB unpacked size
+  per `npm view <package> dist.unpackedSize`; the bundle size is
+  measured in #73); its own placeholder syntax `{{name}}`, not ICU.
 
 ### Option 2: react-intl (FormatJS)
 
@@ -110,7 +118,16 @@ and needs no build tooling. The developer chose it on 2026-12-22.
   text. It is the only place that defines keys.
 - Every other language has one file with the same shape, typed against
   the English catalog, so a missing or extra key is a type error. The
-  first other language is German (`de.ts`).
+  type widens every text to `string`, because `as const` gives the
+  English texts literal types that a translation could never match:
+
+  ```ts
+  export type Translation<T = typeof en> = {
+    readonly [K in keyof T]: T[K] extends string ? string : Translation<T[K]>
+  }
+  ```
+
+  The first other language is German (`de.ts`, `const de: Translation`).
 - Keys are semantic and grouped by feature (`search.notFound`,
   `search.outsideCoverage`), not the English sentence.
 - Catalogs are TypeScript modules bundled with the app. Loading
@@ -133,8 +150,10 @@ and needs no build tooling. The developer chose it on 2026-12-22.
 **Language choice**
 
 - The language comes from the browser (`navigator.languages`): the
-  first entry whose primary subtag is supported wins, so `de-DE`,
-  `de-AT` and `de` give German; anything else gives English. This is a
+  first entry whose primary subtag is supported wins, compared without
+  regard to case, so `de-DE`, `de-AT` and `de` give German, and
+  `["fr-FR", "de-DE"]` gives German too. A list without a supported
+  entry, an empty list and a missing `navigator.languages` give English. This is a
   small own function, not the `i18next-browser-languagedetector`
   plugin, and it stores nothing in the browser.
 - The `lang` attribute of the `html` element follows the active
@@ -145,7 +164,8 @@ and needs no build tooling. The developer chose it on 2026-12-22.
 **Tests**
 
 - Tests initialise i18next with a fixed language (English by default),
-  so assertions use the English texts. One test checks the language
+  independent of what jsdom reports as `navigator.languages`, so
+  assertions use the English texts. One test checks the language
   choice; the type check covers the completeness of the catalogs.
 
 **Repository language rule**
@@ -165,7 +185,8 @@ and needs no build tooling. The developer chose it on 2026-12-22.
   `supportedLngs`.
 - Negative: two new runtime dependencies in the frontend.
 - Negative: every UI ticket must add both the English and the German
-  text; the reviewer checks the German wording.
+  text; the reviewer checks the German wording (added to
+  `.claude/agents/reviewer.md` with the CLAUDE.md update).
 - Negative: i18next's placeholder syntax is not ICU; moving to ICU later
   would mean rewriting placeholders.
 - Follow-up work:
