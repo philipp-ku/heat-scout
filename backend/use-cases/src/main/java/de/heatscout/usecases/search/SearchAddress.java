@@ -30,7 +30,7 @@ public final class SearchAddress {
         }
         return AddressRanking.select(
                 query,
-                candidates.search(query.text(), settings.similarityThreshold(), settings.limit()),
+                candidates.search(query.text(), query.cities(), settings.similarityThreshold(), settings.limit()),
                 settings.limit());
     }
 

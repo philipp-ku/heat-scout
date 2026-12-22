@@ -11,7 +11,7 @@ public enum City {
         this.displayName = displayName;
     }
 
-    /** Returns the name of the city as shown to users and used in the search text of its addresses. */
+    /** Returns the name of the city as shown to users and recognised in an address search query. */
     public String displayName() {
         return displayName;
     }

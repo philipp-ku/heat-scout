@@ -23,6 +23,3 @@ databaseChangeLog:
   - include:
       file: 0007-heat-supply-area-geography-index.sql
       relativeToChangelogFile: true
-  - include:
-      file: 0008-address-search-text-city.sql
-      relativeToChangelogFile: true

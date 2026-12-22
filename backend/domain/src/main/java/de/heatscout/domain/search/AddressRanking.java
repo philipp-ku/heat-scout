@@ -11,7 +11,8 @@ import java.util.function.Predicate;
 /**
  * Ranks the candidates of an address search and decides the result kind (US-201, #71 decision 3).
  *
- * <p>A candidate is <em>complete</em> if every word of the query is a word of its search text. The result is a
+ * <p>A candidate is <em>complete</em> if every word of the query is a word of its search text; city words are not
+ * query words, because they filter the candidates instead (decision 4). The result is a
  * {@code MATCH} if the query has a house number and exactly one candidate is complete and has its house number with
  * suffix and every word of its street among the query words, so a longer street of another name
  * ("Neue Große Bergstraße") is never a match for its shorter part. Otherwise the candidates are ordered by similarity (descending), complete candidates

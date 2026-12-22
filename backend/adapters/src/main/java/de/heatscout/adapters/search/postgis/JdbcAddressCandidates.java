@@ -7,15 +7,18 @@ import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.search.AddressCandidates;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Finds addresses of the active address versions by trigram similarity in PostGIS (#71 decision 1, ADR-0003). The
  * operator {@code <<%} uses the trigram index of the search text; its threshold is set for the current transaction
- * only, so a pooled connection keeps no setting of an earlier search.
+ * only, so a pooled connection keeps no setting of an earlier search. The cities filter the candidates before the
+ * limit; an empty set means all cities.
  */
 public final class JdbcAddressCandidates implements AddressCandidates {
 
@@ -28,7 +31,7 @@ public final class JdbcAddressCandidates implements AddressCandidates {
                    strict_word_similarity(:text, a.search_text) AS similarity
             FROM address a
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
-            WHERE :text <<% a.search_text
+            WHERE :text <<% a.search_text AND a.city IN (:cities)
             ORDER BY similarity DESC, a.street, a.house_number, a.house_number_suffix NULLS FIRST, a.postcode
             LIMIT :limit
             """;
@@ -42,7 +45,7 @@ public final class JdbcAddressCandidates implements AddressCandidates {
     }
 
     @Override
-    public List<AddressMatch> search(String text, double similarityThreshold, int limit) {
+    public List<AddressMatch> search(String text, Set<City> cities, double similarityThreshold, int limit) {
         return transactionTemplate.execute(status -> {
             jdbcClient
                     .sql(SET_THRESHOLD)
@@ -52,10 +55,16 @@ public final class JdbcAddressCandidates implements AddressCandidates {
             return jdbcClient
                     .sql(CANDIDATES)
                     .param("text", text)
+                    .param("cities", cityNames(cities))
                     .param("limit", limit)
                     .query((resultSet, rowNumber) -> toMatch(resultSet))
                     .list();
         });
+    }
+
+    private static List<String> cityNames(Set<City> cities) {
+        Set<City> filter = cities.isEmpty() ? EnumSet.allOf(City.class) : cities;
+        return filter.stream().map(City::name).toList();
     }
 
     private static AddressMatch toMatch(ResultSet row) throws SQLException {
