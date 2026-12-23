@@ -24,10 +24,12 @@ const ARROW_STEPS: Readonly<Partial<Record<string, 1 | -1>>> = { ArrowDown: 1, A
 
 interface AddressSearchProps {
   readonly onSelect: (address: FoundAddress) => void
+  /** Called once when the user changes the text after selecting an address. */
+  readonly onEdit?: () => void
 }
 
 /** Address search as a WAI-ARIA 1.2 combobox with a list of suggested addresses. */
-export function AddressSearch({ onSelect }: AddressSearchProps) {
+export function AddressSearch({ onSelect, onEdit }: AddressSearchProps) {
   const { t } = useTranslation()
   const ids = useId()
   const inputId = `${ids}-input`
@@ -38,6 +40,7 @@ export function AddressSearch({ onSelect }: AddressSearchProps) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(NO_HIGHLIGHT)
+  const [selected, setSelected] = useState(false)
   const suggestions = useAddressSuggestions(query)
 
   const options = suggestions.response?.addresses ?? []
@@ -52,12 +55,17 @@ export function AddressSearch({ onSelect }: AddressSearchProps) {
 
   function select(address: FoundAddress): void {
     onSelect(address)
+    setSelected(true)
     setText(address.formatted)
     setQuery('')
     closeList()
   }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>): void {
+    if (selected) {
+      setSelected(false)
+      onEdit?.()
+    }
     setText(event.target.value)
     setQuery(event.target.value)
     setOpen(true)
