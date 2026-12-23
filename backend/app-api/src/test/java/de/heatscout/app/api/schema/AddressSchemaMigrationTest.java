@@ -36,7 +36,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * table and keeps the heat supply schema; updating again restores it.
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.NONE,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class AddressSchemaMigrationTest {
 
     private static final String MASTER_CHANGELOG = "db/changelog/db.changelog-master.yaml";

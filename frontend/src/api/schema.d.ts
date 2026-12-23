@@ -44,6 +44,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/heat-supply-tiles/tilejson.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Describe the heat supply tiles
+         * @description TileJSON 3.0.0 document that map libraries such as MapLibre read directly. The tile URL contains the version of the data, so it changes when new data becomes active. The response must be revalidated before it is used from a cache.
+         */
+        get: operations["getHeatSupplyTileJson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/heat-supply-tiles/{version}/{z}/{x}/{y}.mvt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a heat supply tile
+         * @description Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. The tile URL comes from the TileJSON. The tile always has the current data. With the current version it may be cached for a year and has a weak ETag; with any other version it must not be stored.
+         */
+        get: operations["getHeatSupplyTile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -166,6 +206,40 @@ export interface components {
             /** Format: int32 */
             referenceYear: number;
         };
+        /** @description Description of the heat supply tiles (TileJSON 3.0.0). */
+        TileJsonResponse: {
+            /**
+             * Format: int32
+             * @description Highest zoom level with tiles; the map enlarges them for closer views.
+             */
+            maxzoom: number;
+            /**
+             * Format: int32
+             * @description Lowest zoom level with tiles.
+             */
+            minzoom: number;
+            /**
+             * @description Version of the TileJSON specification.
+             * @example 3.0.0
+             */
+            tilejson: string;
+            /** @description Absolute tile URLs with the placeholders {z}, {x} and {y}; they contain the current version of the data. */
+            tiles: string[];
+            /** @description Layers of the tiles. */
+            vector_layers: components["schemas"]["VectorLayer"][];
+        };
+        /** @description A layer of the tiles. */
+        VectorLayer: {
+            /** @description Names of the feature properties with their descriptions. */
+            fields: {
+                [key: string]: string;
+            };
+            /**
+             * @description Name of the layer.
+             * @example heat_supply_areas
+             */
+            id: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -277,6 +351,98 @@ export interface operations {
             };
             /** @description The body is not sent as application/json. */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error; the problem has a generic detail. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getHeatSupplyTileJson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tile URL, zoom range and layer with its properties. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TileJsonResponse"];
+                };
+            };
+            /** @description The Accept header allows no JSON representation; the problem is still sent as application/problem+json. */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error; the problem has a generic detail. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getHeatSupplyTile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Version of the data, from the tile URL of the TileJSON. */
+                version: string;
+                /** @description Zoom level, 9 to 14. */
+                z: number;
+                /** @description Column of the tile, counted from the west. */
+                x: number;
+                /** @description Row of the tile, counted from the north. */
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tile; an empty body is a valid tile without areas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.mapbox-vector-tile": string;
+                };
+            };
+            /** @description The ETag in If-None-Match is still current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The zoom level is outside 9 to 14, or x or y is outside the grid of the zoom level or not a whole number. The problem does not repeat the values. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

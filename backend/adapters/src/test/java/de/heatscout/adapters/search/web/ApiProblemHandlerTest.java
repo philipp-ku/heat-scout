@@ -86,4 +86,18 @@ class ApiProblemHandlerTest {
                     .doesNotContain("173k", "Unrecognized token", "JSON parse error");
         });
     }
+
+    /** #75: a tile outside the zoom range or grid; tile coordinates can show where a user looks (NFR-001). */
+    @Test
+    void given_a_tile_outside_the_grid_when_handled_then_it_is_a_404_problem_without_the_coordinates() {
+        TileNotFoundException notFound = catchThrowableOfType(
+                TileNotFoundException.class,
+                () -> new HeatSupplyTileController(null, new PublicBaseUrl("https://heatscout.example"))
+                        .tile("3f9a1c0b72de", 14, 16399, 5373));
+
+        ProblemDetail problem = handler.handleTileNotFound(notFound);
+
+        assertThat(problem.getStatus()).isEqualTo(404);
+        assertThat(problem.getDetail()).isNotBlank().doesNotContain("16399", "5373");
+    }
 }

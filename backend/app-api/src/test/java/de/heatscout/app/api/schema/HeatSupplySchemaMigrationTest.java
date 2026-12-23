@@ -27,7 +27,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * empty PostGIS database applies all Liquibase changesets, and a second start applies nothing.
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.NONE,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class HeatSupplySchemaMigrationTest {
 
     @Container
@@ -160,6 +163,7 @@ class HeatSupplySchemaMigrationTest {
                 .run(
                         "--spring.datasource.url=" + POSTGIS.getJdbcUrl(),
                         "--spring.datasource.username=" + POSTGIS.getUsername(),
-                        "--spring.datasource.password=" + POSTGIS.getPassword());
+                        "--spring.datasource.password=" + POSTGIS.getPassword(),
+                        "--heatscout.public-base-url=https://heatscout.example");
     }
 }

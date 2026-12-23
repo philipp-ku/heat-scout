@@ -29,7 +29,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * geometry type and SRID, and cascading deletes.
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.NONE,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class HeatSupplySchemaConstraintsTest {
 
     private static final String UNIQUE_VIOLATION = "23505";

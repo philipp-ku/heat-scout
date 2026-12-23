@@ -47,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
         classes = ApiApplication.class,
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "springdoc.api-docs.enabled=true")
+        properties = {"springdoc.api-docs.enabled=true", "heatscout.public-base-url=https://heatscout.example"})
 class OpenApiContractTest {
 
     static final String UPDATE_PROPERTY = "heatscout.openapi.update";
@@ -59,6 +59,8 @@ class OpenApiContractTest {
             "./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi";
     private static final String LOOKUP_PATH = "/api/v1/heat-supply-areas/lookup";
     private static final String SEARCH_PATH = "/api/v1/addresses/search";
+    private static final String TILE_JSON_PATH = "/api/v1/heat-supply-tiles/tilejson.json";
+    private static final String TILE_PATH = "/api/v1/heat-supply-tiles/{version}/{z}/{x}/{y}.mvt";
     private static final String PROBLEM_JSON = "application/problem+json";
 
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -160,6 +162,39 @@ class OpenApiContractTest {
                         || search.path("post").path("parameters").isEmpty())
                 .as("no query or path parameters")
                 .isTrue();
+    }
+
+    /** #75: response cases of the TileJSON of the heat supply tiles. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheTileJson_thenItDocumentsGet200406And500() {
+        JsonNode responses =
+                generated.path("paths").path(TILE_JSON_PATH).path("get").path("responses");
+
+        assertThat(responses.propertyNames()).contains("200", "406", "500");
+        assertThat(responses.path("200").path("content").has("application/json"))
+                .as("200 is documented as application/json")
+                .isTrue();
+        for (String status : List.of("406", "500")) {
+            assertThat(responses.path(status).path("content").has(PROBLEM_JSON))
+                    .as("%s is documented as %s", status, PROBLEM_JSON)
+                    .isTrue();
+        }
+    }
+
+    /** #75: response cases of a heat supply tile, including 304 for a current ETag. */
+    @Test
+    void givenGeneratedDocument_whenInspectingATile_thenItDocumentsGet200304404And500() {
+        JsonNode responses = generated.path("paths").path(TILE_PATH).path("get").path("responses");
+
+        assertThat(responses.propertyNames()).contains("200", "304", "404", "500");
+        assertThat(responses.path("200").path("content").propertyNames())
+                .as("media types of 200")
+                .containsExactly("application/vnd.mapbox-vector-tile");
+        for (String status : List.of("404", "500")) {
+            assertThat(responses.path(status).path("content").has(PROBLEM_JSON))
+                    .as("%s is documented as %s", status, PROBLEM_JSON)
+                    .isTrue();
+        }
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */

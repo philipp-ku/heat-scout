@@ -1,2 +1,2 @@
-/** PostGIS adapters of the address search and the heat supply area lookup (ADR-0003, ADR-0005). */
+/** PostGIS adapters of the address search, the heat supply area lookup and the heat supply tiles (ADR-0003, ADR-0005, ADR-0006). */
 package de.heatscout.adapters.search.postgis;
