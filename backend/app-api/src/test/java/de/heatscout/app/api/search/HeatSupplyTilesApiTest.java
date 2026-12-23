@@ -15,8 +15,11 @@ import de.heatscout.domain.shared.heatsupply.HeatSupplyCategory;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -248,6 +251,31 @@ class HeatSupplyTilesApiTest {
     void givenCoordinateThatIsNoIntegerOrTooLarge_whenRequested_thenItIsA404Problem(String coordinate)
             throws Exception {
         assertNotFoundProblem(get(currentTilesPath() + coordinate + ".mvt"));
+    }
+
+    /** NFR-012: the problem of a path that no endpoint matches does not repeat the path. */
+    @Test
+    void givenCoordinateThatIsNoInteger_whenRequested_thenTheProblemDoesNotRepeatThePath() throws Exception {
+        HttpResponse<byte[]> response = get(currentTilesPath() + "14/abc/5373.mvt");
+
+        assertThat(json.readTree(response.body()).path("detail").asString()).doesNotContain("abc", "5373", ".mvt");
+    }
+
+    /** NFR-012: Tomcat rejects the malformed request itself, before any code of the API runs. */
+    @Test
+    void givenMalformedTileRequest_whenLoggedAtDefaultLevels_thenNoPathIsLogged(CapturedOutput output)
+            throws Exception {
+        String statusLine;
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.getOutputStream()
+                    .write("GET /api/v1/heat-supply-tiles/v/14/8802/5373|.mvt HTTP/1.1\r\nHost: localhost\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+            statusLine = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII))
+                    .readLine();
+        }
+
+        assertThat(statusLine).contains("400");
+        assertThat(messagesOf(output)).doesNotContain("heat-supply-tiles", "8802", "5373");
     }
 
     /** #75 criterion 4, NFR-001: with the default log levels no tile request leaves a trace of its location. */
