@@ -42,6 +42,7 @@ public final class JdbcHeatSupplyTiles implements HeatSupplyTiles {
      * The tile with both layers; a layer without features adds nothing to it.
      *
      * <ul>
+     *   <li>{@code area} is not materialized, because copying all geometries slows down the tiles with many areas.
      *   <li>{@code area_feature}: {@code ST_AsMVTGeom} returns NULL for areas that are too small to draw or lie outside
      *       the buffer.
      *   <li>{@code label_feature}: neighbouring tiles find the same area, so the point is kept only by the tile that has
@@ -54,7 +55,7 @@ public final class JdbcHeatSupplyTiles implements HeatSupplyTiles {
               SELECT ST_TileEnvelope(:zoom, :x, :y) AS bounds,
                      ST_Transform(ST_TileEnvelope(:zoom, :x, :y, margin => %4$d.0 / %3$d), 4326)
                        AS search_bounds),
-            area AS (
+            area AS NOT MATERIALIZED (
               SELECT a.id, a.geom AS stored_geom, t.bounds, properties
               FROM tile t
               JOIN heat_supply_area a ON a.geom && t.search_bounds
