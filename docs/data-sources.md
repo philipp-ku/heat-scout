@@ -114,19 +114,19 @@ in code. CRS and layer names below were taken from each service's
 | Update frequency | Unknown |
 | Notes | Features follow ISO 19112; the address is also in `iso19112:geographicIdentifier` (for example "Aalheitengraben 14, 22359 Hamburg (OT Volksdorf)"), the point in `iso19112:position` (an XML comment, then a `gml:Point` in EPSG:25832). Output formats GML 3.2.1 and 3.1.1 only. The service declares `ImplementsResultPaging` FALSE (paging is not advertised); every `GetFeature` response carries `numberMatched="unknown"` and `numberReturned="0"`, only `RESULTTYPE=hits` returns the count, so the import fetches the layer with one `GetFeature` (only the needed properties, about 425 MB extrapolated) into a temporary file and checks the parsed count against the hits count (checked 2026-12-20). The import uses the structured fields, not `geographicIdentifier`: in a sample of 30,000 features 142 (0.47 %) identifiers do not follow `<street> <nr><suffix>, <plz> Hamburg (OT <name>)`, some have no street and no postcode (e.g. "33,   Hamburg(OT Allermöhe)"), multi-word suffixes are glued to the number and one names the district "hthbruch" instead of Hausbruch, while the structured fields are complete in all these cases. `regierungsbezirk` is the borough code; its name is only in `dog:Regierungsbezirke` (`regierungsbezirksname_normalisiert` is upper case without umlauts and not usable for display). Suffixes are kept as delivered (single letters, but also `hth`, `haus 3`, `a bahnhof`); their meaning is open, see [Q-024](open-questions.md). 6 live features have `hausnummer` 0 with a suffix (e.g. Rathausmarkt "0pav.2a"); the import skips them as `INVALID`, see [Q-024](open-questions.md). The service also offers streets, postcode areas and districts. |
 
-## DS-MAP-01: OpenStreetMap base map (Protomaps basemap) — proposed
+## DS-MAP-01: OpenStreetMap base map (Protomaps basemap)
 
 | Field | Value |
 |---|---|
 | ID | DS-MAP-01 |
-| Status | Proposed in [ADR-0006](adr/0006-base-map-and-vector-tiles.md); not used in code until the ADR is accepted |
+| Status | In use as the base map of the web app (US-205, #76), as decided in [ADR-0006](adr/0006-base-map-and-vector-tiles.md) |
 | Owner | OpenStreetMap contributors (data); Protomaps (tileset build, styles, fonts and sprites) |
 | URL | Daily builds (version 4) at `https://maps.protomaps.com/builds`, see <https://docs.protomaps.com/basemaps/downloads>; an extract is self-hosted on our own server. Fallback: own build from a Geofabrik extract (ODbL 1.0) with the Planetiler-based Protomaps profile. Fonts and sprites: <https://github.com/protomaps/basemaps-assets> |
 | Service type | PMTiles file (vector tiles), served by our own reverse proxy |
 | License | Tiles: Open Database License (ODbL), distributed as a "Produced Work" of OpenStreetMap; included Natural Earth data public domain; Daylight Landcover layer CC BY 4.0 (not displayed). Styles: CC0. Code: BSD-3-Clause. Fonts: SIL Open Font License. Sprites: MIT (from `tangrams/icons`, keep the notice). |
-| Attribution text | **Required:** "© OpenStreetMap" visible in a corner of the map, with "OpenStreetMap" linked to <https://www.openstreetmap.org/copyright> ([OSMF attribution guideline](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)). Optional: credit Protomaps (requested, not required). |
+| Attribution text | **Required:** "© OpenStreetMap" visible in a corner of the map, with "OpenStreetMap" linked to <https://www.openstreetmap.org/copyright> ([OSMF attribution guideline](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)). Shown on the map as "© OpenStreetMap" with this link, always visible. Optional: credit Protomaps (requested, not required; not shown). |
 | CRS | EPSG:3857 (Web Mercator tiles) |
-| Layers used | None yet |
+| Layers used | `earth`, `landuse`, `roads`, `water`, `buildings`, `boundaries`, `places` (Protomaps flavour `white`); `landcover` is not displayed. Extract of the build `20261222` (OSM data of 2026-12-22 04:00 UTC), see [basemap.md](basemap.md) |
 | Metadata | <https://github.com/protomaps/basemaps>, [LICENSE_DATA.md](https://github.com/protomaps/basemaps/blob/main/LICENSE_DATA.md) |
 | Update frequency | Daily builds upstream; we update our extract as needed |
 | Notes | Licenses verified on 2026-12-12 against the Protomaps documentation and repositories and the OSMF licence FAQ (issue #10). The OSMF FAQ says a tile service built from OSM data is "likely" a Produced Work; no share-alike applies as long as the data are not extracted and redistributed as a database. |
