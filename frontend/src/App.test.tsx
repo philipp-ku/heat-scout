@@ -14,6 +14,8 @@ import { fakeMaps, resetFakeMaps } from './test/fakeMaplibre.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtures.ts'
 import { flushPromises, passDebounce } from './test/timers.ts'
 
+const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
+
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
 
 describe('App', () => {
@@ -49,10 +51,12 @@ describe('App with the address search', () => {
   let user: UserEvent
   let fetchMock: Mock<typeof fetch>
 
+  // Answers the search with the given body; a lookup after a selection (#74) gets a Berlin result.
   function answerWith(body: unknown): void {
-    fetchMock.mockImplementation(async () =>
-      new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }),
-    )
+    fetchMock.mockImplementation(async (url) => {
+      const answer = String(url) === LOOKUP_URL ? berlinInsideResponse : body
+      return new Response(JSON.stringify(answer), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
   }
 
   beforeEach(() => {
@@ -116,7 +120,6 @@ describe('App with the address search', () => {
 // covered in result/ResultPanel.test.tsx.
 describe('App with the result panel', () => {
   const SEARCH_URL = '/api/v1/addresses/search'
-  const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
 
   let user: UserEvent
   let fetchMock: Mock<typeof fetch>
