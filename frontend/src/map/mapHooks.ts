@@ -1,10 +1,11 @@
 import type { TFunction } from 'i18next'
-import { type ErrorEvent, type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
+import { type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
 import { type RefObject, useEffect, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import type { BaseYear } from './baseYears.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
+import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
 import {
   HATCH_IMAGE_ID,
   HEAT_SUPPLY_MIN_ZOOM,
@@ -46,8 +47,9 @@ export function useMap(
 }
 
 /**
- * Shows the heat supply areas of the year. Returns whether their tiles could not be loaded.
- * Relies on `useMap` to remove the map, and with it the listener, the image and the source.
+ * Shows the heat supply areas of the year. Returns whether the last attempt to load them failed;
+ * the next movement of the map starts another one.
+ * Relies on `useMap` to remove the map, and with it the listeners, the image and the source.
  */
 export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFunction): boolean {
   const [hasFailed, setHasFailed] = useState(false)
@@ -56,15 +58,7 @@ export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFun
     if (!map) {
       return
     }
-    const reportError = (event: ErrorEvent) => {
-      if (isHeatSupplyError(event)) {
-        setHasFailed(true)
-      } else {
-        // MapLibre logs errors only as long as nobody listens to them.
-        console.error(event.error)
-      }
-    }
-    map.on('error', reportError)
+    watchHeatSupplyErrors(map, setHasFailed)
     map.addImage(HATCH_IMAGE_ID, hatchImage(), { pixelRatio: HATCH_PIXEL_RATIO })
     map.addSource(HEAT_SUPPLY_SOURCE_ID, heatSupplySource(window.location.origin))
   }, [map])
@@ -128,8 +122,4 @@ function showHeatSupplyLayers(map: Map, layers: LayerSpecification[]): void {
     // The areas lie below the labels of the base map, their own texts above everything.
     map.addLayer(layer, layer.type === 'symbol' ? undefined : firstLabel)
   }
-}
-
-function isHeatSupplyError(event: ErrorEvent): boolean {
-  return 'sourceId' in event && event.sourceId === HEAT_SUPPLY_SOURCE_ID
 }

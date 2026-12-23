@@ -17,6 +17,8 @@ const OUTLINE_MIN_ZOOM = 13
 const PERIOD_MIN_ZOOM = 14
 
 const AREAS = { source: HEAT_SUPPLY_SOURCE_ID, 'source-layer': 'heat_supply_areas' } as const
+// One point per area with a planned heat network, so that areas across tile edges get their text once.
+const AREA_LABELS = { source: HEAT_SUPPLY_SOURCE_ID, 'source-layer': 'heat_supply_area_labels' } as const
 
 const PLANNED: Category = 'HEAT_NETWORK_PLANNED'
 
@@ -88,7 +90,7 @@ function expectedPeriods(year: BaseYear, filter: FilterSpecification, t: TFuncti
   return {
     id: 'heat-supply-period',
     type: 'symbol',
-    ...AREAS,
+    ...AREA_LABELS,
     minzoom: PERIOD_MIN_ZOOM,
     filter,
     layout: {

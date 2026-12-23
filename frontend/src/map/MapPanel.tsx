@@ -4,7 +4,7 @@ import { categoryKey } from '../result/statementText.ts'
 import { BASE_YEARS, type BaseYear, HAMBURG_BASE_YEAR } from './baseYears.ts'
 import { CATEGORY_STYLES, type Category, type CategoryStyle } from './categoryStyles.ts'
 import { hatchGradient } from './hatchPattern.ts'
-import { STACKED_LAYOUT_QUERY } from './layout.ts'
+import { SMALL_VIEWPORT_QUERY } from './layout.ts'
 import './MapPanel.css'
 
 const CATEGORIES = Object.keys(CATEGORY_STYLES) as Category[]
@@ -53,7 +53,7 @@ function YearSelector({ baseYear, onBaseYearChange }: MapPanelProps) {
 
 function Legend() {
   const { t } = useTranslation()
-  const [isOpenAtFirst] = useState(() => !window.matchMedia(STACKED_LAYOUT_QUERY).matches)
+  const [isOpenAtFirst] = useState(() => !window.matchMedia(SMALL_VIEWPORT_QUERY).matches)
   return (
     <details open={isOpenAtFirst} className="map-legend">
       <summary className="map-legend__title">{t('map.legend')}</summary>
