@@ -61,8 +61,10 @@ repository.
 
 ## Use the snapshot in a cloud session
 
-Run all commands in the repository root. The project files are in
-`/mnt/project-files`.
+Run all commands in the repository root and in the same shell, because the
+steps share variables. A Claude session starts a new shell for every command
+call, so it must repeat the `export` and the `snapshot_compose` line in each
+call. The project files are in `/mnt/project-files`.
 
 1. Set the snapshot directory and check the files against the manifest:
 

@@ -143,6 +143,17 @@ assert_failed_snapshot() {
     done
 }
 
+@test "given a slow service, when the snapshot is created, then each request has the time limit of the import" {
+    run "$SCRIPT" "$TARGET"
+
+    assert_success
+    run sort "$FAKE_STATE_DIR/max-times"
+    assert_output "$(printf '%s\n' \
+        'hauskoordinaten.features 1200' 'hauskoordinaten.hits 1200' \
+        'regierungsbezirke.features 1200' 'regierungsbezirke.hits 1200' \
+        'zielszenario.features 300' 'zielszenario.hits 300')"
+}
+
 @test "given the layers, properties and addresses in the backend, when the snapshot is created, then it requests exactly these" {
     run "$SCRIPT" "$TARGET"
 

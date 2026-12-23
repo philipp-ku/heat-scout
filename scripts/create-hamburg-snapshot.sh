@@ -22,6 +22,12 @@ export LC_ALL=C
 # in the backend, and scripts/hamburg-snapshot/nginx.conf must know them.
 readonly WFS_HOST='https://geodienste.hamburg.de'
 readonly LAYERS=(zielszenario hauskoordinaten regierungsbezirke)
+
+# Bash 3.2 has no associative arrays.
+if ((BASH_VERSINFO[0] < 4)); then
+    echo 'create-hamburg-snapshot: Bash 4 or later is required' >&2
+    exit 1
+fi
 declare -rA BASE_URLS=(
     [zielszenario]="$WFS_HOST/wfs_zielszenario_kwp"
     [hauskoordinaten]="$WFS_HOST/HH_WFS_DOG"
@@ -131,7 +137,8 @@ count_members() {
 
 require_complete_features() {
     local type_name="${TYPE_NAMES[$1]}" announced="$2" file="$work_dir/$1.features.xml" count
-    [[ "$(tail -c 1024 "$file")" =~ \</wfs:FeatureCollection\>[[:space:]]*$ ]] ||
+    local pattern='</wfs:FeatureCollection>[[:space:]]*$'
+    [[ "$(tail -c 1024 "$file")" =~ $pattern ]] ||
         fail "the features response of $type_name is incomplete: its end is missing"
     count="$(count_members "$file")"
     if ((count != announced)); then

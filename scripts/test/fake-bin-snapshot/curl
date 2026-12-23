@@ -8,6 +8,7 @@
 #
 # Written to $FAKE_STATE_DIR:
 #   requests    one URL per line, in the order of the calls
+#   max-times   <response> <seconds of --max-time> per line
 #   work-dirs   directories the bodies were written to
 #   hanging     exists as soon as the response of FAKE_HANG has started
 #
@@ -27,13 +28,18 @@ unexpected() {
 
 output=''
 fail=no
+max_time=''
 while (($# > 1)); do
     case "$1" in
         --output | -o)
             output="$2"
             shift
             ;;
-        --connect-timeout | --max-time | -m | --speed-limit | -Y | --speed-time | -y) shift ;;
+        --max-time | -m)
+            max_time="$2"
+            shift
+            ;;
+        --connect-timeout | --speed-limit | -Y | --speed-time | -y) shift ;;
         --fail | -f) fail=yes ;;
         --compressed | --silent | -s | --show-error | -S | -sS) ;;
         -fsS | -fs | -sSf) fail=yes ;;
@@ -58,6 +64,7 @@ case "$url" in
     *) response+=.features ;;
 esac
 body="$FAKE_RESPONSES_DIR/$response.xml"
+printf '%s %s\n' "$response" "$max_time" >>"$FAKE_STATE_DIR/max-times"
 
 write_half_of_the_body() {
     head -c "$(($(wc -c <"$body") / 2))" "$body" >"$output"
