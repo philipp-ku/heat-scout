@@ -188,6 +188,15 @@ describe('ResultPanel', () => {
       expect(rows[4]).toHaveTextContent('Construction of a new heat network')
       expect(rows[3]).not.toHaveTextContent('Construction of a new heat network')
     })
+
+    it('given a statement with several parts, when the timeline is shown, then the parts are separated in the text for screen readers', async () => {
+      const [area] = await renderAreas(berlinPlannedResponse)
+
+      const rows = timelineRows(area)
+      expect(rows[2]).toHaveTextContent(
+        /^2035 Heat network planned, Connection expected between 2030 and 2035$/,
+      )
+    })
   })
 
   describe('AC5: Hamburg timeline', () => {
