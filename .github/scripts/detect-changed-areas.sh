@@ -23,11 +23,12 @@ while IFS= read -r path || [ -n "$path" ]; do
   esac
   case "$path" in
     # docs/data-sources.md: the backend tests compare the source licenses with it (#52).
-    # scripts/*: the backend workflow checks and tests the scripts (#60).
-    backend/* | .github/workflows/backend.yml | docker-compose.yml | docs/data-sources.md | scripts/*) backend=true ;;
+    # scripts/*, basemap/*: the backend workflow checks and tests the scripts (#60, #76).
+    backend/* | .github/workflows/backend.yml | docker-compose.yml | docs/data-sources.md | scripts/* | basemap/*) backend=true ;;
   esac
   case "$path" in
-    frontend/* | .github/workflows/frontend.yml) frontend=true ;;
+    # docs/data-sources.md: the frontend tests compare the credits on the map with it (#76).
+    frontend/* | .github/workflows/frontend.yml | docs/data-sources.md) frontend=true ;;
   esac
   case "$path" in
     *.md | .markdownlint-cli2.yaml | .github/workflows/docs.yml) docs=true ;;

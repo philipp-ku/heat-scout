@@ -7,4 +7,10 @@ export const en = {
     invalidInput: 'Please enter a street and house number.',
     unavailable: 'The search is currently unavailable. Please try again later.',
   },
+  map: {
+    attribution: {
+      dataset: 'Dataset',
+      modified: 'data modified',
+    },
+  },
 } as const

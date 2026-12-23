@@ -9,4 +9,10 @@ export const de: Translation = {
     invalidInput: 'Bitte geben Sie Straße und Hausnummer ein.',
     unavailable: 'Die Suche ist gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.',
   },
+  map: {
+    attribution: {
+      dataset: 'Datensatz',
+      modified: 'Daten bearbeitet',
+    },
+  },
 }
