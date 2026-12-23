@@ -1,0 +1,91 @@
+// US-205 AC4, NFR-006, #76 criterion 3: all credits are visible without interaction.
+import { expect, type Locator, test } from '@playwright/test'
+import { waitForDrawnMap } from './support/map.ts'
+
+const LICENSE_URL = 'https://www.govdata.de/dl-de/by-2-0'
+
+/**
+ * Returns the parts of the text that a user cannot see: not rendered, outside the viewport or
+ * covered by another element.
+ */
+function hiddenTexts(container: Locator): Promise<string[]> {
+  return container.evaluate((element) => {
+    const isVisible = ({ x, y, width, height }: DOMRect) => {
+      const top = document.elementFromPoint(x + width / 2, y + height / 2)
+      const insideViewport = x >= 0 && y >= 0 && x + width <= innerWidth && y + height <= innerHeight
+      return insideViewport && top !== null && element.contains(top)
+    }
+    const hidden: string[] = []
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const text = texts.currentNode
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const lines = [...range.getClientRects()]
+      if (text.textContent?.trim() && (lines.length === 0 || !lines.every(isVisible))) {
+        hidden.push(text.textContent)
+      }
+    }
+    return hidden
+  })
+}
+
+test.describe('given the start page, when the map has drawn', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    // The tile file carries an OpenStreetMap credit of its own; it is known once tiles are drawn.
+    await waitForDrawnMap(page)
+  })
+
+  test('then all credits are visible without interaction', async ({ page }) => {
+    const credits = page.locator('.maplibregl-ctrl-attrib')
+
+    await expect(credits).toContainText('© OpenStreetMap')
+    await expect(credits).toContainText(
+      'Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft',
+    )
+    await expect(credits).toContainText(
+      'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung',
+    )
+    expect((await credits.innerText()).match(/data modified/g)).toHaveLength(2)
+    expect(await hiddenTexts(credits)).toEqual([])
+  })
+
+  test('then OpenStreetMap is credited exactly once', async ({ page }) => {
+    const pageText = await page.locator('body').innerText()
+
+    expect(pageText.match(/OpenStreetMap/g)).toHaveLength(1)
+  })
+
+  test('then the credits do not overlap the search', async ({ page }) => {
+    const search = await page.getByRole('search').boundingBox()
+    const credits = await page.locator('.maplibregl-ctrl-attrib').boundingBox()
+
+    expect(search).not.toBeNull()
+    expect(credits).not.toBeNull()
+    const apart =
+      search!.y + search!.height <= credits!.y ||
+      credits!.y + credits!.height <= search!.y ||
+      search!.x + search!.width <= credits!.x ||
+      credits!.x + credits!.width <= search!.x
+    expect(apart, JSON.stringify({ search, credits })).toBe(true)
+  })
+
+  test('then the credits link to the copyright page, the license and the datasets', async ({ page }) => {
+    const links = page.locator('.maplibregl-ctrl-attrib').getByRole('link')
+    const targets = await links.evaluateAll((elements) =>
+      elements.map((element) => [element.textContent, element.getAttribute('href')]),
+    )
+
+    // The order of the sources on the map is up to MapLibre.
+    expect(targets).toHaveLength(5)
+    expect(targets).toEqual(
+      expect.arrayContaining([
+        ['OpenStreetMap', 'https://www.openstreetmap.org/copyright'],
+        ['Dataset', 'https://metaver.de/trefferanzeige?docuuid=a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0'],
+        ['Dataset', 'https://metaver.de/trefferanzeige?docuuid=965FE8FF-6A47-403D-B252-C545DCC2A7E0'],
+      ]),
+    )
+    expect(targets.filter(([text, href]) => text === 'dl-de/by-2-0' && href === LICENSE_URL)).toHaveLength(2)
+  })
+})

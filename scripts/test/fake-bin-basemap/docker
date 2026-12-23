@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Test double for the docker CLI, used by build-basemap.bats (#76). Not production code.
+#
+# It answers only "docker run ... protomaps/go-pmtiles:v1.31.2 extract|merge|verify ..." and
+# behaves like go-pmtiles as far as files are concerned: it finds the host files through the
+# mounts of the call, needs every input file and writes every output file.
+#
+# Written to $FAKE_STATE_DIR:
+#   calls            one line per call: <command> user=<user> rm=<yes|no>, for extracts also
+#                    source, bbox, minzoom, maxzoom and region=<yes|no>
+#   region.geojson   the region file that an extract was given
+#   work-dirs        host directories the outputs were written to
+#
+# FAKE_FAIL=overview|cities|merge|verify makes this step fail with status 7; an extract or a
+# merge leaves a partial output file behind.
+set -euo pipefail
+
+: "${FAKE_STATE_DIR:?FAKE_STATE_DIR must be set}"
+
+readonly IMAGE='protomaps/go-pmtiles:v1.31.2'
+# Size of the merged file in bytes, large enough that it does not appear by accident.
+readonly MERGED_SIZE=1234567
+
+unexpected() {
+    echo "fake docker: $1" >&2
+    exit 97
+}
+
+user=''
+workdir='/'
+remove=no
+mounts=() # entries <host directory or file>|<container path>
+
+add_volume() {
+    local host="${1%%:*}" rest="${1#*:}"
+    mounts+=("$host|${rest%%:*}")
+}
+
+add_mount() {
+    local field host='' target='' fields
+    IFS=, read -ra fields <<<"$1"
+    for field in "${fields[@]}"; do
+        case "$field" in
+            source=* | src=*) host="${field#*=}" ;;
+            target=* | dst=* | destination=*) target="${field#*=}" ;;
+        esac
+    done
+    mounts+=("$host|$target")
+}
+
+# Prints the host path of the container path $1.
+host_path() {
+    local path="$1" mount host target
+    [[ "$path" == /* ]] || path="${workdir%/}/$path"
+    for mount in ${mounts[@]+"${mounts[@]}"}; do
+        host="${mount%%|*}"
+        target="${mount#*|}"
+        if [[ "$path" == "$target" ]]; then
+            printf '%s\n' "$host"
+            return
+        elif [[ "$path" == "${target%/}/"* ]]; then
+            printf '%s\n' "${host%/}/${path#"${target%/}/"}"
+            return
+        fi
+    done
+    echo "fake docker: $path is not in a mounted directory" >&2
+    return 97
+}
+
+log_call() {
+    printf '%s user=%s rm=%s%s\n' "$command" "$user" "$remove" "${1:-}" >>"$FAKE_STATE_DIR/calls"
+}
+
+fail_if_requested() {
+    if [[ "${FAKE_FAIL:-}" == "$1" ]]; then
+        echo "fake docker: $1 failed" >&2
+        exit 7
+    fi
+}
+
+extract() {
+    local bbox='' region='' minzoom='' maxzoom='' source output step region_file
+    local files=()
+    while (($# > 0)); do
+        case "$1" in
+            --bbox=*) bbox="${1#*=}" ;;
+            --region=*) region="${1#*=}" ;;
+            --minzoom=*) minzoom="${1#*=}" ;;
+            --maxzoom=*) maxzoom="${1#*=}" ;;
+            --bbox | --region | --minzoom | --maxzoom)
+                (($# > 1)) || unexpected "$1 needs a value"
+                set -- "$1=$2" "${@:3}"
+                continue
+                ;;
+            --download-threads=* | --overfetch=* | --quiet | -q) ;;
+            -*) unexpected "unknown extract option $1" ;;
+            *) files+=("$1") ;;
+        esac
+        shift
+    done
+    ((${#files[@]} == 2)) || unexpected 'extract needs an input and an output'
+    source="${files[0]}"
+    output="$(host_path "${files[1]}")"
+    log_call " source=$source bbox=$bbox minzoom=$minzoom maxzoom=$maxzoom region=${region:+yes}"
+    dirname "$output" >>"$FAKE_STATE_DIR/work-dirs"
+    step=overview
+    if [[ -n "$region" ]]; then
+        step=cities
+        region_file="$(host_path "$region")"
+        cp "$region_file" "$FAKE_STATE_DIR/region.geojson"
+    fi
+    echo "partial $step" >"$output"
+    fail_if_requested "$step"
+    echo "complete $step" >"$output"
+}
+
+merge() {
+    (($# == 3)) || unexpected 'merge needs two inputs and an output'
+    local first second output
+    first="$(host_path "$1")"
+    second="$(host_path "$2")"
+    output="$(host_path "$3")"
+    log_call
+    dirname "$output" >>"$FAKE_STATE_DIR/work-dirs"
+    [[ "$(sort "$first" "$second")" == $'complete cities\ncomplete overview' ]] ||
+        unexpected 'merge needs the complete overview and the complete cities extract'
+    echo 'partial merge' >"$output"
+    fail_if_requested merge
+    head -c "$MERGED_SIZE" /dev/zero | tr '\0' 'm' >"$output"
+}
+
+verify() {
+    (($# == 1)) || unexpected 'verify needs one input'
+    local input
+    input="$(host_path "$1")"
+    log_call
+    (($(wc -c <"$input") == MERGED_SIZE)) || unexpected 'verify needs the merged file'
+    fail_if_requested verify
+}
+
+[[ "${1:-}" == run ]] || unexpected "unexpected call: docker $*"
+shift
+while (($# > 0)) && [[ "$1" == -* ]]; do
+    case "$1" in
+        --rm) remove=yes ;;
+        --volume=*) add_volume "${1#*=}" ;;
+        --mount=*) add_mount "${1#*=}" ;;
+        --user=*) user="${1#*=}" ;;
+        --workdir=*) workdir="${1#*=}" ;;
+        -v | --volume | --mount | -u | --user | -w | --workdir)
+            (($# > 1)) || unexpected "$1 needs a value"
+            case "$1" in
+                -v | --volume) add_volume "$2" ;;
+                --mount) add_mount "$2" ;;
+                -u | --user) user="$2" ;;
+                -w | --workdir) workdir="$2" ;;
+            esac
+            shift
+            ;;
+        *) unexpected "unknown run option $1" ;;
+    esac
+    shift
+done
+[[ "${1:-}" == "$IMAGE" ]] || unexpected "unexpected image ${1:-}"
+command="${2:-}"
+shift 2 || unexpected 'no go-pmtiles command'
+
+case "$command" in
+    extract | merge | verify) "$command" "$@" ;;
+    *) unexpected "unexpected go-pmtiles command $command" ;;
+esac
