@@ -5,8 +5,8 @@ import type {
   LayerSpecification,
   VectorSourceSpecification,
 } from 'maplibre-gl'
-import type { BaseYear } from './baseYears.ts'
 import { CATEGORY_STYLES, type Category, type SolidStyle } from './categoryStyles.ts'
+import type { BaseYear, City } from './heatPlans.ts'
 
 export const HEAT_SUPPLY_SOURCE_ID = 'heat-supply'
 /** The heat supply tiles start at this zoom level. */
@@ -32,7 +32,8 @@ export function heatSupplySource(origin: string): VectorSourceSpecification {
 }
 
 /** The layers that show the statements of one year, from bottom to top. */
-export function heatSupplyLayers(year: BaseYear, t: TFunction): LayerSpecification[] {
+// STUB (#96): ignores the city.
+export function heatSupplyLayers(_city: City, year: BaseYear, t: TFunction): LayerSpecification[] {
   const category: ExpressionSpecification = ['get', `category_${year}`]
   const isSolid: ExpressionSpecification = ['in', category, ['literal', SOLID_STYLES.map(([name]) => name)]]
   return [

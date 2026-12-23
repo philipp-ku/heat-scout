@@ -16,13 +16,15 @@ const ADDRESS_CARD_HEIGHT_SHARE = 0.45
 const MARKER_HEIGHT_PX = 41
 const MIN_FREE_HEIGHT_PX = 16
 
+// STUB (#96): both functions ignore `_hasResult`; it becomes a required parameter `hasResult`.
+
 /** The padding for the current size of the page. */
-export function currentMapPadding(): PaddingOptions {
+export function currentMapPadding(_hasResult?: boolean): PaddingOptions {
   return freeMapPadding({ width: window.innerWidth, height: window.innerHeight })
 }
 
 /** The space at the edges of the map to leave out, so that a marker is in the free part of it. */
-export function freeMapPadding({ width, height }: Viewport): PaddingOptions {
+export function freeMapPadding({ width, height }: Viewport, _hasResult?: boolean): PaddingOptions {
   if (isStackedLayout(width)) {
     const top = STACKED.top + height * ADDRESS_CARD_HEIGHT_SHARE + MARKER_HEIGHT_PX
     return { ...keepFreeHeight(height, top, STACKED.bottom), left: 0, right: 0 }

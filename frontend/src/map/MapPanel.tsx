@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { categoryKey } from '../result/statementText.ts'
 import { BASE_YEARS, type BaseYear, HAMBURG_BASE_YEAR } from './baseYears.ts'
 import { CATEGORY_STYLES, type Category, type CategoryStyle } from './categoryStyles.ts'
+import type { City } from './heatPlans.ts'
 import { hatchGradient } from './hatchPattern.ts'
 import { SMALL_VIEWPORT_QUERY } from './layout.ts'
 import './MapPanel.css'
@@ -10,6 +11,9 @@ import './MapPanel.css'
 const CATEGORIES = Object.keys(CATEGORY_STYLES) as Category[]
 
 interface MapPanelProps {
+  // STUB (#96): `city` and `onCityChange` are ignored; both become required.
+  readonly city?: City
+  readonly onCityChange?: (city: City) => void
   readonly baseYear: BaseYear
   readonly onBaseYearChange: (year: BaseYear) => void
 }

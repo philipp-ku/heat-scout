@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import type { BaseYear } from './baseYears.ts'
+import { DEFAULT_CITY } from './heatPlans.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
 import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
 import {
@@ -65,7 +66,7 @@ export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFun
 
   useEffect(() => {
     if (map) {
-      showHeatSupplyLayers(map, heatSupplyLayers(year, t))
+      showHeatSupplyLayers(map, heatSupplyLayers(DEFAULT_CITY, year, t))
     }
   }, [map, year, t])
 

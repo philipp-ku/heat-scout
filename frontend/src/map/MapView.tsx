@@ -4,10 +4,15 @@ import { useTranslation } from 'react-i18next'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import type { BaseYear } from './baseYears.ts'
+import type { City } from './heatPlans.ts'
 import { useAddressMarker, useHeatSupplyAreas, useIsBelowHeatSupplyZoom, useMap } from './mapHooks.ts'
+import type { MapTarget } from './mapTarget.ts'
 import './MapView.css'
 
 interface MapViewProps {
+  // STUB (#96): `city` and `target` are ignored; both become required.
+  readonly city?: City
+  readonly target?: MapTarget
   readonly location?: GeoJsonPoint
   readonly baseYear: BaseYear
 }

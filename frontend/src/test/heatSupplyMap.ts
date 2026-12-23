@@ -79,9 +79,18 @@ export function areaTexts(
     .filter(({ text }) => text !== '')
 }
 
+/** Whether the area has an outline at a zoom level. */
+export function isOutlined(
+  layers: readonly LayerSpecification[],
+  area: AreaProperties,
+  zoom: number = STREET_LEVEL_ZOOM,
+): boolean {
+  return matchingLayers(layers, 'line', area, zoom).length > 0
+}
+
 function matchingLayers(
   layers: readonly LayerSpecification[],
-  type: 'fill' | 'symbol',
+  type: 'fill' | 'line' | 'symbol',
   area: AreaProperties,
   zoom: number,
 ): LayerSpecification[] {

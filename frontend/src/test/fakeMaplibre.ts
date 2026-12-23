@@ -41,8 +41,15 @@ export interface SourceReload {
 type Listener = (event: { type: string; [property: string]: unknown }) => unknown
 type LayerGroup = 'paint' | 'layout'
 
-// The real start view shows both cities at about this zoom level.
-const START_ZOOM = 6.5
+/** What the map shows after all movements have ended. */
+export interface FakeCamera {
+  readonly center?: readonly [longitude: number, latitude: number]
+  readonly zoom: number
+  readonly padding?: unknown
+}
+
+// The real map starts at this zoom level if its options have none.
+const DEFAULT_ZOOM = 0
 
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] }
 
@@ -50,6 +57,9 @@ export class FakeMap {
   readonly options: FakeMapOptions
   readonly images = new globalThis.Map<string, unknown>()
   readonly markers: FakeMarker[] = []
+  /** Movements before the style has loaded: they belong to the start view. */
+  readonly startMoves: CameraMove[] = []
+  /** Movements since the style has loaded. */
   readonly cameraMoves: CameraMove[] = []
   readonly sourceReloads: SourceReload[] = []
   readonly tileRefreshes: TileRefresh[] = []
@@ -64,11 +74,14 @@ export class FakeMap {
   private style: StyleSpecification
   private isLoaded = false
   private isRemoved = false
-  private zoom = START_ZOOM
+  private view: FakeCamera
 
   constructor(options: FakeMapOptions) {
     this.options = options
     this.style = structuredClone(typeof options.style === 'object' ? options.style : EMPTY_STYLE)
+    // Like the real map, the options have no padding of the camera; it needs a movement.
+    const { center, zoom } = options as CameraOptions
+    this.view = { center: center && lngLat(center), zoom: zoom ?? DEFAULT_ZOOM }
     fakeMaps.push(this)
   }
 
@@ -90,10 +103,7 @@ export class FakeMap {
 
   /** Changes the zoom level like a user, with the events of the real map. */
   zoomTo(zoom: number): void {
-    this.fire('zoomstart')
-    this.zoom = zoom
-    this.fire('zoom')
-    this.fire('zoomend')
+    this.changeZoom(zoom)
   }
 
   /** Ends a movement of the map by the user, with the events of the real map. */
@@ -101,6 +111,10 @@ export class FakeMap {
     this.fire('movestart')
     this.fire('move')
     this.fire('moveend')
+  }
+
+  get camera(): FakeCamera {
+    return this.view
   }
 
   get layers(): readonly LayerSpecification[] {
@@ -243,7 +257,7 @@ export class FakeMap {
   // --- Camera ---
 
   getZoom(): number {
-    return this.zoom
+    return this.view.zoom
   }
 
   flyTo(options: CameraMove['options']): this {
@@ -286,8 +300,32 @@ export class FakeMap {
 
   private recordMove(method: string, options: CameraMove['options']): this {
     this.assertUsable()
-    this.cameraMoves.push({ method, options })
+    const moves = this.isLoaded ? this.cameraMoves : this.startMoves
+    moves.push({ method, options })
+    this.arriveAt(options)
     return this
+  }
+
+  /** Every movement arrives at once, with the events of the real map. */
+  private arriveAt({ center, zoom, padding }: CameraMove['options']): void {
+    this.fire('movestart')
+    this.view = {
+      center: center ? lngLat(center) : this.view.center,
+      zoom: this.view.zoom,
+      padding: padding ?? this.view.padding,
+    }
+    this.fire('move')
+    if (zoom !== undefined && zoom !== this.view.zoom) {
+      this.changeZoom(zoom)
+    }
+    this.fire('moveend')
+  }
+
+  private changeZoom(zoom: number): void {
+    this.fire('zoomstart')
+    this.view = { ...this.view, zoom }
+    this.fire('zoom')
+    this.fire('zoomend')
   }
 
   private setProperty(group: LayerGroup, id: string, name: string, value: unknown): this {
