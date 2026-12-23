@@ -47,7 +47,7 @@ liability risk stays low.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-105
-- **Data source:** DS-BER-01, DS-HH-01, DS-HH-02, DS-HH-03, DS-HH-04
+- **Data source:** DS-BER-01, DS-BER-03, DS-HH-01, DS-HH-02, DS-HH-03, DS-HH-04
 
 As a product owner I want all data sources to be credited according to their
 licenses so that the app complies with the license terms.
