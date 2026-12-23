@@ -35,7 +35,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * drops the index again.
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.NONE,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class HeatSupplySchemaRollbackTest {
 
     /** Master changelog of the module {@code adapters}, as agreed in the plan of #23. */
