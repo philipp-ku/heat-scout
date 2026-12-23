@@ -251,6 +251,13 @@ assert_failed_snapshot() {
     assert_failed_snapshot 'dog:Regierungsbezirke' '(^|[^0-9])0([^0-9]|$)' '(^|[^0-9])2([^0-9]|$)'
 }
 
+@test "given an empty layer, when the snapshot is created, then it exits 1 and names the layer" {
+    change_response regierungsbezirke.hits 's/numberMatched="2"/numberMatched="0"/'
+    change_response regierungsbezirke.features '/<wfs:member>/,/<\/wfs:member>/d'
+
+    assert_failed_snapshot 'dog:Regierungsbezirke has no features'
+}
+
 @test "given hits whose number is unknown, when the snapshot is created, then it exits 1 and names the layer" {
     change_response regierungsbezirke.hits 's/numberMatched="2"/numberMatched="unknown"/'
 
