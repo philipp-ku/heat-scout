@@ -559,6 +559,16 @@ describe('MapView messages', () => {
     expect(screen.getByText(ZOOM_HINT)).toBeInTheDocument()
   })
 
+  it('given a flight between the cities, when it passes low zoom levels, then the hint does not appear on the way', () => {
+    const map = renderLoadedMap()
+
+    act(() => map.flyThroughZoom(7))
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+
+    act(() => map.zoomTo(9))
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+  })
+
   it('given heat tiles that cannot be loaded, when the error occurs, then a message replaces the zoom hint', () => {
     const map = renderLoadedMap()
     zoomOut(map)

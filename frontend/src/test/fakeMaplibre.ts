@@ -101,6 +101,12 @@ export class FakeMap {
     }
   }
 
+  /** Passes a zoom level in the middle of a flight, with the events of the real map. */
+  flyThroughZoom(zoom: number): void {
+    this.view = { ...this.view, zoom }
+    this.fire('zoom')
+  }
+
   /** Changes the zoom level like a user, with the events of the real map. */
   zoomTo(zoom: number): void {
     this.changeZoom(zoom)
