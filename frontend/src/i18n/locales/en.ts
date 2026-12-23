@@ -41,9 +41,45 @@ export const en = {
       NEAREST: 'Nearest area',
       NEARBY: 'Adjacent area',
     },
-    headline: 'Target {{year}}: {{category}}',
-    targetYear: '{{year}} (target)',
-    uncoveredNote: 'The heat plan makes no statement for {{years}}.',
+  },
+  // Summary of an area at the address: full sentences for the latest state, year labels and notes.
+  summary: {
+    asOf: 'As of {{year}}:',
+    since: 'From {{year}}:',
+    lead: {
+      existing: {
+        BERLIN: 'There is already a heat network in this area (district heating).',
+        HAMBURG:
+          'There is already a heat network in this area (district heating, local heating or low-temperature local heating).',
+      },
+      planned: {
+        DISTRICT_HEATING_EXTENSION: 'An extension of the district heating network is planned.',
+        NEW_HEAT_NETWORK: 'A new heat network is planned.',
+        unspecified: 'A heat network is planned.',
+      },
+      period: {
+        between: 'Connection expected between {{from}} and {{until}}.',
+        from: 'Connection expected from {{from}}.',
+        until: 'Connection expected by {{until}}.',
+      },
+      possible: {
+        HIGH_SUITABILITY: 'A heat network is possible but not planned. The area is well suited and is to be reviewed.',
+        SUITABILITY_GIVEN: 'A heat network is possible but not planned. The area is suitable and is to be reviewed.',
+        OWN_INITIATIVE_REQUIRED: 'A heat network is only possible with own initiative.',
+        EQUALLY_SUITED_FOR_DECENTRALISED: 'A heat network and separate heating per building are equally suitable here.',
+        unspecified: 'A heat network is possible but not planned.',
+      },
+      DECENTRALISED: 'No heat network is intended here. Each building has its own heating.',
+      NO_RELEVANT_HEAT_DEMAND: 'The heat plan states no relevant heat demand for this area.',
+      NO_INFORMATION: 'The heat plan has no information for this area.',
+      UNKNOWN: 'HeatScout does not know the value the heat plan gives for this area.',
+    },
+    note: {
+      validity: 'According to the heat plan this applies from {{from}} to {{until}}.',
+      connection: 'The heat plan does not say whether your building is connected.',
+      hamburgTarget:
+        'The Hamburg heat plan only describes the target year {{year}}. It makes no statement for other years.',
+    },
   },
   // Plain-language texts of the outlook statements (ADR-0004); they only rephrase the source values.
   category: {
@@ -65,9 +101,5 @@ export const en = {
     between: 'Connection expected between {{from}} and {{until}}',
     from: 'Connection expected from {{from}}',
     until: 'Connection expected by {{until}}',
-  },
-  networkKind: {
-    DISTRICT_HEATING_EXTENSION: 'Extension of the district heating network',
-    NEW_HEAT_NETWORK: 'Construction of a new heat network',
   },
 } as const

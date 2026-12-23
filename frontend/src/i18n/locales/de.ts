@@ -43,9 +43,46 @@ export const de: Translation = {
       NEAREST: 'Nächstgelegenes Gebiet',
       NEARBY: 'Angrenzendes Gebiet',
     },
-    headline: 'Ziel {{year}}: {{category}}',
-    targetYear: '{{year}} (Ziel)',
-    uncoveredNote: 'Für {{years}} macht der Wärmeplan keine Aussage.',
+  },
+  summary: {
+    asOf: 'Stand {{year}}:',
+    since: 'Ab {{year}}:',
+    lead: {
+      existing: {
+        BERLIN: 'In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme).',
+        HAMBURG: 'In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme, Nahwärme oder kalte Nahwärme).',
+      },
+      planned: {
+        DISTRICT_HEATING_EXTENSION: 'Eine Erweiterung des Fernwärmenetzes ist geplant.',
+        NEW_HEAT_NETWORK: 'Der Neubau eines Wärmenetzes ist geplant.',
+        unspecified: 'Ein Wärmenetz ist geplant.',
+      },
+      period: {
+        between: 'Anschluss erwartet zwischen {{from}} und {{until}}.',
+        from: 'Anschluss erwartet ab {{from}}.',
+        until: 'Anschluss erwartet bis {{until}}.',
+      },
+      possible: {
+        HIGH_SUITABILITY:
+          'Ein Wärmenetz ist möglich, aber nicht geplant. Das Gebiet ist dafür gut geeignet und soll geprüft werden.',
+        SUITABILITY_GIVEN:
+          'Ein Wärmenetz ist möglich, aber nicht geplant. Das Gebiet ist dafür geeignet und soll geprüft werden.',
+        OWN_INITIATIVE_REQUIRED: 'Ein Wärmenetz ist nur mit Eigeninitiative möglich.',
+        EQUALLY_SUITED_FOR_DECENTRALISED:
+          'Ein Wärmenetz und eine eigene Heizung je Gebäude sind hier gleich gut geeignet.',
+        unspecified: 'Ein Wärmenetz ist möglich, aber nicht geplant.',
+      },
+      DECENTRALISED: 'Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude heizt selbst.',
+      NO_RELEVANT_HEAT_DEMAND: 'Für dieses Gebiet nennt der Wärmeplan keinen relevanten Wärmebedarf.',
+      NO_INFORMATION: 'Für dieses Gebiet enthält der Wärmeplan keine Angabe.',
+      UNKNOWN: 'Die Angabe des Wärmeplans für dieses Gebiet ist HeatScout nicht bekannt.',
+    },
+    note: {
+      validity: 'Laut Wärmeplan gilt das von {{from}} bis {{until}}.',
+      connection: 'Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
+      hamburgTarget:
+        'Der Hamburger Wärmeplan beschreibt nur das Zieljahr {{year}}. Für andere Jahre macht er keine Aussage.',
+    },
   },
   category: {
     HEAT_NETWORK_EXISTING: 'Wärmenetz vorhanden',
@@ -66,9 +103,5 @@ export const de: Translation = {
     between: 'Anschluss erwartet zwischen {{from}} und {{until}}',
     from: 'Anschluss erwartet ab {{from}}',
     until: 'Anschluss erwartet bis {{until}}',
-  },
-  networkKind: {
-    DISTRICT_HEATING_EXTENSION: 'Erweiterung des Fernwärmenetzes',
-    NEW_HEAT_NETWORK: 'Neubau eines Wärmenetzes',
   },
 }
