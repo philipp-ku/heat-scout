@@ -60,8 +60,8 @@ and you never merge.
 8. **UI texts (ADR-0014):** no user-facing string is written directly in
    a component; every new key exists in the English source catalog and
    in every translation; the German wording is correct, natural and
-   consistent with existing texts (formal or informal address used the
-   same way everywhere).
+   consistent with existing texts (the user is always addressed formally
+   with "Sie", see CLAUDE.md "Language").
 
 Check that CI is green: every CI job of the pull request's head commit
 has finished with success or skipped. In the GitHub review, take the
