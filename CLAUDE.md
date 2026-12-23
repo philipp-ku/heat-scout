@@ -168,6 +168,9 @@ Local stack (in the repository root, `docker-compose.yml`):
   builds the api and import images, starts db and api, runs one import
   per source in parallel, prints the exit status per source and exits
   with 1 if any source failed
+- `./scripts/build-basemap.sh [YYYYMMDD]`: create the tile file of the
+  self-hosted base map with Docker (see `docs/basemap.md`); the map is empty
+  until the script has run
 - `docker compose down -v`: stop and delete the local database
 
 Scripts (in `scripts/`; Bash 4 or later and shellcheck must be installed
@@ -175,7 +178,8 @@ locally):
 
 - `npm ci`: install Bats
 - `npm test`: Bats tests of the scripts
-- `shellcheck refresh-all-sources.sh test/fake-bin/docker`: lint
+- `shellcheck refresh-all-sources.sh build-basemap.sh test/fake-bin/docker test/fake-bin-basemap/docker`:
+  lint
 
 Frontend (in `frontend/`):
 
@@ -185,6 +189,8 @@ Frontend (in `frontend/`):
 - `npm run typecheck`: TypeScript check
 - `npm test`: Vitest
 - `npm run build`: production build
+- `npx playwright install chromium` once, then `npm run test:e2e`: browser
+  tests of the production build with a small tile fixture
 - `npm ci --prefix tools/openapi-codegen` once, then `npm run generate:api`:
   regenerate `src/api/schema.d.ts` from `api/openapi.json` after an API
   change (ADR-0013); CI fails if the committed file is out of date
