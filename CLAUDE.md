@@ -171,14 +171,18 @@ Local stack (in the repository root, `docker-compose.yml`):
 - `./scripts/build-basemap.sh [YYYYMMDD]`: create the tile file of the
   self-hosted base map with Docker (see `docs/basemap.md`); the map is empty
   until the script has run
+- `./scripts/create-hamburg-snapshot.sh <directory>`: store the responses of
+  the Hamburg WFS as a snapshot, so that cloud sessions can run the Hamburg
+  imports without access to the service (see `docs/hamburg-snapshot.md`);
+  never commit a snapshot
 - `docker compose down -v`: stop and delete the local database
 
 Scripts (in `scripts/`; Bash 4 or later and shellcheck must be installed
 locally):
 
 - `npm ci`: install Bats
-- `npm test`: Bats tests of the scripts
-- `shellcheck refresh-all-sources.sh build-basemap.sh test/fake-bin/docker test/fake-bin-basemap/docker`:
+- `npm test`: Bats tests of the scripts; the snapshot replay tests need Docker
+- `shellcheck refresh-all-sources.sh build-basemap.sh create-hamburg-snapshot.sh test/fake-bin/docker test/fake-bin-basemap/docker test/fake-bin-snapshot/curl`:
   lint
 
 Frontend (in `frontend/`):
