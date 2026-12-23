@@ -432,6 +432,28 @@ describe('MapView messages', () => {
       expect(map.sourceReloads).toEqual([RELOAD])
     })
 
+    it('given tiles that failed, when the user moves the map, then only these tiles are requested again', () => {
+      const map = renderLoadedMap()
+      const failTile = (x: number) => {
+        const tile = { tileID: { canonical: { z: 14, x, y: 5371 } } }
+        act(() => map.fire('error', { sourceId: HEAT_SUPPLY_SOURCE_ID, tile, error: new Error('503') }))
+      }
+      failTile(8801)
+      failTile(8802)
+
+      endMove(map)
+      const tiles = [8801, 8802].map((x) => ({ z: 14, x, y: 5371 }))
+      expect(map.tileRefreshes).toEqual([{ sourceId: HEAT_SUPPLY_SOURCE_ID, tiles }])
+      expect(map.sourceReloads).toEqual([])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      failTile(8802)
+      endMove(map)
+      expect(map.tileRefreshes[1]?.tiles).toEqual([{ z: 14, x: 8802, y: 5371 }])
+      becomeIdle(map)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
     it('given the message, when the retry fails as well, then it stays until a later retry succeeds', () => {
       const map = renderLoadedMap()
       failSource(map, HEAT_SUPPLY_SOURCE_ID)

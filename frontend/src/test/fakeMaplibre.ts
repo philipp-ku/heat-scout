@@ -28,6 +28,11 @@ export interface CameraMove {
 /** A source as the map returns it; a new URL makes the map load the source again. */
 type FakeSource = SourceSpecification & { readonly setUrl: (url: string) => void }
 
+export interface TileRefresh {
+  readonly sourceId: string
+  readonly tiles: readonly { readonly x: number; readonly y: number; readonly z: number }[]
+}
+
 export interface SourceReload {
   readonly sourceId: string
   readonly url: string
@@ -47,6 +52,7 @@ export class FakeMap {
   readonly markers: FakeMarker[] = []
   readonly cameraMoves: CameraMove[] = []
   readonly sourceReloads: SourceReload[] = []
+  readonly tileRefreshes: TileRefresh[] = []
   readonly remove = vi.fn(() => {
     this.isRemoved = true
     this.listeners.clear()
@@ -152,6 +158,12 @@ export class FakeMap {
   getSource(id: string): FakeSource | undefined {
     const source = this.style.sources[id]
     return source && { ...source, setUrl: (url) => this.reloadSource(id, url) }
+  }
+
+  // The real map reloads failed tiles only if they are named; without names they hang (6.22).
+  refreshTiles(sourceId: string, tiles: TileRefresh['tiles']): void {
+    this.assertUsable()
+    this.tileRefreshes.push({ sourceId, tiles: tiles.map(({ x, y, z }) => ({ x, y, z })) })
   }
 
   addSource(id: string, source: SourceSpecification): this {
