@@ -569,6 +569,28 @@ describe('MapView messages', () => {
     expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
   })
 
+  it('given a flight at a low zoom level, when another flight interrupts it, then the hint does not appear', () => {
+    const map = renderLoadedMap()
+
+    act(() => {
+      map.flyThroughZoom(7)
+      // MapLibre ends the running flight at its current zoom level before it starts the next one.
+      map.fire('zoomend')
+      map.fire('zoomstart')
+    })
+
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+  })
+
+  it('given the hint, when the user keeps zooming by hand, then it stays', () => {
+    const map = renderLoadedMap()
+    zoomOut(map)
+
+    act(() => map.fire('zoomstart', { originalEvent: new WheelEvent('wheel') }))
+
+    expect(screen.getByText(ZOOM_HINT)).toBeInTheDocument()
+  })
+
   it('given heat tiles that cannot be loaded, when the error occurs, then a message replaces the zoom hint', () => {
     const map = renderLoadedMap()
     zoomOut(map)
