@@ -9,6 +9,13 @@ spring:
   # fails at startup. Set SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
   # and SPRING_DATASOURCE_PASSWORD (docker-compose.yml does this locally).
 
+server:
+  # Only the vector tiles are compressed (#75); responses below 2 KB, the
+  # default of Spring Boot, stay uncompressed.
+  compression:
+    enabled: true
+    mime-types: application/vnd.mapbox-vector-tile
+
 logging:
   level:
     # These two loggers write the message of a failed request body conversion
@@ -17,6 +24,9 @@ logging:
     # on org.springframework.web, so they stay at INFO even then.
     org.springframework.web.method.HandlerMethod: INFO
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
+    # Tomcat writes the path of a malformed request at INFO, and a tile path can
+    # show where a user looks (NFR-012).
+    org.apache.coyote.http11.Http11Processor: WARN
 
 management:
   endpoints:
@@ -42,6 +52,11 @@ springdoc:
     version: openapi_3_1
   writer-with-order-by-keys: true
 
+# heatscout.public-base-url has no default on purpose, so a missing
+# configuration fails at startup: the public address of the app as the browser
+# sees it, e.g. https://heatscout.example. The TileJSON of the heat supply tiles
+# needs absolute URLs (#75). Set HEATSCOUT_PUBLIC_BASE_URL (docker-compose.yml
+# does this locally).
 heatscout:
   search:
     # Areas within this distance around a location are part of a lookup

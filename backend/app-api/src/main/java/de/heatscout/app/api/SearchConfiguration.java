@@ -3,23 +3,31 @@ package de.heatscout.app.api;
 import de.heatscout.adapters.search.postgis.JdbcAddressCandidates;
 import de.heatscout.adapters.search.postgis.JdbcCoveredPostcodes;
 import de.heatscout.adapters.search.postgis.JdbcHeatSupplyAreaCandidates;
+import de.heatscout.adapters.search.postgis.JdbcHeatSupplyTiles;
 import de.heatscout.adapters.search.web.AddressSearchController;
 import de.heatscout.adapters.search.web.ApiProblemHandler;
 import de.heatscout.adapters.search.web.HeatSupplyAreaLookupController;
+import de.heatscout.adapters.search.web.HeatSupplyTileController;
+import de.heatscout.adapters.search.web.PublicBaseUrl;
 import de.heatscout.usecases.search.AddressCandidates;
 import de.heatscout.usecases.search.BoundaryTolerance;
 import de.heatscout.usecases.search.CoveredPostcodes;
 import de.heatscout.usecases.search.HeatSupplyAreaCandidates;
+import de.heatscout.usecases.search.HeatSupplyTiles;
 import de.heatscout.usecases.search.LookUpHeatSupplyArea;
 import de.heatscout.usecases.search.SearchAddress;
 import de.heatscout.usecases.search.SearchAddressSettings;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Wires the heat supply area lookup (#72), the address search (#71) and the problem details of the API (ADR-0013). */
+/**
+ * Wires the heat supply area lookup (#72), the address search (#71), the heat supply tiles (#75) and the problem details
+ * of the API (ADR-0013).
+ */
 @Configuration
 @EnableConfigurationProperties(SearchProperties.class)
 public class SearchConfiguration {
@@ -68,6 +76,22 @@ public class SearchConfiguration {
     @Bean
     AddressSearchController addressSearchController(SearchAddress searchAddress) {
         return new AddressSearchController(searchAddress);
+    }
+
+    /** Has no default on purpose, so a missing address stops the start (see {@code application.yml}). */
+    @Bean
+    PublicBaseUrl publicBaseUrl(@Value("${heatscout.public-base-url}") String address) {
+        return new PublicBaseUrl(address);
+    }
+
+    @Bean
+    HeatSupplyTiles heatSupplyTiles(JdbcClient jdbcClient) {
+        return new JdbcHeatSupplyTiles(jdbcClient);
+    }
+
+    @Bean
+    HeatSupplyTileController heatSupplyTileController(HeatSupplyTiles heatSupplyTiles, PublicBaseUrl publicBaseUrl) {
+        return new HeatSupplyTileController(heatSupplyTiles, publicBaseUrl);
     }
 
     @Bean

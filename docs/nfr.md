@@ -16,3 +16,4 @@ Priorities follow MoSCoW (Must, Should, Could, Won't), see
 | NFR-009 | Maintainability | The code follows Clean Architecture as described in CLAUDE.md. | Must |
 | NFR-010 | Maintainability | Domain and use cases are covered by automated tests. | Must |
 | NFR-011 | Data freshness | The data date of each source is visible to the user. | Must |
+| NFR-012 | Privacy | Requests for map tiles reveal which area a user views. Neither the API nor the reverse proxy logs tile paths or tile coordinates. | Must |

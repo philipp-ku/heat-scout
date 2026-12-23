@@ -15,8 +15,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Problem details of the API (RFC 9457, ADR-0013). Spring's standard exceptions, such as a wrong method (405), are
- * handled by the base class; unreadable JSON, an invalid location and an invalid search query are a 400 and anything
- * else a 500 with a generic detail. Nothing from the request or from exception messages is echoed or logged (NFR-001, NFR-002).
+ * handled by the base class; unreadable JSON, an invalid location and an invalid search query are a 400, a tile that
+ * does not exist a 404 and anything else a 500 with a generic detail. Nothing from the request or from exception messages is echoed or logged (NFR-001, NFR-002).
  */
 @RestControllerAdvice
 public class ApiProblemHandler extends ResponseEntityExceptionHandler {
@@ -33,6 +33,12 @@ public class ApiProblemHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidSearchQueryException.class)
     public ProblemDetail handleInvalidSearchQuery(InvalidSearchQueryException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /** Answers a tile that does not exist with a 404 problem; the message of the exception contains no coordinate. */
+    @ExceptionHandler(TileNotFoundException.class)
+    public ProblemDetail handleTileNotFound(TileNotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
     /**

@@ -236,6 +236,61 @@
         },
         "required" : [ "category", "kind", "referenceYear" ],
         "type" : "object"
+      },
+      "TileJsonResponse" : {
+        "description" : "Description of the heat supply tiles (TileJSON 3.0.0).",
+        "properties" : {
+          "maxzoom" : {
+            "description" : "Highest zoom level with tiles; the map enlarges them for closer views.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minzoom" : {
+            "description" : "Lowest zoom level with tiles.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "tilejson" : {
+            "description" : "Version of the TileJSON specification.",
+            "example" : "3.0.0",
+            "type" : "string"
+          },
+          "tiles" : {
+            "description" : "Absolute tile URLs with the placeholders {z}, {x} and {y}; they contain the current version of the data.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "vector_layers" : {
+            "description" : "Layers of the tiles.",
+            "items" : {
+              "$ref" : "#/components/schemas/VectorLayer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "maxzoom", "minzoom", "tilejson", "tiles", "vector_layers" ],
+        "type" : "object"
+      },
+      "VectorLayer" : {
+        "description" : "A layer of the tiles.",
+        "properties" : {
+          "fields" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Names of the feature properties with their descriptions.",
+            "type" : "object"
+          },
+          "id" : {
+            "description" : "Name of the layer.",
+            "example" : "heat_supply_areas",
+            "type" : "string"
+          }
+        },
+        "required" : [ "fields", "id" ],
+        "type" : "object"
       }
     }
   },
@@ -384,6 +439,126 @@
         "summary" : "Look up the heat supply areas at a location",
         "tags" : [ "Heat supply areas" ]
       }
+    },
+    "/api/v1/heat-supply-tiles/tilejson.json" : {
+      "get" : {
+        "description" : "TileJSON 3.0.0 document that map libraries such as MapLibre read directly. The tile URL contains the version of the data, so it changes when new data becomes active. The response must be revalidated before it is used from a cache.",
+        "operationId" : "getHeatSupplyTileJson",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TileJsonResponse"
+                }
+              }
+            },
+            "description" : "Tile URL, zoom range and layer with its properties."
+          },
+          "406" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The Accept header allows no JSON representation; the problem is still sent as application/problem+json."
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unexpected error; the problem has a generic detail."
+          }
+        },
+        "summary" : "Describe the heat supply tiles",
+        "tags" : [ "Heat supply tiles" ]
+      }
+    },
+    "/api/v1/heat-supply-tiles/{version}/{z}/{x}/{y}.mvt" : {
+      "get" : {
+        "description" : "Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. The tile URL comes from the TileJSON. The tile always has the current data. With the current version it may be cached for a year and has a weak ETag; with any other version it must not be stored.",
+        "operationId" : "getHeatSupplyTile",
+        "parameters" : [ {
+          "description" : "Version of the data, from the tile URL of the TileJSON.",
+          "in" : "path",
+          "name" : "version",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Zoom level, 9 to 14.",
+          "in" : "path",
+          "name" : "z",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Column of the tile, counted from the west.",
+          "in" : "path",
+          "name" : "x",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "description" : "Row of the tile, counted from the north.",
+          "in" : "path",
+          "name" : "y",
+          "required" : true,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/vnd.mapbox-vector-tile" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The tile; an empty body is a valid tile without areas."
+          },
+          "304" : {
+            "description" : "The ETag in If-None-Match is still current."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The zoom level is outside 9 to 14, or x or y is outside the grid of the zoom level or not a whole number. The problem does not repeat the values."
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unexpected error; the problem has a generic detail."
+          }
+        },
+        "summary" : "Get a heat supply tile",
+        "tags" : [ "Heat supply tiles" ]
+      }
     }
   },
   "servers" : [ {
@@ -395,5 +570,8 @@
   }, {
     "description" : "Address search in the official address data of Berlin and Hamburg.",
     "name" : "Addresses"
+  }, {
+    "description" : "Heat supply areas of Berlin and Hamburg as vector tiles for the map.",
+    "name" : "Heat supply tiles"
   } ]
 }
