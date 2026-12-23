@@ -6,7 +6,7 @@ export const de: Translation = {
     notFound: 'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',
     outsideCoverage:
       'Diese Adresse liegt außerhalb von Berlin und Hamburg. HeatScout deckt bisher nur diese beiden Städte ab.',
-    invalidInput: 'Bitte gib Straße und Hausnummer ein.',
-    unavailable: 'Die Suche ist gerade nicht erreichbar. Bitte versuche es später noch einmal.',
+    invalidInput: 'Bitte geben Sie Straße und Hausnummer ein.',
+    unavailable: 'Die Suche ist gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.',
   },
 }

@@ -46,12 +46,12 @@ describe('i18n', () => {
       {
         key: 'search.invalidInput',
         en: 'Please enter a street and house number.',
-        de: 'Bitte gib Straße und Hausnummer ein.',
+        de: 'Bitte geben Sie Straße und Hausnummer ein.',
       },
       {
         key: 'search.unavailable',
         en: 'The search is currently unavailable. Please try again later.',
-        de: 'Die Suche ist gerade nicht erreichbar. Bitte versuche es später noch einmal.',
+        de: 'Die Suche ist gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.',
       },
     ] as const)('given key $key, when translated, then English and German texts match the catalogs', async ({ key, en, de }) => {
       await initI18n('en')

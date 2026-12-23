@@ -1,12 +1,24 @@
 import { type ChangeEvent, type FormEvent, type KeyboardEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FoundAddress } from '../api/types.ts'
+import type { AddressSearchResponse, FoundAddress } from '../api/types.ts'
+import type { en } from '../i18n/locales/en.ts'
 import './AddressSearch.css'
 import { type AddressSuggestions, useAddressSuggestions } from './useAddressSuggestions.ts'
 
-type MessageKey = 'search.notFound' | 'search.outsideCoverage' | 'search.invalidInput' | 'search.unavailable'
+type MessageKey = `search.${Exclude<keyof typeof en.search, 'label'>}`
+
+// One entry per result kind of the API contract, so a new kind fails the type check.
+const ANSWER_MESSAGES: Readonly<Record<AddressSearchResponse['result'], MessageKey | undefined>> = {
+  MATCH: undefined,
+  CANDIDATES: undefined,
+  NOT_FOUND: 'search.notFound',
+  OUTSIDE_COVERAGE: 'search.outsideCoverage',
+}
 
 const NO_HIGHLIGHT = -1
+
+// The API rejects longer input (ADR-0013 contract of the address search).
+const MAX_QUERY_LENGTH = 100
 
 const ARROW_STEPS: Readonly<Partial<Record<string, 1 | -1>>> = { ArrowDown: 1, ArrowUp: -1 }
 
@@ -90,6 +102,7 @@ export function AddressSearch({ onSelect }: AddressSearchProps) {
         id={inputId}
         className="address-search__input"
         type="text"
+        maxLength={MAX_QUERY_LENGTH}
         role="combobox"
         autoComplete="off"
         spellCheck={false}
@@ -149,9 +162,6 @@ function messageKey({ status, response }: AddressSuggestions): MessageKey | unde
   }
 }
 
-function answerMessageKey(result: string | undefined): MessageKey | undefined {
-  if (result === 'NOT_FOUND') {
-    return 'search.notFound'
-  }
-  return result === 'OUTSIDE_COVERAGE' ? 'search.outsideCoverage' : undefined
+function answerMessageKey(result: AddressSearchResponse['result'] | undefined): MessageKey | undefined {
+  return result === undefined ? undefined : ANSWER_MESSAGES[result]
 }
