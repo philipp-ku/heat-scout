@@ -177,8 +177,8 @@ areas on a map so that I understand the situation in my neighbourhood.
 2. **Given** the map
    **When** heat supply areas are shown
    **Then** each domain category has its own style and a legend explains them.
-3. **Given** Berlin data
-   **When** I select a base year
+3. **Given** a selected heat plan
+   **When** I select one of its base years
    **Then** the map shows the areas of that base year.
 4. **Given** the map
    **When** it is shown
@@ -190,9 +190,29 @@ areas on a map so that I understand the situation in my neighbourhood.
 6. **Given** a zoom level without heat supply areas
    **When** the map is shown
    **Then** a hint tells the user to zoom in.
+7. **Given** the map
+   **When** I select a heat plan (Berlin or Hamburg)
+   **Then** only the base years of this plan can be selected, and the selected
+   year stays if the plan has it, otherwise it changes to 2040.
+8. **Given** any map position
+   **When** I select a heat plan
+   **Then** the map moves to the area of this plan at a zoom level that shows
+   heat supply areas, and a selected address stays selected.
+9. **Given** a selected heat plan
+   **When** I select an address in the other city
+   **Then** the heat plan of the address is selected and the map moves to the
+   address.
+10. **Given** a selected heat plan
+    **When** the map shows heat supply areas
+    **Then** only the areas of this plan are drawn.
+11. **Given** no selected address
+    **When** the page is opened
+    **Then** the heat plan of Berlin and the year 2040 are selected and the map
+    shows Berlin.
 
 **Notes:** Effort L: split into tickets #75 (vector tiles), #76 (base map
-and attributions) and #77 (area styling, legend, year selector, marker).
+and attributions), #77 (area styling, legend, year selector, marker)
+and #96 (heat plan selection, AC7 to AC11).
 Map library, base map and tile delivery are decided in ADR-0002 and
 ADR-0006: MapLibre GL JS, a self-hosted Protomaps PMTiles base map
 (DS-MAP-01) and heat layers served with PostGIS `ST_AsMVT`.

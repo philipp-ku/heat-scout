@@ -13,9 +13,12 @@ export const en = {
       modified: 'data modified',
     },
     title: 'Map view',
+    heatPlan: 'Heat plan',
+    city: {
+      BERLIN: 'Berlin',
+      HAMBURG: 'Hamburg',
+    },
     year: 'Year',
-    hamburgNote:
-      'The Hamburg heat plan only has a statement for {{year}}. In other years Hamburg is hatched.',
     legend: 'Legend',
     marker: 'Selected address',
     zoomHint: 'Zoom in to see the heat supply areas.',
