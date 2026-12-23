@@ -1,10 +1,16 @@
 // Helpers to observe the map from outside: the app does not expose its MapLibre instance.
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // An empty map or one without tiles has one or two colours in its middle; land, water, roads and
 // smoothed labels have many more.
 const COLOURS_OF_A_DRAWN_MAP = 20
 const WHITE = 0xffffffff
+
+// Hides everything that lies on the map, so that a screenshot shows the drawn map only.
+const MAP_ONLY =
+  '#root *:not(:has(.maplibregl-canvas), .maplibregl-canvas) { visibility: hidden !important }'
+
+type Rgb = readonly [red: number, green: number, blue: number]
 
 /** Waits until the middle of the page shows a drawn map, not only the background colour. */
 export async function waitForDrawnMap(page: Page): Promise<void> {
@@ -21,8 +27,61 @@ async function coloursInTheMiddle(page: Page): Promise<number> {
   }
   const { width, height } = viewport
   const clip = { x: width * 0.1, y: height * 0.35, width: width * 0.8, height: height * 0.25 }
-  const pixels = await pixelsOf(page, await page.screenshot({ clip }))
+  const pixels = await pixelsOf(page, await page.screenshot({ clip, style: MAP_ONLY }))
   return new Set(pixels).size
+}
+
+/**
+ * The share of the map around the marker, from 0 to 1, that is covered by an area of a colour. The
+ * areas have 75 % opacity, so the base map below shifts each channel by up to a quarter.
+ */
+export async function shareOfAreaColour(page: Page, marker: Locator, colour: Rgb): Promise<number> {
+  const { pixels } = await mapAroundMarker(page, marker)
+  const covered = pixels.filter((pixel) =>
+    channels(pixel).every((value, index) => {
+      const lowest = colour[index] * 0.75
+      return value >= lowest - 2 && value <= lowest + 255 * 0.25 + 2
+    }),
+  )
+  return covered.length / pixels.length
+}
+
+/**
+ * How often the brightness changes between light and dark along a typical row of the map around
+ * the marker: many times on hatched areas, hardly ever on areas of one colour.
+ */
+export async function stripesAroundMarker(page: Page, marker: Locator): Promise<number> {
+  const { pixels, width } = await mapAroundMarker(page, marker)
+  const brightness = pixels.map((pixel) => channels(pixel).reduce((sum, value) => sum + value, 0) / 3)
+  const rows = Array.from({ length: pixels.length / width }, (_, row) =>
+    changesOfBrightness(brightness.slice(row * width, (row + 1) * width)),
+  )
+  return rows.toSorted((a, b) => a - b)[Math.floor(rows.length / 2)]
+}
+
+function changesOfBrightness(row: number[]): number {
+  const darkest = Math.min(...row)
+  const lightest = Math.max(...row)
+  // A user would not notice a smaller difference.
+  if (lightest - darkest < 10) {
+    return 0
+  }
+  const isLight = row.map((value) => value > (darkest + lightest) / 2)
+  return isLight.filter((light, index) => index > 0 && light !== isLight[index - 1]).length
+}
+
+/** The pixels of the map around the marker without anything that lies on the map. */
+async function mapAroundMarker(page: Page, marker: Locator): Promise<{ pixels: number[]; width: number }> {
+  const box = await marker.boundingBox()
+  if (box === null) {
+    throw new Error('the marker is not visible')
+  }
+  const clip = { x: Math.round(box.x + box.width / 2) - 60, y: Math.round(box.y + box.height / 2) - 15, width: 120, height: 30 }
+  return { pixels: await pixelsOf(page, await page.screenshot({ clip, style: MAP_ONLY })), width: clip.width }
+}
+
+function channels(pixel: number): Rgb {
+  return [pixel & 0xff, (pixel >> 8) & 0xff, (pixel >> 16) & 0xff]
 }
 
 /** Whether the first row of the page is blank, i.e. white from left to right. */

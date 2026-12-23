@@ -14,6 +14,19 @@ export const de: Translation = {
       dataset: 'Datensatz',
       modified: 'Daten bearbeitet',
     },
+    title: 'Kartenansicht',
+    year: 'Jahr',
+    hamburgNote:
+      'Der Hamburger Wärmeplan macht nur für {{year}} eine Aussage. In anderen Jahren ist Hamburg schraffiert.',
+    legend: 'Legende',
+    marker: 'Ausgewählte Adresse',
+    zoomHint: 'Bitte zoomen Sie näher heran, um die Wärmegebiete zu sehen.',
+    failed: 'Die Wärmegebiete konnten nicht geladen werden.',
+    period: {
+      between: '{{from}}–{{until}}',
+      from: 'ab {{from}}',
+      until: 'bis {{until}}',
+    },
   },
   result: {
     title: 'Wärmeversorgung an dieser Adresse',

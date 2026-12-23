@@ -12,6 +12,19 @@ export const en = {
       dataset: 'Dataset',
       modified: 'data modified',
     },
+    title: 'Map view',
+    year: 'Year',
+    hamburgNote:
+      'The Hamburg heat plan only has a statement for {{year}}. In other years Hamburg is hatched.',
+    legend: 'Legend',
+    marker: 'Selected address',
+    zoomHint: 'Zoom in to see the heat supply areas.',
+    failed: 'The heat supply areas could not be loaded.',
+    period: {
+      between: '{{from}}–{{until}}',
+      from: 'from {{from}}',
+      until: 'until {{until}}',
+    },
   },
   result: {
     title: 'Heat supply at this address',

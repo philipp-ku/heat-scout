@@ -73,7 +73,7 @@ export interface paths {
         };
         /**
          * Get a heat supply tile
-         * @description Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. The tile URL comes from the TileJSON. The tile always has the current data. With the current version it may be cached for a year and has a weak ETag; with any other version it must not be stored.
+         * @description Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. At zoom level 14, the layer heat_supply_area_labels has one point with the same properties for each area with a planned heat network, to label it once across tiles. The tile URL comes from the TileJSON. The tile always has the current data. With the current version it may be cached for a year and has a weak ETag; with any other version it must not be stored.
          */
         get: operations["getHeatSupplyTile"];
         put?: never;
@@ -378,7 +378,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Tile URL, zoom range and layer with its properties. */
+            /** @description Tile URL, zoom range and layers with their properties. */
             200: {
                 headers: {
                     [name: string]: unknown;

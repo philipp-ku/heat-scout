@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -55,7 +56,7 @@ public class HeatSupplyTileController {
                     + " must be revalidated before it is used from a cache.")
     @ApiResponse(
             responseCode = "200",
-            description = "Tile URL, zoom range and layer with its properties.",
+            description = "Tile URL, zoom range and layers with their properties.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -82,7 +83,7 @@ public class HeatSupplyTileController {
                         + "/{z}/{x}/{y}.mvt"),
                 TileCoordinate.MIN_ZOOM,
                 TileCoordinate.MAX_ZOOM,
-                List.of(new TileJsonResponse.VectorLayer(HeatSupplyTile.LAYER, fieldDescriptions())));
+                vectorLayers());
         return ResponseEntity.ok().cacheControl(CacheControl.noCache()).body(tileJson);
     }
 
@@ -96,8 +97,10 @@ public class HeatSupplyTileController {
     @Operation(
             operationId = "getHeatSupplyTile",
             summary = "Get a heat supply tile",
-            description = "Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. The tile URL"
-                    + " comes from the TileJSON. The tile always has the current data. With the current version it"
+            description = "Mapbox Vector Tile with the heat supply areas in the layer heat_supply_areas. At zoom"
+                    + " level 14, the layer heat_supply_area_labels has one point with the same properties for each area"
+                    + " with a planned heat network, to label it once across tiles. The tile URL comes from the"
+                    + " TileJSON. The tile always has the current data. With the current version it"
                     + " may be cached for a year and has a weak ETag; with any other version it must not be stored.")
     @ApiResponse(
             responseCode = "200",
@@ -146,6 +149,13 @@ public class HeatSupplyTileController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(ONE_YEAR).cachePublic().immutable())
                 .eTag("W/\"" + tile.version() + "\"");
+    }
+
+    /** Both layers have the same fields. */
+    private static List<TileJsonResponse.VectorLayer> vectorLayers() {
+        return Stream.of(HeatSupplyTile.LAYER, HeatSupplyTile.LABEL_LAYER)
+                .map(layer -> new TileJsonResponse.VectorLayer(layer, fieldDescriptions()))
+                .toList();
     }
 
     private static Map<String, String> fieldDescriptions() {

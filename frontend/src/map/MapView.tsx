@@ -1,56 +1,67 @@
-import type { TFunction } from 'i18next'
-import { type LngLatBoundsLike, Map, type MapOptions } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
-import { attributionHtml } from './attributions.ts'
-import { baseMapStyle } from './baseMapStyle.ts'
-import { setUpMapLibre } from './mapLibreSetup.ts'
+import type { BaseYear } from './baseYears.ts'
+import { useAddressMarker, useHeatSupplyAreas, useIsBelowHeatSupplyZoom, useMap } from './mapHooks.ts'
 import './MapView.css'
 
-const BERLIN_AND_HAMBURG: LngLatBoundsLike = [
-  [9.65, 52.3],
-  [13.85, 53.8],
-]
-const START_VIEW_PADDING_PX = 20
-
-// The tile file has no data outside this area and little detail below this zoom level.
-const TILE_AREA: LngLatBoundsLike = [
-  [5.5, 50.5],
-  [18, 55.6],
-]
-const MIN_ZOOM = 6
-
-export function MapView() {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const { t, i18n } = useTranslation()
-  const language = i18n.resolvedLanguage as Language
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) {
-      return
-    }
-    setUpMapLibre()
-    const map = new Map({ container, ...mapOptions(language, t) })
-    return () => map.remove()
-  }, [language, t])
-
-  return <div ref={containerRef} className="map-view" data-testid="map" />
+interface MapViewProps {
+  readonly location?: GeoJsonPoint
+  readonly baseYear: BaseYear
 }
 
-function mapOptions(language: Language, t: TFunction): Omit<MapOptions, 'container'> {
-  const [openStreetMap, ...otherCredits] = attributionHtml(t)
-  const style = baseMapStyle(window.location.origin, language)
-  // Replaces the credit in the metadata of the tile file, which would be shown a second time.
-  style.sources.protomaps.attribution = openStreetMap
-  return {
-    style,
-    bounds: BERLIN_AND_HAMBURG,
-    fitBoundsOptions: { padding: START_VIEW_PADDING_PX },
-    minZoom: MIN_ZOOM,
-    maxBounds: TILE_AREA,
-    attributionControl: { compact: false, customAttribution: otherCredits },
+/** The map with the heat supply areas of a year and the selected address. */
+export function MapView(props: MapViewProps) {
+  const { i18n } = useTranslation()
+  // The language is part of the map style and the credits, so each language gets its own map.
+  const language = i18n.resolvedLanguage as Language
+  return <MapInOneLanguage key={language} language={language} {...props} />
+}
+
+interface MapInOneLanguageProps extends MapViewProps {
+  readonly language: Language
+}
+
+function MapInOneLanguage({ language, location, baseYear }: MapInOneLanguageProps) {
+  const { i18n } = useTranslation()
+  // The `t` of useTranslation is also replaced when the language is set to the same value again.
+  const [t] = useState(() => i18n.getFixedT(language))
+  const containerRef = useRef<HTMLDivElement>(null)
+  const map = useMap(containerRef, language, t)
+  const hasFailed = useHeatSupplyAreas(map, baseYear, t)
+  const isBelowHeatSupplyZoom = useIsBelowHeatSupplyZoom(map)
+  useAddressMarker(map, location, t)
+
+  return (
+    <>
+      <div ref={containerRef} className="map-view" data-testid="map" />
+      <MapMessage hasFailed={hasFailed} isBelowHeatSupplyZoom={isBelowHeatSupplyZoom} />
+    </>
+  )
+}
+
+interface MapMessageProps {
+  readonly hasFailed: boolean
+  readonly isBelowHeatSupplyZoom: boolean
+}
+
+function MapMessage({ hasFailed, isBelowHeatSupplyZoom }: MapMessageProps) {
+  const { t } = useTranslation()
+  if (hasFailed) {
+    return (
+      <p role="alert" className="map-message">
+        {t('map.failed')}
+      </p>
+    )
   }
+  if (isBelowHeatSupplyZoom) {
+    return (
+      <p role="status" className="map-message">
+        {t('map.zoomHint')}
+      </p>
+    )
+  }
+  return null
 }

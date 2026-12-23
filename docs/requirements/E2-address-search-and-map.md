@@ -184,6 +184,12 @@ areas on a map so that I understand the situation in my neighbourhood.
    **When** it is shown
    **Then** the attributions of the base map and of all shown data sources are
    visible.
+5. **Given** areas with a planned heat network
+   **When** the map is zoomed in to street level
+   **Then** each shows the expected period of the selected year.
+6. **Given** a zoom level without heat supply areas
+   **When** the map is shown
+   **Then** a hint tells the user to zoom in.
 
 **Notes:** Effort L: split into tickets #75 (vector tiles), #76 (base map
 and attributions) and #77 (area styling, legend, year selector, marker).

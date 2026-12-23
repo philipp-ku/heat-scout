@@ -8,7 +8,7 @@ const ORIGIN = `http://${HOST}:${PORT}`
 
 // Separate from dist/, because the small test extract replaces the real tile file there.
 const OUT_DIR = 'dist-e2e'
-const TILE_FIXTURE = 'e2e/fixtures/base-map-zoom-6-7.pmtiles'
+const TILE_FIXTURE = 'e2e/fixtures/base-map-zoom-5-7.pmtiles'
 
 export default defineConfig({
   testDir: 'e2e',
