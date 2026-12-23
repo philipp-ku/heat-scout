@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     // The API of `docker compose up db api` (plan for #73, decision 6).
     proxy: { '/api': 'http://localhost:8080' },
+    // The tests of the map credits read the documented attribution texts from outside frontend/.
+    fs: { allow: ['.', '../docs'] },
   },
   test: {
     environment: 'jsdom',
