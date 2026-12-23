@@ -3,9 +3,11 @@ import { type LngLatBoundsLike, Map, type MapOptions } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import { attributionHtml } from './attributions.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
+import type { BaseYear } from './baseYears.ts'
 import { setUpMapLibre } from './mapLibreSetup.ts'
 import './MapView.css'
 
@@ -22,7 +24,13 @@ const TILE_AREA: LngLatBoundsLike = [
 ]
 const MIN_ZOOM = 6
 
-export function MapView() {
+interface MapViewProps {
+  readonly location?: GeoJsonPoint
+  readonly baseYear: BaseYear
+}
+
+// STUB (#77, test-writer): the props are declared so that the tests compile, but not used yet.
+export function MapView(_props: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage as Language

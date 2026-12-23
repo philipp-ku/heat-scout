@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import App from './App.tsx'
 import { i18n } from './i18n/i18n.ts'
+import { HEAT_SUPPLY_SOURCE_ID } from './map/heatSupplyLayers.ts'
 import {
   candidatesResponse,
   jungfernstieg1,
@@ -11,6 +12,7 @@ import {
   torstrasse11,
 } from './test/addressFixtures.ts'
 import { fakeMaps, resetFakeMaps } from './test/fakeMaplibre.ts'
+import { areaFills, berlinTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtures.ts'
 import { flushPromises, passDebounce } from './test/timers.ts'
 
@@ -194,6 +196,72 @@ describe('App with the result panel', () => {
     await user.type(input, '{Backspace}')
 
     expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
+  })
+
+  describe('and the map', () => {
+    function loadMap(): void {
+      act(() => fakeMaps[0].finishLoading())
+    }
+
+    /** What fills an area on the map whose category differs in every year. */
+    function shownFills() {
+      const { layers } = fakeMaps[0]
+      return areaFills(
+        layers.filter((layer) => 'source' in layer && layer.source === HEAT_SUPPLY_SOURCE_ID),
+        berlinTileArea,
+      )
+    }
+
+    it('given the start page, when it is shown, then 2040 is selected and the map shows its categories', () => {
+      render(<App />)
+      loadMap()
+
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(shownFills()).toEqual([solid('#ef6c1a', 0.75)])
+    })
+
+    it('given the start page, when the user selects 2025, then the same map shows the categories of 2025', async () => {
+      render(<App />)
+      loadMap()
+
+      await user.click(screen.getByRole('radio', { name: '2025' }))
+
+      expect(screen.getByRole('radio', { name: '2025' })).toBeChecked()
+      expect(shownFills()).toEqual([HATCHED])
+      expect(fakeMaps).toHaveLength(1)
+    })
+
+    it('given suggestions, when the user selects an address, then the map marks its location until the text is edited', async () => {
+      render(<App />)
+      loadMap()
+      const input = screen.getByRole('combobox', { name: 'Address' })
+
+      await selectTorstrasse11(input)
+
+      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
+      expect(fakeMaps[0].cameraMoves).toHaveLength(1)
+
+      await user.type(input, '{Backspace}')
+
+      expect(fakeMaps[0].markers).toEqual([])
+      expect(fakeMaps[0].cameraMoves).toHaveLength(1)
+    })
+
+    it('given a selected year, when an address is selected and the year changes again, then year and result do not affect each other', async () => {
+      render(<App />)
+      loadMap()
+      await user.click(screen.getByRole('radio', { name: '2030' }))
+
+      await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
+
+      expect(screen.getByRole('radio', { name: '2030' })).toBeChecked()
+      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('radio', { name: '2035' }))
+
+      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(lookupCalls()).toHaveLength(1)
+    })
   })
 
   it('given German as language, when a Berlin and then a Hamburg address are selected, then the headline, the target row and the uncovered note are German', async () => {

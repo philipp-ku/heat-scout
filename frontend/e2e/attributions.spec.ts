@@ -1,8 +1,9 @@
 // US-205 AC4, NFR-006, #76 criterion 3: all credits are visible without interaction.
-import { expect, type Locator, test } from '@playwright/test'
-import { candidatesResponse, torstrasse11 } from '../src/test/addressFixtures.ts'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { torstrasse11 } from '../src/test/addressFixtures.ts'
 import { berlinBoundaryResponse } from '../src/test/lookupFixtures.ts'
 import { waitForDrawnMap } from './support/map.ts'
+import { test } from './support/test.ts'
 
 const LICENSE_URL = 'https://www.govdata.de/dl-de/by-2-0'
 
@@ -96,9 +97,7 @@ test.describe('given the start page, when the map has drawn', () => {
   })
 })
 
-test('given a long result, when it is shown, then all credits stay visible', async ({ page }) => {
-  // The API is not available in the browser tests, so its answers are fixtures.
-  await page.route('**/api/v1/addresses/search', (route) => route.fulfill({ json: candidatesResponse }))
+async function showLongResult(page: Page): Promise<void> {
   await page.route('**/api/v1/heat-supply-areas/lookup', (route) => route.fulfill({ json: berlinBoundaryResponse }))
   await page.goto('/')
   await waitForDrawnMap(page)
@@ -106,6 +105,24 @@ test('given a long result, when it is shown, then all credits stay visible', asy
   await page.getByRole('combobox', { name: 'Address' }).fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
   await expect(page.getByText('Adjacent area', { exact: true })).toBeAttached()
+}
+
+test('given a long result, when it is shown, then all credits stay visible', async ({ page }) => {
+  await showLongResult(page)
+
+  expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
+})
+
+test('given a long result, when Hamburg note and legend are shown as well, then all credits stay visible', async ({ page }) => {
+  await showLongResult(page)
+
+  await page.getByRole('radio', { name: '2025' }).check()
+  await expect(page.getByText('The Hamburg heat plan only has a statement for 2040.')).toBeVisible()
+  const legend = page.locator('details', { hasText: 'Legend' })
+  if ((await legend.getAttribute('open')) === null) {
+    await page.getByText('Legend', { exact: true }).click()
+  }
+  await expect(legend).toHaveAttribute('open')
 
   expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
 })

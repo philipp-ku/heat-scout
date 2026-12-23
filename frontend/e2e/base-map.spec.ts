@@ -1,6 +1,7 @@
 // US-205, #76 criteria 2 and 4: the base map is complete and comes from our own host only.
-import { expect, type Response, test } from '@playwright/test'
+import { expect, type Response } from '@playwright/test'
 import { isTopEdgeBlank, waitForDrawnMap } from './support/map.ts'
+import { test } from './support/test.ts'
 
 // vite preview answers unknown paths with index.html and status 200, so the status alone does
 // not show that a file exists; the content type does.
