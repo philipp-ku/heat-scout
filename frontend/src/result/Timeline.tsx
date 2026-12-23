@@ -16,12 +16,14 @@ export function Timeline({ area }: TimelineProps) {
 
   return (
     <>
+      {/* The parts of a row are stacked by the grid; a hidden ", " keeps them apart for screen readers. */}
       <ol className="timeline">
         {timelineOf(area).map((row) => (
           <li key={row.year} className="timeline__row">
             <span className="timeline__year">{yearLabel(row, t)}</span>{' '}
-            {partsOf(row).map((part) => (
+            {partsOf(row).map((part, index) => (
               <span key={part.key} className="timeline__text">
+                {index > 0 && <span className="visually-hidden">, </span>}
                 {translate(t, part)}
               </span>
             ))}
