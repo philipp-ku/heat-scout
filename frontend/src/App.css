@@ -20,7 +20,7 @@
 
 @media (max-width: 30rem) {
   .app-card {
-    --credits-height: 7rem;
+    --credits-height: 8rem;
 
     top: 0.5rem;
     right: 0.5rem;

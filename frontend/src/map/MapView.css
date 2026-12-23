@@ -2,3 +2,8 @@
   position: fixed;
   inset: 0;
 }
+
+/* MapLibre's translucent background lets map labels show through the credits (NFR-006). */
+.map-view .maplibregl-ctrl-attrib {
+  background-color: #fff;
+}
