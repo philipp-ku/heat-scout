@@ -120,16 +120,17 @@ class HeatSupplyTileControllerTest {
     }
 
     @Test
-    void given_the_tilejson_when_requested_then_it_describes_the_layer_with_all_its_fields() {
+    void given_the_tilejson_when_requested_then_it_describes_areas_and_labels_with_all_their_fields() {
         JsonNode layers = tileJson().path("vector_layers");
 
-        assertThat(layers).hasSize(1);
-        assertThat(layers.get(0).path("id").asString()).isEqualTo("heat_supply_areas");
-        JsonNode fields = layers.get(0).path("fields");
-        assertThat(fields.propertyNames()).containsExactlyInAnyOrderElementsOf(expectedFields());
-        assertThat(fields.valueStream().map(JsonNode::asString))
-                .as("descriptions of the fields")
-                .allSatisfy(description -> assertThat(description).isNotBlank());
+        assertThat(layers.valueStream().map(layer -> layer.path("id").asString()))
+                .containsExactlyInAnyOrder("heat_supply_areas", "heat_supply_area_labels");
+        assertThat(layers.valueStream().map(layer -> layer.path("fields"))).allSatisfy(fields -> {
+            assertThat(fields.propertyNames()).containsExactlyInAnyOrderElementsOf(expectedFields());
+            assertThat(fields.valueStream().map(JsonNode::asString))
+                    .as("descriptions of the fields")
+                    .allSatisfy(description -> assertThat(description).isNotBlank());
+        });
     }
 
     /** The credits are shown by the web app (#76); MapLibre would show an attribution of the TileJSON twice. */

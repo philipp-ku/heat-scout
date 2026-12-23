@@ -25,6 +25,14 @@ export interface CameraMove {
   readonly options: CameraOptions & { readonly essential?: boolean; readonly padding?: unknown }
 }
 
+/** A source as the map returns it; a new URL makes the map load the source again. */
+type FakeSource = SourceSpecification & { readonly setUrl: (url: string) => void }
+
+export interface SourceReload {
+  readonly sourceId: string
+  readonly url: string
+}
+
 type Listener = (event: { type: string; [property: string]: unknown }) => unknown
 type LayerGroup = 'paint' | 'layout'
 
@@ -38,6 +46,7 @@ export class FakeMap {
   readonly images = new globalThis.Map<string, unknown>()
   readonly markers: FakeMarker[] = []
   readonly cameraMoves: CameraMove[] = []
+  readonly sourceReloads: SourceReload[] = []
   readonly remove = vi.fn(() => {
     this.isRemoved = true
     this.listeners.clear()
@@ -79,6 +88,13 @@ export class FakeMap {
     this.zoom = zoom
     this.fire('zoom')
     this.fire('zoomend')
+  }
+
+  /** Ends a movement of the map by the user, with the events of the real map. */
+  endMove(): void {
+    this.fire('movestart')
+    this.fire('move')
+    this.fire('moveend')
   }
 
   get layers(): readonly LayerSpecification[] {
@@ -133,8 +149,9 @@ export class FakeMap {
     return this
   }
 
-  getSource(id: string): SourceSpecification | undefined {
-    return this.style.sources[id]
+  getSource(id: string): FakeSource | undefined {
+    const source = this.style.sources[id]
+    return source && { ...source, setUrl: (url) => this.reloadSource(id, url) }
   }
 
   addSource(id: string, source: SourceSpecification): this {
@@ -247,6 +264,12 @@ export class FakeMap {
 
   fitBounds(bounds: unknown): this {
     return this.recordMove('fitBounds', { bounds } as CameraMove['options'])
+  }
+
+  private reloadSource(sourceId: string, url: string): void {
+    this.assertUsable()
+    Object.assign(this.style.sources[sourceId], { url })
+    this.sourceReloads.push({ sourceId, url })
   }
 
   private recordMove(method: string, options: CameraMove['options']): this {

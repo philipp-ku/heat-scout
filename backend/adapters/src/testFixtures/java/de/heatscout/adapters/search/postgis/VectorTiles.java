@@ -54,6 +54,14 @@ public final class VectorTiles {
         public List<DecodedFeature> features() {
             return layers.stream().flatMap(layer -> layer.features().stream()).toList();
         }
+
+        /** The features of the layer with this name; empty if the tile does not have it. */
+        public List<DecodedFeature> featuresOf(String layerName) {
+            return layers.stream()
+                    .filter(layer -> layer.name().equals(layerName))
+                    .flatMap(layer -> layer.features().stream())
+                    .toList();
+        }
     }
 
     /** A layer with its extent, the number of tile units per side. */

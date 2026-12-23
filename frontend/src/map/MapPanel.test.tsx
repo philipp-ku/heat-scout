@@ -136,14 +136,22 @@ describe('MapPanel', () => {
       expect(colors).toContainEqual(expect.stringContaining(rgb))
     })
 
-    it('given a wide layout, when the panel is shown, then the legend is open', () => {
+    it.each([
+      { width: 1280, height: 800 },
+      { width: 801, height: 481 },
+    ])('given a viewport of $width x $height, when the panel is shown, then the legend is open', (viewport) => {
+      stubMatchMedia(viewport)
       renderPanel()
 
       expect(legend()).toHaveAttribute('open')
     })
 
-    it('given the stacked layout of phones, when the panel is shown, then the legend is closed until the user opens it', async () => {
-      stubMatchMedia({ stackedLayout: true })
+    it.each([
+      { device: 'a phone', width: 375, height: 700 },
+      { device: 'a phone in landscape', width: 844, height: 390 },
+      { device: 'the highest low viewport', width: 1280, height: 480 },
+    ])('given $device, when the panel is shown, then the legend is closed until the user opens it', async (viewport) => {
+      stubMatchMedia(viewport)
       renderPanel()
       expect(legend()).not.toHaveAttribute('open')
 

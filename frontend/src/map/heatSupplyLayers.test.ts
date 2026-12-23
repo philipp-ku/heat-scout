@@ -44,7 +44,9 @@ describe('heatSupplyLayers', () => {
 
     expect(layers).not.toHaveLength(0)
     for (const layer of layers) {
-      expect(layer).toMatchObject({ source: HEAT_SUPPLY_SOURCE_ID, 'source-layer': 'heat_supply_areas' })
+      // The label layer has one point per area, so an area across tile edges has its text only once.
+      const sourceLayer = layer.type === 'symbol' ? 'heat_supply_area_labels' : 'heat_supply_areas'
+      expect(layer).toMatchObject({ source: HEAT_SUPPLY_SOURCE_ID, 'source-layer': sourceLayer })
     }
     const errors = validateStyleMin({
       version: 8,

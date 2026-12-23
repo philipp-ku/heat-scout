@@ -78,6 +78,8 @@ class HeatSupplyTilesApiTest {
     /** A zoom 14 tile in central Berlin and one in Munich, where no city has data. */
     private static final TileGrid BERLIN_TILE = new TileGrid(14, 8802, 5373);
 
+    private static final String AREAS = "heat_supply_areas";
+
     private static final TileGrid EMPTY_TILE = TileGrid.containing(11.5755, 48.1374, 14);
 
     /** Tomcat does not compress responses below 2 KB by default, so the gzip test uses a larger tile. */
@@ -130,10 +132,11 @@ class HeatSupplyTilesApiTest {
         assertThat(tileJson.path("tiles").get(0).asString())
                 .startsWith(PUBLIC_BASE_URL + TILES_PATH)
                 .endsWith("/{z}/{x}/{y}.mvt");
-        assertThat(tileJson.path("vector_layers")).hasSize(1);
-        assertThat(tileJson.path("vector_layers").get(0).path("id").asString()).isEqualTo("heat_supply_areas");
-        assertThat(tileJson.path("vector_layers").get(0).path("fields").isObject())
-                .isTrue();
+        assertThat(tileJson.path("vector_layers").valueStream())
+                .extracting(layer -> layer.path("id").asString())
+                .containsExactlyInAnyOrder(AREAS, "heat_supply_area_labels");
+        assertThat(tileJson.path("vector_layers").valueStream())
+                .allMatch(layer -> layer.path("fields").isObject());
     }
 
     /** #75 criterion 1. */
@@ -147,7 +150,7 @@ class HeatSupplyTilesApiTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(header(response, "Content-Type")).hasValue(MVT);
         assertThat(cacheDirectives(response)).containsExactlyInAnyOrder("public", "max-age=31536000", "immutable");
-        assertThat(VectorTiles.decode(response.body()).features())
+        assertThat(VectorTiles.decode(response.body()).featuresOf(AREAS))
                 .singleElement()
                 .extracting(DecodedFeature::properties)
                 .satisfies(properties -> assertThat(properties)
@@ -383,8 +386,8 @@ class HeatSupplyTilesApiTest {
     }
 
     private static Object categoryIn2045(HttpResponse<byte[]> response) {
-        List<DecodedFeature> features = VectorTiles.decode(response.body()).features();
-        assertThat(features).as("features of the tile").hasSize(1);
+        List<DecodedFeature> features = VectorTiles.decode(response.body()).featuresOf(AREAS);
+        assertThat(features).as("areas of the tile").hasSize(1);
         return features.getFirst().properties().get("category_2045");
     }
 

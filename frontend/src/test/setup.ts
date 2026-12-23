@@ -15,7 +15,7 @@ Object.assign(globalThis, {
 await initI18n('en')
 
 beforeEach(() => {
-  stubMatchMedia({ stackedLayout: false })
+  stubMatchMedia({ width: 1280, height: 800 })
 })
 
 afterEach(() => {

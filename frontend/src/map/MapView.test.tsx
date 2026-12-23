@@ -394,6 +394,87 @@ describe('MapView messages', () => {
     expect(map.remove).not.toHaveBeenCalled()
   })
 
+  describe('after heat tiles could not be loaded', () => {
+    const RELOAD = { sourceId: HEAT_SUPPLY_SOURCE_ID, url: `${window.location.origin}/api/v1/heat-supply-tiles/tilejson.json` }
+
+    function endMove(map: FakeMap): void {
+      act(() => map.endMove())
+    }
+
+    function becomeIdle(map: FakeMap): void {
+      act(() => map.fire('idle'))
+    }
+
+    it('given no error, when the user moves the map, then the tiles are not loaded again', () => {
+      const map = renderLoadedMap()
+
+      endMove(map)
+      becomeIdle(map)
+
+      expect(map.sourceReloads).toEqual([])
+    })
+
+    it('given the message, when the user moves the map and the tiles load, then they are requested once and the message disappears', () => {
+      const map = renderLoadedMap()
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+      expect(map.sourceReloads).toEqual([])
+
+      endMove(map)
+      endMove(map)
+      expect(map.sourceReloads).toEqual([RELOAD])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      becomeIdle(map)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(ZOOM_HINT)
+
+      endMove(map)
+      expect(map.sourceReloads).toEqual([RELOAD])
+    })
+
+    it('given the message, when the retry fails as well, then it stays until a later retry succeeds', () => {
+      const map = renderLoadedMap()
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+
+      endMove(map)
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+      becomeIdle(map)
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      endMove(map)
+      expect(map.sourceReloads).toEqual([RELOAD, RELOAD])
+      becomeIdle(map)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('given the message, when the map becomes idle without a retry, then the message stays', () => {
+      const map = renderLoadedMap()
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+
+      becomeIdle(map)
+
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+    })
+
+    it('given errors of another source, when the user moves the map, then they neither cause nor spoil a retry', () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const map = renderLoadedMap()
+
+      failSource(map, 'protomaps')
+      endMove(map)
+      expect(map.sourceReloads).toEqual([])
+
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+      endMove(map)
+      failSource(map, 'protomaps')
+      becomeIdle(map)
+      log.mockRestore()
+
+      expect(map.sourceReloads).toEqual([RELOAD])
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
+
   it.each(['protomaps', undefined])('given an error of the source %s, when it occurs, then it is logged without a message about the areas', (sourceId) => {
     const map = renderLoadedMap()
 

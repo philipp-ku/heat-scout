@@ -6,11 +6,13 @@ import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.WGS84_
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.square;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import de.heatscout.adapters.search.postgis.AddressFixtures.LocatedAddress;
 import de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.Wgs84Point;
 import de.heatscout.adapters.search.postgis.VectorTiles.DecodedFeature;
+import de.heatscout.adapters.search.postgis.VectorTiles.DecodedLayer;
 import de.heatscout.adapters.search.postgis.VectorTiles.DecodedTile;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
@@ -29,13 +31,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
@@ -67,6 +72,8 @@ class JdbcHeatSupplyTilesTest {
 
     private static final TileGrid EAST_NEIGHBOUR = new TileGrid(14, 8803, 5373);
     private static final double ONE_UNIT = 1.0;
+    private static final String AREAS = "heat_supply_areas";
+    private static final String LABELS = "heat_supply_area_labels";
 
     @Container
     private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
@@ -104,10 +111,10 @@ class JdbcHeatSupplyTilesTest {
 
         DecodedTile tile = read(TILE);
 
-        assertThat(tile.layers()).singleElement().satisfies(layer -> {
-            assertThat(layer.name()).isEqualTo("heat_supply_areas");
-            assertThat(layer.extent()).isEqualTo(4096);
-        });
+        assertThat(tile.layers())
+                .filteredOn(layer -> layer.name().equals("heat_supply_areas"))
+                .singleElement()
+                .satisfies(layer -> assertThat(layer.extent()).isEqualTo(4096));
         assertThat(onlyFeature(tile).properties())
                 .containsOnly(
                         entry("city", "BERLIN"),
@@ -370,7 +377,159 @@ class JdbcHeatSupplyTilesTest {
         assertThat(onlyFeature(read(TILE)).properties()).containsEntry("category_2045", "DECENTRALISED");
     }
 
+    // One label per planned area (#77)
+
+    /**
+     * The expected label positions are the middle of the rectangles: in the buffer of {@link #TILE}, on the corner of
+     * four tiles and, for an area with two parts, in the larger part.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("areasInSeveralTiles")
+    void given_a_planned_area_in_several_tiles_when_reading_them_then_exactly_one_label_exists_in_total(
+            String position, String wkt) {
+        insert(BERLIN, "ACTIVE", berlin(KEY_1, HeatSupplyCategory.HEAT_NETWORK_PLANNED), wkt, WGS84_SRID);
+
+        List<DecodedTile> neighbours = readWithNeighbours(TILE);
+
+        assertThat(neighbours)
+                .filteredOn(tile -> !tile.featuresOf(AREAS).isEmpty())
+                .as("tiles with a part of the area")
+                .hasSizeGreaterThan(1);
+        assertThat(neighbours.stream().flatMap(tile -> tile.featuresOf(LABELS).stream()))
+                .as("labels in all tiles")
+                .hasSize(1);
+    }
+
+    private static Stream<Arguments> areasInSeveralTiles() {
+        return Stream.of(
+                Arguments.of("middle just beyond the edge", TILE.rectangle(3000, 1000, 5232, 2000)),
+                Arguments.of("middle on the corner of four tiles", TILE.rectangle(3096, 3096, 5096, 5096)),
+                Arguments.of(
+                        "two parts in different tiles",
+                        "MULTIPOLYGON((" + TILE.ring(500, 500, 1000, 1000) + "), (" + TILE.ring(5000, 1000, 7000, 3000)
+                                + "))"));
+    }
+
+    /** The meridian of Greenwich is a tile edge that EPSG:4326 and Web Mercator both represent exactly. */
+    @Test
+    void given_a_label_point_exactly_on_a_tile_edge_when_reading_both_tiles_then_only_one_has_the_label() {
+        TileGrid west = new TileGrid(14, 8191, 5373);
+        TileGrid east = new TileGrid(14, 8192, 5373);
+        insert(
+                BERLIN,
+                "ACTIVE",
+                berlin(KEY_1, HeatSupplyCategory.HEAT_NETWORK_PLANNED),
+                west.rectangle(3096, 1000, 5096, 2000),
+                WGS84_SRID);
+
+        assertThat(Stream.of(west, east).flatMap(grid -> read(grid).featuresOf(LABELS).stream()))
+                .hasSize(1);
+    }
+
+    /** The centroid of this area lies in its hole. */
+    @Test
+    void given_a_planned_area_with_a_hole_when_reading_its_tile_then_the_label_is_a_point_inside_the_area() {
+        String wkt = "POLYGON(" + TILE.ring(1000, 1000, 3000, 3000) + ", " + TILE.ring(1200, 1200, 2800, 2800) + ")";
+        insert(BERLIN, "ACTIVE", berlin(KEY_1, HeatSupplyCategory.HEAT_NETWORK_PLANNED), wkt, WGS84_SRID);
+
+        DecodedTile tile = read(TILE);
+
+        Geometry label = onlyLabel(tile).geometry();
+        assertThat(label.getCoordinates()).hasSize(1);
+        assertThat(onlyFeature(tile).geometry().contains(label))
+                .as("%s inside the area", label)
+                .isTrue();
+    }
+
+    @Test
+    void given_a_planned_area_when_reading_tiles_below_zoom_14_then_they_have_the_area_but_no_label() {
+        insertInTile("ACTIVE", berlin(KEY_1, HeatSupplyCategory.HEAT_NETWORK_PLANNED));
+
+        assertThat(read(TILE).featuresOf(LABELS)).as("labels at zoom 14").hasSize(1);
+        for (int zoom = 9; zoom < 14; zoom++) {
+            int scale = 1 << (14 - zoom);
+            DecodedTile tile = read(new TileGrid(zoom, TILE.x() / scale, TILE.y() / scale));
+            assertThat(tile.layers())
+                    .as("layers at zoom %d", zoom)
+                    .extracting(DecodedLayer::name)
+                    .containsExactly(AREAS);
+        }
+    }
+
+    /** One planned year is enough; all other categories have no period to show. */
+    @Test
+    void given_planned_and_other_areas_when_reading_their_tile_then_only_the_planned_area_has_a_label() {
+        long versionId = fixtures.insertVersion(BERLIN, "ACTIVE");
+        HeatSupplyArea planned = berlin(
+                KEY_1,
+                statement(StatementKind.BASE_YEAR, 2030, HeatSupplyCategory.DECENTRALISED),
+                statement(StatementKind.BASE_YEAR, 2045, HeatSupplyCategory.HEAT_NETWORK_PLANNED));
+        fixtures.insertArea(versionId, planned, TILE.rectangle(100, 100, 300, 300), WGS84_SRID);
+        List<HeatSupplyCategory> others = Stream.of(HeatSupplyCategory.values())
+                .filter(category -> category != HeatSupplyCategory.HEAT_NETWORK_PLANNED)
+                .toList();
+        for (int index = 0; index < others.size(); index++) {
+            int minX = 400 * (index + 1) + 100;
+            fixtures.insertArea(
+                    versionId,
+                    berlin("%016d".formatted(index), others.get(index)),
+                    TILE.rectangle(minX, 100, minX + 200, 300),
+                    WGS84_SRID);
+        }
+
+        DecodedTile tile = read(TILE);
+
+        assertThat(tile.featuresOf(AREAS)).hasSize(others.size() + 1);
+        assertThat(onlyLabel(tile).properties()).containsEntry("category_2045", "HEAT_NETWORK_PLANNED");
+    }
+
+    @Test
+    void given_a_planned_area_when_reading_its_tile_then_the_label_has_the_properties_of_each_year_like_the_area() {
+        insertInTile(
+                "ACTIVE",
+                berlin(
+                        KEY_1,
+                        statement(StatementKind.STATUS_QUO, 2025, HeatSupplyCategory.DECENTRALISED),
+                        planned(StatementKind.BASE_YEAR, 2030, Optional.empty(), year(2030)),
+                        planned(StatementKind.BASE_YEAR, 2035, year(2031), year(2035))));
+
+        DecodedTile tile = read(TILE);
+
+        assertThat(tile.layers())
+                .extracting(DecodedLayer::name, DecodedLayer::extent)
+                .containsExactlyInAnyOrder(tuple(AREAS, 4096), tuple(LABELS, 4096));
+        assertThat(onlyLabel(tile).properties())
+                .containsOnly(
+                        entry("city", "BERLIN"),
+                        entry("category_2025", "DECENTRALISED"),
+                        entry("category_2030", "HEAT_NETWORK_PLANNED"),
+                        entry("expected_until_2030", 2030L),
+                        entry("category_2035", "HEAT_NETWORK_PLANNED"),
+                        entry("expected_from_2035", 2031L),
+                        entry("expected_until_2035", 2035L))
+                .isEqualTo(onlyFeature(tile).properties());
+    }
+
+    @Test
+    void given_planned_areas_in_versions_of_every_status_when_reading_the_tile_then_only_the_active_one_has_a_label() {
+        insertInTile("IMPORTING", berlin(KEY_1, planned(StatementKind.BASE_YEAR, 2035, Optional.empty(), year(2031))));
+        insertInTile("SUPERSEDED", berlin(KEY_2, planned(StatementKind.BASE_YEAR, 2035, Optional.empty(), year(2032))));
+        insertInTile("FAILED", berlin(KEY_3, planned(StatementKind.BASE_YEAR, 2035, Optional.empty(), year(2033))));
+        insertInTile("ACTIVE", berlin(KEY_4, planned(StatementKind.BASE_YEAR, 2035, Optional.empty(), year(2034))));
+
+        assertThat(onlyLabel(read(TILE)).properties()).containsEntry("expected_until_2035", 2034L);
+    }
+
     // Criterion 3: version
+
+    /**
+     * Browsers keep tiles for a year, so tiles with labels need another version than the tiles without them had for the
+     * same data. For an empty database that was the start of the MD5 hash of the format number 1.
+     */
+    @Test
+    void given_the_same_data_when_the_tiles_have_labels_then_the_version_differs_from_the_tiles_without_them() {
+        assertThat(tiles.currentVersion()).isNotEqualTo("c4ca4238a0b9");
+    }
 
     /** Also a new import with unchanged areas gives a new version. */
     @ParameterizedTest(name = "{0}")
@@ -455,9 +614,28 @@ class JdbcHeatSupplyTilesTest {
         return new TileCoordinate(grid.zoom(), grid.x(), grid.y());
     }
 
+    /** The tile and the eight tiles around it. */
+    private List<DecodedTile> readWithNeighbours(TileGrid grid) {
+        return IntStream.rangeClosed(-1, 1)
+                .boxed()
+                .flatMap(dx -> IntStream.rangeClosed(-1, 1)
+                        .mapToObj(dy -> read(new TileGrid(grid.zoom(), grid.x() + dx, grid.y() + dy))))
+                .toList();
+    }
+
+    /** The only area of the tile, without its label. */
     private static DecodedFeature onlyFeature(DecodedTile tile) {
-        assertThat(tile.features()).as("features of the tile").hasSize(1);
-        return tile.features().getFirst();
+        return onlyFeatureOf(tile, AREAS);
+    }
+
+    private static DecodedFeature onlyLabel(DecodedTile tile) {
+        return onlyFeatureOf(tile, LABELS);
+    }
+
+    private static DecodedFeature onlyFeatureOf(DecodedTile tile, String layerName) {
+        List<DecodedFeature> features = tile.featuresOf(layerName);
+        assertThat(features).as("features of the layer %s", layerName).hasSize(1);
+        return features.getFirst();
     }
 
     private long insertBerlin(String status) {

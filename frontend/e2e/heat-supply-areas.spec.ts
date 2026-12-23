@@ -33,6 +33,22 @@ async function visibleMarker(page: Page): Promise<Locator> {
   return marker
 }
 
+/** The corners of the marker that are outside the viewport or covered by a card or the credits. */
+function coveredCorners(marker: Locator): Promise<{ x: number; y: number }[]> {
+  return marker.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect()
+    const covers = [...document.querySelectorAll('.app-card, section, .maplibregl-ctrl-attrib')].map((cover) =>
+      cover.getBoundingClientRect(),
+    )
+    const corners = [left, right].flatMap((x) => [top, bottom].map((y) => ({ x, y })))
+    return corners.filter(
+      ({ x, y }) =>
+        x < 0 || y < 0 || x > innerWidth || y > innerHeight ||
+        covers.some((cover) => x >= cover.left && x <= cover.right && y >= cover.top && y <= cover.bottom),
+    )
+  })
+}
+
 test('given a Berlin address, when the year changes, then the area gets the colour of its category without errors or requests to others', async ({
   page,
   context,
@@ -86,20 +102,40 @@ test('given a long result, when the address is marked, then the marker is in the
   const marker = await selectBerlinAddress(page)
   await expect(page.getByText('Adjacent area', { exact: true })).toBeAttached()
 
-  // Every corner of the marker is inside the viewport and not covered by a card or the credits.
-  const coveredCorners = () =>
-    marker.evaluate((element) => {
-      const { left, right, top, bottom } = element.getBoundingClientRect()
-      const covers = [...document.querySelectorAll('.app-card, section, .maplibregl-ctrl-attrib')].map((cover) =>
-        cover.getBoundingClientRect(),
-      )
-      const corners = [left, right].flatMap((x) => [top, bottom].map((y) => ({ x, y })))
-      return corners.filter(
-        ({ x, y }) =>
-          x < 0 || y < 0 || x > innerWidth || y > innerHeight ||
-          covers.some((cover) => x >= cover.left && x <= cover.right && y >= cover.top && y <= cover.bottom),
-      )
-    })
   await expect(page.getByRole('region', { name: 'Map view' })).toBeVisible()
-  await expect.poll(coveredCorners).toEqual([])
+  await expect.poll(() => coveredCorners(marker)).toEqual([])
 })
+
+test('given a phone in landscape, when the address is marked, then the legend is closed and the marker is in the free part', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/')
+
+  const marker = await selectBerlinAddress(page)
+
+  await expect(page.getByRole('region', { name: 'Map view' })).toBeVisible()
+  await expect(page.locator('details', { hasText: 'Legend' })).not.toHaveAttribute('open')
+  await expect.poll(() => coveredCorners(marker)).toEqual([])
+})
+
+for (const { failing, url } of [
+  { failing: 'the description of the tiles', url: '**/api/v1/heat-supply-tiles/tilejson.json' },
+  { failing: 'the tiles', url: '**/api/v1/heat-supply-tiles/**/*.mvt' },
+]) {
+  test(`given ${failing} could not be loaded, when the user moves the map after the API recovered, then the areas replace the message`, async ({
+    page,
+  }) => {
+    let isDown = true
+    await page.route(url, (route) => (isDown ? route.fulfill({ status: 503 }) : route.fallback()))
+    await page.goto('/')
+    const marker = await selectBerlinAddress(page)
+    await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+
+    isDown = false
+    await page.locator('.maplibregl-canvas').press('ArrowUp')
+
+    await expect(page.getByRole('alert')).toBeHidden()
+    await expect.poll(() => shareOfAreaColour(page, marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
+  })
+}
