@@ -45,7 +45,10 @@ export function useMap(
   return loadedMap
 }
 
-/** Shows the heat supply areas of the year. Returns whether their tiles could not be loaded. */
+/**
+ * Shows the heat supply areas of the year. Returns whether their tiles could not be loaded.
+ * Relies on `useMap` to remove the map, and with it the listener, the image and the source.
+ */
 export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFunction): boolean {
   const [hasFailed, setHasFailed] = useState(false)
 

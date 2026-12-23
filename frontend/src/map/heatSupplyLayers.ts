@@ -120,7 +120,10 @@ function periodText(fromProperty: string, untilProperty: string, t: TFunction): 
   ]
 }
 
-/** Replaces each {property} in a text by the value of this property of the area. */
+/**
+ * Replaces each {property} in a text by the value of this property of the area. Translations of
+ * `map.period` must therefore keep their placeholders and contain no other curly brackets.
+ */
 function textWithProperties(text: string): ExpressionSpecification {
   const parts = text
     .split(/\{(\w+)\}/)
