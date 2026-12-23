@@ -10,7 +10,14 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-e2e
+test-results
+playwright-report
 *.local
+
+# Created by scripts/build-basemap.sh
+public/basemap/tiles.pmtiles
+public/basemap/.build-basemap.*
 
 # Editor directories and files
 .vscode/*

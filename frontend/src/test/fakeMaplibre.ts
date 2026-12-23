@@ -31,3 +31,7 @@ export function resetFakeMaps(): void {
 
 // maplibre-gl 6 has named exports only (no default export), so the fake mirrors that.
 export const Map = FakeMap
+
+// Global setup functions of maplibre-gl, called by map/mapLibreSetup.ts.
+export const setWorkerUrl = vi.fn()
+export const addProtocol = vi.fn()

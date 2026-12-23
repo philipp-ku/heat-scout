@@ -1,4 +1,7 @@
+/* The card ends above the credits of the map, which must stay visible (NFR-006). */
 .app-card {
+  --credits-height: 4rem;
+
   position: fixed;
   top: 1rem;
   left: 1rem;
@@ -7,7 +10,7 @@
   flex-direction: column;
   box-sizing: border-box;
   width: min(26rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100vh - 2rem - var(--credits-height));
   padding: 0.75rem;
   border-radius: 0.5rem;
   background: #fff;
@@ -17,10 +20,12 @@
 
 @media (max-width: 30rem) {
   .app-card {
+    --credits-height: 8rem;
+
     top: 0.5rem;
     right: 0.5rem;
     left: 0.5rem;
     width: auto;
-    max-height: calc(100vh - 1rem);
+    max-height: calc(100vh - 1rem - var(--credits-height));
   }
 }

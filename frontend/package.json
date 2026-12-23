@@ -12,17 +12,21 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "preview": "vite preview",
     "generate:api": "npm --prefix tools/openapi-codegen run generate"
   },
   "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
     "i18next": "^27.2.16",
     "maplibre-gl": "^6.22.0",
+    "pmtiles": "^4.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
