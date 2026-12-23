@@ -2,8 +2,11 @@ import { layers, namedFlavor } from '@protomaps/basemaps'
 import type { LayerSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl'
 import type { Language } from '../i18n/languages.ts'
 
-// Pale and without points of interest, so that the heat supply areas stand out.
-const FLAVOR = 'white'
+const FLAVOR = 'light'
+
+// landcover: CC BY 4.0, so it would need a credit of its own (ADR-0006).
+// pois: shops and restaurants would distract from the heat supply areas.
+const HIDDEN_SOURCE_LAYERS = ['landcover', 'pois']
 
 interface BaseMapStyle extends StyleSpecification {
   sources: { protomaps: VectorSourceSpecification }
@@ -21,7 +24,6 @@ export function baseMapStyle(origin: string, language: Language): BaseMapStyle {
   }
 }
 
-/** The landcover data is CC BY 4.0 and not displayed, so it needs no credit (ADR-0006). */
 function isDisplayed(layer: LayerSpecification): boolean {
-  return !('source-layer' in layer && layer['source-layer'] === 'landcover')
+  return !('source-layer' in layer && HIDDEN_SOURCE_LAYERS.includes(String(layer['source-layer'])))
 }

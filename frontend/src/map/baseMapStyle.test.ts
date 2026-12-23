@@ -53,7 +53,7 @@ describe('baseMapStyle', () => {
       protomaps: expect.objectContaining({ type: 'vector', url: `pmtiles://${ORIGIN}/basemap/tiles.pmtiles` }),
     })
     expect(style.glyphs).toBe(`${ORIGIN}/basemap/fonts/{fontstack}/{range}.pbf`)
-    expect(style.sprite).toBe(`${ORIGIN}/basemap/sprites/white`)
+    expect(style.sprite).toBe(`${ORIGIN}/basemap/sprites/light`)
   })
 
   it('given an origin, when the style is built, then every URL in it starts with this origin', () => {
@@ -63,15 +63,15 @@ describe('baseMapStyle', () => {
     expect(urls.filter((url) => !url.startsWith(`${ORIGIN}/`))).toEqual([])
   })
 
-  it('given the flavour white, when the style is built, then it draws its background and land colours', () => {
+  it('given the flavour light, when the style is built, then it draws its background and land colours', () => {
     const { layers } = baseMapStyle(ORIGIN, 'en')
-    const white = namedFlavor('white')
+    const light = namedFlavor('light')
 
     expect(layers).toContainEqual(
-      expect.objectContaining({ type: 'background', paint: { 'background-color': white.background } }),
+      expect.objectContaining({ type: 'background', paint: { 'background-color': light.background } }),
     )
     expect(layers).toContainEqual(
-      expect.objectContaining({ 'source-layer': 'earth', paint: { 'fill-color': white.earth } }),
+      expect.objectContaining({ 'source-layer': 'earth', paint: { 'fill-color': light.earth } }),
     )
   })
 
@@ -82,6 +82,14 @@ describe('baseMapStyle', () => {
 
     expect(sourceLayers).toContain('water')
     expect(sourceLayers).not.toContain('landcover')
+  })
+
+  it('given the style, when its layers are read, then none shows points of interest such as shops', () => {
+    const sourceLayers = baseMapStyle(ORIGIN, 'en').layers.map((layer) =>
+      'source-layer' in layer ? layer['source-layer'] : undefined,
+    )
+
+    expect(sourceLayers).not.toContain('pois')
   })
 
   it('given the style, when its layers are read, then every layer except the background uses an existing source', () => {

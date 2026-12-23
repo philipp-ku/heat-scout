@@ -9,7 +9,7 @@ in `frontend/public/basemap/`:
 |---|---|---|
 | `tiles.pmtiles` | Vector tiles, extract of a Protomaps build | No, created by `scripts/build-basemap.sh` |
 | `fonts/` | Glyphs of the map labels | Yes |
-| `sprites/` | Icons of the map style `white` | Yes |
+| `sprites/` | Icons of the map style `light` | Yes |
 
 Without `tiles.pmtiles` the map stays empty; the address search still works.
 
@@ -84,7 +84,7 @@ Both come from
   They cover Latin, Greek and Cyrillic letters and general punctuation.
   Labels in other scripts, for example country names at low zoom levels,
   need further ranges.
-- **Sprites:** `white` for normal and high-resolution (`@2x`) screens.
+- **Sprites:** `light` for normal and high-resolution (`@2x`) screens.
 
 The license files must stay next to the published files:
 

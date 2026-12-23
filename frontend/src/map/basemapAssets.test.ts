@@ -21,8 +21,8 @@ describe('base map assets', () => {
   })
 
   it.each([
-    { file: 'white', pixelRatio: 1 },
-    { file: 'white@2x', pixelRatio: 2 },
+    { file: 'light', pixelRatio: 1 },
+    { file: 'light@2x', pixelRatio: 2 },
   ])('given pixel ratio $pixelRatio, when the sprite $file is read, then image and index exist', ({ file, pixelRatio }) => {
     expect(images).toContain(`/public/basemap/sprites/${file}.png`)
 

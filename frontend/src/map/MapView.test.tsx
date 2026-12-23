@@ -83,7 +83,7 @@ describe('MapView with the base map', () => {
       url: `pmtiles://${window.location.origin}/basemap/tiles.pmtiles`,
     })
     expect(style.glyphs).toBe(`${window.location.origin}/basemap/fonts/{fontstack}/{range}.pbf`)
-    expect(style.sprite).toBe(`${window.location.origin}/basemap/sprites/white`)
+    expect(style.sprite).toBe(`${window.location.origin}/basemap/sprites/light`)
   })
 
   it.each(['en', 'de'] as const)('given the UI language %s, when it mounts, then the map labels use it', async (language) => {

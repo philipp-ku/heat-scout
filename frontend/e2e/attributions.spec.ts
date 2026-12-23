@@ -54,7 +54,7 @@ test.describe('given the start page, when the map has drawn', () => {
   })
 
   test('then no map label shows through the credits', async ({ page }) => {
-    await expect(page.locator('.maplibregl-ctrl-attrib')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(page.locator('.maplibregl-ctrl-attrib')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.95)')
   })
 
   test('then OpenStreetMap is credited exactly once', async ({ page }) => {

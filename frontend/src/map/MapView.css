@@ -3,7 +3,10 @@
   inset: 0;
 }
 
-/* MapLibre's translucent background lets map labels show through the credits (NFR-006). */
+/*
+ * MapLibre's default (50 %) lets map labels show through the credits (NFR-006). Not fully opaque,
+ * because Chromium then leaves a blank strip of the same height at the top of the map.
+ */
 .map-view .maplibregl-ctrl-attrib {
-  background-color: #fff;
+  background-color: rgb(255 255 255 / 95%);
 }

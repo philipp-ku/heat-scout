@@ -1,6 +1,6 @@
 // US-205, #76 criteria 2 and 4: the base map is complete and comes from our own host only.
 import { expect, type Response, test } from '@playwright/test'
-import { waitForDrawnMap } from './support/map.ts'
+import { isTopEdgeBlank, waitForDrawnMap } from './support/map.ts'
 
 // vite preview answers unknown paths with index.html and status 200, so the status alone does
 // not show that a file exists; the content type does.
@@ -71,11 +71,18 @@ test('given the start page, when the map has drawn, then every resource was load
   })
 
   await test.step('the sprite is an index and an image', () => {
-    const [index] = responsesTo(/^\/basemap\/sprites\/white(@2x)?\.json$/)
-    const [image] = responsesTo(/^\/basemap\/sprites\/white(@2x)?\.png$/)
+    const [index] = responsesTo(/^\/basemap\/sprites\/light(@2x)?\.json$/)
+    const [image] = responsesTo(/^\/basemap\/sprites\/light(@2x)?\.png$/)
     expect(index && contentType(index)).toContain('application/json')
     expect(image && contentType(image)).toContain('image/png')
   })
 
   expect(errors).toEqual([])
+})
+
+test('given the start page, when the map has drawn, then it reaches the top of the page', async ({ page }) => {
+  await page.goto('/')
+  await waitForDrawnMap(page)
+
+  expect(await isTopEdgeBlank(page)).toBe(false)
 })
