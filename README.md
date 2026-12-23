@@ -39,7 +39,7 @@ Run all steps from the repository root.
    ./scripts/refresh-all-sources.sh
    ```
 
-   The script builds the images and imports all four sources. The address
+   The script builds the images and imports all sources. The address
    search needs `berlin-addresses` and `hamburg-addresses`, the results need
    `berlin` and `hamburg`. Run it again whenever you want to refresh the data.
 
@@ -64,12 +64,12 @@ Run all steps from the repository root.
 ### Start again and stop
 
 ```bash
-docker compose up -d db api         # start the database and the API
+docker compose up -d --wait db api  # start the database and the API
 npm --prefix frontend run dev       # start the frontend
 docker compose down                 # stop the containers, keep the data
 ```
 
-After pulling changes, run `docker compose up -d --build db api` to rebuild the
+After pulling changes, run `docker compose up -d --build --wait db api` to rebuild the
 API and `npm ci` in `frontend/` to update the dependencies.
 
 `docker compose down -v` also deletes the database, so all data has to be
