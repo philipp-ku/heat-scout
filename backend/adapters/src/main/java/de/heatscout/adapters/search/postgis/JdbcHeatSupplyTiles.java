@@ -1,5 +1,6 @@
 package de.heatscout.adapters.search.postgis;
 
+import de.heatscout.domain.shared.heatsupply.HeatSupplyCategory;
 import de.heatscout.usecases.search.HeatSupplyTile;
 import de.heatscout.usecases.search.HeatSupplyTiles;
 import de.heatscout.usecases.search.TileCoordinate;
@@ -17,7 +18,7 @@ public final class JdbcHeatSupplyTiles implements HeatSupplyTiles {
      * Number of the tile format, part of the version. Raise it whenever the same data gives other tiles, e.g. after a
      * change of the properties; otherwise browsers keep the old tiles for up to a year.
      */
-    private static final int TILE_FORMAT = 1;
+    private static final int TILE_FORMAT = 2;
 
     /** Tile units per side. */
     private static final int EXTENT = 4096;
@@ -37,27 +38,63 @@ public final class JdbcHeatSupplyTiles implements HeatSupplyTiles {
               AND EXISTS (SELECT 1 FROM heat_supply_area a WHERE a.data_version_id = v.id)
             """.formatted(TILE_FORMAT);
 
-    /** {@code ST_AsMVTGeom} returns NULL for areas that are too small to draw or lie outside the buffer. */
-    private static final String TILE_QUERY =
-            """
+    /**
+     * The tile with both layers; a layer without features adds nothing to it.
+     *
+     * <ul>
+     *   <li>{@code area_feature}: {@code ST_AsMVTGeom} returns NULL for areas that are too small to draw or lie outside
+     *       the buffer.
+     *   <li>{@code label_feature}: neighbouring tiles find the same area, so the point is kept only by the tile that has
+     *       it in its own grid from 0 to below the extent. MapLibre drops labels outside this range as well.
+     * </ul>
+     */
+    private static final String TILE_QUERY = """
             WITH current_version AS (%1$s),
             tile AS (
               SELECT ST_TileEnvelope(:zoom, :x, :y) AS bounds,
-                     ST_Transform(ST_TileEnvelope(:zoom, :x, :y, margin => %4$d.0 / %3$d), 4326) AS search_bounds),
-            feature AS (
-              SELECT ST_AsMVTGeom(ST_Transform(a.geom, 3857), t.bounds, %3$d, %4$d, true) AS geom,
-                     a.city AS %5$s, outlook.*
+                     ST_Transform(ST_TileEnvelope(:zoom, :x, :y, margin => %4$d.0 / %3$d), 4326)
+                       AS search_bounds),
+            area AS (
+              SELECT a.id, a.geom AS stored_geom, t.bounds, properties
               FROM tile t
               JOIN heat_supply_area a ON a.geom && t.search_bounds
               JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
               CROSS JOIN LATERAL (
-                SELECT %6$s
+                SELECT a.city AS %5$s, %6$s
                 FROM supply_statement s
-                WHERE s.area_id = a.id) outlook)
+                WHERE s.area_id = a.id) properties),
+            area_feature AS (
+              SELECT ST_AsMVTGeom(ST_Transform(stored_geom, 3857), bounds, %3$d, %4$d, true) AS geom,
+                     (properties).*
+              FROM area),
+            label_feature AS (
+              SELECT ST_AsMVTGeom(ST_Transform(ST_PointOnSurface(stored_geom), 3857), bounds, %3$d, 0, false)
+                       AS geom,
+                     (properties).*
+              FROM area
+              WHERE :zoom = %8$d
+                AND EXISTS (
+                  SELECT 1 FROM supply_statement s WHERE s.area_id = area.id AND s.category = '%9$s'))
             SELECT version,
-                   (SELECT ST_AsMVT(feature, '%2$s', %3$d, 'geom') FROM feature WHERE geom IS NOT NULL) AS content
+                   (SELECT ST_AsMVT(area_feature, '%2$s', %3$d, 'geom')
+                    FROM area_feature
+                    WHERE geom IS NOT NULL)
+                   ||
+                   (SELECT ST_AsMVT(label_feature, '%7$s', %3$d, 'geom')
+                    FROM label_feature
+                    WHERE ST_X(geom) >= 0 AND ST_X(geom) < %3$d
+                      AND ST_Y(geom) >= 0 AND ST_Y(geom) < %3$d) AS content
             FROM current_version
-            """.formatted(VERSION_QUERY, HeatSupplyTile.LAYER, EXTENT, BUFFER, HeatSupplyTile.CITY, outlookColumns());
+            """.formatted(
+                    VERSION_QUERY,
+                    HeatSupplyTile.LAYER,
+                    EXTENT,
+                    BUFFER,
+                    HeatSupplyTile.CITY,
+                    outlookColumns(),
+                    HeatSupplyTile.LABEL_LAYER,
+                    TileCoordinate.MAX_ZOOM,
+                    HeatSupplyCategory.HEAT_NETWORK_PLANNED);
 
     private final JdbcClient jdbcClient;
 
