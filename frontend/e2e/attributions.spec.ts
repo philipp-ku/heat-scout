@@ -1,5 +1,7 @@
 // US-205 AC4, NFR-006, #76 criterion 3: all credits are visible without interaction.
 import { expect, type Locator, test } from '@playwright/test'
+import { candidatesResponse, torstrasse11 } from '../src/test/addressFixtures.ts'
+import { berlinBoundaryResponse } from '../src/test/lookupFixtures.ts'
 import { waitForDrawnMap } from './support/map.ts'
 
 const LICENSE_URL = 'https://www.govdata.de/dl-de/by-2-0'
@@ -88,4 +90,18 @@ test.describe('given the start page, when the map has drawn', () => {
     )
     expect(targets.filter(([text, href]) => text === 'dl-de/by-2-0' && href === LICENSE_URL)).toHaveLength(2)
   })
+})
+
+test('given a long result, when it is shown, then all credits stay visible', async ({ page }) => {
+  // The API is not available in the browser tests, so its answers are fixtures.
+  await page.route('**/api/v1/addresses/search', (route) => route.fulfill({ json: candidatesResponse }))
+  await page.route('**/api/v1/heat-supply-areas/lookup', (route) => route.fulfill({ json: berlinBoundaryResponse }))
+  await page.goto('/')
+  await waitForDrawnMap(page)
+
+  await page.getByRole('combobox', { name: 'Address' }).fill('Torstr 1')
+  await page.getByRole('option', { name: torstrasse11.formatted }).click()
+  await expect(page.getByText('Adjacent area', { exact: true })).toBeAttached()
+
+  expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
 })
