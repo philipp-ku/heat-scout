@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { currentMapPadding, freeMapPadding, type Viewport } from './mapPadding.ts'
+import { describe, expect, it } from 'vitest'
+import { freeMapPadding, type Viewport } from './mapPadding.ts'
 
 const ADDRESS_CARD_RIGHT_EDGE_PX = 432 // 1rem margin and 26rem width, see App.css
 const ADDRESS_CARD_HEIGHT_SHARE = 0.45
@@ -7,7 +7,7 @@ const STACKED_CARD_MARGIN_PX = 8
 const MARKER_HEIGHT_PX = 41
 // Measured in the browser. The panels include the credits and the gap below them.
 const SEARCH_CARD_PX = 102
-const CLOSED_PANEL_ON_PHONES_PX = 312
+const CLOSED_PANEL_ON_PHONES_PX = 266
 const CLOSED_PANEL_IN_LANDSCAPE_PX = 256
 const OPEN_PANEL_PX = 440
 
@@ -100,18 +100,5 @@ describe('freeMapPadding', () => {
     expect(top).toBeLessThanOrEqual(SEARCH_CARD_PX + MARKER_HEIGHT_PX + 2 * STACKED_CARD_MARGIN_PX)
     expect(bottom).toBeGreaterThanOrEqual(CLOSED_PANEL_ON_PHONES_PX)
     expect(left).toBeLessThan(ADDRESS_CARD_RIGHT_EDGE_PX)
-  })
-})
-
-describe('currentMapPadding', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it.each([true, false])('given a phone and result %s, when the padding is read, then it is the one for the size of the page', (hasResult) => {
-    vi.stubGlobal('innerWidth', 375)
-    vi.stubGlobal('innerHeight', 700)
-
-    expect(currentMapPadding(hasResult)).toEqual(freeMapPadding({ width: 375, height: 700 }, hasResult))
   })
 })

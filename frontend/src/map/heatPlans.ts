@@ -23,7 +23,7 @@ export const HEAT_PLANS: Readonly<Record<City, HeatPlan>> = {
   BERLIN: {
     years: [2025, 2030, 2035, 2040, 2045],
     defaultYear: 2040,
-    // The bounding box of the data (DS-BER-01).
+    // The bounding box in the capabilities of the Berlin WFS (DS-BER-01).
     bounds: [
       [13.077, 52.33],
       [13.764, 52.679],

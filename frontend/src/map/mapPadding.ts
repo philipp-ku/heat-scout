@@ -9,7 +9,7 @@ export interface Viewport {
 // Space that the cards of App.css and the credits cover, including the gaps around them.
 // The bottom has room for the open legend only in wide and high viewports.
 const WIDE = { left: rem(28), bottom: rem(27.5), bottomIfLow: rem(16) }
-const STACKED = { top: rem(1), bottom: rem(19.5) }
+const STACKED = { top: rem(1), bottom: rem(17.5) }
 // The address card in the stacked layout: with a result up to this share of the height, otherwise
 // only the search field.
 const RESULT_CARD_HEIGHT_SHARE = 0.45
@@ -22,11 +22,6 @@ const MIN_FREE_HEIGHT_PX = 16
 /** The current size of the page, which the map fills. */
 export function currentViewport(): Viewport {
   return { width: window.innerWidth, height: window.innerHeight }
-}
-
-/** The padding for the current size of the page. */
-export function currentMapPadding(hasResult: boolean): Required<PaddingOptions> {
-  return freeMapPadding(currentViewport(), hasResult)
 }
 
 /** The space at the edges of the map to leave out, so that a marker is in the free part of it. */
