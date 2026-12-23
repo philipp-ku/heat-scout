@@ -54,6 +54,7 @@ import tools.jackson.databind.node.ObjectNode;
         classes = ApiApplication.class,
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
+            "heatscout.public-base-url=https://heatscout.example",
             "logging.level.org.springframework.web=DEBUG",
             "logging.level.org.springframework.http=DEBUG",
             "logging.level.org.springframework.jdbc=DEBUG",

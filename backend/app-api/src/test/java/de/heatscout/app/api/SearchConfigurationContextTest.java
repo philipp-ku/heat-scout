@@ -3,9 +3,14 @@ package de.heatscout.app.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.heatscout.adapters.search.web.HeatSupplyTileController;
+import de.heatscout.adapters.search.web.PublicBaseUrl;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.usecases.search.BoundaryTolerance;
+import de.heatscout.usecases.search.HeatSupplyTiles;
 import de.heatscout.usecases.search.SearchAddressSettings;
+import java.util.stream.Stream;
+import org.assertj.core.util.Throwables;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,10 +28,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Context test of the search wiring (#72, #71): {@code SearchConfiguration} and {@code SearchProperties} bind the
  * boundary tolerance from {@code heatscout.search.boundary-tolerance-metres} (10 m in {@code application.yml}) and
  * the address search settings from {@code heatscout.search.address-similarity-threshold} (0.5) and
- * {@code heatscout.search.address-result-limit} (20); a value outside its range stops the start of the API.
+ * {@code heatscout.search.address-result-limit} (20); a value outside its range stops the start of the API. The heat
+ * supply tiles (#75) need {@code heatscout.public-base-url}, which has no default.
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.NONE,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class SearchConfigurationContextTest {
 
     @Container
@@ -38,6 +47,15 @@ class SearchConfigurationContextTest {
 
     @Autowired
     private SearchAddressSettings addressSettings;
+
+    @Autowired
+    private PublicBaseUrl publicBaseUrl;
+
+    @Autowired
+    private HeatSupplyTiles heatSupplyTiles;
+
+    @Autowired
+    private HeatSupplyTileController heatSupplyTileController;
 
     @Test
     void givenDefaultConfiguration_whenTheApiStarts_thenTheBoundaryToleranceIsTenMetres() {
@@ -67,15 +85,46 @@ class SearchConfigurationContextTest {
         assertStartFails("--heatscout.search.address-result-limit=" + limit);
     }
 
-    private static void assertStartFails(String setting) {
-        SpringApplicationBuilder api = new SpringApplicationBuilder(ApiApplication.class).web(WebApplicationType.NONE);
+    @Test
+    void givenPublicAddress_whenTheApiStarts_thenTheHeatSupplyTilesAreAvailable() {
+        assertThat(publicBaseUrl).isEqualTo(new PublicBaseUrl("https://heatscout.example"));
+        assertThat(heatSupplyTiles).isNotNull();
+        assertThat(heatSupplyTileController).isNotNull();
+    }
 
-        assertThatThrownBy(() -> api.run(
-                                "--spring.datasource.url=" + POSTGIS.getJdbcUrl(),
-                                "--spring.datasource.username=" + POSTGIS.getUsername(),
-                                "--spring.datasource.password=" + POSTGIS.getPassword(),
-                                setting)
-                        .close())
+    @Test
+    void givenNoPublicAddress_whenTheApiStarts_thenTheStartFailsBecauseOfThePublicAddress() {
+        assertStartFailsBecauseOfThePublicAddress();
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", "/heat", "ftp://heatscout.example"})
+    void givenInvalidPublicAddress_whenTheApiStarts_thenTheStartFailsBecauseOfThePublicAddress(String address) {
+        assertStartFailsBecauseOfThePublicAddress("--heatscout.public-base-url=" + address);
+    }
+
+    private static void assertStartFails(String setting) {
+        assertThatThrownBy(() -> start("--heatscout.public-base-url=https://heatscout.example", setting))
                 .hasRootCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** The error names the bean, class or setting of the public address, so no other cause passes the test. */
+    private static void assertStartFailsBecauseOfThePublicAddress(String... settings) {
+        assertThatThrownBy(() -> start(settings))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .satisfies(failure ->
+                        assertThat(Throwables.getStackTrace(failure)).containsPattern("(?i)public-?base-?url"));
+    }
+
+    private static void start(String... settings) {
+        String[] datasource = {
+            "--spring.datasource.url=" + POSTGIS.getJdbcUrl(),
+            "--spring.datasource.username=" + POSTGIS.getUsername(),
+            "--spring.datasource.password=" + POSTGIS.getPassword()
+        };
+        new SpringApplicationBuilder(ApiApplication.class)
+                .web(WebApplicationType.NONE)
+                .run(Stream.of(datasource, settings).flatMap(Stream::of).toArray(String[]::new))
+                .close();
     }
 }

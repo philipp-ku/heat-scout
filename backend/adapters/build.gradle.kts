@@ -18,6 +18,9 @@ dependencies {
 
     testFixturesApi(platform(libs.spring.boot.dependencies))
     testFixturesApi(libs.testcontainers.postgresql)
+    // Decodes vector tiles (#75) for the tests of this module and app-api, which read the geometries as JTS.
+    testFixturesApi(libs.jts.core)
+    testFixturesImplementation(libs.mapbox.vector.tile)
 
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.postgresql)

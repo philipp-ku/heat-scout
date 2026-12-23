@@ -9,6 +9,7 @@ jts = "1.20.0"
 geotools = "35.3"
 jacoco = "0.8.16"
 springdoc = "3.3.0"
+mapbox-vector-tile = "25.1.0"
 
 [libraries]
 # Bill of materials; manages JUnit, AssertJ, Testcontainers and the PostgreSQL driver.
@@ -42,6 +43,9 @@ jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 # Test-only in :adapters: mock request and input message for the tests of the Spring MVC exception handler; version
 # from the Spring Boot BOM.
 spring-test = { module = "org.springframework:spring-test" }
+
+# Test-only: decodes the Mapbox Vector Tiles of the heat supply areas (#75, ADR-0006).
+mapbox-vector-tile = { module = "io.github.sebasbaumh:mapbox-vector-tile-java", version.ref = "mapbox-vector-tile" }
 
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 

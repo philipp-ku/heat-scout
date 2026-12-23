@@ -26,7 +26,10 @@ import tools.jackson.databind.json.JsonMapper;
  * callers without component names (issue #17). The OpenAPI document endpoint is off by default (ADR-0013, #72).
  */
 @Testcontainers
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "heatscout.public-base-url=https://heatscout.example")
 class ApiApplicationSmokeTest {
 
     @Container
