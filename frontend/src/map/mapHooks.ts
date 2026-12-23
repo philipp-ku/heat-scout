@@ -111,6 +111,13 @@ export function useIsBelowHeatSupplyZoom(map: Map | undefined): boolean {
     update()
     // Not on 'zoom', because a flight between the cities passes low zoom levels.
     map.on('zoomend', update)
+    // A flight that interrupts another one ends it first, maybe at a low zoom level.
+    map.on('zoomstart', ({ originalEvent }) => {
+      const isFlight = !originalEvent
+      if (isFlight) {
+        setIsBelow(false)
+      }
+    })
   }, [map])
 
   return isBelow
