@@ -16,6 +16,7 @@ Requirements are organised in epics. Each epic has its own file
 | E3 Building check | [E3-building-check.md](E3-building-check.md) | Should |
 | E4 Lead referral | [E4-lead-referral.md](E4-lead-referral.md) | Could (prototype) |
 | E5 Legal and trust | [E5-legal-and-trust.md](E5-legal-and-trust.md) | Must |
+| E6 Heating decision helper | [E6-heating-decision-helper.md](E6-heating-decision-helper.md) | Won't (prototype), later stage |
 
 ## Epic file format
 
