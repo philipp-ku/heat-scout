@@ -281,6 +281,36 @@ describe('AddressSearch', () => {
     })
   })
 
+  describe('onEdit', () => {
+    let onEdit: ReturnType<typeof vi.fn<() => void>>
+
+    function renderSearchWithOnEdit(): HTMLInputElement {
+      onEdit = vi.fn<() => void>()
+      render(<AddressSearch onSelect={onSelect} onEdit={onEdit} />)
+      return combobox()
+    }
+
+    it('given a selected address, when the user edits the search text, then onEdit is called exactly once', async () => {
+      const input = renderSearchWithOnEdit()
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+      await user.click(screen.getByRole('option', { name: torstrasse1.formatted }))
+      expect(onEdit).not.toHaveBeenCalled()
+
+      await user.type(input, '{Backspace}{Backspace}{Backspace}')
+
+      expect(onEdit).toHaveBeenCalledTimes(1)
+    })
+
+    it('given no address was selected yet, when the user types, then onEdit is not called', async () => {
+      const input = renderSearchWithOnEdit()
+
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+      await user.type(input, '{Backspace}')
+
+      expect(onEdit).not.toHaveBeenCalled()
+    })
+  })
+
   describe('accessibility', () => {
     it('given the start page, when it renders, then a search form holds a combobox labelled "Address" with a closed list', () => {
       const { input } = renderSearch()
