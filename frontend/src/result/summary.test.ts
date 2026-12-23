@@ -123,7 +123,6 @@ describe('summaryOf', () => {
 
   describe('year of the lead', () => {
     it.each([
-      { fields: EXISTING, key: 'summary.lead.existing.BERLIN' },
       { fields: { ...POSSIBLE, qualifier: 'SUITABILITY_GIVEN' as const }, key: 'summary.lead.possible.SUITABILITY_GIVEN' },
       { fields: DECENTRALISED, key: 'summary.lead.DECENTRALISED' },
       { fields: NO_DEMAND, key: 'summary.lead.NO_RELEVANT_HEAT_DEMAND' },
@@ -134,6 +133,10 @@ describe('summaryOf', () => {
         { key: 'summary.since', params: { year: 2035 } },
         { key },
       ])
+    })
+
+    it('given a change to an existing network in 2035 (AC4), when summarised, then the lead does not name 2035 as its start', () => {
+      expect(summaryOf(changedIn2035To(EXISTING)).lead).toEqual([{ key: 'summary.lead.existing.BERLIN' }])
     })
 
     it('given a change to a planned network in 2035 (AC3), when summarised, then the lead does not name 2035 as its start', () => {
