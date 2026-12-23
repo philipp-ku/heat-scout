@@ -394,10 +394,16 @@ describe('MapView messages', () => {
     expect(map.remove).not.toHaveBeenCalled()
   })
 
-  it.each(['protomaps', undefined])('given an error of the source %s, when it occurs, then there is no message about the areas', (sourceId) => {
+  it.each(['protomaps', undefined])('given an error of the source %s, when it occurs, then it is logged without a message about the areas', (sourceId) => {
     const map = renderLoadedMap()
 
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
     failSource(map, sourceId)
+
+    // MapLibre only logs errors itself while nobody listens to them.
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ message: 'Failed to fetch' }))
+    log.mockRestore()
 
     expect(screen.queryByText(ERROR_MESSAGE)).not.toBeInTheDocument()
     expect(screen.getByText(ZOOM_HINT)).toBeInTheDocument()
