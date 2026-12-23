@@ -3,17 +3,23 @@ import type { LayerSpecification, MapOptions, StyleSpecification, VectorSourceSp
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n/i18n.ts'
 import { jungfernstieg1, torstrasse1 } from '../test/addressFixtures.ts'
-import { type FakeMap, fakeMaps, lngLat, resetFakeMaps } from '../test/fakeMaplibre.ts'
-import { areaFills, areaTexts, berlinTileArea, HATCHED, hamburgTileArea, solid } from '../test/heatSupplyMap.ts'
+import { type FakeMap, fakeMaps, resetFakeMaps } from '../test/fakeMaplibre.ts'
+import { areaFills, areaTexts, berlinTileArea, hamburgTileArea, solid } from '../test/heatSupplyMap.ts'
 import { attributionHtml } from './attributions.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
-import { HATCH_IMAGE_ID, HEAT_SUPPLY_SOURCE_ID, heatSupplySource } from './heatSupplyLayers.ts'
+import { HATCH_IMAGE_ID, HEAT_SUPPLY_MIN_ZOOM, HEAT_SUPPLY_SOURCE_ID, heatSupplySource } from './heatSupplyLayers.ts'
 import { freeMapPadding } from './mapPadding.ts'
 import { setUpMapLibre } from './mapLibreSetup.ts'
+import { type MapTarget, targetCamera } from './mapTarget.ts'
 import { MapView } from './MapView.tsx'
 
 vi.mock('maplibre-gl', () => import('../test/fakeMaplibre.ts'))
 vi.mock('./mapLibreSetup.ts', { spy: true })
+
+const BERLIN_PLAN: MapTarget = { kind: 'plan', city: 'BERLIN' }
+const HAMBURG_PLAN: MapTarget = { kind: 'plan', city: 'HAMBURG' }
+/** The properties of the map when the page is opened. */
+const BERLIN = { city: 'BERLIN', baseYear: 2040, target: BERLIN_PLAN } as const
 
 function isHeatLayer(layer: LayerSpecification): boolean {
   return 'source' in layer && layer.source === HEAT_SUPPLY_SOURCE_ID
@@ -33,7 +39,7 @@ describe('MapView', () => {
   })
 
   it('given no map, when it mounts, then it creates exactly one MapLibre map in its container element', () => {
-    render(<MapView baseYear={2040} />)
+    render(<MapView {...BERLIN} />)
 
     expect(fakeMaps).toHaveLength(1)
     expect(fakeMaps[0].options.container).toBe(screen.getByTestId('map'))
@@ -41,7 +47,7 @@ describe('MapView', () => {
   })
 
   it('given a mounted map, when it unmounts, then it removes the map exactly once', () => {
-    const { unmount } = render(<MapView baseYear={2040} />)
+    const { unmount } = render(<MapView {...BERLIN} />)
 
     unmount()
 
@@ -50,9 +56,9 @@ describe('MapView', () => {
   })
 
   it('given an unmounted map, when it mounts again, then it creates a new map and leaves the old one removed', () => {
-    render(<MapView baseYear={2040} />).unmount()
+    render(<MapView {...BERLIN} />).unmount()
 
-    render(<MapView baseYear={2040} />)
+    render(<MapView {...BERLIN} />)
 
     expect(fakeMaps).toHaveLength(2)
     const [first, second] = fakeMaps
@@ -76,7 +82,7 @@ describe('MapView with the base map', () => {
   })
 
   function renderedOptions(): Omit<MapOptions, 'style'> & { style: StyleSpecification } {
-    render(<MapView baseYear={2040} />)
+    render(<MapView {...BERLIN} />)
     return fakeMaps[0].options as unknown as ReturnType<typeof renderedOptions>
   }
 
@@ -86,7 +92,7 @@ describe('MapView with the base map', () => {
       mapsAtSetup.push(fakeMaps.length)
     })
 
-    render(<MapView baseYear={2040} />)
+    render(<MapView {...BERLIN} />)
 
     expect(mapsAtSetup).toEqual([0])
     expect(fakeMaps).toHaveLength(1)
@@ -133,15 +139,8 @@ describe('MapView with the base map', () => {
     },
   )
 
-  it('given the start view, when it mounts, then it shows both cities and cannot leave their surroundings', () => {
-    const options = renderedOptions()
-
-    expect(options).toMatchObject({
-      bounds: [
-        [9.65, 52.3],
-        [13.85, 53.8],
-      ],
-      fitBoundsOptions: { padding: expect.anything() },
+  it('given any target, when it mounts, then the map cannot leave the surroundings of both cities', () => {
+    expect(renderedOptions()).toMatchObject({
       minZoom: 5.5,
       maxBounds: [
         [5.5, 50.5],
@@ -160,7 +159,7 @@ describe('MapView with the heat supply areas', () => {
   })
 
   function renderLoadedMap() {
-    const view = render(<MapView baseYear={2040} />)
+    const view = render(<MapView {...BERLIN} />)
     finishLoading(fakeMaps[0])
     return { ...view, map: fakeMaps[0] }
   }
@@ -191,70 +190,241 @@ describe('MapView with the heat supply areas', () => {
     const { map, rerender } = renderLoadedMap()
     expect(areaTexts(map.layers.filter(isHeatLayer), berlinTileArea).map(({ text }) => text)).toEqual(['2035–2040'])
 
-    rerender(<MapView baseYear={2045} />)
+    rerender(<MapView {...BERLIN} baseYear={2045} />)
 
     const heatLayers = map.layers.filter(isHeatLayer)
     expect(fakeMaps).toEqual([map])
     expect(map.remove).not.toHaveBeenCalled()
     expect(areaFills(heatLayers, berlinTileArea)).toEqual([EXISTING])
-    expect(areaFills(heatLayers, hamburgTileArea)).toEqual([HATCHED])
+    expect(areaFills(heatLayers, hamburgTileArea)).toEqual([])
     expect(areaTexts(heatLayers, berlinTileArea)).toEqual([])
     expect(map.cameraMoves).toEqual([])
   })
 
   it('given a map that is still loading, when the year changes, then the loaded map shows the new year', () => {
-    const { rerender } = render(<MapView baseYear={2040} />)
+    const { rerender } = render(<MapView {...BERLIN} />)
 
-    rerender(<MapView baseYear={2045} />)
+    rerender(<MapView {...BERLIN} baseYear={2045} />)
     finishLoading(fakeMaps[0])
 
     expect(fakeMaps).toHaveLength(1)
     expect(areaFills(fakeMaps[0].layers.filter(isHeatLayer), berlinTileArea)).toEqual([EXISTING])
   })
+
+  it('given a loaded map, when the heat plan changes, then the same map shows only the areas and periods of the new plan', () => {
+    const { map, rerender } = renderLoadedMap()
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" />)
+
+    const heatLayers = map.layers.filter(isHeatLayer)
+    expect(fakeMaps).toEqual([map])
+    expect(areaFills(heatLayers, hamburgTileArea)).toEqual([PLANNED])
+    expect(areaTexts(heatLayers, hamburgTileArea).map(({ text }) => text)).toEqual(['until 2030'])
+    expect(areaFills(heatLayers, berlinTileArea)).toEqual([])
+    expect(areaTexts(heatLayers, berlinTileArea)).toEqual([])
+  })
 })
 
-describe('MapView with a location', () => {
-  const VIEWPORT = { width: 1280, height: 800 }
+// The size of the page for the camera: jsdom has no layout.
+const VIEWPORT = { width: 1280, height: 800 }
+const PHONE = { width: 375, height: 700 }
+
+function stubPageSize({ width, height }: typeof VIEWPORT): void {
+  vi.stubGlobal('innerWidth', width)
+  vi.stubGlobal('innerHeight', height)
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(width)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(height)
+}
+
+async function resetPage(): Promise<void> {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  await act(async () => {
+    await i18n.changeLanguage('en')
+  })
+}
+
+describe('MapView with a target', () => {
+  const TORSTRASSE: MapTarget = { kind: 'address', location: torstrasse1.location }
+  const JUNGFERNSTIEG: MapTarget = { kind: 'address', location: jungfernstieg1.location }
 
   beforeEach(() => {
     resetFakeMaps()
-    // jsdom has no layout: the page and the full-screen map get the size of the viewport.
-    vi.stubGlobal('innerWidth', VIEWPORT.width)
-    vi.stubGlobal('innerHeight', VIEWPORT.height)
-    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(VIEWPORT.width)
-    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(VIEWPORT.height)
+    stubPageSize(VIEWPORT)
   })
 
-  afterEach(async () => {
-    vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-    await act(async () => {
-      await i18n.changeLanguage('en')
+  afterEach(resetPage)
+
+  function methods(map: FakeMap): string[] {
+    return map.cameraMoves.map(({ method }) => method)
+  }
+
+  it.each([
+    { name: 'a desktop', viewport: VIEWPORT },
+    { name: 'a phone', viewport: PHONE },
+  ])('given $name, when the map is created, then it starts at Berlin without an animation and loading does not move it', ({ viewport }) => {
+    stubPageSize(viewport)
+
+    render(<MapView {...BERLIN} />)
+
+    const [map] = fakeMaps
+    const start = targetCamera(BERLIN_PLAN, viewport, false)
+    expect(start.zoom).toBeGreaterThanOrEqual(HEAT_SUPPLY_MIN_ZOOM)
+    expect(map.camera).toEqual(start)
+    expect(map.startMoves.filter(({ method }) => ['flyTo', 'easeTo', 'panTo'].includes(method))).toEqual([])
+
+    finishLoading(map)
+
+    expect(map.camera).toEqual(start)
+    expect(map.cameraMoves).toEqual([])
+  })
+
+  it('given a loaded map, when a heat plan becomes the target, then the map flies to it once at a zoom level with areas', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} />)
+
+    expect(fakeMaps).toEqual([map])
+    expect(methods(map)).toEqual(['flyTo'])
+    expect(map.camera).toEqual(targetCamera(HAMBURG_PLAN, VIEWPORT, false))
+    expect(map.getZoom()).toBeGreaterThanOrEqual(HEAT_SUPPLY_MIN_ZOOM)
+  })
+
+  it('given a loaded map, when an address becomes the target, then the map flies to it once at street level', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={JUNGFERNSTIEG} location={jungfernstieg1.location} />)
+
+    expect(fakeMaps).toEqual([map])
+    expect(methods(map)).toEqual(['flyTo'])
+    expect(map.camera).toEqual({
+      center: jungfernstieg1.location.coordinates,
+      zoom: 15,
+      padding: freeMapPadding(VIEWPORT, true),
     })
   })
+
+  it('given a phone with a result, when a heat plan becomes the target, then the space of the result card stays free', () => {
+    stubPageSize(PHONE)
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+    rerender(<MapView {...BERLIN} target={TORSTRASSE} location={torstrasse1.location} />)
+    expect(map.camera.padding).toEqual(freeMapPadding(PHONE, true))
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} location={torstrasse1.location} />)
+
+    expect(map.camera).toEqual(targetCamera(HAMBURG_PLAN, PHONE, true))
+  })
+
+  it('given the view of a heat plan, when the map moves to an address and back to the plan, then the view is the same again', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+    const start = map.camera
+    rerender(<MapView {...BERLIN} target={TORSTRASSE} location={torstrasse1.location} />)
+    expect(map.camera).not.toEqual(start)
+
+    rerender(<MapView {...BERLIN} target={{ ...BERLIN_PLAN }} location={torstrasse1.location} />)
+
+    expect(map.camera).toEqual(start)
+    expect(map.cameraMoves).toHaveLength(2)
+  })
+
+  it('given an address as target, when the same address is selected again, then the map moves back to it', () => {
+    const { rerender } = render(<MapView {...BERLIN} target={TORSTRASSE} location={torstrasse1.location} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+    act(() => map.zoomTo(11))
+
+    rerender(<MapView {...BERLIN} target={{ ...TORSTRASSE }} location={torstrasse1.location} />)
+
+    expect(map.camera.zoom).toBe(15)
+    expect(map.cameraMoves).toHaveLength(1)
+  })
+
+  it('given a map that is still loading, when the target changes, then the loaded map shows the new target', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={JUNGFERNSTIEG} location={jungfernstieg1.location} />)
+    finishLoading(fakeMaps[0])
+
+    expect(fakeMaps).toHaveLength(1)
+    expect(fakeMaps[0].camera).toEqual(targetCamera(JUNGFERNSTIEG, VIEWPORT, true))
+  })
+
+  it('given the same target, when year, heat plan and location change, then the map stays where the user moved it', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+    act(() => map.zoomTo(12))
+
+    rerender(<MapView {...BERLIN} baseYear={2025} />)
+    rerender(<MapView {...BERLIN} city="HAMBURG" />)
+    rerender(<MapView {...BERLIN} location={torstrasse1.location} />)
+    rerender(<MapView {...BERLIN} />)
+
+    expect(map.cameraMoves).toEqual([])
+    expect(map.camera.zoom).toBe(12)
+  })
+
+  it('given another target than at the start, when the language changes, then the new map starts at the current target', async () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    finishLoading(fakeMaps[0])
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} />)
+
+    await act(async () => {
+      await i18n.changeLanguage('de')
+    })
+
+    expect(fakeMaps).toHaveLength(2)
+    expect(fakeMaps[0].remove).toHaveBeenCalledTimes(1)
+    expect(fakeMaps[1].camera).toEqual(targetCamera(HAMBURG_PLAN, VIEWPORT, false))
+    finishLoading(fakeMaps[1])
+    expect(fakeMaps[1].cameraMoves).toEqual([])
+  })
+
+  it('given users who prefer reduced motion, when the target changes, then MapLibre may skip the animation', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    const [map] = fakeMaps
+    finishLoading(map)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} />)
+    rerender(<MapView {...BERLIN} target={TORSTRASSE} location={torstrasse1.location} />)
+
+    // MapLibre respects prefers-reduced-motion for every movement that is not marked as essential.
+    expect(map.cameraMoves).toHaveLength(2)
+    expect(map.cameraMoves.filter(({ options }) => options.essential)).toEqual([])
+  })
+})
+
+describe('MapView with a location', () => {
+  beforeEach(() => {
+    resetFakeMaps()
+    stubPageSize(VIEWPORT)
+  })
+
+  afterEach(resetPage)
 
   function markerPositions(map: FakeMap) {
     return map.markers.map((marker) => marker.coordinates)
   }
 
-  function flightTargets(map: FakeMap) {
-    return map.cameraMoves.map(({ method, options }) => ({ method, center: options.center && lngLat(options.center) }))
-  }
-
-  it('given a loaded map, when a location is set, then the map flies to it and marks it', () => {
-    const { rerender } = render(<MapView baseYear={2040} />)
+  it('given a loaded map, when only a location is set, then the map marks it and does not move', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
     const [map] = fakeMaps
     finishLoading(map)
     expect(map.markers).toEqual([])
-    expect(map.cameraMoves).toEqual([])
 
-    rerender(<MapView baseYear={2040} location={torstrasse1.location} />)
+    rerender(<MapView {...BERLIN} location={torstrasse1.location} />)
 
     expect(fakeMaps).toEqual([map])
     expect(markerPositions(map)).toEqual([torstrasse1.location.coordinates])
-    expect(flightTargets(map)).toEqual([{ method: 'flyTo', center: torstrasse1.location.coordinates }])
-    expect(map.cameraMoves[0].options).toMatchObject({ zoom: 15, padding: freeMapPadding(VIEWPORT) })
-    expect(freeMapPadding(VIEWPORT).left).toBeGreaterThan(0)
+    expect(map.cameraMoves).toEqual([])
   })
 
   it.each([
@@ -264,70 +434,58 @@ describe('MapView with a location', () => {
     await act(async () => {
       await i18n.changeLanguage(language)
     })
-    render(<MapView baseYear={2040} location={torstrasse1.location} />)
+    render(<MapView {...BERLIN} location={torstrasse1.location} />)
     finishLoading(fakeMaps[0])
 
     expect(fakeMaps[0].markers).toHaveLength(1)
     expect(fakeMaps[0].markers[0].getElement()).toHaveAccessibleName(name)
   })
 
-  it('given a location before the map has loaded, when it has loaded, then the location is centred and marked once', () => {
-    render(<MapView baseYear={2040} location={torstrasse1.location} />)
+  it('given a location before the map has loaded, when it has loaded, then the location is marked once', () => {
+    render(<MapView {...BERLIN} location={torstrasse1.location} />)
 
     finishLoading(fakeMaps[0])
 
     expect(markerPositions(fakeMaps[0])).toEqual([torstrasse1.location.coordinates])
-    expect(flightTargets(fakeMaps[0])).toEqual([{ method: 'flyTo', center: torstrasse1.location.coordinates }])
   })
 
-  it('given a marked location, when another one is set, then only the new one is marked and the map flies there', () => {
-    const { rerender } = render(<MapView baseYear={2040} location={torstrasse1.location} />)
+  it('given a marked location, when another one is set, then only the new one is marked', () => {
+    const { rerender } = render(<MapView {...BERLIN} location={torstrasse1.location} />)
     const [map] = fakeMaps
     finishLoading(map)
 
-    rerender(<MapView baseYear={2040} location={jungfernstieg1.location} />)
+    rerender(<MapView {...BERLIN} location={jungfernstieg1.location} />)
 
     expect(fakeMaps).toEqual([map])
     expect(markerPositions(map)).toEqual([jungfernstieg1.location.coordinates])
-    expect(flightTargets(map).at(-1)).toEqual({ method: 'flyTo', center: jungfernstieg1.location.coordinates })
-    expect(map.cameraMoves).toHaveLength(2)
   })
 
   it('given a marked location, when it is cleared, then the marker disappears and the map stays where it is', () => {
-    const { rerender } = render(<MapView baseYear={2040} location={torstrasse1.location} />)
+    const { rerender } = render(<MapView {...BERLIN} location={torstrasse1.location} />)
     const [map] = fakeMaps
     finishLoading(map)
     expect(map.markers).toHaveLength(1)
 
-    rerender(<MapView baseYear={2040} />)
+    rerender(<MapView {...BERLIN} />)
 
     expect(map.markers).toEqual([])
-    expect(map.cameraMoves).toHaveLength(1)
+    expect(map.cameraMoves).toEqual([])
     expect(fakeMaps).toEqual([map])
   })
 
-  it('given a marked location, when the year changes, then marker and view stay as they are', () => {
-    const { rerender } = render(<MapView baseYear={2040} location={torstrasse1.location} />)
+  it('given a marked location, when year and heat plan change, then the marker stays', () => {
+    const { rerender } = render(<MapView {...BERLIN} location={torstrasse1.location} />)
     const [map] = fakeMaps
     finishLoading(map)
 
-    rerender(<MapView baseYear={2025} location={torstrasse1.location} />)
+    rerender(<MapView {...BERLIN} baseYear={2025} location={torstrasse1.location} />)
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} location={torstrasse1.location} />)
 
     expect(markerPositions(map)).toEqual([torstrasse1.location.coordinates])
-    expect(map.cameraMoves).toHaveLength(1)
-  })
-
-  it('given users who prefer reduced motion, when the map moves, then MapLibre may skip the animation', () => {
-    render(<MapView baseYear={2040} location={torstrasse1.location} />)
-    finishLoading(fakeMaps[0])
-
-    // MapLibre respects prefers-reduced-motion for every movement that is not marked as essential.
-    expect(fakeMaps[0].cameraMoves).toHaveLength(1)
-    expect(fakeMaps[0].cameraMoves[0].options.essential).not.toBe(true)
   })
 
   it('given a marked location, when the map unmounts, then the map is removed once without an error', () => {
-    const { unmount } = render(<MapView baseYear={2040} location={torstrasse1.location} />)
+    const { unmount } = render(<MapView {...BERLIN} location={torstrasse1.location} />)
     const [map] = fakeMaps
     finishLoading(map)
     const marker = map.markers[0]?.getElement()
@@ -355,22 +513,40 @@ describe('MapView messages', () => {
   })
 
   function renderLoadedMap(): FakeMap {
-    render(<MapView baseYear={2040} />)
+    render(<MapView {...BERLIN} />)
     finishLoading(fakeMaps[0])
     return fakeMaps[0]
+  }
+
+  /** To a level without heat supply areas. */
+  function zoomOut(map: FakeMap): void {
+    act(() => map.zoomTo(8))
   }
 
   function failSource(map: FakeMap, sourceId?: string): void {
     act(() => map.fire('error', { sourceId, error: new Error('Failed to fetch') }))
   }
 
-  it('given the start view, when the map is shown, then a hint tells the user to zoom in', () => {
-    renderLoadedMap()
+  it.each([BERLIN_PLAN, HAMBURG_PLAN])('given the start view of $city, when the map is shown, then there is no hint to zoom in', (target) => {
+    render(<MapView {...BERLIN} city={target.kind === 'plan' ? target.city : 'BERLIN'} target={target} />)
+    finishLoading(fakeMaps[0])
 
-    expect(screen.getByRole('status')).toHaveTextContent(ZOOM_HINT)
+    expect(fakeMaps[0].getZoom()).toBeGreaterThanOrEqual(HEAT_SUPPLY_MIN_ZOOM)
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
   })
 
-  it('given the hint, when the user zooms in to level 9 and out again, then it is only shown below level 9', () => {
+  it('given a map that the user zoomed out, when a heat plan becomes the target, then the hint disappears', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+    finishLoading(fakeMaps[0])
+    act(() => fakeMaps[0].zoomTo(7))
+    expect(screen.getByRole('status')).toHaveTextContent(ZOOM_HINT)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" target={HAMBURG_PLAN} />)
+
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+  })
+
+  it('given a loaded map, when the user zooms out below level 9 and in again, then it is only shown below level 9', () => {
     const map = renderLoadedMap()
 
     act(() => map.zoomTo(8.9))
@@ -383,8 +559,42 @@ describe('MapView messages', () => {
     expect(screen.getByText(ZOOM_HINT)).toBeInTheDocument()
   })
 
+  it('given a flight between the cities, when it passes low zoom levels, then the hint does not appear on the way', () => {
+    const map = renderLoadedMap()
+
+    act(() => map.flyThroughZoom(7))
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+
+    act(() => map.zoomTo(9))
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+  })
+
+  it('given a flight at a low zoom level, when another flight interrupts it, then the hint does not appear', () => {
+    const map = renderLoadedMap()
+
+    act(() => {
+      map.flyThroughZoom(7)
+      // MapLibre ends the running flight at its current zoom level before it starts the next one.
+      map.fire('zoomend')
+      map.fire('zoomstart')
+    })
+
+    expect(screen.queryByText(ZOOM_HINT)).not.toBeInTheDocument()
+  })
+
+  it('given the hint, when the user keeps zooming by hand, then it stays', () => {
+    const map = renderLoadedMap()
+    zoomOut(map)
+
+    act(() => map.fire('zoomstart', { originalEvent: new WheelEvent('wheel') }))
+
+    expect(screen.getByText(ZOOM_HINT)).toBeInTheDocument()
+  })
+
   it('given heat tiles that cannot be loaded, when the error occurs, then a message replaces the zoom hint', () => {
     const map = renderLoadedMap()
+    zoomOut(map)
+    expect(screen.getByRole('status')).toHaveTextContent(ZOOM_HINT)
 
     failSource(map, HEAT_SUPPLY_SOURCE_ID)
 
@@ -416,6 +626,7 @@ describe('MapView messages', () => {
 
     it('given the message, when the user moves the map and the tiles load, then they are requested once and the message disappears', () => {
       const map = renderLoadedMap()
+      zoomOut(map)
       failSource(map, HEAT_SUPPLY_SOURCE_ID)
       expect(map.sourceReloads).toEqual([])
 
@@ -499,6 +710,7 @@ describe('MapView messages', () => {
 
   it.each(['protomaps', undefined])('given an error of the source %s, when it occurs, then it is logged without a message about the areas', (sourceId) => {
     const map = renderLoadedMap()
+    zoomOut(map)
 
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -517,6 +729,7 @@ describe('MapView messages', () => {
       await i18n.changeLanguage('de')
     })
     const map = renderLoadedMap()
+    zoomOut(map)
     expect(screen.getByRole('status')).toHaveTextContent('Bitte zoomen Sie näher heran, um die Wärmegebiete zu sehen.')
 
     failSource(map, HEAT_SUPPLY_SOURCE_ID)

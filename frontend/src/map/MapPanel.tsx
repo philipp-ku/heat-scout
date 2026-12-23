@@ -1,40 +1,71 @@
-import { type CSSProperties, useState } from 'react'
+import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoryKey } from '../result/statementText.ts'
-import { BASE_YEARS, type BaseYear, HAMBURG_BASE_YEAR } from './baseYears.ts'
 import { CATEGORY_STYLES, type Category, type CategoryStyle } from './categoryStyles.ts'
 import { hatchGradient } from './hatchPattern.ts'
+import { type BaseYear, type City, HEAT_PLANS } from './heatPlans.ts'
 import { SMALL_VIEWPORT_QUERY } from './layout.ts'
 import './MapPanel.css'
 
 const CATEGORIES = Object.keys(CATEGORY_STYLES) as Category[]
+const CITIES = Object.keys(HEAT_PLANS) as City[]
 
-interface MapPanelProps {
+interface PlanSelectorProps {
+  readonly city: City
+  readonly onCityChange: (city: City) => void
+}
+
+interface YearSelectorProps {
+  readonly years: readonly BaseYear[]
   readonly baseYear: BaseYear
   readonly onBaseYearChange: (year: BaseYear) => void
 }
 
-/** Controls and explains the map: year selector and legend. */
-export function MapPanel({ baseYear, onBaseYearChange }: MapPanelProps) {
+type MapPanelProps = PlanSelectorProps & Omit<YearSelectorProps, 'years'>
+
+/** Controls and explains the map: selectors of heat plan and year, and the legend. */
+export function MapPanel({ city, onCityChange, baseYear, onBaseYearChange }: MapPanelProps) {
   const { t } = useTranslation()
   return (
     <section className="map-panel" aria-label={t('map.title')}>
-      <YearSelector baseYear={baseYear} onBaseYearChange={onBaseYearChange} />
-      {baseYear !== HAMBURG_BASE_YEAR && (
-        <p className="map-panel__note">{t('map.hamburgNote', { year: HAMBURG_BASE_YEAR })}</p>
-      )}
+      <PlanSelector city={city} onCityChange={onCityChange} />
+      <YearSelector years={HEAT_PLANS[city].years} baseYear={baseYear} onBaseYearChange={onBaseYearChange} />
       <Legend />
     </section>
   )
 }
 
-function YearSelector({ baseYear, onBaseYearChange }: MapPanelProps) {
+function PlanSelector({ city, onCityChange }: PlanSelectorProps) {
+  const { t } = useTranslation()
+  const selectId = useId()
+  return (
+    <div className="plan-selector">
+      <label className="plan-selector__label" htmlFor={selectId}>
+        {t('map.heatPlan')}
+      </label>
+      <select
+        id={selectId}
+        className="plan-selector__select"
+        value={city}
+        onChange={(event) => onCityChange(event.target.value as City)}
+      >
+        {CITIES.map((option) => (
+          <option key={option} value={option}>
+            {t(`map.city.${option}`)}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function YearSelector({ years, baseYear, onBaseYearChange }: YearSelectorProps) {
   const { t } = useTranslation()
   return (
     <fieldset className="year-selector">
       <legend className="year-selector__title">{t('map.year')}</legend>
       <div className="year-selector__years">
-        {BASE_YEARS.map((year) => (
+        {years.map((year) => (
           <label key={year} className="year-selector__year">
             <input
               type="radio"

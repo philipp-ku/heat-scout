@@ -1,9 +1,9 @@
 import type { TFunction } from 'i18next'
 import { type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
-import { type RefObject, useEffect, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
-import type { BaseYear } from './baseYears.ts'
+import type { BaseYear, City } from './heatPlans.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
 import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
 import {
@@ -15,22 +15,25 @@ import {
 } from './heatSupplyLayers.ts'
 import { setUpMapLibre } from './mapLibreSetup.ts'
 import { mapOptions } from './mapOptions.ts'
-import { currentMapPadding } from './mapPadding.ts'
+import { currentViewport } from './mapPadding.ts'
+import { type MapTarget, type TargetCamera, targetCamera } from './mapTarget.ts'
 
-const ADDRESS_ZOOM = 15
 const MARKER_COLOR = '#111'
 
 /**
- * Creates the map in the container and returns it as soon as its style can be changed.
- * Another language or `t` would replace the map under the other hooks, so both must stay the same
- * as long as the component is mounted.
+ * Creates the map in the container at the first target and returns it as soon as its style can be
+ * changed. Another language or `t` would replace the map under the other hooks, so both must stay
+ * the same as long as the component is mounted.
  */
 export function useMap(
   containerRef: RefObject<HTMLDivElement | null>,
   language: Language,
   t: TFunction,
+  target: MapTarget,
+  hasResult: boolean,
 ): Map | undefined {
   const [loadedMap, setLoadedMap] = useState<Map>()
+  const [startCamera] = useState(() => currentCamera(target, hasResult))
 
   useEffect(() => {
     const container = containerRef.current
@@ -39,19 +42,43 @@ export function useMap(
     }
     setUpMapLibre()
     const map = new Map({ container, ...mapOptions(language, t) })
+    // The options of the map have no padding.
+    map.jumpTo(startCamera)
     void map.once('style.load', () => setLoadedMap(map))
     return () => map.remove()
-  }, [containerRef, language, t])
+  }, [containerRef, language, t, startCamera])
 
   return loadedMap
 }
 
 /**
- * Shows the heat supply areas of the year. Returns whether the last attempt to load them failed;
- * the next movement of the map starts another one.
+ * Moves the map to each new target. It does not move to the first one, where `useMap` places it,
+ * unless the target changes before the map has loaded.
+ */
+export function useMapTarget(map: Map | undefined, target: MapTarget, hasResult: boolean): void {
+  const shownTarget = useRef(target)
+
+  useEffect(() => {
+    if (!map || shownTarget.current === target) {
+      return
+    }
+    shownTarget.current = target
+    // Not essential, so MapLibre skips the animation for users who prefer reduced motion.
+    map.flyTo(currentCamera(target, hasResult))
+  }, [map, target, hasResult])
+}
+
+/**
+ * Shows the heat supply areas of the city's heat plan for the year. Returns whether the last
+ * attempt to load them failed; the next movement of the map starts another one.
  * Relies on `useMap` to remove the map, and with it the listeners, the image and the source.
  */
-export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFunction): boolean {
+export function useHeatSupplyAreas(
+  map: Map | undefined,
+  city: City,
+  year: BaseYear,
+  t: TFunction,
+): boolean {
   const [hasFailed, setHasFailed] = useState(false)
 
   useEffect(() => {
@@ -65,9 +92,9 @@ export function useHeatSupplyAreas(map: Map | undefined, year: BaseYear, t: TFun
 
   useEffect(() => {
     if (map) {
-      showHeatSupplyLayers(map, heatSupplyLayers(year, t))
+      showHeatSupplyLayers(map, heatSupplyLayers(city, year, t))
     }
-  }, [map, year, t])
+  }, [map, city, year, t])
 
   return hasFailed
 }
@@ -82,13 +109,21 @@ export function useIsBelowHeatSupplyZoom(map: Map | undefined): boolean {
     }
     const update = () => setIsBelow(map.getZoom() < HEAT_SUPPLY_MIN_ZOOM)
     update()
-    map.on('zoom', update)
+    // Not on 'zoom', because a flight between the cities passes low zoom levels.
+    map.on('zoomend', update)
+    // A flight that interrupts another one ends it first, maybe at a low zoom level.
+    map.on('zoomstart', ({ originalEvent }) => {
+      const isFlight = !originalEvent
+      if (isFlight) {
+        setIsBelow(false)
+      }
+    })
   }, [map])
 
   return isBelow
 }
 
-/** Marks the location and moves the map there. Without a location the map stays where it is. */
+/** Marks the location, if there is one. */
 export function useAddressMarker(
   map: Map | undefined,
   location: GeoJsonPoint | undefined,
@@ -98,14 +133,16 @@ export function useAddressMarker(
     if (!map || !location) {
       return
     }
-    const center = location.coordinates as [number, number]
-    const marker = addMarker(map, center, t('map.marker'))
-    // Not essential, so MapLibre skips the animation for users who prefer reduced motion.
-    map.flyTo({ center, zoom: ADDRESS_ZOOM, padding: currentMapPadding() })
+    const marker = addMarker(map, location.coordinates as [number, number], t('map.marker'))
     return () => {
       marker.remove()
     }
   }, [map, location, t])
+}
+
+/** The camera for the target at the current size of the page. */
+function currentCamera(target: MapTarget, hasResult: boolean): TargetCamera {
+  return targetCamera(target, currentViewport(), hasResult)
 }
 
 function addMarker(map: Map, position: LngLatLike, name: string): Marker {
@@ -114,7 +151,7 @@ function addMarker(map: Map, position: LngLatLike, name: string): Marker {
   return marker.setLngLat(position).addTo(map)
 }
 
-/** Replaces the layers of the previous year, if there are any. */
+/** Replaces the layers of the previous heat plan and year, if there are any. */
 function showHeatSupplyLayers(map: Map, layers: LayerSpecification[]): void {
   layers.filter(({ id }) => map.getLayer(id)).forEach(({ id }) => map.removeLayer(id))
   const firstLabel = map.getStyle().layers.find(({ type }) => type === 'symbol')?.id

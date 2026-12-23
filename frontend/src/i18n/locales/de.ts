@@ -15,9 +15,12 @@ export const de: Translation = {
       modified: 'Daten bearbeitet',
     },
     title: 'Kartenansicht',
+    heatPlan: 'Wärmeplan',
+    city: {
+      BERLIN: 'Berlin',
+      HAMBURG: 'Hamburg',
+    },
     year: 'Jahr',
-    hamburgNote:
-      'Der Hamburger Wärmeplan macht nur für {{year}} eine Aussage. In anderen Jahren ist Hamburg schraffiert.',
     legend: 'Legende',
     marker: 'Ausgewählte Adresse',
     zoomHint: 'Bitte zoomen Sie näher heran, um die Wärmegebiete zu sehen.',

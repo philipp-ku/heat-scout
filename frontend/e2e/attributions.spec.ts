@@ -113,11 +113,10 @@ test('given a long result, when it is shown, then all credits stay visible', asy
   expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
 })
 
-test('given a long result, when Hamburg note and legend are shown as well, then all credits stay visible', async ({ page }) => {
+test('given a long result, when the legend is open as well, then all credits stay visible', async ({ page }) => {
   await showLongResult(page)
 
-  await page.getByRole('radio', { name: '2025' }).check()
-  await expect(page.getByText('The Hamburg heat plan only has a statement for 2040.')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Heat plan' })).toBeAttached()
   const legend = page.locator('details', { hasText: 'Legend' })
   if ((await legend.getAttribute('open')) === null) {
     await page.getByText('Legend', { exact: true }).click()

@@ -5,8 +5,8 @@ import type {
   LayerSpecification,
   VectorSourceSpecification,
 } from 'maplibre-gl'
-import type { BaseYear } from './baseYears.ts'
 import { CATEGORY_STYLES, type Category, type SolidStyle } from './categoryStyles.ts'
+import type { BaseYear, City } from './heatPlans.ts'
 
 export const HEAT_SUPPLY_SOURCE_ID = 'heat-supply'
 /** The heat supply tiles start at this zoom level. */
@@ -31,16 +31,17 @@ export function heatSupplySource(origin: string): VectorSourceSpecification {
   return { type: 'vector', url: `${origin}/api/v1/heat-supply-tiles/tilejson.json` }
 }
 
-/** The layers that show the statements of one year, from bottom to top. */
-export function heatSupplyLayers(year: BaseYear, t: TFunction): LayerSpecification[] {
+/** The layers that show the statements of one heat plan for one year, from bottom to top. */
+export function heatSupplyLayers(city: City, year: BaseYear, t: TFunction): LayerSpecification[] {
+  const isInPlan: ExpressionSpecification = ['==', ['get', 'city'], city]
   const category: ExpressionSpecification = ['get', `category_${year}`]
   const isSolid: ExpressionSpecification = ['in', category, ['literal', SOLID_STYLES.map(([name]) => name)]]
   return [
-    solidAreas(category, isSolid),
+    solidAreas(category, ['all', isInPlan, isSolid]),
     // Also areas without a statement for the year and categories that this version does not know.
-    hatchedAreas(['!', isSolid]),
-    outlines(),
-    expectedPeriods(year, ['==', category, PLANNED], t),
+    hatchedAreas(['all', isInPlan, ['!', isSolid]]),
+    outlines(isInPlan),
+    expectedPeriods(year, ['all', isInPlan, ['==', category, PLANNED]], t),
   ]
 }
 
@@ -76,12 +77,13 @@ function hatchedAreas(filter: FilterSpecification): LayerSpecification {
   }
 }
 
-function outlines(): LayerSpecification {
+function outlines(filter: FilterSpecification): LayerSpecification {
   return {
     id: 'heat-supply-outline',
     type: 'line',
     ...AREAS,
     minzoom: OUTLINE_MIN_ZOOM,
+    filter,
     paint: { 'line-color': '#fff', 'line-width': 1 },
   }
 }

@@ -35,10 +35,10 @@ The script needs Docker and Bash 4 or later. It runs
 If a step fails, the script exits with 1 and an existing tile file stays
 untouched.
 
-The overview extract exists because the start view shows both cities and the
-land between them. An extract of only the two city rectangles leaves holes
-there. The overview fills them at low zoom levels; from zoom level 10 on, the
-map has tiles only around the two cities.
+The overview extract exists because users can zoom out until the map shows both
+cities and the land between them. An extract of only the two city rectangles
+leaves holes there. The overview fills them at low zoom levels; from zoom
+level 10 on, the map has tiles only around the two cities.
 
 ## Measured sizes
 
