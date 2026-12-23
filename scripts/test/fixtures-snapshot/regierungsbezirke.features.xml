@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-21T11:25:09Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <wfs:member>
+    <dog:Regierungsbezirke xmlns:dog="http://www.adv-online.de/namespaces/adv/dog">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Hamburg-Mitte</iso19112:geographicIdentifier>
+      <dog:regierungsbezirk>1</dog:regierungsbezirk>
+    </dog:Regierungsbezirke>
+  </wfs:member>
+  <wfs:member>
+    <dog:Regierungsbezirke xmlns:dog="http://www.adv-online.de/namespaces/adv/dog">
+      <iso19112:geographicIdentifier xmlns:iso19112="http://www.opengis.net/iso19112">Altona</iso19112:geographicIdentifier>
+      <dog:regierungsbezirk>2</dog:regierungsbezirk>
+    </dog:Regierungsbezirke>
+  </wfs:member>
+</wfs:FeatureCollection>
