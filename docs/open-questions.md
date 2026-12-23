@@ -29,6 +29,8 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-022 | Would using basemap.de directly from the BKG servers (no self-hosting) be lawful without user consent? | ADR-0006 option 3. The Google Fonts judgment of LG München I (3 O 17493/20) concerned fonts from Google; its applicability to map tiles from a German federal authority was not assessed. Needs a legal assessment, only if self-hosting turns out too costly. Research: #10. | developer | open | |
 | Q-023 | How does the app tell an address outside Berlin and Hamburg (US-204) from an address that is not found (US-201)? | The address index of ADR-0003 only holds addresses of Berlin and Hamburg, so both cases return no match; ADR-0003 assumed that "not in the index" means "outside", which a typo breaks. Options: (1) postcode check against the postcodes in the index plus a coverage hint on "not found", (2) one combined message without detection, (3) a nationwide municipality or postcode dataset as a new data source. | developer | answered | Option 1, decided by the developer on 2026-12-20 (#67). An input whose postcode does not occur in the address index gets the "only Berlin and Hamburg are covered" message; every other unresolved input gets "address not found" with the same coverage hint. The covered postcodes are derived from the address index. Inputs with another city name but no postcode are treated as "not found". |
 | Q-024 | What do the Hamburg house number suffix `hth`, the values `A` and `B` of `qualitaet`, and house number `0` with suffixes such as `pav.2a` mean in `dog:Hauskoordinaten`? | DS-HH-05, #70. None of them is documented in the service or its metadata. In a sample of 30,000 features (2026-12-20) `hth` occurs alone and in combinations (`a hth 1`), `qualitaet` is `A` for 28,143 and `B` for 1,857 features, and the live layer has 6 features with `hausnummer` 0 (e.g. Rathausmarkt "0pav.2a"). The import keeps every suffix as delivered, does not store `qualitaet` and skips features with house number 0 as `INVALID`; how the search matches multi-word suffixes is part of #71. | developer | open | |
+| Q-025 | What does an existing heat network mean in the heat plans of Berlin and Hamburg: district heating only, or also local heat networks? | DS-BER-01, DS-HH-04, #97. The summary at the address names the kinds of network. | developer | answered | Berlin: district heating only; local heat networks are a separate layer. Hamburg: every heat network that is larger than a building network, including local and low-temperature networks. Details: [R-025](#r-025-q-025-meaning-of-an-existing-heat-network). |
+| Q-026 | Should HeatScout show the existing Berlin local heat networks of the layer `waermeplanung:bu_nahwaermenetz`? | DS-BER-01. 216 of its 634 block segments are not "Wärmenetzgebiet - Bestand" (210 review areas, 6 without relevant heat demand), so HeatScout does not tell users there that a local network already exists ([R-025](#r-025-q-025-meaning-of-an-existing-heat-network)). | developer | open | |
 
 ## Research notes
 
@@ -267,3 +269,35 @@ linked from the metadata record.
   areas = suitable for a network by those criteria, "high suitability"
   additionally close to waste heat or renewable sources. It does not
   explain "bis 2030" (Q-019) or the two "no demand" values (Q-020).
+
+### R-025: Q-025 Meaning of an existing heat network
+
+Checked on 2026-12-23.
+
+- **Berlin**, "Wärmenetzgebiet - Bestand": block segments with at least one
+  district heating connection ("Fernwärmeanschluss") of one of five named
+  operators
+  ([content description](https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf),
+  page 2).
+- Berlin publishes local heat networks ("Nahwärmenetze") as a separate layer
+  `waermeplanung:bu_nahwaermenetz` with 634 block segments, in which some of
+  the buildings are supplied by such a network (same document, page 5). By
+  `wvg_2025` they are 418 "Bestand", 210 review areas and 6 without relevant
+  heat demand. The texts must therefore not say that a review area has no
+  heat network today. See Q-026.
+- **Hamburg**, "Vorhandenes Wärmenetz und Wärmenetzverdichtung": the report
+  on the heat plan uses the definition of the heat planning act (WPG): a
+  heat network is every piped heat supply that is not a building network
+  ("Gebäudenetz", 2 to 16 buildings and up to 100 dwellings). It names
+  district heating and local heating as classic heat networks and adds
+  hundreds of small networks, many of them run by building owners
+  ([report](https://www.hamburg.de/resource/blob/1177442/ab152a7d2cdaefc84d41abf2a8a8e6af/d-bericht-zum-waermeplan-final-data.pdf),
+  page 25). The glossary of the Hamburg heat portal counts low-temperature
+  networks ("kalte Nahwärmenetze") as supply through a heat pipe as well
+  ([glossary](https://www.hamburg.de/resource/blob/1202120/2e6d205fc48b5f7d1e87c1c74ed516b6/glossar-waermeportal-data.pdf),
+  section 2.24).
+- One connected building is enough in both cities: Berlin counts segments
+  with at least one connection, and the Hamburg glossary defines areas with
+  a heat network as areas with at least one connected building (section
+  1.15). An area with a network does not mean that a certain building is
+  connected.
