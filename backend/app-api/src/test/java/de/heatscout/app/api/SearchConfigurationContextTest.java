@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.heatscout.adapters.search.web.HeatSupplyTileController;
+import de.heatscout.adapters.search.web.NearestAddressController;
 import de.heatscout.adapters.search.web.PublicBaseUrl;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import de.heatscout.usecases.search.FindNearestAddress;
 import de.heatscout.usecases.search.HeatSupplyTiles;
+import de.heatscout.usecases.search.NearestAddressDistance;
 import de.heatscout.usecases.search.SearchAddressSettings;
 import de.heatscout.usecases.shared.BoundaryTolerance;
 import java.util.stream.Stream;
@@ -30,7 +33,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * the address search settings from {@code heatscout.search.address-similarity-threshold} (0.5) and
  * {@code heatscout.search.address-result-limit} (20) and
  * {@code heatscout.search.address-candidate-pool-size} (50, #84); a value outside its
- * range stops the start of the API. The heat
+ * range stops the start of the API. The maximum distance of the nearest address comes from
+ * {@code heatscout.search.nearest-address-max-metres} (50 m, #123). The heat
  * supply tiles (#75) need {@code heatscout.public-base-url}, which has no default.
  */
 @Testcontainers
@@ -92,6 +96,23 @@ class SearchConfigurationContextTest {
     @ValueSource(strings = {"19", "201"})
     void givenAddressCandidatePoolSizeOutsideLimitToTwoHundred_whenTheApiStarts_thenTheStartFails(String poolSize) {
         assertStartFails("--heatscout.search.address-candidate-pool-size=" + poolSize);
+    }
+
+    /** #123: the nearest address is found within 50 m by default. */
+    @Test
+    void givenDefaultConfiguration_whenTheApiStarts_thenTheNearestAddressIsAvailableWithFiftyMetres(
+            @Autowired NearestAddressDistance maximum,
+            @Autowired FindNearestAddress findNearestAddress,
+            @Autowired NearestAddressController controller) {
+        assertThat(maximum).isEqualTo(new NearestAddressDistance(50.0));
+        assertThat(findNearestAddress).isNotNull();
+        assertThat(controller).isNotNull();
+    }
+
+    @ParameterizedTest(name = "{0} m")
+    @ValueSource(strings = {"0", "-1", "201"})
+    void givenNearestAddressDistanceOutsideTheRange_whenTheApiStarts_thenTheStartFails(String metres) {
+        assertStartFails("--heatscout.search.nearest-address-max-metres=" + metres);
     }
 
     @Test
