@@ -126,3 +126,30 @@ export const noInformationResponse: HeatSupplyAreaLookupResponse = {
   boundary: false,
   areas: [],
 }
+
+/** What a statement says, without its year and kind. */
+export type StatementFields = Omit<SupplyStatement, 'kind' | 'referenceYear'>
+
+type PerPlanningYear<T> = readonly [T, T, T, T, T]
+
+/** Builds a Berlin area from its values in 2025, 2030, 2035, 2040 and 2045; `undefined` is an uncovered year. */
+export function berlinAreaOf(...values: PerPlanningYear<StatementFields | undefined>): LookedUpArea {
+  return {
+    ...unterDenLindenArea,
+    statements: PLANNING_YEARS.flatMap((year, index) => {
+      const fields = values[index]
+      return fields ? [berlinStatement(year, fields)] : []
+    }),
+    uncoveredYears: PLANNING_YEARS.filter((_year, index) => values[index] === undefined),
+  }
+}
+
+/** Builds a Berlin area that has the same value in all five years. */
+export function constantBerlinArea(fields: StatementFields): LookedUpArea {
+  return berlinAreaOf(fields, fields, fields, fields, fields)
+}
+
+/** Builds a Hamburg area with one target statement for 2040. */
+export function hamburgAreaOf(fields: StatementFields): LookedUpArea {
+  return { ...rathausmarktArea, statements: [{ kind: 'TARGET', referenceYear: 2040, ...fields }] }
+}

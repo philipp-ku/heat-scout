@@ -18,6 +18,7 @@ import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtur
 import { flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
+const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
 
@@ -182,7 +183,7 @@ describe('App with the result panel', () => {
     await selectTorstrasse11(input)
 
     const panel = screen.getByRole('region', { name: 'Heat supply at this address' })
-    expect(within(panel).getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+    expect(within(panel).getByText(BERLIN_LEAD)).toBeInTheDocument()
     expect(lookupCalls()).toHaveLength(1)
     const [, init] = lookupCalls()[0]
     expect(JSON.parse(String(init?.body))).toEqual({ location: torstrasse11.location })
@@ -305,7 +306,7 @@ describe('App with the result panel', () => {
       expect(fakeMaps[0].cameraMoves).toHaveLength(2)
       expect(input).toHaveValue(torstrasse11.formatted)
       expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
-      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
       expect(lookupCalls()).toHaveLength(1)
     })
 
@@ -360,16 +361,16 @@ describe('App with the result panel', () => {
 
       expect(planSelector()).toHaveDisplayValue('Berlin')
       expect(screen.getByRole('radio', { name: '2030' })).toBeChecked()
-      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
 
       await user.click(screen.getByRole('radio', { name: '2035' }))
 
-      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
       expect(lookupCalls()).toHaveLength(1)
     })
   })
 
-  it('given German as language, when a Berlin and then a Hamburg address are selected, then the headline, the target row and the uncovered note are German', async () => {
+  it('given German as language, when a Berlin and then a Hamburg address are selected, then the complete summary of each is German', async () => {
     await act(async () => {
       await i18n.changeLanguage('de')
     })
@@ -379,7 +380,14 @@ describe('App with the result panel', () => {
     await selectTorstrasse11(input)
 
     const berlinPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
-    expect(within(berlinPanel).getByText('Ziel 2045: Wärmenetz vorhanden')).toBeInTheDocument()
+    expect(
+      within(berlinPanel).getByText('In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme).'),
+    ).toBeInTheDocument()
+    expect(
+      within(berlinPanel).getByText(
+        'Laut Wärmeplan gilt das von 2025 bis 2045. Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
+      ),
+    ).toBeInTheDocument()
     expect(within(berlinPanel).getByRole('article')).toHaveAccessibleName('Gebiet Ihrer Adresse')
 
     await user.clear(input)
@@ -389,10 +397,16 @@ describe('App with the result panel', () => {
     await flushPromises()
 
     const hamburgPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
-    expect(within(hamburgPanel).getByText('Ziel 2040: Wärmenetz vorhanden')).toBeInTheDocument()
-    expect(within(hamburgPanel).getByRole('listitem')).toHaveTextContent(/^2040 \(Ziel\)/)
     expect(
-      within(hamburgPanel).getByText('Für 2025, 2030, 2035 und 2045 macht der Wärmeplan keine Aussage.'),
+      within(hamburgPanel).getByText(
+        'In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme, Nahwärme oder kalte Nahwärme).',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(hamburgPanel).getByText(
+        'Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht. ' +
+          'Der Hamburger Wärmeplan beschreibt nur das Zieljahr 2040. Für andere Jahre macht er keine Aussage.',
+      ),
     ).toBeInTheDocument()
   })
 })
