@@ -16,21 +16,21 @@ import java.util.function.Consumer;
 
 /**
  * Fetches all features of a layer of a Berlin WFS 2.0 page by page with {@code COUNT} and {@code STARTINDEX}, sorted
- * by a key attribute so that paging is stable: {@code schl5} for the heat planning layers, {@code adr_ident} for the
- * address points.
+ * by a key attribute so that paging is stable: {@code schl5} for the heat supply layers, {@code blocknr} for the
+ * building layers, {@code adr_ident} for the address points.
  */
 public final class BerlinWfsClient {
 
-    /** Sort attribute of the heat planning layers, the area key. */
-    private static final String HEAT_PLANNING_SORT_ATTRIBUTE = "schl5";
+    /** Sort attribute of the heat supply layers, the area key. */
+    private static final String HEAT_SUPPLY_SORT_ATTRIBUTE = "schl5";
 
     private final BerlinWfsSettings settings;
     private final WfsHttpClient httpClient;
     private final String sortAttribute;
 
-    /** Creates a client for the heat planning layers, sorted by the area key {@code schl5}. */
+    /** Creates a client for the heat supply layers, sorted by the area key {@code schl5}. */
     public BerlinWfsClient(BerlinWfsSettings settings, HttpClient httpClient) {
-        this(settings, httpClient, HEAT_PLANNING_SORT_ATTRIBUTE);
+        this(settings, httpClient, HEAT_SUPPLY_SORT_ATTRIBUTE);
     }
 
     /**

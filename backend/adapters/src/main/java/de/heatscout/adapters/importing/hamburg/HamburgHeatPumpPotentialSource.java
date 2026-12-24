@@ -1,23 +1,20 @@
 package de.heatscout.adapters.importing.hamburg;
 
-import de.heatscout.adapters.importing.wfs.WfsAreaGeometry;
+import de.heatscout.adapters.importing.wfs.BuildingCheckLayerCollector;
+import de.heatscout.adapters.importing.wfs.BuildingCheckLayerCollector.FactReading;
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
-import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
-import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -113,27 +110,48 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
      */
     @Override
     public BuildingCheckReadResult read() {
-        LayerContent groundSource = read(groundSourceLayer);
-        LayerContent airSource = read(airSourceLayer);
+        BuildingCheckLayerCollector groundSource = read(groundSourceLayer);
+        BuildingCheckLayerCollector airSource = read(airSourceLayer);
         return new BuildingCheckReadResult(
-                Stream.of(groundSource, airSource).flatMap(LayerContent::areas).toList(),
+                Stream.of(groundSource.areas(), airSource.areas())
+                        .flatMap(List::stream)
+                        .toList(),
                 Stream.of(
                                 groundSource.anomalies(),
                                 airSource.anomalies(),
                                 keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()))
-                        .flatMap(anomalies -> anomalies)
+                        .flatMap(List::stream)
                         .toList());
     }
 
-    private LayerContent read(Layer layer) {
-        LayerContent content = new LayerContent(layer);
-        long announcedCount = layer.client().fetchAll(in -> parser.parse(in, content::add));
-        content.requireComplete(announcedCount);
-        return content;
+    private BuildingCheckLayerCollector read(Layer layer) {
+        BuildingCheckLayerCollector collector = new BuildingCheckLayerCollector(
+                layer.name(), City.HAMBURG, SOURCE_ID, SOURCE_SRID, feature -> readShare(layer, feature));
+        long announcedCount = layer.client().fetchAll(in -> parser.parse(in, collector::add));
+        requireAnnouncedCount(layer, collector.count(), announcedCount);
+        collector.requireNotEmpty();
+        return collector;
+    }
+
+    private static void requireAnnouncedCount(Layer layer, int count, long announcedCount) {
+        if (count != announcedCount) {
+            throw new HeatSupplySourceException("WFS returned " + count + " features of layer " + layer.name()
+                    + " but announced " + announcedCount + " in the hits response");
+        }
+    }
+
+    private static FactReading readShare(Layer layer, WfsFeature feature) {
+        Optional<String> value = feature.value(layer.valueAttribute());
+        OptionalInt share =
+                value.map(HamburgHeatPumpPotentialSource::parseShare).orElseGet(OptionalInt::empty);
+        Optional<SourceAnomaly> anomaly = share.isPresent()
+                ? Optional.empty()
+                : value.map(unusable -> new SourceAnomaly(feature.areaKey(), layer.valueAttribute(), unusable));
+        return new FactReading(new HeatPumpPotential(layer.type(), share), anomaly);
     }
 
     /** One anomaly per area key that is missing in one layer, with the name of that layer, sorted by key. */
-    private static Stream<SourceAnomaly> keysInOnlyOneLayer(Set<String> groundSourceKeys, Set<String> airSourceKeys) {
+    private static List<SourceAnomaly> keysInOnlyOneLayer(Set<String> groundSourceKeys, Set<String> airSourceKeys) {
         SortedMap<String, String> missingLayerByKey = new TreeMap<>();
         airSourceKeys.stream()
                 .filter(key -> !groundSourceKeys.contains(key))
@@ -142,7 +160,8 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
                 .filter(key -> !airSourceKeys.contains(key))
                 .forEach(key -> missingLayerByKey.put(key, AIR_SOURCE_LAYER));
         return missingLayerByKey.entrySet().stream()
-                .map(missing -> new SourceAnomaly(missing.getKey(), missing.getValue(), SourceAnomaly.MISSING));
+                .map(missing -> new SourceAnomaly(missing.getKey(), missing.getValue(), SourceAnomaly.MISSING))
+                .toList();
     }
 
     private static OptionalInt parseShare(String value) {
@@ -155,63 +174,4 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
 
     /** One layer of the source with the attribute that holds its values. */
     private record Layer(String name, String valueAttribute, HeatPumpType type, HamburgWfsClient client) {}
-
-    /** Collects the converted areas and the anomalies of one layer by area key while the response is parsed. */
-    private static final class LayerContent {
-
-        private final Layer layer;
-        private final SortedMap<String, ImportedBuildingCheckArea> areasByKey = new TreeMap<>();
-        private final SortedMap<String, List<SourceAnomaly>> anomaliesByKey = new TreeMap<>();
-
-        LayerContent(Layer layer) {
-            this.layer = layer;
-        }
-
-        void add(WfsFeature feature) {
-            String areaKey = feature.areaKey();
-            Optional<String> value = feature.value(layer.valueAttribute());
-            OptionalInt share =
-                    value.map(HamburgHeatPumpPotentialSource::parseShare).orElseGet(OptionalInt::empty);
-            WfsAreaGeometry geometry = WfsAreaGeometry.of(feature, SOURCE_SRID);
-            if (areasByKey.putIfAbsent(areaKey, toImportedArea(areaKey, share, geometry)) != null) {
-                throw new HeatSupplySourceException(
-                        "area key " + areaKey + " occurs more than once in layer " + layer.name());
-            }
-            List<SourceAnomaly> anomalies = new ArrayList<>();
-            if (share.isEmpty()) {
-                value.map(unusable -> new SourceAnomaly(areaKey, layer.valueAttribute(), unusable))
-                        .ifPresent(anomalies::add);
-            }
-            geometry.anomaly().ifPresent(anomalies::add);
-            anomaliesByKey.put(areaKey, anomalies);
-        }
-
-        void requireComplete(long announcedCount) {
-            if (areasByKey.size() != announcedCount) {
-                throw new HeatSupplySourceException("WFS returned " + areasByKey.size() + " features of layer "
-                        + layer.name() + " but announced " + announcedCount + " in the hits response");
-            }
-            if (areasByKey.isEmpty()) {
-                throw new HeatSupplySourceException("layer " + layer.name() + " is empty");
-            }
-        }
-
-        Set<String> areaKeys() {
-            return areasByKey.keySet();
-        }
-
-        Stream<ImportedBuildingCheckArea> areas() {
-            return areasByKey.values().stream();
-        }
-
-        Stream<SourceAnomaly> anomalies() {
-            return anomaliesByKey.values().stream().flatMap(List::stream);
-        }
-
-        private ImportedBuildingCheckArea toImportedArea(String areaKey, OptionalInt share, WfsAreaGeometry geometry) {
-            BuildingCheckArea area = new BuildingCheckArea(
-                    City.HAMBURG, new SourceReference(SOURCE_ID, areaKey), new HeatPumpPotential(layer.type(), share));
-            return new ImportedBuildingCheckArea(area, geometry.areaGeometry());
-        }
-    }
 }
