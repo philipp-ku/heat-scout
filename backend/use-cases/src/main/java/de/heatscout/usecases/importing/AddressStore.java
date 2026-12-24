@@ -17,5 +17,5 @@ public interface AddressStore extends DataVersionStore {
      *
      * @return the number of addresses, or empty if the source has no active version
      */
-    OptionalInt countActiveAddresses(String sourceId);
+    OptionalInt countActiveAddresses(DataSetKey dataSetKey); // STUB #119
 }

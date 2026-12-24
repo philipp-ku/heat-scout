@@ -3,6 +3,7 @@ package de.heatscout.adapters.importing.postgis;
 import de.heatscout.domain.shared.address.Address;
 import de.heatscout.domain.shared.address.AddressSearchText;
 import de.heatscout.usecases.importing.AddressStore;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.DataVersionStore;
 import de.heatscout.usecases.importing.ImportedAddress;
@@ -60,8 +61,8 @@ public final class JdbcAddressStore implements AddressStore {
     }
 
     @Override
-    public Optional<SourceLock> tryLock(String sourceId) {
-        return dataVersions.tryLock(sourceId);
+    public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+        return dataVersions.tryLock(dataSetKey);
     }
 
     @Override
@@ -78,10 +79,10 @@ public final class JdbcAddressStore implements AddressStore {
     }
 
     @Override
-    public OptionalInt countActiveAddresses(String sourceId) {
+    public OptionalInt countActiveAddresses(DataSetKey dataSetKey) {
         return jdbcClient
                 .sql(COUNT_ACTIVE_ADDRESSES)
-                .param(sourceId)
+                .param(dataSetKey.sourceId()) // STUB #119: ignores the data set
                 .query(Integer.class)
                 .optional()
                 .map(OptionalInt::of)
@@ -99,8 +100,8 @@ public final class JdbcAddressStore implements AddressStore {
     }
 
     @Override
-    public int deleteOldVersions(String sourceId) {
-        return dataVersions.deleteOldVersions(sourceId);
+    public int deleteOldVersions(DataSetKey dataSetKey) {
+        return dataVersions.deleteOldVersions(dataSetKey);
     }
 
     private void insertAddresses(long versionId, List<ImportedAddress> batch) {

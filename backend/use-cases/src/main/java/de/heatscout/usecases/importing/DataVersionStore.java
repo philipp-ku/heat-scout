@@ -13,7 +13,7 @@ public interface DataVersionStore {
      *
      * @return the lock, or empty if another import of the source holds it
      */
-    Optional<SourceLock> tryLock(String sourceId);
+    Optional<SourceLock> tryLock(DataSetKey dataSetKey); // STUB #119
 
     /**
      * Creates a new data version in status IMPORTING with the given metadata of its source and returns its id.
@@ -34,5 +34,5 @@ public interface DataVersionStore {
      *
      * @return the number of deleted data versions
      */
-    int deleteOldVersions(String sourceId);
+    int deleteOldVersions(DataSetKey dataSetKey); // STUB #119
 }

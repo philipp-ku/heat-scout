@@ -23,7 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Schema migration at API startup (#23, #52, ADR-0010, ADR-0005, ADR-0008): starting the API against an
+ * Schema migration at API startup (#23, #52, #119, ADR-0010, ADR-0005, ADR-0008): starting the API against an
  * empty PostGIS database applies all Liquibase changesets, and a second start applies nothing.
  */
 @Testcontainers
@@ -77,6 +77,7 @@ class HeatSupplySchemaMigrationTest {
                 .containsExactlyInAnyOrder(
                         required("id", "bigint"),
                         required("source_id", "text"),
+                        required("data_set", "text"),
                         required("status", "text"),
                         required("created_at", "timestamp with time zone"),
                         optional("activated_at", "timestamp with time zone"),
@@ -140,9 +141,12 @@ class HeatSupplySchemaMigrationTest {
     }
 
     @Test
-    void givenMigratedSchema_whenInspectingIndexes_thenDataVersionHasAPartialUniqueIndexOnActiveSource() {
+    void givenMigratedSchema_whenInspectingIndexes_thenDataVersionHasAPartialUniqueIndexOnActiveSourceAndDataSet() {
         assertThat(schema.indexDefinitions("data_version"))
-                .anyMatch(definition -> definition.matches("CREATE UNIQUE INDEX .*\\(source_id\\) WHERE .*'ACTIVE'.*"));
+                .anyMatch(
+                        definition -> definition.matches(
+                                "CREATE UNIQUE INDEX data_version_active_data_set_uk .*\\(source_id, data_set\\) WHERE .*'ACTIVE'.*"))
+                .noneMatch(definition -> definition.contains("(source_id)"));
     }
 
     @Test

@@ -64,7 +64,7 @@ public final class ImportAddresses implements ImportRun {
 
         @Override
         public OptionalInt countActiveRecords() {
-            return store.countActiveAddresses(description.sourceId());
+            return store.countActiveAddresses(description.dataSetKey()); // STUB #119
         }
 
         @Override

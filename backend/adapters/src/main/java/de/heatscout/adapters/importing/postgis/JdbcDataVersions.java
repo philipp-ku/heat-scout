@@ -1,5 +1,6 @@
 package de.heatscout.adapters.importing.postgis;
 
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.DataVersionStore;
 import de.heatscout.usecases.importing.License;
@@ -94,7 +95,8 @@ final class JdbcDataVersions implements DataVersionStore {
      * the process dies, PostgreSQL releases it with the session.
      */
     @Override
-    public Optional<SourceLock> tryLock(String sourceId) {
+    public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+        String sourceId = dataSetKey.sourceId(); // STUB #119: ignores the data set
         Connection connection = DataSourceUtils.getConnection(dataSource);
         JdbcClient lockClient = JdbcClient.create(new SingleConnectionDataSource(connection, true));
         boolean locked = false;
@@ -149,8 +151,9 @@ final class JdbcDataVersions implements DataVersionStore {
 
     /** Deletes in one statement and thus in one transaction. */
     @Override
-    public int deleteOldVersions(String sourceId) {
-        return jdbcClient.sql(DELETE_OLD_VERSIONS).param(sourceId).update();
+    public int deleteOldVersions(DataSetKey dataSetKey) {
+        // STUB #119: ignores the data set
+        return jdbcClient.sql(DELETE_OLD_VERSIONS).param(dataSetKey.sourceId()).update();
     }
 
     /**

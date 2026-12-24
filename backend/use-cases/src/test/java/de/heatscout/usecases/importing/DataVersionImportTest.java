@@ -25,11 +25,13 @@ import org.junit.jupiter.api.Test;
 class DataVersionImportTest {
 
     private static final String SOURCE_ID = "DS-BER-02";
+    private static final DataSetKey DATA_SET_KEY = new DataSetKey(SOURCE_ID, DataSet.ADDRESSES);
     private static final long VERSION_ID = 42L;
     private static final String RECORD_NAME = "records";
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            DataSet.ADDRESSES,
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",
@@ -101,6 +103,26 @@ class DataVersionImportTest {
                 .withMessageContaining("another import")
                 .withNoCause();
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
+    }
+
+    // --- data set of the source (#119 criteria 3 and 4) ---
+
+    @Test
+    void given_a_description_with_a_data_set_when_run_then_exactly_this_data_set_is_locked_and_cleaned_up() {
+        flow.run(content);
+
+        assertThat(store.lockedKeys).as("locked data sets").containsExactly(DATA_SET_KEY);
+        assertThat(store.cleanedUpKeys).as("cleaned up data sets").containsExactly(DATA_SET_KEY);
+    }
+
+    @Test
+    void given_another_import_of_the_data_set_is_running_when_run_then_the_message_names_source_and_data_set() {
+        store.lockBusy = true;
+
+        assertThatExceptionOfType(ImportFailedException.class)
+                .isThrownBy(() -> flow.run(content))
+                .withMessageContaining("DS-BER-02 (ADDRESSES)")
+                .withMessageContaining("another import");
     }
 
     @Test
@@ -424,6 +446,8 @@ class DataVersionImportTest {
 
         private final List<String> calls = new ArrayList<>();
         private final List<String> events = new ArrayList<>();
+        private final List<DataSetKey> lockedKeys = new ArrayList<>();
+        private final List<DataSetKey> cleanedUpKeys = new ArrayList<>();
         private boolean lockBusy;
         private RuntimeException tryLockFailure;
         private DataVersionMetadata beganMetadata;
@@ -434,7 +458,9 @@ class DataVersionImportTest {
         private RuntimeException deleteOldVersionsFailure;
 
         @Override
-        public Optional<SourceLock> tryLock(String sourceId) {
+        public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+            String sourceId = dataSetKey.sourceId();
+            lockedKeys.add(dataSetKey);
             events.add("tryLock(" + sourceId + ")");
             failIfSet(tryLockFailure);
             if (lockBusy) {
@@ -464,8 +490,9 @@ class DataVersionImportTest {
         }
 
         @Override
-        public int deleteOldVersions(String sourceId) {
-            record("deleteOldVersions(" + sourceId + ")");
+        public int deleteOldVersions(DataSetKey dataSetKey) {
+            cleanedUpKeys.add(dataSetKey);
+            record("deleteOldVersions(" + dataSetKey.sourceId() + ")");
             failIfSet(deleteOldVersionsFailure);
             return deletedVersionCount;
         }

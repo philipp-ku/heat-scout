@@ -31,10 +31,12 @@ import org.junit.jupiter.api.Test;
 class ImportHeatSupplyAreasTest {
 
     private static final String SOURCE_ID = "DS-BER-01";
+    private static final DataSetKey DATA_SET_KEY = new DataSetKey(SOURCE_ID, DataSet.HEAT_SUPPLY_AREAS);
     private static final long VERSION_ID = 42L;
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            DataSet.HEAT_SUPPLY_AREAS,
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",
@@ -571,6 +573,14 @@ class ImportHeatSupplyAreasTest {
                 .containsExactly("countActiveAreas(" + SOURCE_ID + ")");
     }
 
+    /** #119 criterion 5: the drop check compares with the active version of the same data set. */
+    @Test
+    void given_a_description_with_a_data_set_when_run_then_the_active_areas_of_this_data_set_are_counted() {
+        new ImportHeatSupplyAreas(sourceReturning(RESULT), store, DESCRIPTION, CLOCK, MAX_AREA_DROP).run();
+
+        assertThat(store.countedKeys).containsExactly(DATA_SET_KEY);
+    }
+
     @Test
     void given_counting_the_active_areas_fails_when_run_then_the_import_fails_with_that_cause_and_nothing_is_written() {
         IllegalStateException failure = new IllegalStateException("database down");
@@ -664,6 +674,7 @@ class ImportHeatSupplyAreasTest {
 
         private final List<String> calls = new ArrayList<>();
         private final List<String> events = new ArrayList<>();
+        private final List<DataSetKey> countedKeys = new ArrayList<>();
         private boolean lockBusy;
         private RuntimeException tryLockFailure;
         private List<ImportedArea> storedAreas = List.of();
@@ -678,7 +689,8 @@ class ImportHeatSupplyAreasTest {
         private RuntimeException countActiveAreasFailure;
 
         @Override
-        public Optional<SourceLock> tryLock(String sourceId) {
+        public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+            String sourceId = dataSetKey.sourceId();
             events.add("tryLock(" + sourceId + ")");
             failIfSet(tryLockFailure);
             if (lockBusy) {
@@ -689,8 +701,9 @@ class ImportHeatSupplyAreasTest {
 
         /** Reads only, so it is recorded in {@code events} but not in {@code calls}. */
         @Override
-        public OptionalInt countActiveAreas(String sourceId) {
-            events.add("countActiveAreas(" + sourceId + ")");
+        public OptionalInt countActiveAreas(DataSetKey dataSetKey) {
+            countedKeys.add(dataSetKey);
+            events.add("countActiveAreas(" + dataSetKey.sourceId() + ")");
             failIfSet(countActiveAreasFailure);
             return activeAreaCount;
         }
@@ -723,8 +736,8 @@ class ImportHeatSupplyAreasTest {
         }
 
         @Override
-        public int deleteOldVersions(String sourceId) {
-            record("deleteOldVersions(" + sourceId + ")");
+        public int deleteOldVersions(DataSetKey dataSetKey) {
+            record("deleteOldVersions(" + dataSetKey.sourceId() + ")");
             failIfSet(deleteOldVersionsFailure);
             return deletedVersionCount;
         }

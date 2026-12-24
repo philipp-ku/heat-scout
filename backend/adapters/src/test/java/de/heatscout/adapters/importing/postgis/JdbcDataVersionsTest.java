@@ -10,12 +10,15 @@ import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
 import de.heatscout.usecases.importing.DataDate;
 import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
@@ -33,7 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * PostGIS integration test of the shared data version operations (#69, US-201, ADR-0008, #51, #58): the session
- * advisory lock per source, beginning a version with its source metadata, activating and superseding, marking as
+ * advisory lock per data set of a source (#119), beginning a version with its source metadata, activating and superseding, marking as
  * failed and deleting old versions. Independent of the content of a version: heat supply areas and addresses are
  * inserted with plain SQL only to check the {@code ON DELETE CASCADE} of the cleanup. The schema is applied without
  * Liquibase through {@link PostgisSchema}.
@@ -41,8 +44,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 class JdbcDataVersionsTest {
 
-    private static final String BERLIN_AREAS = "DS-BER-01";
-    private static final String BERLIN_ADDRESSES = "DS-BER-02";
+    private static final DataSetKey BERLIN_AREAS = new DataSetKey("DS-BER-01", DataSet.HEAT_SUPPLY_AREAS);
+    private static final DataSetKey BERLIN_ADDRESSES = new DataSetKey("DS-BER-02", DataSet.ADDRESSES);
+    /** Artificial second data set of the source DS-BER-01 (#119). */
+    private static final DataSetKey BERLIN_01_ADDRESSES = new DataSetKey("DS-BER-01", DataSet.ADDRESSES);
+
     private static final String HAMBURG_TARGET = "DS-HH-04";
     private static final long UNKNOWN_VERSION_ID = 999_999L;
 
@@ -155,7 +161,49 @@ class JdbcDataVersionsTest {
         again.orElseThrow().close();
     }
 
+    // --- tryLock with several data sets of one source (#119 criterion 3) ---
+
+    @Test
+    void given_a_locked_data_set_when_another_data_set_of_the_same_source_is_locked_then_both_locks_are_held() {
+        JdbcDataVersions otherProcess = newDataVersions();
+
+        try (SourceLock areaLock = dataVersions.tryLock(BERLIN_AREAS).orElseThrow()) {
+            Optional<SourceLock> addressLock = otherProcess.tryLock(BERLIN_01_ADDRESSES);
+
+            assertThat(addressLock).as("lock of the other data set").isPresent();
+            assertThat(grantedAdvisoryLocks()).isEqualTo(2);
+            addressLock.orElseThrow().close();
+        }
+        assertThat(grantedAdvisoryLocks()).as("advisory locks after release").isZero();
+    }
+
+    @Test
+    void given_two_locked_data_sets_of_a_source_when_each_is_locked_again_then_neither_lock_is_granted_twice() {
+        JdbcDataVersions otherProcess = newDataVersions();
+
+        try (SourceLock areaLock = dataVersions.tryLock(BERLIN_AREAS).orElseThrow()) {
+            Optional<SourceLock> addressLock = dataVersions.tryLock(BERLIN_01_ADDRESSES);
+            assertThat(addressLock).as("lock of the other data set").isPresent();
+            try (SourceLock held = addressLock.orElseThrow()) {
+                assertThat(otherProcess.tryLock(BERLIN_AREAS)).isEmpty();
+                assertThat(otherProcess.tryLock(BERLIN_01_ADDRESSES)).isEmpty();
+            }
+        }
+    }
+
     // --- beginVersion ---
+
+    @Test
+    void given_two_data_sets_of_a_source_when_beginning_a_version_of_each_then_each_version_stores_its_data_set() {
+        long areas = dataVersions.beginVersion(metadataOf(BERLIN_AREAS));
+        long addresses = dataVersions.beginVersion(metadataOf(BERLIN_01_ADDRESSES));
+
+        assertThat(jdbc.sql("SELECT id, source_id, data_set FROM data_version ORDER BY id")
+                        .query((rs, rowNum) -> tuple(rs.getLong(1), rs.getString(2), rs.getString(3)))
+                        .list())
+                .containsExactly(
+                        tuple(areas, "DS-BER-01", "HEAT_SUPPLY_AREAS"), tuple(addresses, "DS-BER-01", "ADDRESSES"));
+    }
 
     @Test
     void given_a_source_when_beginning_a_version_then_an_importing_row_without_activation_time_is_created() {
@@ -165,7 +213,7 @@ class JdbcDataVersionsTest {
                         .param(versionId)
                         .query((rs, rowNum) -> tuple(rs.getString(1), rs.getString(2), rs.getObject(3)))
                         .list())
-                .containsExactly(tuple(BERLIN_ADDRESSES, "IMPORTING", null));
+                .containsExactly(tuple(BERLIN_ADDRESSES.sourceId(), "IMPORTING", null));
     }
 
     @Test
@@ -175,7 +223,7 @@ class JdbcDataVersionsTest {
 
         assertThat(metadataColumnsOf(versionId))
                 .containsExactly(tuple(
-                        BERLIN_ADDRESSES,
+                        BERLIN_ADDRESSES.sourceId(),
                         "dl-de/zero-2-0",
                         "Datenlizenz Deutschland – Zero – Version 2.0",
                         "https://www.govdata.de/dl-de/zero-2-0",
@@ -188,7 +236,8 @@ class JdbcDataVersionsTest {
     void
             given_metadata_with_an_attribution_and_a_revision_date_when_beginning_a_version_then_both_are_stored_with_the_license() {
         DataVersionMetadata hamburg = new DataVersionMetadata(
-                new SourceDescription(HAMBURG_TARGET, BY_LICENSE, Optional.of(HAMBURG_ATTRIBUTION)),
+                new SourceDescription(
+                        HAMBURG_TARGET, DataSet.HEAT_SUPPLY_AREAS, BY_LICENSE, Optional.of(HAMBURG_ATTRIBUTION)),
                 new DataDate(REVISION_DATE, DataDateKind.REVISION_DATE));
 
         long versionId = dataVersions.beginVersion(hamburg);
@@ -249,6 +298,21 @@ class JdbcDataVersionsTest {
         dataVersions.activate(secondAddresses);
 
         assertThat(statusOf(areas)).isEqualTo("ACTIVE");
+        assertThat(statusOf(firstAddresses)).isEqualTo("SUPERSEDED");
+        assertThat(statusOf(secondAddresses)).isEqualTo("ACTIVE");
+    }
+
+    /** #119 criterion 2. */
+    @Test
+    void
+            given_active_versions_of_two_data_sets_when_a_new_version_of_one_is_activated_then_only_its_own_is_superseded() {
+        long areas = activeVersion(BERLIN_AREAS);
+        long firstAddresses = activeVersion(BERLIN_01_ADDRESSES);
+        long secondAddresses = dataVersions.beginVersion(metadataOf(BERLIN_01_ADDRESSES));
+
+        dataVersions.activate(secondAddresses);
+
+        assertThat(statusOf(areas)).as("other data set of the source").isEqualTo("ACTIVE");
         assertThat(statusOf(firstAddresses)).isEqualTo("SUPERSEDED");
         assertThat(statusOf(secondAddresses)).isEqualTo("ACTIVE");
     }
@@ -350,6 +414,24 @@ class JdbcDataVersionsTest {
         assertThat(versionIdsOf(BERLIN_AREAS)).containsExactlyElementsOf(other.all());
     }
 
+    /**
+     * #119 criterion 4. The versions of the other data set are newer, so they must neither be deleted nor count as
+     * the newest superseded or failed version of the cleaned up data set.
+     */
+    @Test
+    void
+            given_newer_versions_in_every_status_of_another_data_set_of_the_source_when_deleting_old_versions_then_only_own_old_versions_are_deleted() {
+        History cleanedUp = historyOf(BERLIN_AREAS);
+        History other = historyOf(BERLIN_01_ADDRESSES);
+        List<Long> expected = new ArrayList<>(other.all());
+        expected.addAll(List.of(cleanedUp.newestSuperseded(), cleanedUp.newestFailed(), cleanedUp.active()));
+
+        int deleted = dataVersions.deleteOldVersions(BERLIN_AREAS);
+
+        assertThat(versionIdsOf(BERLIN_AREAS)).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(deleted).isEqualTo(4);
+    }
+
     @Test
     void
             given_versions_with_heat_supply_areas_and_addresses_when_deleting_old_versions_then_the_rows_of_deleted_versions_are_gone_and_the_others_stay() {
@@ -385,20 +467,20 @@ class JdbcDataVersionsTest {
         return metadataOf(BERLIN_ADDRESSES);
     }
 
-    private static DataVersionMetadata metadataOf(String sourceId) {
+    private static DataVersionMetadata metadataOf(DataSetKey key) {
         return new DataVersionMetadata(
-                new SourceDescription(sourceId, ZERO_LICENSE, Optional.empty()),
+                new SourceDescription(key.sourceId(), key.dataSet(), ZERO_LICENSE, Optional.empty()),
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
     }
 
-    private long activeVersion(String sourceId) {
-        long versionId = dataVersions.beginVersion(metadataOf(sourceId));
+    private long activeVersion(DataSetKey key) {
+        long versionId = dataVersions.beginVersion(metadataOf(key));
         dataVersions.activate(versionId);
         return versionId;
     }
 
-    private long failedVersion(String sourceId) {
-        long versionId = dataVersions.beginVersion(metadataOf(sourceId));
+    private long failedVersion(DataSetKey key) {
+        long versionId = dataVersions.beginVersion(metadataOf(key));
         dataVersions.markFailed(versionId);
         return versionId;
     }
@@ -407,14 +489,14 @@ class JdbcDataVersionsTest {
      * Three superseded versions, two failed ones, the active one and an orphaned IMPORTING one of a crashed run, in
      * this order of their ids.
      */
-    private History historyOf(String sourceId) {
-        long oldestSuperseded = activeVersion(sourceId);
-        long olderSuperseded = activeVersion(sourceId);
-        long newestSuperseded = activeVersion(sourceId);
-        long olderFailed = failedVersion(sourceId);
-        long newestFailed = failedVersion(sourceId);
-        long active = activeVersion(sourceId);
-        long orphan = dataVersions.beginVersion(metadataOf(sourceId));
+    private History historyOf(DataSetKey key) {
+        long oldestSuperseded = activeVersion(key);
+        long olderSuperseded = activeVersion(key);
+        long newestSuperseded = activeVersion(key);
+        long olderFailed = failedVersion(key);
+        long newestFailed = failedVersion(key);
+        long active = activeVersion(key);
+        long orphan = dataVersions.beginVersion(metadataOf(key));
         return new History(
                 List.of(oldestSuperseded, olderSuperseded, newestSuperseded, olderFailed, newestFailed, active, orphan),
                 newestSuperseded,
@@ -448,16 +530,18 @@ class JdbcDataVersionsTest {
                 .single();
     }
 
-    private static List<Long> versionIdsOf(String sourceId) {
+    /** All versions of the source of the key, regardless of their data set. */
+    private static List<Long> versionIdsOf(DataSetKey key) {
         return jdbc.sql("SELECT id FROM data_version WHERE source_id = ? ORDER BY id")
-                .param(sourceId)
+                .param(key.sourceId())
                 .query(Long.class)
                 .list();
     }
 
-    private static List<Tuple> versionsOf(String sourceId) {
+    /** All versions of the source of the key, regardless of their data set. */
+    private static List<Tuple> versionsOf(DataSetKey key) {
         return jdbc.sql("SELECT id, status FROM data_version WHERE source_id = ?")
-                .param(sourceId)
+                .param(key.sourceId())
                 .query((rs, rowNum) -> tuple(rs.getLong(1), rs.getString(2)))
                 .list();
     }

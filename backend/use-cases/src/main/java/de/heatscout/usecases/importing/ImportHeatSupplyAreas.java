@@ -72,7 +72,7 @@ public final class ImportHeatSupplyAreas implements ImportRun {
 
         @Override
         public OptionalInt countActiveRecords() {
-            return store.countActiveAreas(description.sourceId());
+            return store.countActiveAreas(description.dataSetKey()); // STUB #119
         }
 
         @Override

@@ -414,10 +414,10 @@ class ImportApplicationTest {
         assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
         assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
         execute("""
-                INSERT INTO data_version (source_id, status, license_id, license_name, license_url, data_date,
-                                          data_date_kind)
-                VALUES ('DS-BER-01', 'IMPORTING', 'dl-de/zero-2-0', 'Datenlizenz Deutschland – Zero – Version 2.0',
-                        'https://www.govdata.de/dl-de/zero-2-0', DATE '2026-12-18', 'IMPORT_DATE')
+                INSERT INTO data_version (source_id, data_set, status, license_id, license_name, license_url,
+                                          data_date, data_date_kind)
+                VALUES ('DS-BER-01', 'HEAT_SUPPLY_AREAS', 'IMPORTING', 'dl-de/zero-2-0',
+                        'Datenlizenz Deutschland – Zero – Version 2.0', 'https://www.govdata.de/dl-de/zero-2-0', DATE '2026-12-18', 'IMPORT_DATE')
                 """);
         List<String> berlinBefore = versionsOf(BERLIN_SOURCE_ID);
 
@@ -432,6 +432,32 @@ class ImportApplicationTest {
         assertThat(versionCount(HAMBURG_SOURCE_ID))
                 .as("Hamburg versions after its own cleanup")
                 .isEqualTo(2);
+    }
+
+    // --- #119 criteria 2 and 6: an import leaves the other data sets of its source alone ---
+
+    @Test
+    void givenAnActiveVersionOfAnotherDataSetOfTheSource_whenTheBerlinImportRuns_thenItSucceedsAndBothAreActive()
+            throws SQLException {
+        execute("""
+                INSERT INTO data_version (source_id, data_set, status, activated_at, license_id, license_name,
+                                          license_url, data_date, data_date_kind)
+                VALUES ('DS-BER-01', 'ADDRESSES', 'ACTIVE', now(), 'dl-de/zero-2-0',
+                        'Datenlizenz Deutschland – Zero – Version 2.0', 'https://www.govdata.de/dl-de/zero-2-0',
+                        DATE '2026-12-18', 'IMPORT_DATE')
+                """);
+        long otherDataSet = activeVersionId(BERLIN_SOURCE_ID);
+
+        int exitCode = runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN);
+
+        assertThat(exitCode).isZero();
+        assertThat(statusOf(otherDataSet)).as("version of the other data set").isEqualTo("ACTIVE");
+        assertThat(singleLong(
+                        "SELECT count(*) FROM data_version WHERE source_id = ? AND data_set = 'HEAT_SUPPLY_AREAS'"
+                                + " AND status = 'ACTIVE'",
+                        BERLIN_SOURCE_ID))
+                .isEqualTo(1);
+        assertThat(activeAreaCount(BERLIN_SOURCE_ID)).isEqualTo(3);
     }
 
     // --- #58 criterion 3: a failing cleanup keeps the new version and the run successful ---

@@ -10,10 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Unit test of the description of a data source: id, license and attribution text (#52, US-105). */
+/** Unit test of the description of a data source: id, data set, license and attribution text (#52, #119, US-105). */
 class SourceDescriptionTest {
 
     private static final String SOURCE_ID = "DS-HH-04";
+    private static final DataSet DATA_SET = DataSet.HEAT_SUPPLY_AREAS;
     private static final License LICENSE = new License(
             "dl-de/by-2-0",
             "Datenlizenz Deutschland – Namensnennung – Version 2.0",
@@ -23,7 +24,7 @@ class SourceDescriptionTest {
 
     @Test
     void given_source_id_license_and_attribution_text_when_created_then_all_are_kept() {
-        SourceDescription description = new SourceDescription(SOURCE_ID, LICENSE, Optional.of(ATTRIBUTION));
+        SourceDescription description = new SourceDescription(SOURCE_ID, DATA_SET, LICENSE, Optional.of(ATTRIBUTION));
 
         assertThat(description.sourceId()).isEqualTo(SOURCE_ID);
         assertThat(description.license()).isEqualTo(LICENSE);
@@ -32,7 +33,7 @@ class SourceDescriptionTest {
 
     @Test
     void given_no_attribution_text_when_created_then_the_attribution_is_empty_meaning_not_required() {
-        SourceDescription description = new SourceDescription(SOURCE_ID, LICENSE, Optional.empty());
+        SourceDescription description = new SourceDescription(SOURCE_ID, DATA_SET, LICENSE, Optional.empty());
 
         assertThat(description.attributionText()).isEmpty();
     }
@@ -40,31 +41,44 @@ class SourceDescriptionTest {
     @Test
     void given_a_null_source_id_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new SourceDescription(null, LICENSE, Optional.of(ATTRIBUTION)));
+                .isThrownBy(() -> new SourceDescription(null, DATA_SET, LICENSE, Optional.of(ATTRIBUTION)));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t"})
     void given_a_blank_source_id_when_created_then_it_fails(String blank) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new SourceDescription(blank, LICENSE, Optional.of(ATTRIBUTION)));
+                .isThrownBy(() -> new SourceDescription(blank, DATA_SET, LICENSE, Optional.of(ATTRIBUTION)));
+    }
+
+    @Test
+    void given_a_null_data_set_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SourceDescription(SOURCE_ID, null, LICENSE, Optional.of(ATTRIBUTION)));
+    }
+
+    @Test
+    void given_a_source_id_and_a_data_set_when_asking_for_the_data_set_key_then_it_holds_both() {
+        SourceDescription description = new SourceDescription(SOURCE_ID, DATA_SET, LICENSE, Optional.empty());
+
+        assertThat(description.dataSetKey()).isEqualTo(new DataSetKey(SOURCE_ID, DATA_SET));
     }
 
     @Test
     void given_a_null_license_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new SourceDescription(SOURCE_ID, null, Optional.of(ATTRIBUTION)));
+                .isThrownBy(() -> new SourceDescription(SOURCE_ID, DATA_SET, null, Optional.of(ATTRIBUTION)));
     }
 
     @Test
     void given_a_null_attribution_optional_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new SourceDescription(SOURCE_ID, LICENSE, null));
+        assertThatNullPointerException().isThrownBy(() -> new SourceDescription(SOURCE_ID, DATA_SET, LICENSE, null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t"})
     void given_a_present_but_blank_attribution_text_when_created_then_it_fails(String blank) {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new SourceDescription(SOURCE_ID, LICENSE, Optional.of(blank)));
+                .isThrownBy(() -> new SourceDescription(SOURCE_ID, DATA_SET, LICENSE, Optional.of(blank)));
     }
 }

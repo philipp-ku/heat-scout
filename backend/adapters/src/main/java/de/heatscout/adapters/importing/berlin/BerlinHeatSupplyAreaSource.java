@@ -46,6 +46,7 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     /** License and attribution of the source as documented in docs/data-sources.md (US-105). */
     public static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            null, // STUB #119: the data set is missing
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",

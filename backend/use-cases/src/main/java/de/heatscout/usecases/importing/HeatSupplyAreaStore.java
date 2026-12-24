@@ -14,7 +14,7 @@ public interface HeatSupplyAreaStore extends DataVersionStore {
      *
      * @return the number of areas, or empty if the source has no active version
      */
-    OptionalInt countActiveAreas(String sourceId);
+    OptionalInt countActiveAreas(DataSetKey dataSetKey); // STUB #119
 
     /** Stores all areas with their statements in the given data version; all or nothing. */
     void storeAreas(long versionId, List<ImportedArea> areas);

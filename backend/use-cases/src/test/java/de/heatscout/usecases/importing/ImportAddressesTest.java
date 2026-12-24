@@ -29,10 +29,12 @@ import org.junit.jupiter.api.Test;
 class ImportAddressesTest {
 
     private static final String SOURCE_ID = "DS-BER-02";
+    private static final DataSetKey DATA_SET_KEY = new DataSetKey(SOURCE_ID, DataSet.ADDRESSES);
     private static final long VERSION_ID = 42L;
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     private static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            DataSet.ADDRESSES,
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",
@@ -107,6 +109,15 @@ class ImportAddressesTest {
     @Test
     void given_the_use_case_then_it_is_an_import_run() {
         assertThat(useCase(sourceServing(List.of(FIRST_PAGE), List.of()))).isInstanceOf(ImportRun.class);
+    }
+
+    // --- #119 criterion 5: the drop check compares with the active version of the same data set ---
+
+    @Test
+    void given_a_description_with_a_data_set_when_run_then_the_active_addresses_of_this_data_set_are_counted() {
+        useCase(sourceServing(List.of(FIRST_PAGE), List.of())).run();
+
+        assertThat(store.countedKeys).containsExactly(DATA_SET_KEY);
     }
 
     // --- lock ---
@@ -375,6 +386,7 @@ class ImportAddressesTest {
         private final List<String> calls = new ArrayList<>();
         private final List<String> events = new ArrayList<>();
         private final List<ImportedAddress> storedAddresses = new ArrayList<>();
+        private final List<DataSetKey> countedKeys = new ArrayList<>();
         private boolean lockBusy;
         private DataVersionMetadata beganMetadata;
         private RuntimeException storeAddressesFailure;
@@ -382,7 +394,8 @@ class ImportAddressesTest {
         private OptionalInt activeAddressCount = OptionalInt.empty();
 
         @Override
-        public Optional<SourceLock> tryLock(String sourceId) {
+        public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+            String sourceId = dataSetKey.sourceId();
             events.add("tryLock(" + sourceId + ")");
             if (lockBusy) {
                 return Optional.empty();
@@ -391,8 +404,9 @@ class ImportAddressesTest {
         }
 
         @Override
-        public OptionalInt countActiveAddresses(String sourceId) {
-            events.add("countActiveAddresses(" + sourceId + ")");
+        public OptionalInt countActiveAddresses(DataSetKey dataSetKey) {
+            countedKeys.add(dataSetKey);
+            events.add("countActiveAddresses(" + dataSetKey.sourceId() + ")");
             return activeAddressCount;
         }
 
@@ -423,8 +437,8 @@ class ImportAddressesTest {
         }
 
         @Override
-        public int deleteOldVersions(String sourceId) {
-            record("deleteOldVersions(" + sourceId + ")");
+        public int deleteOldVersions(DataSetKey dataSetKey) {
+            record("deleteOldVersions(" + dataSetKey.sourceId() + ")");
             return deletedVersionCount;
         }
 

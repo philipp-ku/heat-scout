@@ -65,7 +65,7 @@ public final class DataVersionImport {
 
     private Optional<SourceLock> tryLock() {
         try {
-            return store.tryLock(sourceId());
+            return store.tryLock(description.dataSetKey()); // STUB #119
         } catch (RuntimeException e) {
             throw new ImportFailedException("Locking source " + sourceId() + " failed", e);
         }
@@ -172,7 +172,7 @@ public final class DataVersionImport {
      */
     private DataVersionOutcome deleteOldVersions(long versionId, int recordCount) {
         try {
-            int deletedVersionCount = store.deleteOldVersions(sourceId());
+            int deletedVersionCount = store.deleteOldVersions(description.dataSetKey()); // STUB #119
             return new DataVersionOutcome(versionId, recordCount, deletedVersionCount, Optional.empty());
         } catch (RuntimeException e) {
             return new DataVersionOutcome(
