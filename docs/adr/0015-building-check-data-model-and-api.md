@@ -33,12 +33,13 @@ What the existing code and data say (checked on 2026-12-24):
 - The Berlin blocks of the two building layers have the same key, but in
   1,608 of 14,058 common blocks the geometry differs.
 - In a random sample of 20,000 Berlin addresses, 93.1 % are inside a
-  `br_gebaeudetyp` block and 99.7 % inside a `bs_baualter` block. Within
-  10 m, 0.4 % and 0.9 % of the addresses see more than one value. For the
-  geothermal permission, 0.1 % are outside a water protection area but
-  within 10 m of one. Hamburg was not measured; #102 checks overlaps and
-  boundaries there, and a different result reopens decision 4. Method: address points of DS-BER-02 against the full
-  layers in EPSG:25833, intersection and distance of at most 10 m.
+  `br_gebaeudetyp` block and 99.7 % inside a `bs_baualter` block. Within 10 m,
+  0.4 % and 0.9 % of the addresses see more than one value. For the geothermal
+  permission, 0.1 % are outside a water protection area but within 10 m of one.
+  Hamburg was not measured; #102 checks overlaps and boundaries there, and a
+  different result reopens decision 4. Method: address points of DS-BER-02
+  against the full layers in EPSG:25833, intersection and distance of at most
+  10 m.
 
 ## Decision drivers
 
@@ -159,7 +160,9 @@ Proposed: **option 1 in all five decisions.**
   the response contains; facts that do not exist for a city are left out.
   - Each fact has a status enum: a value, or `NO_INFORMATION`, for
     which the value fields are absent. This also applies if the location is in no area of the source, or
-    if the source has no active data version yet.
+    if the source has no active data version yet. The user sees the same text
+    in all these cases. The two heat pump types are separate facts, so one can
+    be missing alone.
   - A fact with a value carries its source ID, attribution text and data
     date.
   - An unknown city or an invalid location gives the problem response of
@@ -181,9 +184,8 @@ Proposed: **option 1 in all five decisions.**
 ## Consequences
 
 - Positive: the heat supply import, lookup and tiles stay as they are.
-- Positive: #102, #103, #110 and #113 follow one pattern and can be done in
-  any order after the first of them has created the shared parts. #103 is
-  itself the import that uses DS-BER-04.
+- Positive: the imports follow one pattern. #102 comes first and creates the
+  shared parts; #103, #110 and #113 follow in any order.
 - Positive: a failing building check never hides the heat supply result.
 - Negative: two requests per address, and two lookups in the database.
 - Negative: every further kind of fact needs a migration and a new domain type.
@@ -197,3 +199,5 @@ Proposed: **option 1 in all five decisions.**
   - #103: add DS-BER-04 to `data-sources.md` and move the two building layers
     there, before any code uses the new ID; US-302 then names DS-BER-04.
   - #104: endpoint, OpenAPI contract and lookup test with real addresses.
+  - #110 and #113: one detail table and one source each.
+  - #108: rules and response fields of the hint, after #107.
