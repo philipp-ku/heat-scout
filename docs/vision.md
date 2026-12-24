@@ -40,5 +40,7 @@ The city portals do not offer this.
 
 - Cities other than Berlin and Hamburg, including NRW
 - A cost calculator with real prices
+- A decision helper that asks about the house and assesses the heating options
+  (later stage, see [E6](requirements/E6-heating-decision-helper.md))
 - User accounts
 - Mobile apps
