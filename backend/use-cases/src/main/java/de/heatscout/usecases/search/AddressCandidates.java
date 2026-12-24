@@ -10,7 +10,9 @@ public interface AddressCandidates {
 
     /**
      * Returns at most {@code limit} addresses of the given cities whose search text has at least the given similarity
-     * to the text, most similar first. An empty set of cities means all cities.
+     * to the text. They are ordered by whether they contain every word of the text, then by similarity (descending),
+     * then by whether they start with the text. The text must be normalised like the search text. An empty set of
+     * cities means all cities.
      */
     List<AddressMatch> search(String text, Set<City> cities, double similarityThreshold, int limit);
 }

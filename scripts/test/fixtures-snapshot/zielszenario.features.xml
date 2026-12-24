@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-21T11:25:09Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:gebietseinheit>BG00001</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Dezentrale Wärmeversorgung</de.hh.up:empfehlung>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:gebietseinheit>BG00002</de.hh.up:gebietseinheit>
+      <de.hh.up:empfehlung>Vorhandenes Wärmenetz und Wärmenetzverdichtung</de.hh.up:empfehlung>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:zielszenario xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:gebietseinheit>EBG0001</de.hh.up:gebietseinheit>
+    </de.hh.up:zielszenario>
+  </wfs:member>
+</wfs:FeatureCollection>

@@ -1,0 +1,36 @@
+# Compose override: both Hamburg imports read a snapshot instead of the live WFS (#93), see
+# docs/hamburg-snapshot.md. Paths are relative to the repository root.
+#
+#   export HAMBURG_SNAPSHOT_DIR=<snapshot directory>
+#   docker compose -f docker-compose.yml -f scripts/hamburg-snapshot/compose.yml \
+#     --profile import run --rm import --source=hamburg
+
+services:
+  hamburg-snapshot:
+    image: nginx:1.29.8-alpine
+    profiles: [import]
+    volumes:
+      - type: bind
+        source: ./scripts/hamburg-snapshot/nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+      - type: bind
+        source: ${HAMBURG_SNAPSHOT_DIR:?set it to the directory of the Hamburg snapshot}
+        target: /snapshot
+        read_only: true
+        bind:
+          create_host_path: false # a wrong path fails instead of creating an empty directory
+    # Requests a stored response, so a directory without a snapshot is unhealthy.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/wfs_zielszenario_kwp?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up%3Azielszenario&RESULTTYPE=hits"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  import:
+    environment:
+      HEATSCOUT_IMPORT_HAMBURG_WFS_BASEURL: http://hamburg-snapshot/wfs_zielszenario_kwp
+      HEATSCOUT_IMPORT_HAMBURGADDRESSES_WFS_BASEURL: http://hamburg-snapshot/HH_WFS_DOG
+    depends_on:
+      hamburg-snapshot:
+        condition: service_healthy
