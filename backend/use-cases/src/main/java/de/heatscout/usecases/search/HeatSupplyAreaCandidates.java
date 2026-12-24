@@ -1,6 +1,8 @@
 package de.heatscout.usecases.search;
 
 import de.heatscout.domain.search.AreaCandidate;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
 import java.util.List;
 
 /** Port: finds the heat supply areas around a location. */

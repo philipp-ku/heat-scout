@@ -1,4 +1,4 @@
-package de.heatscout.usecases.search;
+package de.heatscout.usecases.shared;
 
 import java.util.Arrays;
 

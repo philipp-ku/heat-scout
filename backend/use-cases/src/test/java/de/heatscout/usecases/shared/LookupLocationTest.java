@@ -1,4 +1,4 @@
-package de.heatscout.usecases.search;
+package de.heatscout.usecases.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;

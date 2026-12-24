@@ -1,5 +1,6 @@
 package de.heatscout.adapters.search.web;
 
+import de.heatscout.adapters.shared.web.GeoJsonGeometry;
 import de.heatscout.domain.search.AddressMatch;
 import de.heatscout.domain.search.AddressSearchResult;
 import de.heatscout.domain.shared.address.Address;

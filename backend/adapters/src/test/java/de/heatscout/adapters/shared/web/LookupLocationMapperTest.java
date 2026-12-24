@@ -1,9 +1,9 @@
-package de.heatscout.adapters.search.web;
+package de.heatscout.adapters.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import de.heatscout.usecases.search.LookupLocation;
+import de.heatscout.usecases.shared.LookupLocation;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;

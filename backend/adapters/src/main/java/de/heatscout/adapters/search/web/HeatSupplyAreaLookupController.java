@@ -1,5 +1,7 @@
 package de.heatscout.adapters.search.web;
 
+import de.heatscout.adapters.shared.web.InvalidLocationException;
+import de.heatscout.adapters.shared.web.LookupLocationMapper;
 import de.heatscout.usecases.search.LookUpHeatSupplyArea;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;

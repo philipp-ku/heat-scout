@@ -1,4 +1,4 @@
-package de.heatscout.adapters.search.web;
+package de.heatscout.adapters.shared.web;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
