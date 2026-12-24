@@ -109,18 +109,21 @@ As a homeowner I want to see how the heat supply of my area develops until
 
 1. **Given** a Berlin address
    **When** the result is shown
-   **Then** I see the category for each base year 2025, 2030, 2035, 2040 and
-   2045.
+   **Then** I see a summary with the latest state, and the state in 2025 and
+   every later change until 2045, each once.
 2. **Given** a Hamburg address
    **When** the result is shown
    **Then** I see the available information and a note on which time periods
    are not covered.
 3. **Given** a Berlin base year without data for the address
    **When** the result is shown
-   **Then** that base year is marked as "no information".
+   **Then** the summary says that there is no information for that year.
 
 **Notes:** Hamburg target areas see Q-001 and Q-017: DS-HH-04 gives one
 target statement for 2040 per area, no values per base year (ADR-0004).
+Criteria 1 and 3 were changed with #97: about 90 % of the Berlin areas have
+the same value in all five years, so a list of years repeated itself. What
+an existing heat network means in each city: R-025.
 
 ### US-204: Show a clear message for addresses outside the covered cities
 

@@ -4,6 +4,7 @@ import { type LookupOutcome, lookUpHeatSupplyArea } from '../api/lookUpHeatSuppl
 import type { HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { deferred } from '../test/deferred.ts'
 import {
+  berlinAreaWithUncoveredYear,
   berlinBoundaryResponse,
   berlinInsideResponse,
   berlinNearestBoundaryResponse,
@@ -29,7 +30,14 @@ const NEAREST_HINT = 'Your address is not in any area of the heat plan. The near
 const NO_INFORMATION_TEXT = 'The heat plan has no information for this location.'
 const LOADING_TEXT = 'Loading…'
 const FAILED_TEXT = 'The result is currently unavailable. Please try again later.'
-const HAMBURG_NOTE = 'The heat plan makes no statement for 2025, 2030, 2035, and 2045.'
+const BERLIN_EXISTING = 'There is already a heat network in this area (district heating).'
+const HAMBURG_EXISTING =
+  'There is already a heat network in this area (district heating, local heating or low-temperature local heating).'
+const DECENTRALISED = 'No heat network is intended here. Each building has its own heating.'
+const VALIDITY_NOTE = 'According to the heat plan this applies from 2025 to 2045.'
+const CONNECTION_NOTE = 'The heat plan does not say whether your building is connected.'
+const HAMBURG_NOTE =
+  'The Hamburg heat plan only describes the target year 2040. It makes no statement for other years.'
 
 function answerWith(response: HeatSupplyAreaLookupResponse): void {
   lookUpMock.mockResolvedValue({ kind: 'answer', response })
@@ -50,7 +58,8 @@ function panel(): HTMLElement {
   return screen.getByRole('region', { name: PANEL_NAME })
 }
 
-function timelineRows(area: HTMLElement): HTMLElement[] {
+/** The earlier states of an area, one list item each. */
+function earlierStates(area: HTMLElement): HTMLElement[] {
   return within(within(area).getByRole('list')).getAllByRole('listitem')
 }
 
@@ -77,31 +86,31 @@ describe('ResultPanel', () => {
   })
 
   describe('AC1: category in plain language', () => {
-    it('given an INSIDE answer for Berlin, when the panel is shown, then the area is labelled "Area of your address" with the headline "Target 2045: Heat network exists"', async () => {
+    it('given an INSIDE answer for Berlin, when the panel is shown, then the area is labelled "Area of your address" and says that a heat network already exists', async () => {
       const [area] = await renderAreas(berlinInsideResponse)
 
       expect(area).toHaveAccessibleName(LABEL_CONTAINS)
-      expect(within(area).getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(within(area).getByText(BERLIN_EXISTING)).toBeInTheDocument()
     })
 
-    it('given an INSIDE answer for Hamburg, when the panel is shown, then the headline names the 2040 target', async () => {
+    it('given an INSIDE answer for Hamburg, when the panel is shown, then it names the kinds of heat network that can exist in Hamburg', async () => {
       const [area] = await renderAreas(hamburgInsideResponse)
 
-      expect(within(area).getByText('Target 2040: Heat network exists')).toBeInTheDocument()
+      expect(within(area).getByText(HAMBURG_EXISTING)).toBeInTheDocument()
     })
   })
 
   describe('AC2: boundary and nearest area', () => {
-    it('given INSIDE with boundary and one NEARBY area, when the panel is shown, then both areas appear in API order with their labels below the boundary hint', async () => {
+    it('given INSIDE with boundary and one NEARBY area, when the panel is shown, then both areas appear in API order with their labels and their own summaries below the boundary hint', async () => {
       const areas = await renderAreas(berlinBoundaryResponse)
 
       expect(areas).toHaveLength(2)
       expect(areas[0]).toHaveAccessibleName(LABEL_CONTAINS)
       expect(areas[1]).toHaveAccessibleName(LABEL_NEARBY)
-      expect(within(areas[0]).getByText('Target 2045: Heat network exists')).toBeInTheDocument()
-      expect(
-        within(areas[1]).getByText('Target 2045: Decentralised supply (each building has its own heating)'),
-      ).toBeInTheDocument()
+      expect(within(areas[0]).getByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(within(areas[0]).getByText(`${VALIDITY_NOTE} ${CONNECTION_NOTE}`)).toBeInTheDocument()
+      expect(within(areas[1]).getByText(DECENTRALISED)).toBeInTheDocument()
+      expect(within(areas[1]).getByText(VALIDITY_NOTE)).toBeInTheDocument()
       const hint = within(panel()).getByText(BOUNDARY_HINT)
       expect(precedes(hint, areas[0])).toBe(true)
       expect(screen.queryByText(NEAREST_HINT)).not.toBeInTheDocument()
@@ -147,73 +156,71 @@ describe('ResultPanel', () => {
     })
   })
 
-  describe('AC4: Berlin timeline', () => {
-    it('given a Berlin result, when the timeline is shown, then it is an ordered list of 2025, 2030, 2035, 2040 and 2045 in this order', async () => {
+  // The criteria numbers above are those of #74, the ones below those of #97.
+  describe('#97: summary of a Berlin area', () => {
+    it('given the same statement in all years (AC1), when the panel is shown, then it is explained once, holds until 2045 and no list of years appears', async () => {
       const [area] = await renderAreas(berlinInsideResponse)
+
+      expect(within(area).getAllByText(/heat network/i)).toHaveLength(1)
+      expect(within(area).getByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(within(area).getByText(new RegExp(VALIDITY_NOTE))).toBeInTheDocument()
+      expect(within(area).queryByRole('list')).not.toBeInTheDocument()
+      expect(area).not.toHaveTextContent(/2030|2035|2040/)
+    })
+
+    it('given an existing network (AC4), when the panel is shown, then a note says that the connection of the building is not known and 2025 is not its start', async () => {
+      const [area] = await renderAreas(berlinInsideResponse)
+
+      expect(within(area).getByText(`${VALIDITY_NOTE} ${CONNECTION_NOTE}`)).toBeInTheDocument()
+      expect(area).not.toHaveTextContent('From 2025')
+    })
+
+    it('given a planned network with a period (AC3), when the panel is shown, then the lead names the network and its period in one paragraph', async () => {
+      const [area] = await renderAreas(berlinPlannedResponse)
+
+      expect(
+        within(area).getByText('A new heat network is planned. Connection expected between 2030 and 2035.'),
+      ).toBeInTheDocument()
+      expect(area).not.toHaveTextContent('From 2035')
+    })
+
+    it('given two changes (AC2), when the panel is shown, then the earlier states are an ordered list after the lead, each once', async () => {
+      const [area] = await renderAreas(berlinPlannedResponse)
 
       const list = within(area).getByRole('list')
       expect(list.tagName).toBe('OL')
-      const rows = timelineRows(area)
-      expect(rows).toHaveLength(5)
-      for (const [index, year] of ['2025', '2030', '2035', '2040', '2045'].entries()) {
-        expect(rows[index]).toHaveTextContent(new RegExp(`^${year}`))
-        expect(rows[index]).toHaveTextContent('Heat network exists')
-      }
+      const items = earlierStates(area)
+      expect(items).toHaveLength(2)
+      expect(items[0]).toHaveTextContent(/^As of 2025: No information$/)
+      expect(items[1]).toHaveTextContent(/^From 2030: Review area with high suitability for a heat network$/)
+      expect(precedes(within(area).getByText(/^A new heat network is planned\./), list)).toBe(true)
     })
 
-    it('given a Berlin year with NO_INFORMATION, when the timeline is shown, then that year reads "No information"', async () => {
-      const [area] = await renderAreas(berlinPlannedResponse)
+    it('given a year without a statement (AC6), when the panel is shown, then that year reads "No information" between lead and notes', async () => {
+      const [area] = await renderAreas({ ...berlinInsideResponse, areas: [berlinAreaWithUncoveredYear] })
 
-      const [row2025] = timelineRows(area)
-      expect(row2025).toHaveTextContent(/^2025/)
-      expect(row2025).toHaveTextContent('No information')
-    })
-
-    it('given a review area and a planned network, when the timeline is shown, then the qualifier and the expected period are shown in their years', async () => {
-      const [area] = await renderAreas(berlinPlannedResponse)
-
-      const rows = timelineRows(area)
-      expect(rows[1]).toHaveTextContent('Heat network possible')
-      expect(rows[1]).toHaveTextContent('Review area with high suitability for a heat network')
-      expect(rows[2]).toHaveTextContent(/^2035/)
-      expect(rows[2]).toHaveTextContent('Heat network planned')
-      expect(rows[2]).toHaveTextContent('Connection expected between 2030 and 2035')
-    })
-
-    it('given a 2045 statement with a network kind, when the timeline is shown, then the 2045 row shows the network kind', async () => {
-      const [area] = await renderAreas(berlinPlannedResponse)
-
-      const rows = timelineRows(area)
-      expect(rows[4]).toHaveTextContent(/^2045/)
-      expect(rows[4]).toHaveTextContent('Construction of a new heat network')
-      expect(rows[3]).not.toHaveTextContent('Construction of a new heat network')
-    })
-
-    it('given a statement with several parts, when the timeline is shown, then the parts are separated in the text for screen readers', async () => {
-      const [area] = await renderAreas(berlinPlannedResponse)
-
-      const rows = timelineRows(area)
-      expect(rows[2]).toHaveTextContent(
-        /^2035 Heat network planned, Connection expected between 2030 and 2035$/,
-      )
+      const items = earlierStates(area)
+      expect(items).toHaveLength(2)
+      expect(items[0]).toHaveTextContent(/^As of 2025: Heat network exists$/)
+      expect(items[1]).toHaveTextContent(/^From 2035: No information$/)
+      expect(precedes(within(area).getByRole('list'), within(area).getByText(CONNECTION_NOTE))).toBe(true)
     })
   })
 
-  describe('AC5: Hamburg timeline', () => {
-    it('given a Hamburg result, when the timeline is shown, then it has one row "2040 (target)" with its text and the note naming the uncovered years', async () => {
+  describe('#97: summary of a Hamburg area', () => {
+    it('given a Hamburg result (AC5), when the panel is shown, then the notes say that the heat plan only describes 2040 and no list appears', async () => {
       const [area] = await renderAreas(hamburgInsideResponse)
 
-      const rows = timelineRows(area)
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toHaveTextContent(/^2040 \(target\)/)
-      expect(rows[0]).toHaveTextContent('Heat network exists')
-      expect(within(area).getByText(HAMBURG_NOTE)).toBeInTheDocument()
+      expect(within(area).getByText(HAMBURG_EXISTING)).toBeInTheDocument()
+      expect(within(area).getByText(`${CONNECTION_NOTE} ${HAMBURG_NOTE}`)).toBeInTheDocument()
+      expect(within(area).queryByRole('list')).not.toBeInTheDocument()
     })
 
-    it('given a Berlin result, when the timeline is shown, then there is no note about uncovered years', async () => {
+    it('given a Berlin result, when the panel is shown, then there is no note about a target year', async () => {
       await renderAreas(berlinInsideResponse)
 
-      expect(screen.queryByText(/makes no statement/)).not.toBeInTheDocument()
+      expect(screen.getByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(screen.queryByText(/target year/)).not.toBeInTheDocument()
     })
   })
 

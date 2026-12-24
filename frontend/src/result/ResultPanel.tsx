@@ -9,7 +9,7 @@ interface ResultPanelProps {
   readonly location: GeoJsonPoint
 }
 
-/** Heat supply result for a location: hints, the areas with their timelines, or a state text. */
+/** Heat supply result for a location: hints, the areas with their summaries, or a state text. */
 export function ResultPanel({ location }: ResultPanelProps) {
   const { t } = useTranslation()
   const headingId = useId()
