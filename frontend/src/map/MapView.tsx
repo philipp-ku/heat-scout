@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { GeoJsonPoint } from '../api/types.ts'
+import type { FoundAddress, GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import type { BaseYear, City } from './heatPlans.ts'
 import {
@@ -21,6 +21,8 @@ interface MapViewProps {
   readonly target: MapTarget
   /** The selected address; its result covers a part of the map. */
   readonly location?: GeoJsonPoint
+  /** STUB (#124, test-writer): never called yet. */
+  readonly onAddressSelect: (address: FoundAddress) => void
 }
 
 /** The map with the heat supply areas of a heat plan for one year and the selected address. */

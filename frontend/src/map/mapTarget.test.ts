@@ -55,6 +55,14 @@ describe('targetCamera', () => {
     })
   })
 
+  it('given a clicked address, when a new map starts there, then the camera is the one of an address', () => {
+    const { location } = jungfernstieg1
+
+    const camera = targetCamera({ kind: 'clickedAddress', location }, DESKTOP, true)
+
+    expect(camera).toEqual(targetCamera({ kind: 'address', location }, DESKTOP, true))
+  })
+
   describe('of a heat plan', () => {
     it('given a large desktop, when Berlin is the target, then the city fills the free part of the map', () => {
       const camera = planCamera('BERLIN', LARGE_DESKTOP)

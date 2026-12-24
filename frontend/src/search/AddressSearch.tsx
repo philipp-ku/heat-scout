@@ -26,6 +26,8 @@ interface AddressSearchProps {
   readonly onSelect: (address: FoundAddress) => void
   /** Called once when the user changes the text after selecting an address. */
   readonly onEdit?: () => void
+  /** STUB (#124, test-writer): has no effect yet. */
+  readonly address?: FoundAddress
 }
 
 /** Address search as a WAI-ARIA 1.2 combobox with a list of suggested addresses. */

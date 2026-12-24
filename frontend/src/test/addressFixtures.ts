@@ -1,6 +1,6 @@
 // Test data for the address search: addresses and API answers shaped like the generated
 // OpenAPI types (ADR-0013), so a change of the API contract breaks the type check of the tests.
-import type { AddressSearchResponse, FoundAddress } from '../api/types.ts'
+import type { AddressSearchResponse, FoundAddress, NearestAddressResponse } from '../api/types.ts'
 
 export const torstrasse1: FoundAddress = {
   city: 'BERLIN',
@@ -51,3 +51,10 @@ export const outsideCoverageResponse: AddressSearchResponse = {
   result: 'OUTSIDE_COVERAGE',
   addresses: [],
 }
+
+/** The answer to a place with an address nearby. */
+export function foundNearby(address: FoundAddress): NearestAddressResponse {
+  return { result: 'FOUND', address }
+}
+
+export const noneNearbyResponse: NearestAddressResponse = { result: 'NONE_NEARBY' }

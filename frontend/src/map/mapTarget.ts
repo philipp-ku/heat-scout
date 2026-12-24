@@ -8,6 +8,8 @@ import { freeMapPadding, type Viewport } from './mapPadding.ts'
 export type MapTarget =
   | { readonly kind: 'plan'; readonly city: City }
   | { readonly kind: 'address'; readonly location: GeoJsonPoint }
+  // STUB (#124, test-writer): the kind has no behaviour yet.
+  | { readonly kind: 'clickedAddress'; readonly location: GeoJsonPoint }
 
 export interface TargetCamera {
   readonly center: [longitude: number, latitude: number]
@@ -30,6 +32,10 @@ export function targetCamera(target: MapTarget, viewport: Viewport, hasResult: b
   const padding = freeMapPadding(viewport, hasResult)
   if (target.kind === 'address') {
     return { center: target.location.coordinates as [number, number], zoom: ADDRESS_ZOOM, padding }
+  }
+  // STUB (#124, test-writer): replace with the camera of a clicked address.
+  if (target.kind === 'clickedAddress') {
+    throw new Error('The target clickedAddress is not implemented yet (#124)')
   }
   return { ...fitBounds(HEAT_PLANS[target.city].bounds, freeSize(viewport, padding)), padding }
 }

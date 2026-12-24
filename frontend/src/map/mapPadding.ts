@@ -40,3 +40,8 @@ function keepFreeHeight(height: number, top: number, bottom: number) {
   const scale = Math.min(1, (height - MIN_FREE_HEIGHT_PX) / (top + bottom))
   return { top: top * scale, bottom: bottom * scale }
 }
+
+// STUB (#124, test-writer): no behaviour yet, only the signature for the tests.
+export function isMarkerCovered(_point: { readonly x: number; readonly y: number }, _viewport: Viewport): boolean {
+  throw new Error('isMarkerCovered is not implemented yet (#124)')
+}

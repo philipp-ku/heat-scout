@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freeMapPadding, type Viewport } from './mapPadding.ts'
+import { freeMapPadding, isMarkerCovered, type Viewport } from './mapPadding.ts'
 
 const ADDRESS_CARD_RIGHT_EDGE_PX = 432 // 1rem margin and 26rem width, see App.css
 const ADDRESS_CARD_HEIGHT_SHARE = 0.45
@@ -100,5 +100,62 @@ describe('freeMapPadding', () => {
     expect(top).toBeLessThanOrEqual(SEARCH_CARD_PX + MARKER_HEIGHT_PX + 2 * STACKED_CARD_MARGIN_PX)
     expect(bottom).toBeGreaterThanOrEqual(CLOSED_PANEL_ON_PHONES_PX)
     expect(left).toBeLessThan(ADDRESS_CARD_RIGHT_EDGE_PX)
+  })
+})
+
+describe('isMarkerCovered', () => {
+  const DESKTOP = { width: 1280, height: 800 }
+  const PHONE = { width: 375, height: 700 }
+  const PHONE_IN_LANDSCAPE = { width: 844, height: 390 }
+
+  it.each([
+    { place: 'next to the address card', viewport: DESKTOP, point: { x: 455, y: 400 } },
+    { place: 'between the cards', viewport: DESKTOP, point: { x: 700, y: 250 } },
+    { place: 'between the cards above the credits', viewport: DESKTOP, point: { x: 700, y: 725 } },
+    { place: 'above the panel', viewport: DESKTOP, point: { x: 1200, y: 340 } },
+    { place: 'left of the panel', viewport: DESKTOP, point: { x: 890, y: 700 } },
+    { place: 'below the top edge', viewport: DESKTOP, point: { x: 700, y: 50 } },
+    { place: 'between the cards', viewport: PHONE, point: { x: 187, y: 400 } },
+    { place: 'between the cards at the side', viewport: PHONE, point: { x: 40, y: 380 } },
+    { place: 'above the panel', viewport: PHONE_IN_LANDSCAPE, point: { x: 600, y: 100 } },
+  ])('given $viewport.width x $viewport.height, when the marker stands $place, then it is not covered', ({ viewport, point }) => {
+    expect(isMarkerCovered(point, viewport)).toBe(false)
+  })
+
+  it.each([
+    { place: 'on the address card', viewport: DESKTOP, point: { x: 200, y: 200 } },
+    { place: 'below the address card, which can grow', viewport: DESKTOP, point: { x: 200, y: 700 } },
+    { place: 'at the edge of the address card', viewport: DESKTOP, point: { x: 440, y: 400 } },
+    { place: 'too close to the top edge', viewport: DESKTOP, point: { x: 700, y: 30 } },
+    { place: 'on the credits', viewport: DESKTOP, point: { x: 700, y: 750 } },
+    { place: 'on the panel', viewport: DESKTOP, point: { x: 1100, y: 500 } },
+    { place: 'with its right half on the panel', viewport: DESKTOP, point: { x: 905, y: 600 } },
+    { place: 'on the address card', viewport: PHONE, point: { x: 187, y: 200 } },
+    { place: 'with its head on the address card', viewport: PHONE, point: { x: 187, y: 350 } },
+    { place: 'on the panel', viewport: PHONE, point: { x: 187, y: 500 } },
+    { place: 'on the credits', viewport: PHONE, point: { x: 187, y: 680 } },
+    { place: 'outside the page', viewport: PHONE, point: { x: -50, y: 400 } },
+    { place: 'on the address card', viewport: PHONE_IN_LANDSCAPE, point: { x: 300, y: 100 } },
+    { place: 'on the panel', viewport: PHONE_IN_LANDSCAPE, point: { x: 600, y: 200 } },
+    { place: 'on the credits', viewport: PHONE_IN_LANDSCAPE, point: { x: 455, y: 360 } },
+  ])('given $viewport.width x $viewport.height, when the marker stands $place, then it is covered', ({ viewport, point }) => {
+    expect(isMarkerCovered(point, viewport)).toBe(true)
+  })
+
+  // Otherwise the map would move again after every click on the same place.
+  it.each([
+    DESKTOP,
+    PHONE,
+    PHONE_IN_LANDSCAPE,
+    { width: 1920, height: 1080 },
+    { width: 801, height: 600 },
+    { width: 801, height: 360 },
+    { width: 800, height: 360 },
+    { width: 320, height: 480 },
+  ])('given $width x $height, when the marker stands where the map would move it, then it is not covered', (viewport) => {
+    const { top, left } = freeMapPadding(viewport, true)
+    const { width, height } = freePart(viewport, true)
+
+    expect(isMarkerCovered({ x: left + width / 2, y: top + height / 2 }, viewport)).toBe(false)
   })
 })

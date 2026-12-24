@@ -10,4 +10,7 @@ export type GeoJsonPoint = Schemas['GeoJsonGeometry']
 export type HeatSupplyAreaLookupRequest = Schemas['HeatSupplyAreaLookupRequest']
 export type HeatSupplyAreaLookupResponse = Schemas['HeatSupplyAreaLookupResponse']
 export type LookedUpArea = Schemas['LookedUpAreaResponse']
+// STUB (#124, test-writer): the types that the tests need.
+export type NearestAddressRequest = Schemas['NearestAddressRequest']
+export type NearestAddressResponse = Schemas['NearestAddressResponse']
 export type SupplyStatement = Schemas['SupplyStatementResponse']

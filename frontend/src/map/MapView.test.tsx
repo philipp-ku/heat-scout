@@ -19,7 +19,7 @@ vi.mock('./mapLibreSetup.ts', { spy: true })
 const BERLIN_PLAN: MapTarget = { kind: 'plan', city: 'BERLIN' }
 const HAMBURG_PLAN: MapTarget = { kind: 'plan', city: 'HAMBURG' }
 /** The properties of the map when the page is opened. */
-const BERLIN = { city: 'BERLIN', baseYear: 2040, target: BERLIN_PLAN } as const
+const BERLIN = { city: 'BERLIN', baseYear: 2040, target: BERLIN_PLAN, onAddressSelect: () => {} } as const
 
 function isHeatLayer(layer: LayerSpecification): boolean {
   return 'source' in layer && layer.source === HEAT_SUPPLY_SOURCE_ID

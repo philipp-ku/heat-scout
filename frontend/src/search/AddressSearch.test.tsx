@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { searchAddress } from '../api/searchAddress.ts'
+import { searchAddress, type SearchOutcome } from '../api/searchAddress.ts'
 import type { FoundAddress } from '../api/types.ts'
 import {
   candidatesResponse,
@@ -12,6 +12,7 @@ import {
   torstrasse1,
   torstrasse11,
 } from '../test/addressFixtures.ts'
+import { deferred } from '../test/deferred.ts'
 import { spyOnConsoleAndStorage } from '../test/privacySpies.ts'
 import { advanceTime, passDebounce, SEARCH_DEBOUNCE_MS } from '../test/timers.ts'
 import { AddressSearch } from './AddressSearch.tsx'
@@ -308,6 +309,136 @@ describe('AddressSearch', () => {
       await user.type(input, '{Backspace}')
 
       expect(onEdit).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('an address selected on the map', () => {
+    let onEdit: ReturnType<typeof vi.fn<() => void>>
+
+    function renderWithAddress() {
+      onEdit = vi.fn<() => void>()
+      const search = (address?: FoundAddress) => <AddressSearch onSelect={onSelect} onEdit={onEdit} address={address} />
+      const { rerender, container } = render(search())
+      return {
+        input: combobox(),
+        liveRegion: () => liveRegion(container),
+        setAddress: (address?: FoundAddress) => rerender(search(address)),
+      }
+    }
+
+    it('given an empty field, when an address is selected on the map, then the field shows it without a search', async () => {
+      const { input, setAddress } = renderWithAddress()
+
+      setAddress(torstrasse1)
+      await passDebounce()
+
+      expect(input).toHaveValue(torstrasse1.formatted)
+      expectListClosed(input)
+      expect(searchAddressMock).not.toHaveBeenCalled()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(onEdit).not.toHaveBeenCalled()
+    })
+
+    it('given an address from the map, when another one is selected there, then the field shows the new one', () => {
+      const { input, setAddress } = renderWithAddress()
+      setAddress(torstrasse1)
+
+      setAddress(jungfernstieg1)
+
+      expect(input).toHaveValue(jungfernstieg1.formatted)
+    })
+
+    it('given a user who is typing, when an address is selected on the map before the search starts, then no search starts', async () => {
+      const { input, setAddress } = renderWithAddress()
+      await user.type(input, 'Torstr 1')
+
+      setAddress(jungfernstieg1)
+      await passDebounce()
+
+      expect(input).toHaveValue(jungfernstieg1.formatted)
+      expect(searchAddressMock).not.toHaveBeenCalled()
+    })
+
+    it('given a running search, when an address is selected on the map, then the late answer neither opens the list nor shows a message', async () => {
+      const answer = deferred<SearchOutcome>()
+      searchAddressMock.mockReturnValue(answer.promise)
+      const { input, liveRegion, setAddress } = renderWithAddress()
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+
+      setAddress(jungfernstieg1)
+      expect(searchAddressMock.mock.calls[0][1].aborted).toBe(true)
+      answer.resolve({ kind: 'answer', response: candidatesResponse })
+      await passDebounce()
+
+      expect(input).toHaveValue(jungfernstieg1.formatted)
+      expectListClosed(input)
+      expect(liveRegion()).toHaveTextContent('')
+    })
+
+    it('given open suggestions, when an address is selected on the map, then the list closes and Enter selects nothing', async () => {
+      const { input, setAddress } = renderWithAddress()
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+      await user.keyboard('{ArrowDown}')
+      expect(optionTexts()).toHaveLength(2)
+
+      setAddress(jungfernstieg1)
+
+      expectListClosed(input)
+      await user.keyboard('{Enter}')
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(input).toHaveValue(jungfernstieg1.formatted)
+    })
+
+    it('given a message, when an address is selected on the map, then the message disappears', async () => {
+      searchAddressMock.mockResolvedValue({ kind: 'answer', response: notFoundResponse })
+      const { input, liveRegion, setAddress } = renderWithAddress()
+      await typeAndWaitForAnswer(input, 'Xyzweg 99')
+      expect(liveRegion()).toHaveTextContent(NOT_FOUND_TEXT)
+
+      setAddress(jungfernstieg1)
+
+      expect(liveRegion()).toHaveTextContent('')
+    })
+
+    it('given an address from the map, when the user edits the text, then onEdit is called once, the typed text stays and a search starts', async () => {
+      const { input, setAddress } = renderWithAddress()
+      setAddress(torstrasse1)
+
+      await user.type(input, '{Backspace}')
+      expect(onEdit).toHaveBeenCalledTimes(1)
+      setAddress(undefined)
+      await user.type(input, '{Backspace}')
+      await passDebounce()
+
+      const typed = torstrasse1.formatted.slice(0, -2)
+      expect(onEdit).toHaveBeenCalledTimes(1)
+      expect(input).toHaveValue(typed)
+      expect(searchAddressMock).toHaveBeenCalledTimes(1)
+      expect(searchAddressMock).toHaveBeenCalledWith(typed, expect.any(AbortSignal))
+    })
+
+    it('given an edited address from the map, when the same address is selected there again, then the field shows it again', async () => {
+      const { input, setAddress } = renderWithAddress()
+      setAddress(torstrasse1)
+      await user.type(input, '{Backspace}')
+      setAddress(undefined)
+
+      setAddress({ ...torstrasse1 })
+
+      expect(input).toHaveValue(torstrasse1.formatted)
+    })
+
+    it('given an address selected in the list, when it is passed back, then it stays selected and an edit is reported once', async () => {
+      const { input, setAddress } = renderWithAddress()
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+      await user.click(screen.getByRole('option', { name: torstrasse1.formatted }))
+
+      setAddress(torstrasse1)
+      expect(input).toHaveValue(torstrasse1.formatted)
+      expect(onSelect).toHaveBeenCalledTimes(1)
+      await user.type(input, '{Backspace}{Backspace}')
+
+      expect(onEdit).toHaveBeenCalledTimes(1)
     })
   })
 

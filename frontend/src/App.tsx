@@ -27,7 +27,14 @@ export default function App() {
 
   return (
     <div className="app">
-      <MapView city={city} baseYear={baseYear} target={mapTarget} location={selectedAddress?.location} />
+      <MapView
+        city={city}
+        baseYear={baseYear}
+        target={mapTarget}
+        location={selectedAddress?.location}
+        // STUB (#124, test-writer): does nothing yet.
+        onAddressSelect={() => {}}
+      />
       <div className="app-card">
         <AddressSearch onSelect={selectAddress} onEdit={() => setSelectedAddress(undefined)} />
         {selectedAddress && <ResultPanel location={selectedAddress.location} />}
