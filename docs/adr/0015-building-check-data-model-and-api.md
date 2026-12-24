@@ -17,7 +17,7 @@ and every fact describes an area:
 | Heat pump potential, Hamburg | DS-HH-03, two layers | area unit, integer key `gebietskennung` | 26,150 per layer |
 | Building type, Berlin | DS-BER-01, `br_gebaeudetyp` | RBS block, key `blocknr` | 14,079 |
 | Building age, Berlin | DS-BER-01, `bs_baualter` | RBS block, key `blocknr` | 16,578 |
-| Geothermal permission, Berlin | DS-BER-03 | own areas without a business key | 1,632 |
+| Geothermal permission, Berlin | DS-BER-03 | own areas, only a technical `id` | 1,632 |
 | Heating mix, Hamburg | DS-HH-01 | area unit, key `BG` + 5 digits | 26,150 |
 
 What the existing code and data say (checked on 2026-12-24):
@@ -36,7 +36,8 @@ What the existing code and data say (checked on 2026-12-24):
   `br_gebaeudetyp` block and 99.7 % inside a `bs_baualter` block. Within
   10 m, 0.4 % and 0.9 % of the addresses see more than one value. For the
   geothermal permission, 0.1 % are outside a water protection area but
-  within 10 m of one. Method: address points of DS-BER-02 against the full
+  within 10 m of one. Hamburg was not measured; #102 checks overlaps and
+  boundaries there, and a different result reopens decision 4. Method: address points of DS-BER-02 against the full
   layers in EPSG:25833, intersection and distance of at most 10 m.
 
 ## Decision drivers
@@ -143,7 +144,10 @@ Proposed: **option 1 in all five decisions.**
   `BUILDING_AGE`, `GEOTHERMAL_PERMISSION` and `HEATING_MIX`, one per source
   layer; both heat pump kinds share one detail table. Areas of different
   layers are stored separately, even if they share a key, because their
-  geometries can differ. No keys are joined across sources; the location
+  geometries can differ. The area key is unique only within a data version
+  and a kind; for DS-BER-03 it is the technical `id` of the layer (unique on
+  2026-12-24). A new import replaces the whole version, so keys never have to
+  be matched between versions. No keys are joined across sources; the location
   connects the facts.
 - **Import:** the existing flow `DataVersionImport` with one source per
   service and topic: `hamburg-heat-pump-potential` (DS-HH-03),
@@ -153,8 +157,8 @@ Proposed: **option 1 in all five decisions.**
 - **API:** `POST /api/v1/building-check/lookup` with the location and the
   city of the address in the body (ADR-0013). The city decides which facts
   the response contains; facts that do not exist for a city are left out.
-  - Each fact has a status enum: a value, or `NO_INFORMATION` without a
-    value. This also applies if the location is in no area of the source, or
+  - Each fact has a status enum: a value, or `NO_INFORMATION`, for
+    which the value fields are absent. This also applies if the location is in no area of the source, or
     if the source has no active data version yet.
   - A fact with a value carries its source ID, attribution text and data
     date.
@@ -164,7 +168,8 @@ Proposed: **option 1 in all five decisions.**
 - **Hint:** derived in `domain.buildingcheck` by the rules of Q-013 and
   returned with the values and the rule it is based on. The sentence about
   a heat network at the address comes from the heat supply result, which the
-  frontend already has, so the slices stay independent.
+  frontend already has, so the slices stay independent. The response fields
+  of the hint are added with #108, after #107 has answered Q-013.
 - **Boundaries:** the containing area, otherwise the nearest one within the
   same configured tolerance as the heat supply lookup.
 - **Shared code:** `LookupLocation` and `BoundaryTolerance` move from
@@ -177,7 +182,8 @@ Proposed: **option 1 in all five decisions.**
 
 - Positive: the heat supply import, lookup and tiles stay as they are.
 - Positive: #102, #103, #110 and #113 follow one pattern and can be done in
-  any order after the first of them has created the shared parts.
+  any order after the first of them has created the shared parts. #103 is
+  itself the import that uses DS-BER-04.
 - Positive: a failing building check never hides the heat supply result.
 - Negative: two requests per address, and two lookups in the database.
 - Negative: every further kind of fact needs a migration and a new domain type.
