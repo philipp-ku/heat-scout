@@ -69,3 +69,6 @@ heatscout:
     # Maximum number of candidates the address search result is decided on
     # (#84); from address-result-limit to 200.
     address-candidate-pool-size: 50
+    # Maximum distance between a point on the map and its nearest address
+    # (#123); above 0, up to 200 m.
+    nearest-address-max-metres: 50

@@ -6,8 +6,8 @@ import de.heatscout.domain.shared.heatsupply.City;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * An address found by the search. A found address usually equals the typed text, so {@link #toString()} shows
- * neither the address nor its location; Spring logs response bodies at DEBUG through it (NFR-001, NFR-002).
+ * An address found by the search or nearest to a point. It usually equals the typed text or shows the clicked place,
+ * so {@link #toString()} shows neither the address nor its location; Spring logs response bodies at DEBUG through it (NFR-001, NFR-002).
  *
  * @param formatted the address as one line, e.g. {@code Rathausmarkt 1, 20095 Hamburg}
  * @param street street name

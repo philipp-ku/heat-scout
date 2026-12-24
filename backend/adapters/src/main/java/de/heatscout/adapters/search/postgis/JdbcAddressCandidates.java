@@ -75,7 +75,12 @@ public final class JdbcAddressCandidates implements AddressCandidates {
     }
 
     private static AddressMatch toMatch(ResultSet row) throws SQLException {
-        Address address = new Address(
+        return new AddressMatch(toAddress(row), toLocation(row), row.getDouble("similarity"));
+    }
+
+    /** Maps the address columns of a row; shared with {@link JdbcNearestAddresses}. */
+    static Address toAddress(ResultSet row) throws SQLException {
+        return new Address(
                 City.valueOf(row.getString("city")),
                 row.getString("source_key"),
                 row.getString("street"),
@@ -84,7 +89,10 @@ public final class JdbcAddressCandidates implements AddressCandidates {
                 row.getString("postcode"),
                 row.getString("district"),
                 row.getString("borough"));
-        Wgs84Point location = new Wgs84Point(row.getDouble("longitude"), row.getDouble("latitude"));
-        return new AddressMatch(address, location, row.getDouble("similarity"));
+    }
+
+    /** Maps the columns {@code longitude} and {@code latitude} of a row; shared with {@link JdbcNearestAddresses}. */
+    static Wgs84Point toLocation(ResultSet row) throws SQLException {
+        return new Wgs84Point(row.getDouble("longitude"), row.getDouble("latitude"));
     }
 }

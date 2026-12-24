@@ -4,12 +4,22 @@ import de.heatscout.domain.search.LocatedAddress;
 import de.heatscout.usecases.shared.LookupLocation;
 import java.util.Optional;
 
-/** STUB (#123, test-writer): not implemented. */
+/**
+ * Use case: finds the nearest address to a point on the map (US-206). It logs neither the location nor the address
+ * (NFR-001, NFR-002).
+ */
 public final class FindNearestAddress {
 
-    public FindNearestAddress(NearestAddresses addresses, NearestAddressDistance maximum) {}
+    private final NearestAddresses addresses;
+    private final NearestAddressDistance maximum;
 
+    public FindNearestAddress(NearestAddresses addresses, NearestAddressDistance maximum) {
+        this.addresses = addresses;
+        this.maximum = maximum;
+    }
+
+    /** Finds the nearest address within the configured maximum distance; empty if there is none. */
     public Optional<LocatedAddress> find(LookupLocation location) {
-        throw new UnsupportedOperationException("stub of #123");
+        return addresses.nearest(location, maximum);
     }
 }

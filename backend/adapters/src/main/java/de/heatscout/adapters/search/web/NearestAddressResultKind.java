@@ -1,7 +1,9 @@
 package de.heatscout.adapters.search.web;
 
-/** STUB (#123, test-writer): the documentation is missing. */
+/** Kind of the result of a nearest address request (US-206). */
 public enum NearestAddressResultKind {
+    /** An address lies within the maximum distance. */
     FOUND,
+    /** No address lies within the maximum distance. */
     NONE_NEARBY
 }
