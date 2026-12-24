@@ -1,9 +1,9 @@
 # ADR-0015: Building check data model and API
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-24
 - **Deciders:** Philipp
-- **Related:** #101, #102, #103, #104, #108, #110, #113, US-301, US-302,
+- **Related:** #101, #102, #103, #104, #108, #110, #113, #119, US-301, US-302,
   US-303, US-304, US-305, Q-011, Q-013, R-011, ADR-0004, ADR-0005, ADR-0008,
   ADR-0010, ADR-0013
 
@@ -133,7 +133,10 @@ What the existing code and data say (checked on 2026-12-24):
 
 ## Decision
 
-Proposed: **option 1 in all five decisions.**
+**Option 2 in decision 2, option 1 in the other four decisions.** The
+proposal for decision 2 was option 1; the developer chose option 2.
+Every service keeps one entry in `data-sources.md`, and the existing imports
+are adapted once for it (#119).
 
 - **Domain** (`domain.buildingcheck`): one immutable type per fact
   (`HeatPumpPotential`, `BuildingType`, `BuildingAge`, `GeothermalPermission`,
@@ -150,19 +153,23 @@ Proposed: **option 1 in all five decisions.**
   2026-12-24). A new import replaces the whole version, so keys never have to
   be matched between versions. No keys are joined across sources; the location
   connects the facts.
-- **Import:** the existing flow `DataVersionImport` with one source per
+- **Data versions:** `data_version` gets a data set column. At most one
+  version is active per source ID and data set. The import lock, the cleanup
+  of old versions and the maximum drop check use both values. The migration
+  assigns the existing versions to the data set of their import.
+- **Import:** the existing flow `DataVersionImport` with one import per
   service and topic: `hamburg-heat-pump-potential` (DS-HH-03),
-  `berlin-buildings` (DS-BER-04), `berlin-geothermal-permission` (DS-BER-03)
-  and `hamburg-heating-mix` (DS-HH-01). A source with two layers fails if one
-  of them is empty.
+  `berlin-buildings` (DS-BER-01, own data set next to the heat supply areas),
+  `berlin-geothermal-permission` (DS-BER-03) and `hamburg-heating-mix`
+  (DS-HH-01). An import with two layers fails if one of them is empty.
 - **API:** `POST /api/v1/building-check/lookup` with the location and the
   city of the address in the body (ADR-0013). The city decides which facts
   the response contains; facts that do not exist for a city are left out.
   - Each fact has a status enum: a value, or `NO_INFORMATION`, for
-    which the value fields are absent. This also applies if the location is in no area of the source, or
-    if the source has no active data version yet. The user sees the same text
-    in all these cases. The two heat pump types are separate facts, so one can
-    be missing alone.
+    which the value fields are absent. This also applies if the location is
+    in no area of the data set, or if the data set has no active version yet.
+    The user sees the same text in all these cases. The two heat pump types
+    are separate facts, so one can be missing alone.
   - A fact with a value carries its source ID, attribution text and data
     date.
   - An unknown city or an invalid location gives the problem response of
@@ -183,10 +190,13 @@ Proposed: **option 1 in all five decisions.**
 
 ## Consequences
 
-- Positive: the heat supply import, lookup and tiles stay as they are.
-- Positive: the imports follow one pattern. #102 comes first and creates the
-  shared parts; #103, #110 and #113 follow in any order.
+- Positive: the heat supply lookup and tiles stay as they are.
+- Positive: one service has one source ID, however many data sets it provides.
+- Positive: the imports follow one pattern. #102 creates the shared parts.
 - Positive: a failing building check never hides the heat supply result.
+- Negative: `data_version`, the import lock, the cleanup and the stores of the
+  existing heat supply and address imports have to change before the first new
+  import (#119).
 - Negative: two requests per address, and two lookups in the database.
 - Negative: every further kind of fact needs a migration and a new domain type.
 - Negative: near a water protection area, the result can say that geothermal
@@ -194,13 +204,14 @@ Proposed: **option 1 in all five decisions.**
   neighbouring areas are not shown (decision 4). The UI
   text must say that the water authority decides every case (US-305).
 - Follow-up work, in this order:
-  1. #102, import of the heat pump potential (DS-HH-03): create
+  1. #119, data set column in `data_version`: migration and adaptation of the
+     existing imports, without a change of their behaviour.
+  2. #102, import of the heat pump potential (DS-HH-03): create
      `building_check_area`, the store and the first detail table; move the
      shared types.
-  2. In any order: #103, import of the Berlin building type and age (adds
-     DS-BER-04 to `data-sources.md` before its own code uses it; US-302 then
-     names DS-BER-04); #113, import of the geothermal permission (DS-BER-03);
-     #110, import of the heating mix (DS-HH-01).
-  3. #104, after #102 and #103: endpoint, OpenAPI contract and lookup test
+  3. In any order: #103, import of the Berlin building type and age
+     (DS-BER-01, own data set); #113, import of the geothermal permission
+     (DS-BER-03); #110, import of the heating mix (DS-HH-01).
+  4. #104, after #102 and #103: endpoint, OpenAPI contract and lookup test
      with real addresses. #111 and #114 add their facts to it.
-  4. #108, after #104 and #107: rules and response fields of the hint.
+  5. #108, after #104 and #107: rules and response fields of the hint.
