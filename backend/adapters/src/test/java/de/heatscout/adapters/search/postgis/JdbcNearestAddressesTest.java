@@ -13,6 +13,7 @@ import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.search.NearestAddressDistance;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +45,7 @@ class JdbcNearestAddressesTest {
 
     private static final double LATITUDE = 52.5;
     private static final double ONE_MICROMETRE = 1e-6;
+    private static final String GEOGRAPHY_INDEX = "address_geog_idx";
 
     @Container
     private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
@@ -217,6 +219,51 @@ class JdbcNearestAddressesTest {
         return addresses.nearest(
                 new LookupLocationMapper().toLookupLocation(new GeoJsonGeometry("Point", List.of(longitude, latitude))),
                 maximum);
+    }
+
+    /**
+     * The query uses the geography index. Among addresses spread over the city any other index would read far more
+     * rows; sequential scans are disabled for new sessions of the test database. The usage counter of the index proves it.
+     */
+    @Test
+    void given_many_addresses_and_no_sequential_scans_when_searching_then_the_geography_index_is_used()
+            throws InterruptedException {
+        LocatedAddress[] spread = IntStream.rangeClosed(1, 2000)
+                .mapToObj(number -> berlinAt("Ahornweg", number, (number % 50) * 0.002, (number / 50) * 0.002 + 0.0001))
+                .toArray(LocatedAddress[]::new);
+        activeBerlin(spread);
+        jdbc.sql("ANALYZE address").update();
+        long scansBefore = geographyIndexScans();
+
+        jdbc.sql("ALTER DATABASE " + POSTGIS.getDatabaseName() + " SET enable_seqscan = off")
+                .update();
+        try {
+            assertThat(nearestAddress(FIFTY_METRES)).isPresent();
+        } finally {
+            jdbc.sql("ALTER DATABASE " + POSTGIS.getDatabaseName() + " RESET enable_seqscan")
+                    .update();
+        }
+
+        assertThat(awaitGeographyIndexScansAbove(scansBefore))
+                .as("scans of %s", GEOGRAPHY_INDEX)
+                .isGreaterThan(scansBefore);
+    }
+
+    private static long geographyIndexScans() {
+        return jdbc.sql("SELECT coalesce(sum(idx_scan), 0) FROM pg_stat_user_indexes WHERE indexrelname = ?")
+                .param(GEOGRAPHY_INDEX)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Index statistics are flushed asynchronously when a session ends, so the counter is polled for 10 s. */
+    private static long awaitGeographyIndexScansAbove(long previous) throws InterruptedException {
+        long scans = geographyIndexScans();
+        for (int attempt = 0; attempt < 100 && scans <= previous; attempt++) {
+            Thread.sleep(100);
+            scans = geographyIndexScans();
+        }
+        return scans;
     }
 
     /** Distance between the requested point in Berlin and the address, on the spheroid or on a sphere. */

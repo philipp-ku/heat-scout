@@ -223,6 +223,28 @@ class NearestAddressApiTest {
         assertThat(response.body()).doesNotContain(PERSONAL_FRAGMENTS);
     }
 
+    @Test
+    void givenAcceptHeaderWithoutJson_whenFindingTheNearest_thenItIsA406ProblemWithoutTheCoordinates()
+            throws Exception {
+        HttpResponse<String> response = post(NEAREST_PATH, "application/json", "text/html", POINT_NEAR_QUENDELSTIEG);
+
+        assertProblem(response, 406);
+        assertThat(response.body()).doesNotContain(PERSONAL_FRAGMENTS);
+    }
+
+    @Test
+    void givenGetRequest_whenCallingTheNearestPath_thenMethodNotAllowed() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + NEAREST_PATH))
+                    .GET()
+                    .build();
+
+            assertThat(client.send(request, HttpResponse.BodyHandlers.ofString())
+                            .statusCode())
+                    .isEqualTo(405);
+        }
+    }
+
     // --- criterion 6: not logged, not stored ---
 
     @Test
@@ -278,10 +300,15 @@ class NearestAddressApiTest {
 
     private HttpResponse<String> post(String path, String contentType, String body)
             throws IOException, InterruptedException {
+        return post(path, contentType, "application/json, application/problem+json", body);
+    }
+
+    private HttpResponse<String> post(String path, String contentType, String accept, String body)
+            throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                     .header("Content-Type", contentType)
-                    .header("Accept", "application/json, application/problem+json")
+                    .header("Accept", accept)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             return client.send(request, HttpResponse.BodyHandlers.ofString());

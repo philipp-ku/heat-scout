@@ -59,6 +59,7 @@ class OpenApiContractTest {
             "./gradlew :app-api:test --tests '*OpenApiContractTest' -PupdateOpenApi";
     private static final String LOOKUP_PATH = "/api/v1/heat-supply-areas/lookup";
     private static final String SEARCH_PATH = "/api/v1/addresses/search";
+    private static final String NEAREST_PATH = "/api/v1/addresses/nearest";
     private static final String TILE_JSON_PATH = "/api/v1/heat-supply-tiles/tilejson.json";
     private static final String TILE_PATH = "/api/v1/heat-supply-tiles/{version}/{z}/{x}/{y}.mvt";
     private static final String PROBLEM_JSON = "application/problem+json";
@@ -195,6 +196,25 @@ class OpenApiContractTest {
                     .as("%s is documented as %s", status, PROBLEM_JSON)
                     .isTrue();
         }
+    }
+
+    /** #123: response cases of the nearest address; the point is sent only in a POST body. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheNearestAddress_thenItDocumentsPost200400406415And500() {
+        JsonNode nearest = generated.path("paths").path(NEAREST_PATH);
+        JsonNode responses = nearest.path("post").path("responses");
+
+        assertThat(responses.propertyNames()).contains("200", "400", "406", "415", "500");
+        assertThat(responses.path("200").path("content").has("application/json"))
+                .as("200 is documented as application/json")
+                .isTrue();
+        for (String status : List.of("400", "406", "415", "500")) {
+            assertThat(responses.path(status).path("content").has(PROBLEM_JSON))
+                    .as("%s is documented as %s", status, PROBLEM_JSON)
+                    .isTrue();
+        }
+        assertThat(nearest.has("get")).as("locations only in POST bodies").isFalse();
+        assertThat(enumerations(generated)).contains(List.of("FOUND", "NONE_NEARBY"));
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */
