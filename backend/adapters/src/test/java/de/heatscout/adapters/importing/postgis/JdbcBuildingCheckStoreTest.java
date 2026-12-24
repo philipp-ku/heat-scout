@@ -8,7 +8,12 @@ import static org.assertj.core.api.Assertions.within;
 
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -36,6 +41,8 @@ import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.LinearRing;
@@ -55,8 +62,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * PostGIS integration test of the building check store (#102, US-301, ADR-0015): areas of both heat pump kinds with
  * their share, 0 and missing values, the transformation from EPSG:25832 to EPSG:4326 including the repair of
  * invalid geometries (ADR-0005), storing all or nothing, the version switch, the count of the areas of the active
- * version of the data set and the deletion of old data versions with their areas and values. The schema is applied
- * without Liquibase through {@link PostgisSchema}.
+ * version of the data set and the deletion of old data versions with their areas and values. Building type and
+ * building age (#103, US-302) are stored with their value or NULL, transformed from EPSG:25833, and also all or
+ * nothing. The schema is applied without Liquibase through {@link PostgisSchema}.
  */
 @Testcontainers
 class JdbcBuildingCheckStoreTest {
@@ -67,11 +75,16 @@ class JdbcBuildingCheckStoreTest {
     /** Artificial second source of the data set. */
     private static final DataSetKey OTHER_SOURCE = new DataSetKey("DS-HH-04", DataSet.HEAT_PUMP_POTENTIAL);
 
+    private static final DataSetKey BUILDINGS = new DataSetKey("DS-BER-01", DataSet.BUILDINGS);
+
     private static final int SOURCE_SRID = 25832;
+    private static final int BERLIN_SOURCE_SRID = 25833;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
     private static final String AREA_KEY = "9818";
     private static final String GROUND_SOURCE_KIND = "HEAT_PUMP_GROUND_SOURCE";
     private static final String AIR_SOURCE_KIND = "HEAT_PUMP_AIR_SOURCE";
+    private static final String BUILDING_TYPE_KIND = "BUILDING_TYPE";
+    private static final String BUILDING_AGE_KIND = "BUILDING_AGE";
     private static final String ATTRIBUTION =
             "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft";
     private static final LocalDate IMPORT_DATE = LocalDate.of(2026, 12, 24);
@@ -79,6 +92,10 @@ class JdbcBuildingCheckStoreTest {
             "dl-de/by-2-0",
             "Datenlizenz Deutschland – Namensnennung – Version 2.0",
             URI.create("https://www.govdata.de/dl-de/by-2-0"));
+    private static final License ZERO_LICENSE = new License(
+            "dl-de/zero-2-0",
+            "Datenlizenz Deutschland – Zero – Version 2.0",
+            URI.create("https://www.govdata.de/dl-de/zero-2-0"));
 
     /**
      * Hamburg reference point EPSG:25832 (566000, 5934000), reference values computed independently with PROJ (same
@@ -94,6 +111,15 @@ class JdbcBuildingCheckStoreTest {
     private static final double REFERENCE_NORTHING = 5934000.0;
     private static final double REFERENCE_LONGITUDE = 9.996191674290971;
     private static final double REFERENCE_LATITUDE = 53.55073812999071;
+    /**
+     * Berlin reference point EPSG:25833 (390000, 5819000), reference values computed independently with PROJ (same
+     * values as in PostgisCoordinateTransformationTest).
+     */
+    private static final double BERLIN_REFERENCE_EASTING = 390000.0;
+
+    private static final double BERLIN_REFERENCE_NORTHING = 5819000.0;
+    private static final double BERLIN_REFERENCE_LONGITUDE = 13.379142551154517;
+    private static final double BERLIN_REFERENCE_LATITUDE = 52.51000874411442;
     /** About 1 cm. */
     private static final double TOLERANCE_DEGREES = 1e-7;
 
@@ -316,6 +342,108 @@ class JdbcBuildingCheckStoreTest {
         assertThat(countRows("heat_pump_potential")).isZero();
     }
 
+    // --- storeAreas: building type and building age, #103 AC1 to AC3 ---
+
+    @Test
+    void given_both_building_facts_in_mixed_order_when_stored_then_each_area_has_its_own_value_and_missing_is_null() {
+        long versionId = store.beginVersion(buildingsMetadata());
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        buildingType("001001", Optional.of(BuildingTypeCategory.APARTMENT_BUILDING)),
+                        buildingAge("001001", Optional.of(BuildingAgeClass.FROM_1949_TO_1978)),
+                        buildingAge("001002", Optional.empty()),
+                        buildingType("001002", Optional.of(BuildingTypeCategory.UNKNOWN)),
+                        buildingType("001003", Optional.empty()),
+                        buildingAge("001004", Optional.of(BuildingAgeClass.NO_RESIDENTIAL_BUILDINGS)),
+                        buildingAge("001005", Optional.of(BuildingAgeClass.MIXED))));
+
+        assertThat(storedBuildingTypesOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("BERLIN", BUILDING_TYPE_KIND, "001001", "APARTMENT_BUILDING"),
+                        tuple("BERLIN", BUILDING_TYPE_KIND, "001002", "UNKNOWN"),
+                        tuple("BERLIN", BUILDING_TYPE_KIND, "001003", null));
+        assertThat(storedBuildingAgesOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("BERLIN", BUILDING_AGE_KIND, "001001", "FROM_1949_TO_1978"),
+                        tuple("BERLIN", BUILDING_AGE_KIND, "001002", null),
+                        tuple("BERLIN", BUILDING_AGE_KIND, "001004", "NO_RESIDENTIAL_BUILDINGS"),
+                        tuple("BERLIN", BUILDING_AGE_KIND, "001005", "MIXED"));
+        assertThat(countRows("building_check_area")).isEqualTo(7);
+        assertThat(countRows("heat_pump_potential")).isZero();
+    }
+
+    @Test
+    void given_only_building_types_when_stored_then_they_are_stored_and_no_building_age_is() {
+        long versionId = store.beginVersion(buildingsMetadata());
+
+        store.storeAreas(versionId, List.of(buildingType("001001", Optional.of(BuildingTypeCategory.DETACHED_HOUSE))));
+
+        assertThat(storedBuildingTypesOf(versionId))
+                .containsExactly(tuple("BERLIN", BUILDING_TYPE_KIND, "001001", "DETACHED_HOUSE"));
+        assertThat(countRows("building_age")).isZero();
+    }
+
+    @Test
+    void given_only_building_ages_when_stored_then_they_are_stored_and_no_building_type_is() {
+        long versionId = store.beginVersion(buildingsMetadata());
+
+        store.storeAreas(versionId, List.of(buildingAge("001001", Optional.of(BuildingAgeClass.BEFORE_1919))));
+
+        assertThat(storedBuildingAgesOf(versionId))
+                .containsExactly(tuple("BERLIN", BUILDING_AGE_KIND, "001001", "BEFORE_1919"));
+        assertThat(countRows("building_type")).isZero();
+    }
+
+    @Test
+    void given_both_building_facts_in_epsg_25833_when_stored_then_their_first_vertex_matches_the_proj_reference() {
+        long versionId = store.beginVersion(buildingsMetadata());
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        buildingType("001001", Optional.of(BuildingTypeCategory.TERRACED_HOUSE)),
+                        buildingAge("001001", Optional.of(BuildingAgeClass.SINCE_2020))));
+
+        List<Map<String, Object>> vertices = jdbc.sql("""
+                        SELECT ST_X(p) AS lon, ST_Y(p) AS lat, ST_SRID(p) AS srid
+                        FROM (SELECT ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1) AS p
+                              FROM building_check_area) AS first_vertex
+                        """).query().listOfRows();
+        assertThat(vertices).hasSize(2).allSatisfy(vertex -> {
+            assertThat((Integer) vertex.get("srid")).isEqualTo(4326);
+            assertThat((Double) vertex.get("lon")).isCloseTo(BERLIN_REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+            assertThat((Double) vertex.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"building_type, category, UNKNOWN", "building_age, age_class, MIXED"})
+    void given_a_detail_table_that_rejects_a_value_when_storing_both_facts_then_it_fails_and_no_row_remains(
+            String table, String column, String rejectedValue) {
+        long versionId = store.beginVersion(buildingsMetadata());
+        List<ImportedBuildingCheckArea> areas = List.of(
+                buildingType("001001", Optional.of(BuildingTypeCategory.APARTMENT_BUILDING)),
+                buildingType("001002", Optional.of(BuildingTypeCategory.UNKNOWN)),
+                buildingAge("001001", Optional.of(BuildingAgeClass.BEFORE_1919)),
+                buildingAge("001002", Optional.of(BuildingAgeClass.MIXED)));
+        jdbc.sql("ALTER TABLE " + table + " ADD CONSTRAINT reject_value CHECK (" + column + " <> '" + rejectedValue
+                        + "')")
+                .update();
+        try {
+            assertThatExceptionOfType(DataAccessException.class)
+                    .isThrownBy(() -> store.storeAreas(versionId, areas))
+                    .withStackTraceContaining("reject_value");
+        } finally {
+            jdbc.sql("ALTER TABLE " + table + " DROP CONSTRAINT reject_value").update();
+        }
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("building_type")).isZero();
+        assertThat(countRows("building_age")).isZero();
+    }
+
     // --- activate and markFailed, AC4 ---
 
     @Test
@@ -476,6 +604,30 @@ class JdbcBuildingCheckStoreTest {
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
     }
 
+    private static DataVersionMetadata buildingsMetadata() {
+        return new DataVersionMetadata(
+                new SourceDescription(BUILDINGS.sourceId(), BUILDINGS.dataSet(), ZERO_LICENSE, Optional.empty()),
+                new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
+    }
+
+    private ImportedBuildingCheckArea buildingType(String areaKey, Optional<BuildingTypeCategory> category) {
+        return berlinArea(areaKey, new BuildingType(category));
+    }
+
+    private ImportedBuildingCheckArea buildingAge(String areaKey, Optional<BuildingAgeClass> ageClass) {
+        return berlinArea(areaKey, new BuildingAge(ageClass));
+    }
+
+    /** A 100 m square in EPSG:25833 whose first vertex is the Berlin reference point. */
+    private ImportedBuildingCheckArea berlinArea(String areaKey, BuildingCheckFact fact) {
+        MultiPolygon square = geometryFactory.createMultiPolygon(new Polygon[] {
+            geometryFactory.createPolygon(squareRing(BERLIN_REFERENCE_EASTING, BERLIN_REFERENCE_NORTHING, 100))
+        });
+        return new ImportedBuildingCheckArea(
+                new BuildingCheckArea(City.BERLIN, new SourceReference(BUILDINGS.sourceId(), areaKey), fact),
+                new AreaGeometry(new WKBWriter(2).write(square), BERLIN_SOURCE_SRID));
+    }
+
     private ImportedBuildingCheckArea groundSource(String areaKey, OptionalInt share) {
         return area(HeatPumpType.GROUND_SOURCE, areaKey, share, squareAtReferencePoint());
     }
@@ -504,6 +656,23 @@ class JdbcBuildingCheckStoreTest {
                 .param(versionId)
                 .query((rs, rowNum) ->
                         tuple(rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, Integer.class)))
+                .list();
+    }
+
+    private static List<Tuple> storedBuildingTypesOf(long versionId) {
+        return storedTextValuesOf(versionId, "building_type", "category");
+    }
+
+    private static List<Tuple> storedBuildingAgesOf(long versionId) {
+        return storedTextValuesOf(versionId, "building_age", "age_class");
+    }
+
+    /** City, kind, key and value of every area of the version that has a row in the detail table. */
+    private static List<Tuple> storedTextValuesOf(long versionId, String table, String column) {
+        return jdbc.sql("SELECT a.city, a.kind, a.area_key, d." + column + " FROM building_check_area a JOIN " + table
+                        + " d ON d.area_id = a.id WHERE a.data_version_id = ?")
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                 .list();
     }
 

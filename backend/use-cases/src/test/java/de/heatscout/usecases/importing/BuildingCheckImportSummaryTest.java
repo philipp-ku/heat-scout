@@ -1,5 +1,7 @@
 package de.heatscout.usecases.importing;
 
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_AGE;
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_TYPE;
 import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_AIR_SOURCE;
 import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -8,8 +10,13 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.entry;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -104,6 +111,40 @@ class BuildingCheckImportSummaryTest {
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.deletedVersionCount()).isEqualTo(3);
         assertThat(summary.cleanupFailure()).contains(CLEANUP_FAILURE);
+    }
+
+    // --- of: building type and building age (#103) ---
+
+    @Test
+    void given_building_types_and_ages_when_summarised_then_areas_and_missing_values_are_counted_per_kind() {
+        BuildingCheckReadResult buildings = new BuildingCheckReadResult(
+                List.of(
+                        berlinBlock("001001", new BuildingAge(Optional.empty())),
+                        berlinBlock("001002", new BuildingAge(Optional.empty())),
+                        berlinBlock("001003", new BuildingAge(Optional.of(BuildingAgeClass.BEFORE_1919))),
+                        berlinBlock("001001", new BuildingType(Optional.empty())),
+                        berlinBlock("001002", new BuildingType(Optional.of(BuildingTypeCategory.DETACHED_HOUSE)))),
+                List.of());
+
+        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, buildings, 0, Optional.empty());
+
+        assertThat(summary.areaCounts()).containsExactly(entry(BUILDING_TYPE, 2), entry(BUILDING_AGE, 3));
+        assertThat(summary.missingValueCounts()).containsExactly(entry(BUILDING_TYPE, 1), entry(BUILDING_AGE, 2));
+    }
+
+    @Test
+    void given_unknown_mixed_and_no_residential_buildings_when_summarised_then_they_do_not_count_as_missing() {
+        BuildingCheckReadResult buildings = new BuildingCheckReadResult(
+                List.of(
+                        berlinBlock("001001", new BuildingType(Optional.of(BuildingTypeCategory.UNKNOWN))),
+                        berlinBlock("001001", new BuildingAge(Optional.of(BuildingAgeClass.MIXED))),
+                        berlinBlock("001002", new BuildingAge(Optional.of(BuildingAgeClass.NO_RESIDENTIAL_BUILDINGS)))),
+                List.of());
+
+        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, buildings, 0, Optional.empty());
+
+        assertThat(summary.areaCounts()).containsExactly(entry(BUILDING_TYPE, 1), entry(BUILDING_AGE, 2));
+        assertThat(summary.missingValueCounts()).containsExactly(entry(BUILDING_TYPE, 0), entry(BUILDING_AGE, 0));
     }
 
     // --- compact constructor ---
@@ -214,6 +255,12 @@ class BuildingCheckImportSummaryTest {
         counts.put(HEAT_PUMP_AIR_SOURCE, airSource);
         counts.put(HEAT_PUMP_GROUND_SOURCE, groundSource);
         return counts;
+    }
+
+    private static ImportedBuildingCheckArea berlinBlock(String blockKey, BuildingCheckFact fact) {
+        return new ImportedBuildingCheckArea(
+                new BuildingCheckArea(City.BERLIN, new SourceReference("DS-BER-01", blockKey), fact),
+                new AreaGeometry(new byte[] {1, 2, 3}, 25833));
     }
 
     private static ImportedBuildingCheckArea area(String areaKey, HeatPumpType type, OptionalInt share) {

@@ -276,7 +276,7 @@ class BuildingCheckSchemaTest {
     }
 
     @Test
-    void givenAHeatPumpVersion_whenRollingBackTheBuildingCheckChangeSet_thenItFailsAndTheDataIsKept() {
+    void givenAHeatPumpVersion_whenRollingBackTheBuildingCheckChangeSet_thenItFailsAndTheDataIsKept() throws Exception {
         insertArea(insertHeatPumpVersion(), AREA_KEY, GROUND_SOURCE);
 
         assertThatThrownBy(() -> rollback(changeSetsAfter(LAST_CHANGE_SET_BEFORE_BUILDING_CHECK)))
@@ -284,6 +284,9 @@ class BuildingCheckSchemaTest {
 
         assertThat(countRows("building_check_area")).isEqualTo(1);
         assertThat(countRows("data_version")).isEqualTo(1);
+
+        // Later changesets are already rolled back when 0009 fails; restore them for the other tests.
+        update();
     }
 
     // --- helpers ---

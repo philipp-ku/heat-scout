@@ -1,8 +1,10 @@
 package de.heatscout.usecases.importing;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import java.util.Collections;
 import java.util.Map;
@@ -85,6 +87,8 @@ public record BuildingCheckImportSummary(
     private static boolean isValueMissing(BuildingCheckFact fact) {
         return switch (fact) {
             case HeatPumpPotential potential -> potential.buildingSharePercent().isEmpty();
+            case BuildingType type -> type.category().isEmpty();
+            case BuildingAge age -> age.ageClass().isEmpty();
         };
     }
 }

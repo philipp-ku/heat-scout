@@ -16,6 +16,7 @@ heatscout:
     max-area-drop-percent:
       berlin: 20
       berlin-addresses: 20
+      berlin-buildings: 20
       hamburg: 20
       hamburg-addresses: 20
       hamburg-heat-pump-potential: 20
@@ -29,6 +30,13 @@ heatscout:
       wfs:
         # Address points of the address index (DS-BER-02, #69).
         base-url: https://gdi.berlin.de/services/wfs/adressen_rbs
+        page-size: 5000
+        timeout: 60s
+    berlin-buildings:
+      wfs:
+        # Building type and building age layer of the heat planning WFS
+        # (DS-BER-01, #103).
+        base-url: https://gdi.berlin.de/services/wfs/waermeplanung
         page-size: 5000
         timeout: 60s
     hamburg:

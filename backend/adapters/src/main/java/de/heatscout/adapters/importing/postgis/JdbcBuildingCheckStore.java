@@ -1,5 +1,7 @@
 package de.heatscout.adapters.importing.postgis;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
 import de.heatscout.usecases.importing.DataSetKey;
@@ -30,6 +32,10 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
 
     private static final String INSERT_HEAT_PUMP_POTENTIAL =
             "INSERT INTO heat_pump_potential (area_id, building_share_percent) VALUES (?, ?)";
+
+    private static final String INSERT_BUILDING_TYPE = "INSERT INTO building_type (area_id, category) VALUES (?, ?)";
+
+    private static final String INSERT_BUILDING_AGE = "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)";
 
     /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_AREAS = """
@@ -119,23 +125,53 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     }
 
     private void insertFacts(List<ImportedBuildingCheckArea> areas, List<Long> areaIds) {
-        JdbcClient.BatchSpec potentials =
-                jdbcClient.sql(INSERT_HEAT_PUMP_POTENTIAL).batch();
+        DetailRows potentials = new DetailRows(INSERT_HEAT_PUMP_POTENTIAL, Types.SMALLINT);
+        DetailRows buildingTypes = new DetailRows(INSERT_BUILDING_TYPE, Types.VARCHAR);
+        DetailRows buildingAges = new DetailRows(INSERT_BUILDING_AGE, Types.VARCHAR);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
-                case HeatPumpPotential potential -> addPotential(potentials, areaId, potential);
+                case HeatPumpPotential potential ->
+                    potentials.add(areaId, valueOrNull(potential.buildingSharePercent()));
+                case BuildingType type -> buildingTypes.add(areaId, nameOrNull(type.category()));
+                case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
             }
         }
-        potentials.update();
-    }
-
-    private static void addPotential(JdbcClient.BatchSpec batch, long areaId, HeatPumpPotential potential) {
-        batch.entry(entry -> entry.param(1, areaId, Types.BIGINT)
-                .param(2, valueOrNull(potential.buildingSharePercent()), Types.SMALLINT));
+        potentials.insert();
+        buildingTypes.insert();
+        buildingAges.insert();
     }
 
     private static Integer valueOrNull(OptionalInt value) {
         return value.isPresent() ? value.getAsInt() : null;
+    }
+
+    private static String nameOrNull(Optional<? extends Enum<?>> value) {
+        return value.map(Enum::name).orElse(null);
+    }
+
+    /** Collects the rows of one detail table, each with an area id and a value, and inserts them as one batch. */
+    private final class DetailRows {
+
+        private final JdbcClient.BatchSpec batch;
+        private final int valueType;
+        private boolean empty = true;
+
+        DetailRows(String insertStatement, int valueType) {
+            this.batch = jdbcClient.sql(insertStatement).batch();
+            this.valueType = valueType;
+        }
+
+        void add(long areaId, Object valueOrNull) {
+            batch.entry(entry -> entry.param(1, areaId, Types.BIGINT).param(2, valueOrNull, valueType));
+            empty = false;
+        }
+
+        /** Does nothing without rows, because an import has only the facts of its source. */
+        void insert() {
+            if (!empty) {
+                batch.update();
+            }
+        }
     }
 }
