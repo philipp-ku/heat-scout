@@ -34,7 +34,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * PostGIS integration test of the candidate query of the address search (#71 criteria 1 and 2, decision 1): trigram
  * similarity ({@code strict_word_similarity}, operator {@code <<%}) between the normalised query and the stored
  * search text of the active address versions of both cities, with the threshold set for the transaction only;
- * addresses that contain every word of the text first (#84), then most similar first, ties by street, numeric house number, suffix (none first) and postcode; limited. The cities of the query
+ * addresses that contain every word of the text first (#84), then most similar first, then addresses that start with
+ * the text, ties by street, numeric house number, suffix (none first) and postcode; limited. The cities of the query
  * filter the candidates; an empty set means all cities (decision 4 as changed on 2026-12-22: city filter instead of
  * the city name in the search text). Addresses are written through {@link AddressFixtures} with
  * {@code AddressSearchText.of}, so their search text has no city name; the schema is applied without Liquibase.
@@ -391,6 +392,37 @@ class JdbcAddressCandidatesTest {
         assertThat(result)
                 .extracting(AddressMatch::address)
                 .startsWith(STREET_4_NUMBER_55.address(), STREET_55_NUMBER_4.address());
+    }
+
+    /** "Berliner Straße 41" also has every word of "str 41 41" and the same similarity. */
+    @Test
+    void given_more_addresses_with_every_word_than_the_pool_when_one_starts_with_the_text_then_it_comes_first() {
+        LocatedAddress street41Number41 = berlin("Straße 41", 41, "13129", "Blankenburg");
+        activeBerlin(Stream.concat(
+                        IntStream.rangeClosed(1, COMPETITORS)
+                                .mapToObj(number -> berlin("Berliner Straße", 41, "" + (10100 + number), "Mitte")),
+                        Stream.of(street41Number41))
+                .toArray(LocatedAddress[]::new));
+
+        List<AddressMatch> result = candidates.search("str 41 41", ALL_CITIES, THRESHOLD, POOL);
+
+        assertThat(result).hasSize(POOL);
+        assertThat(result.getFirst().address()).isEqualTo(street41Number41.address());
+        assertThat(result.get(1).similarity()).isEqualTo(result.getFirst().similarity());
+    }
+
+    /** "str 41 4" starts with "str 4", but not in whole words, so the street name decides. */
+    @Test
+    void given_an_address_that_starts_with_the_text_only_within_a_word_when_searching_then_it_gets_no_preference() {
+        LocatedAddress street41 = berlin("Straße 41", 4, "13129", "Blankenburg");
+        LocatedAddress alteStrasse4 = berlin("Alte Straße", 4, "13129", "Blankenburg");
+        activeBerlin(street41, alteStrasse4);
+
+        List<AddressMatch> result = candidates.search("str 4", ALL_CITIES, THRESHOLD, LIMIT);
+
+        assertThat(result)
+                .extracting(AddressMatch::address)
+                .containsExactly(alteStrasse4.address(), street41.address());
     }
 
     /** The numbers "155" and "55a" contain "55" only as a part of the word; all other words of the text are there. */

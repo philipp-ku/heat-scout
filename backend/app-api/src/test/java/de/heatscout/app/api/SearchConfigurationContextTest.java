@@ -29,7 +29,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * boundary tolerance from {@code heatscout.search.boundary-tolerance-metres} (10 m in {@code application.yml}) and
  * the address search settings from {@code heatscout.search.address-similarity-threshold} (0.5) and
  * {@code heatscout.search.address-result-limit} (20) and
- * {@code heatscout.search.address-candidate-pool-size} (50, #84); a value outside its range stops the start of the API. The heat
+ * {@code heatscout.search.address-candidate-pool-size} (50, #84); a value outside its
+ * range stops the start of the API. The heat
  * supply tiles (#75) need {@code heatscout.public-base-url}, which has no default.
  */
 @Testcontainers

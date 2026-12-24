@@ -25,7 +25,8 @@ import org.junit.jupiter.api.Test;
  *       city words are not query words (decision 4 as changed on 2026-12-22: the city is a filter of the
  *       candidates, never part of the search text);
  *   <li>otherwise {@code CANDIDATES}, ordered by "contains all query words" first (#84, decision 2), then similarity
- *       (descending), then street, numeric house number, suffix (none first), postcode, limited;
+ *       (descending), then "starts with the query" first, then street, numeric house number, suffix
+ *       (none first), postcode, limited;
  *   <li>no candidates: {@code NOT_FOUND}.
  * </ul>
  */
@@ -348,6 +349,23 @@ class AddressRankingTest {
 
         assertThat(result.kind()).isEqualTo(AddressSearchResultKind.CANDIDATES);
         assertThat(result.addresses()).hasSize(LIMIT);
+    }
+
+    /** "Berliner Straße 41" also has every word of "Straße 41 41" and the same similarity. */
+    @Test
+    void given_two_exact_addresses_and_more_equal_ones_than_the_limit_when_selecting_then_the_exact_ones_come_first() {
+        AddressMatch blankenburg = match(berlin("Straße 41", 41, "13129"), 1.0);
+        AddressMatch pankow = match(berlin("Straße 41", 41, "13158"), 1.0);
+        List<AddressMatch> candidates = new ArrayList<>(IntStream.rangeClosed(1, LIMIT + 1)
+                .mapToObj(number -> match(berlin("Berliner Straße", 41, "" + (10100 + number)), 1.0))
+                .toList());
+        candidates.add(pankow);
+        candidates.add(blankenburg);
+
+        AddressSearchResult result = AddressRanking.select(AddressQuery.parse("Straße 41 41"), candidates, LIMIT);
+
+        assertThat(result.kind()).isEqualTo(AddressSearchResultKind.CANDIDATES);
+        assertThat(result.addresses()).hasSize(LIMIT).startsWith(blankenburg, pankow);
     }
 
     @Test
