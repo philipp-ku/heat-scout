@@ -128,6 +128,7 @@ describe('isMarkerCovered', () => {
     { place: 'at the edge of the address card', viewport: DESKTOP, point: { x: 440, y: 400 } },
     { place: 'too close to the top edge', viewport: DESKTOP, point: { x: 700, y: 30 } },
     { place: 'on the credits', viewport: DESKTOP, point: { x: 700, y: 750 } },
+    { place: 'beyond the right edge of the page', viewport: DESKTOP, point: { x: 1290, y: 200 } },
     { place: 'on the panel', viewport: DESKTOP, point: { x: 1100, y: 500 } },
     { place: 'with its right half on the panel', viewport: DESKTOP, point: { x: 905, y: 600 } },
     { place: 'on the address card', viewport: PHONE, point: { x: 187, y: 200 } },

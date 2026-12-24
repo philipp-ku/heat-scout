@@ -52,8 +52,9 @@ export function useMap(
 }
 
 /**
- * Moves the map to each new target, to a clicked address only if its marker would be covered. It does not move to the first one, where `useMap` places it,
- * unless the target changes before the map has loaded.
+ * Moves the map to each new target, to a clicked address only if its marker would be covered. It
+ * does not move to the first target, where `useMap` places it, unless the target changes before the
+ * map has loaded.
  */
 export function useMapTarget(map: Map | undefined, target: MapTarget, hasResult: boolean): void {
   const shownTarget = useRef(target)
