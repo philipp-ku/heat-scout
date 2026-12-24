@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,8 +33,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * PostGIS integration test of the candidate query of the address search (#71 criteria 1 and 2, decision 1): trigram
  * similarity ({@code strict_word_similarity}, operator {@code <<%}) between the normalised query and the stored
- * search text of the active address versions of both cities, with the threshold set for the transaction only; best
- * first, ties by street, numeric house number, suffix (none first) and postcode; limited. The cities of the query
+ * search text of the active address versions of both cities, with the threshold set for the transaction only;
+ * addresses that contain every word of the text first (#84), then most similar first, ties by street, numeric house number, suffix (none first) and postcode; limited. The cities of the query
  * filter the candidates; an empty set means all cities (decision 4 as changed on 2026-12-22: city filter instead of
  * the city name in the search text). Addresses are written through {@link AddressFixtures} with
  * {@code AddressSearchText.of}, so their search text has no city name; the schema is applied without Liquibase.
@@ -48,6 +49,13 @@ class JdbcAddressCandidatesTest {
     private static final int LIMIT = 10;
     private static final double SIMILARITY_TOLERANCE = 1e-6;
     private static final String TRIGRAM_INDEX = "address_search_text_idx";
+
+    /** Numbered street of #84; its words are far apart in "str 55 4 13127 franzoesisch buchholz". */
+    private static final LocatedAddress STREET_55_NUMBER_4 = berlin("Straße 55", 4, "13127", "Französisch Buchholz");
+
+    private static final LocatedAddress STREET_4_NUMBER_55 = berlin("Straße 4", 55, "13127", "Französisch Buchholz");
+    private static final int COMPETITORS = 60;
+    private static final int POOL = 50;
 
     private static final LocatedAddress RATHAUSMARKT_1 = new LocatedAddress(
             new Address(
@@ -356,6 +364,86 @@ class JdbcAddressCandidatesTest {
                 .isEmpty();
     }
 
+    // --- addresses with every word of the text first (#84) ---
+
+    /** #84 criterion 1; also: the word order does not matter. */
+    @ParameterizedTest
+    @ValueSource(strings = {"str 55 4 buchholz", "buchholz str 55 4", "4 buchholz str 55"})
+    void given_more_similar_addresses_than_the_pool_when_one_has_every_word_then_it_comes_first(String text) {
+        activeBerlin(withCompetitors(STREET_55_NUMBER_4));
+        assertMoreSimilarAddresses(text, STREET_55_NUMBER_4, COMPETITORS);
+
+        List<AddressMatch> result = candidates.search(text, ALL_CITIES, THRESHOLD, POOL);
+
+        assertThat(result).hasSize(POOL);
+        assertThat(result.getFirst().address()).isEqualTo(STREET_55_NUMBER_4.address());
+    }
+
+    /** #84 criterion 2. */
+    @Test
+    void given_more_similar_addresses_than_the_pool_when_two_have_every_word_then_both_come_first() {
+        activeBerlin(withCompetitors(STREET_55_NUMBER_4, STREET_4_NUMBER_55));
+        assertMoreSimilarAddresses("str 55 4 buchholz", STREET_55_NUMBER_4, COMPETITORS);
+        assertMoreSimilarAddresses("str 55 4 buchholz", STREET_4_NUMBER_55, COMPETITORS);
+
+        List<AddressMatch> result = candidates.search("str 55 4 buchholz", ALL_CITIES, THRESHOLD, POOL);
+
+        assertThat(result)
+                .extracting(AddressMatch::address)
+                .startsWith(STREET_4_NUMBER_55.address(), STREET_55_NUMBER_4.address());
+    }
+
+    /** The numbers "155" and "55a" contain "55" only as a part of the word; all other words of the text are there. */
+    @Test
+    void given_a_word_that_is_only_part_of_another_word_when_searching_then_it_does_not_count_as_contained() {
+        LocatedAddress number155 = berlin("Buchholzer Straße", 155, "13156", "Buchholz");
+        LocatedAddress number55a = berlin("Buchholzer Straße", 55, Optional.of("A"), "13156", "Buchholz");
+        activeBerlin(number155, number55a, STREET_55_NUMBER_4);
+        assertMoreSimilarAddresses("str 55 buchholz", STREET_55_NUMBER_4, 2);
+
+        List<AddressMatch> result = candidates.search("str 55 buchholz", ALL_CITIES, THRESHOLD, LIMIT);
+
+        assertThat(result)
+                .extracting(AddressMatch::address)
+                .containsExactly(STREET_55_NUMBER_4.address(), number55a.address(), number155.address());
+    }
+
+    @Test
+    void given_no_address_with_every_word_when_searching_then_the_most_similar_comes_first_as_before() {
+        LocatedAddress number50 = berlin("Buchholzer Straße", 50, "13156", "Niederschönhausen");
+        LocatedAddress number54 = berlin("Buchholzer Straße", 54, "13156", "Niederschönhausen");
+        LocatedAddress number55 = berlin("Buchholzer Straße", 55, "13156", "Niederschönhausen");
+        LocatedAddress number55a = berlin("Buchholzer Straße", 55, Optional.of("A"), "13156", "Niederschönhausen");
+        activeBerlin(number54, number55a, number50, number55);
+
+        List<AddressMatch> result = candidates.search("str 55 4 buchholz", ALL_CITIES, THRESHOLD, LIMIT);
+
+        assertThat(result)
+                .extracting(AddressMatch::address)
+                .containsExactly(number55.address(), number55a.address(), number50.address(), number54.address());
+    }
+
+    @Test
+    void given_an_address_with_every_word_in_another_city_when_searching_with_a_city_filter_then_it_is_not_found() {
+        activeBerlin(withCompetitors(STREET_55_NUMBER_4));
+        activeHamburg(hamburg("Straße 55", 4, "21244", "Buchholz"));
+
+        List<AddressMatch> result = candidates.search("str 55 4 buchholz", Set.of(City.BERLIN), THRESHOLD, POOL);
+
+        assertThat(result).extracting(match -> match.address().city()).containsOnly(City.BERLIN);
+        assertThat(result.getFirst().address()).isEqualTo(STREET_55_NUMBER_4.address());
+    }
+
+    @Test
+    void given_an_address_with_every_word_in_a_superseded_version_when_searching_then_it_is_not_found() {
+        fixtures.insertVersionWith(BERLIN_ADDRESSES, "SUPERSEDED", List.of(STREET_55_NUMBER_4));
+        activeBerlin(withCompetitors());
+
+        List<AddressMatch> result = candidates.search("str 55 4 buchholz", ALL_CITIES, THRESHOLD, POOL);
+
+        assertThat(result).hasSize(POOL).extracting(AddressMatch::address).doesNotContain(STREET_55_NUMBER_4.address());
+    }
+
     // --- index usage (decision 1) ---
 
     /**
@@ -389,6 +477,29 @@ class JdbcAddressCandidatesTest {
     }
 
     // --- helpers ---
+
+    /** The addresses plus "Buchholzer Straße 1" to "60", which resemble the texts of #84 more than they do. */
+    private static LocatedAddress[] withCompetitors(LocatedAddress... addresses) {
+        return Stream.concat(
+                        IntStream.rangeClosed(1, COMPETITORS)
+                                .mapToObj(number -> berlin("Buchholzer Straße", number, "13156", "Niederschönhausen")),
+                        Stream.of(addresses))
+                .toArray(LocatedAddress[]::new);
+    }
+
+    /** Guards the test data: exactly {@code count} stored addresses are more similar to the text than the address. */
+    private static void assertMoreSimilarAddresses(String text, LocatedAddress address, int count) {
+        assertThat(jdbc.sql("""
+                                SELECT count(*) FROM address
+                                WHERE strict_word_similarity(:text, search_text) > strict_word_similarity(:text, :exact)
+                                """)
+                        .param("text", text)
+                        .param("exact", AddressSearchText.of(address.address()))
+                        .query(Integer.class)
+                        .single())
+                .as("addresses more similar to '%s' than the exact address", text)
+                .isEqualTo(count);
+    }
 
     private long activeBerlin(LocatedAddress... addresses) {
         return fixtures.insertVersionWith(BERLIN_ADDRESSES, "ACTIVE", List.of(addresses));

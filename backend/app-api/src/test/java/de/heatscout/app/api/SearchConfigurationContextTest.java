@@ -28,7 +28,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Context test of the search wiring (#72, #71): {@code SearchConfiguration} and {@code SearchProperties} bind the
  * boundary tolerance from {@code heatscout.search.boundary-tolerance-metres} (10 m in {@code application.yml}) and
  * the address search settings from {@code heatscout.search.address-similarity-threshold} (0.5) and
- * {@code heatscout.search.address-result-limit} (20); a value outside its range stops the start of the API. The heat
+ * {@code heatscout.search.address-result-limit} (20) and
+ * {@code heatscout.search.address-candidate-pool-size} (50, #84); a value outside its range stops the start of the API. The heat
  * supply tiles (#75) need {@code heatscout.public-base-url}, which has no default.
  */
 @Testcontainers
@@ -69,8 +70,8 @@ class SearchConfigurationContextTest {
     }
 
     @Test
-    void givenDefaultConfiguration_whenTheApiStarts_thenTheAddressSearchUsesThreshold05AndLimit20() {
-        assertThat(addressSettings).isEqualTo(new SearchAddressSettings(0.5, 20));
+    void givenDefaultConfiguration_whenTheApiStarts_thenTheAddressSearchUsesThreshold05Limit20AndPool50() {
+        assertThat(addressSettings).isEqualTo(new SearchAddressSettings(0.5, 20, 50));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -83,6 +84,13 @@ class SearchConfigurationContextTest {
     @ValueSource(strings = {"0", "21"})
     void givenAddressResultLimitOutsideOneToTwenty_whenTheApiStarts_thenTheStartFails(String limit) {
         assertStartFails("--heatscout.search.address-result-limit=" + limit);
+    }
+
+    /** #84, decision 3: the default result limit is 20, so 19 is below it. */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"19", "201"})
+    void givenAddressCandidatePoolSizeOutsideLimitToTwoHundred_whenTheApiStarts_thenTheStartFails(String poolSize) {
+        assertStartFails("--heatscout.search.address-candidate-pool-size=" + poolSize);
     }
 
     @Test

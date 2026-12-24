@@ -6,6 +6,7 @@ import static de.heatscout.domain.search.SearchTestAddresses.match;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.heatscout.domain.shared.address.Address;
+import de.heatscout.domain.shared.heatsupply.City;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,8 +24,8 @@ import org.junit.jupiter.api.Test;
  *       one of the query words and every word of its street among the query words; word order does not matter;
  *       city words are not query words (decision 4 as changed on 2026-12-22: the city is a filter of the
  *       candidates, never part of the search text);
- *   <li>otherwise {@code CANDIDATES}, ordered by similarity (descending), then "contains all query words" first,
- *       then street, numeric house number, suffix (none first), postcode, limited;
+ *   <li>otherwise {@code CANDIDATES}, ordered by "contains all query words" first (#84, decision 2), then similarity
+ *       (descending), then street, numeric house number, suffix (none first), postcode, limited;
  *   <li>no candidates: {@code NOT_FOUND}.
  * </ul>
  */
@@ -295,13 +296,81 @@ class AddressRankingTest {
                         + m.address().houseNumberSuffix().orElse("") + " "
                         + m.address().postcode())
                 .containsExactly(
-                        "Gamma 1 10115",
                         "Alpha 2 10115",
                         "Alpha 2A 10115",
                         "Alpha 10 10115",
+                        "Gamma 1 10115",
                         "Beta 1 10115",
                         "Beta 1 10117",
                         "Delta 4 10115");
+    }
+
+    // --- complete candidates before more similar ones (#84) ---
+
+    /** #84 criterion 1. */
+    @Test
+    void given_one_exact_address_behind_more_similar_ones_than_the_limit_when_selecting_then_it_is_a_match() {
+        List<AddressMatch> candidates = new ArrayList<>(buchholzerStrasse(LIMIT + 1));
+        AddressMatch exact = match(numberedStreet(55, 4), 0.5);
+        candidates.add(exact);
+
+        AddressSearchResult result =
+                AddressRanking.select(AddressQuery.parse("Straße 55 4 Buchholz"), candidates, LIMIT);
+
+        assertThat(result).isEqualTo(AddressSearchResult.match(exact));
+    }
+
+    /** #84 criterion 2: "Straße 55 4" and "Straße 4 55" both have every word and a queried house number. */
+    @Test
+    void given_two_exact_addresses_behind_more_similar_ones_than_the_limit_when_selecting_then_both_are_listed() {
+        List<AddressMatch> candidates = new ArrayList<>(buchholzerStrasse(LIMIT + 1));
+        AddressMatch street55 = match(numberedStreet(55, 4), 0.52);
+        AddressMatch street4 = match(numberedStreet(4, 55), 0.5);
+        candidates.add(street4);
+        candidates.add(street55);
+
+        AddressSearchResult result =
+                AddressRanking.select(AddressQuery.parse("Straße 55 4 Buchholz"), candidates, LIMIT);
+
+        assertThat(result.kind()).isEqualTo(AddressSearchResultKind.CANDIDATES);
+        assertThat(result.addresses()).startsWith(street55, street4);
+    }
+
+    /** #84 criterion 3. */
+    @Test
+    void given_a_pool_of_50_with_two_exact_addresses_when_selecting_then_the_list_is_not_longer_than_the_limit() {
+        List<AddressMatch> candidates = new ArrayList<>(buchholzerStrasse(48));
+        candidates.add(match(numberedStreet(55, 4), 0.5));
+        candidates.add(match(numberedStreet(4, 55), 0.5));
+
+        AddressSearchResult result =
+                AddressRanking.select(AddressQuery.parse("Straße 55 4 Buchholz"), candidates, LIMIT);
+
+        assertThat(result.kind()).isEqualTo(AddressSearchResultKind.CANDIDATES);
+        assertThat(result.addresses()).hasSize(LIMIT);
+    }
+
+    @Test
+    void given_a_complete_address_with_low_similarity_when_selecting_then_it_comes_before_incomplete_ones() {
+        AddressMatch incomplete = match(berlin("Lindenstraße", 3, "10969"), 0.9);
+        AddressMatch complete = match(UNTER_DEN_LINDEN_1, 0.5);
+
+        AddressSearchResult result =
+                AddressRanking.select(AddressQuery.parse("Linden Mitte"), List.of(incomplete, complete), LIMIT);
+
+        assertThat(result.addresses()).containsExactly(complete, incomplete);
+    }
+
+    @Test
+    void given_several_complete_addresses_when_selecting_then_they_are_ordered_by_similarity_among_themselves() {
+        AddressMatch incomplete = match(berlin("Lindenstraße", 3, "10969"), 0.9);
+        AddressMatch lessSimilar = match(UNTER_DEN_LINDEN_1, 0.5);
+        AddressMatch moreSimilar = match(berlin("Unter den Linden", 2, "10117"), 0.7);
+
+        AddressSearchResult result = AddressRanking.select(
+                AddressQuery.parse("Linden Mitte"), List.of(incomplete, lessSimilar, moreSimilar), LIMIT);
+
+        assertThat(result.addresses()).containsExactly(moreSimilar, lessSimilar, incomplete);
     }
 
     // --- limit ---
@@ -319,5 +388,26 @@ class AddressRankingTest {
                 .hasSize(LIMIT)
                 .extracting(m -> m.address().houseNumber())
                 .containsExactly(12, 11, 10, 9, 8, 7, 6, 5, 4, 3);
+    }
+
+    // --- helpers ---
+
+    /** Addresses that resemble "Straße 55 4 Buchholz" more than the exact address, but lack the word "buchholz". */
+    private static List<AddressMatch> buchholzerStrasse(int count) {
+        return IntStream.rangeClosed(1, count)
+                .mapToObj(number -> match(berlin("Buchholzer Straße", number, "13156"), 0.71))
+                .toList();
+    }
+
+    private static Address numberedStreet(int streetNumber, int houseNumber) {
+        return new Address(
+                City.BERLIN,
+                "numbered-" + streetNumber + "-" + houseNumber,
+                "Straße " + streetNumber,
+                houseNumber,
+                Optional.empty(),
+                "13127",
+                "Französisch Buchholz",
+                "Pankow");
     }
 }
