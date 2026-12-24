@@ -13,7 +13,7 @@ dependencies {
     implementation(libs.geotools.xsd.gml3)
     implementation(platform(libs.spring.boot.dependencies))
     implementation(libs.spring.jdbc)
-    // REST controllers of the search slice and their OpenAPI annotations (ADR-0013); brings spring-webmvc.
+    // REST controllers and their OpenAPI annotations (ADR-0013); brings spring-webmvc.
     implementation(libs.springdoc.openapi.starter.webmvc.api)
 
     testFixturesApi(platform(libs.spring.boot.dependencies))

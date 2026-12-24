@@ -31,6 +31,101 @@
         "required" : [ "addresses", "result" ],
         "type" : "object"
       },
+      "BuildingAgeResponse" : {
+        "description" : "Predominant age of the residential buildings of the area at the location.",
+        "properties" : {
+          "ageClass" : {
+            "description" : "Age class as stated by the source; MIXED and NO_RESIDENTIAL_BUILDINGS are values of the source.",
+            "enum" : [ "BEFORE_1919", "FROM_1919_TO_1948", "FROM_1949_TO_1978", "FROM_1979_TO_1990", "FROM_1991_TO_2000", "FROM_2001_TO_2010", "FROM_2011_TO_2019", "SINCE_2020", "MIXED", "NO_RESIDENTIAL_BUILDINGS" ],
+            "type" : "string"
+          },
+          "relation" : {
+            "description" : "CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.",
+            "enum" : [ "CONTAINS", "NEAREST" ],
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/FactSourceResponse",
+            "description" : "Source of the value."
+          },
+          "status" : {
+            "description" : "AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.",
+            "enum" : [ "AVAILABLE", "NO_INFORMATION" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
+      "BuildingCheckLookupRequest" : {
+        "description" : "Location to look up and the city of its address.",
+        "properties" : {
+          "city" : {
+            "description" : "City of the address; it decides which facts the response contains.",
+            "enum" : [ "BERLIN", "HAMBURG" ],
+            "type" : "string"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/GeoJsonGeometry"
+          }
+        },
+        "required" : [ "city", "location" ],
+        "type" : "object"
+      },
+      "BuildingCheckLookupResponse" : {
+        "description" : "Result of a building check lookup. It has one field for every fact that exists for the city; facts of the other city are omitted.",
+        "properties" : {
+          "buildingAge" : {
+            "$ref" : "#/components/schemas/BuildingAgeResponse",
+            "description" : "Predominant building age; only for BERLIN."
+          },
+          "buildingType" : {
+            "$ref" : "#/components/schemas/BuildingTypeResponse",
+            "description" : "Predominant building type; only for BERLIN."
+          },
+          "city" : {
+            "description" : "City of the request.",
+            "enum" : [ "BERLIN", "HAMBURG" ],
+            "type" : "string"
+          },
+          "heatPumpAirSource" : {
+            "$ref" : "#/components/schemas/HeatPumpPotentialResponse",
+            "description" : "Potential of air-source heat pumps; only for HAMBURG."
+          },
+          "heatPumpGroundSource" : {
+            "$ref" : "#/components/schemas/HeatPumpPotentialResponse",
+            "description" : "Potential of ground-source heat pumps; only for HAMBURG."
+          }
+        },
+        "required" : [ "city" ],
+        "type" : "object"
+      },
+      "BuildingTypeResponse" : {
+        "description" : "Predominant building type of the area at the location.",
+        "properties" : {
+          "category" : {
+            "description" : "Building type as stated by the source; UNKNOWN is a value of the source.",
+            "enum" : [ "DETACHED_HOUSE", "TERRACED_HOUSE", "APARTMENT_BUILDING", "LARGE_APARTMENT_BUILDING", "NON_RESIDENTIAL_BUILDING", "UNKNOWN" ],
+            "type" : "string"
+          },
+          "relation" : {
+            "description" : "CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.",
+            "enum" : [ "CONTAINS", "NEAREST" ],
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/FactSourceResponse",
+            "description" : "Source of the value."
+          },
+          "status" : {
+            "description" : "AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.",
+            "enum" : [ "AVAILABLE", "NO_INFORMATION" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
+        "type" : "object"
+      },
       "ExpectedPeriodResponse" : {
         "description" : "Expected connection period; at least one bound is set, an absent bound is omitted.",
         "properties" : {
@@ -43,6 +138,39 @@
             "type" : "integer"
           }
         },
+        "type" : "object"
+      },
+      "FactSourceResponse" : {
+        "description" : "Source of a value with its license and data date.",
+        "properties" : {
+          "attributionText" : {
+            "description" : "Attribution text to show with the value; omitted if the license requires none.",
+            "type" : "string"
+          },
+          "dataDate" : {
+            "description" : "Data date; see dataDateKind.",
+            "format" : "date",
+            "type" : "string"
+          },
+          "dataDateKind" : {
+            "description" : "IMPORT_DATE: the data was imported on the data date. REVISION_DATE: the source states the data date as its revision date.",
+            "enum" : [ "IMPORT_DATE", "REVISION_DATE" ],
+            "type" : "string"
+          },
+          "licenseName" : {
+            "description" : "Full name of the license.",
+            "type" : "string"
+          },
+          "licenseUrl" : {
+            "description" : "URL of the license text.",
+            "type" : "string"
+          },
+          "sourceId" : {
+            "description" : "Id of the data source.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "dataDate", "dataDateKind", "licenseName", "licenseUrl", "sourceId" ],
         "type" : "object"
       },
       "FoundAddressResponse" : {
@@ -103,6 +231,32 @@
           }
         },
         "required" : [ "coordinates", "type" ],
+        "type" : "object"
+      },
+      "HeatPumpPotentialResponse" : {
+        "description" : "Heat pump potential of the area at the location, for one type of heat pump.",
+        "properties" : {
+          "buildingSharePercent" : {
+            "description" : "Share of the buildings of the area that could theoretically be heated with this type of heat pump, in whole percent (0 to 100). 0 is a value.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "relation" : {
+            "description" : "CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.",
+            "enum" : [ "CONTAINS", "NEAREST" ],
+            "type" : "string"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/FactSourceResponse",
+            "description" : "Source of the value."
+          },
+          "status" : {
+            "description" : "AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.",
+            "enum" : [ "AVAILABLE", "NO_INFORMATION" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "status" ],
         "type" : "object"
       },
       "HeatSupplyAreaLookupRequest" : {
@@ -370,6 +524,76 @@
         "tags" : [ "Addresses" ]
       }
     },
+    "/api/v1/building-check/lookup" : {
+      "post" : {
+        "description" : "Returns the heat pump potential for Hamburg, or the predominant building type and age for Berlin. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.",
+        "operationId" : "lookUpBuildingCheck",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BuildingCheckLookupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BuildingCheckLookupResponse"
+                }
+              }
+            },
+            "description" : "Every fact of the city with its status; facts of the other city are omitted."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not readable JSON, the city is missing or unknown, or the location is missing or not a GeoJSON Point with a longitude in [-180, 180] and a latitude in [-90, 90]. The problem does not repeat the values."
+          },
+          "406" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The Accept header allows no JSON representation; the problem is still sent as application/problem+json."
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The body is not sent as application/json."
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unexpected error; the problem has a generic detail."
+          }
+        },
+        "summary" : "Look up the building check facts at a location",
+        "tags" : [ "Building check" ]
+      }
+    },
     "/api/v1/heat-supply-areas/lookup" : {
       "post" : {
         "description" : "Returns the area containing the location, or the nearest area within the boundary tolerance, plus one nearby area for each further category within the tolerance (Q-005). \"No information\" is a regular result, not an error. The lookup does not detect the city, so locations outside Berlin and Hamburg return NO_INFORMATION. The location is sent only in the request body and is neither logged nor stored.",
@@ -565,6 +789,9 @@
     "url" : "/"
   } ],
   "tags" : [ {
+    "description" : "Facts about the buildings at a location in Berlin or Hamburg.",
+    "name" : "Building check"
+  }, {
     "description" : "Heat supply areas of the municipal heat plans of Berlin and Hamburg.",
     "name" : "Heat supply areas"
   }, {

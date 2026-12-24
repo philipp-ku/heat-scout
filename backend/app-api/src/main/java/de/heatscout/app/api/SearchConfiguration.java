@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableConfigurationProperties(SearchProperties.class)
 public class SearchConfiguration {
 
+    /** One tolerance for the heat supply area lookup and the building check lookup (ADR-0015). */
     @Bean
     BoundaryTolerance boundaryTolerance(SearchProperties properties) {
         return new BoundaryTolerance(properties.boundaryToleranceMetres());

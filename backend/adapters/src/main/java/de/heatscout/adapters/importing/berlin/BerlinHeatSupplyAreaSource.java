@@ -2,6 +2,7 @@ package de.heatscout.adapters.importing.berlin;
 
 import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
+import de.heatscout.domain.shared.License;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.HeatSupplyArea;
 import de.heatscout.domain.shared.heatsupply.NetworkKind;
@@ -12,7 +13,6 @@ import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
-import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceReadResult;
