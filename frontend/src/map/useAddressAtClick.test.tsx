@@ -394,6 +394,21 @@ describe('AC6: other gestures', () => {
     expect(onAddressSelect).not.toHaveBeenCalled()
   })
 
+  // MapLibre accepts up to 500 ms between two taps and reports no second click for them.
+  it('given a slow double tap, when the map starts to zoom while the request is pending, then it is aborted and nothing is selected', async () => {
+    const [answer] = answerLater(1)
+    const { map } = renderLoadedMap()
+    await clickAndWait(map)
+    expect(findNearestAddressMock).toHaveBeenCalledTimes(1)
+
+    act(() => map.zoomTo(16))
+    expect(isAborted(0)).toBe(true)
+    answer.resolve(found(torstrasse11))
+    await flushPromises()
+
+    expect(onAddressSelect).not.toHaveBeenCalled()
+  })
+
   it('given two clicks in quick succession, when no double click is reported, then nothing is selected either', async () => {
     const { map } = renderLoadedMap()
 
