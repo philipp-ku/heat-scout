@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:waermeplanung="waermeplanung" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="3" numberReturned="3" timeStamp="2026-12-24T10:42:34.689+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd waermeplanung https://gdi.berlin.de/services/wfs/waermeplanung?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=waermeplanung%3Abr_gebaeudetyp http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>370176.03989989 5799769.26019968</gml:lowerCorner>
+      <gml:upperCorner>415786.55299999 5835915.52159965</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <waermeplanung:br_gebaeudetyp gml:id="br_gebaeudetyp.005643">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389601.59639995 5818806.00899966</gml:lowerCorner>
+          <gml:upperCorner>389639.73429995 5818840.11489966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>005643</waermeplanung:blocknr>
+      <waermeplanung:hauptgebaeudetyp>NWG</waermeplanung:hauptgebaeudetyp>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="br_gebaeudetyp.005643.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="br_gebaeudetyp.005643.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>389605.32999995 5818806.00899966 389639.73429995 5818830.69049966 389601.59639995 5818840.11489966 389605.32999995 5818806.00899966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:br_gebaeudetyp>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:br_gebaeudetyp gml:id="br_gebaeudetyp.051090">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>382511.55679993 5812556.34189964</gml:lowerCorner>
+          <gml:upperCorner>382972.62289994 5812869.21389963</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>051090</waermeplanung:blocknr>
+      <waermeplanung:hauptgebaeudetyp>NWG</waermeplanung:hauptgebaeudetyp>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="br_gebaeudetyp.051090.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="br_gebaeudetyp.051090.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>382927.48419994 5812693.50159964 382948.23339994 5812718.87839964 382971.89369994 5812739.44599964 382972.62289994 5812790.97449964 382734.14429993 5812835.75939963 382667.15929993 5812852.13179963 382644.06209993 5812859.05709963 382610.18739993 5812869.21389963 382542.17009993 5812693.76929963 382511.55679993 5812614.80479963 382886.96699994 5812556.34189964 382895.25239994 5812614.17429963 382901.39279994 5812638.28969963 382911.43499994 5812665.28309964 382927.48419994 5812693.50159964</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+              <gml:interior>
+                <gml:LinearRing>
+                  <gml:posList>382888.94359994 5812744.47789963 382856.34159994 5812758.12879963 382912.65799994 5812734.54839963 382888.94359994 5812744.47789963</gml:posList>
+                </gml:LinearRing>
+              </gml:interior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:br_gebaeudetyp>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:br_gebaeudetyp gml:id="br_gebaeudetyp.103611">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>390692.66339995 5819623.51429967</gml:lowerCorner>
+          <gml:upperCorner>390802.79829995 5819741.71819967</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>103611</waermeplanung:blocknr>
+      <waermeplanung:hauptgebaeudetyp>NWG</waermeplanung:hauptgebaeudetyp>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="br_gebaeudetyp.103611.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="br_gebaeudetyp.103611.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>390701.27839995 5819623.51429967 390802.79829995 5819631.81219967 390799.11569995 5819678.63639966 390697.20349995 5819670.54779966 390701.27839995 5819623.51429967</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="br_gebaeudetyp.103611.geom.2">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>390697.19799995 5819680.76729966 390798.16899995 5819689.44429966 390793.58999995 5819741.71819967 390692.66339995 5819734.11919966 390697.19799995 5819680.76729966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:br_gebaeudetyp>
+  </wfs:member>
+</wfs:FeatureCollection>
