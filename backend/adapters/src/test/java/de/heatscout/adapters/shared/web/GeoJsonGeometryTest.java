@@ -1,4 +1,4 @@
-package de.heatscout.adapters.search.web;
+package de.heatscout.adapters.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

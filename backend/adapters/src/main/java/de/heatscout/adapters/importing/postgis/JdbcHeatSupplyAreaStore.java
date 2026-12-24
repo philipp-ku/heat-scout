@@ -33,13 +33,19 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
     private static final String ID_COLUMN = "id";
 
-    /** Repairs an invalid geometry and keeps only its polygons; valid geometries stay unchanged. */
-    private static final String INSERT_AREA = """
-            INSERT INTO heat_supply_area (data_version_id, city, area_key, geom)
-            SELECT ?, ?, ?, ST_Multi(ST_Transform(
+    /**
+     * Last column and FROM clause of the SELECT that inserts an area, shared by the area stores; its parameters are
+     * the WKB and the SRID. Repairs an invalid geometry and keeps only its polygons; valid geometries stay unchanged.
+     */
+    static final String REPAIRED_WGS84_GEOMETRY_FROM_WKB = """
+            ST_Multi(ST_Transform(
                 CASE WHEN ST_IsValid(g) THEN g ELSE ST_CollectionExtract(ST_MakeValid(g), 3) END, 4326))
             FROM (SELECT ST_GeomFromWKB(?, ?) AS g) AS source_geometry
             """;
+
+    private static final String INSERT_AREA = """
+            INSERT INTO heat_supply_area (data_version_id, city, area_key, geom)
+            SELECT ?, ?, ?, """ + " " + REPAIRED_WGS84_GEOMETRY_FROM_WKB;
 
     private static final String INSERT_STATEMENT = """
             INSERT INTO supply_statement (area_id, kind, reference_year, category, qualifier,
@@ -130,9 +136,16 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
                     .param(imported.geometry().wkb())
                     .param(imported.geometry().srid()));
         }
+        return insertAndReturnIds(batch);
+    }
+
+    /**
+     * Executes the batch and returns the generated ids in batch order, as the PostgreSQL driver returns them; the
+     * area stores rely on it to insert the details of each area.
+     */
+    static List<Long> insertAndReturnIds(JdbcClient.BatchSpec batch) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         batch.update(keyHolder, ID_COLUMN);
-        // The PostgreSQL driver returns the generated keys in batch order; insertStatements relies on it.
         return keyHolder.getKeyList().stream()
                 .map(JdbcHeatSupplyAreaStore::idOf)
                 .toList();

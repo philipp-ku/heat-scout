@@ -18,6 +18,7 @@ heatscout:
       berlin-addresses: 20
       hamburg: 20
       hamburg-addresses: 20
+      hamburg-heat-pump-potential: 20
     berlin:
       wfs:
         # Same values as BerlinWfsSettings.defaults() (DS-BER-01).
@@ -44,3 +45,10 @@ heatscout:
         timeout: 20m
         download-directory: ${java.io.tmpdir}
         batch-size: 5000
+    hamburg-heat-pump-potential:
+      wfs:
+        # Ground-source and air-source layer (DS-HH-03, #102); each layer
+        # comes in one response of about 77 MB.
+        base-url: https://geodienste.hamburg.de/wfs_waermepumpenpotenzial
+        timeout: 5m
+        download-directory: ${java.io.tmpdir}

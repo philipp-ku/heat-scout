@@ -1,5 +1,6 @@
 package de.heatscout.adapters.search.web;
 
+import de.heatscout.adapters.shared.web.InvalidLocationException;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.http.HttpHeaders;

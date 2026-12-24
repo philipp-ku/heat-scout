@@ -2,6 +2,7 @@ package de.heatscout.adapters.search.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.heatscout.adapters.shared.web.GeoJsonGeometry;
 import de.heatscout.domain.search.AddressMatch;
 import de.heatscout.domain.search.AddressSearchResult;
 import de.heatscout.domain.search.AddressSearchResultKind;

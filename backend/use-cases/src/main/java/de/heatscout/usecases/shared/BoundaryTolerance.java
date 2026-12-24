@@ -1,4 +1,4 @@
-package de.heatscout.usecases.search;
+package de.heatscout.usecases.shared;
 
 /**
  * Distance in metres within which areas around the location of a lookup are considered (Q-005).

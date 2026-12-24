@@ -14,6 +14,8 @@ import de.heatscout.domain.shared.heatsupply.HeatSupplyCategory;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;

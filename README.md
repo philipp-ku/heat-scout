@@ -41,7 +41,9 @@ Run all steps from the repository root.
 
    The script builds the images and imports all sources. The address
    search needs `berlin-addresses` and `hamburg-addresses`, the results need
-   `berlin` and `hamburg`. Run it again whenever you want to refresh the data.
+   `berlin` and `hamburg`. `hamburg-heat-pump-potential` is imported for the
+   building check, which the app does not show yet. Run the script again
+   whenever you want to refresh the data.
 
 2. Create the tile file of the base map, about 200 MB (see
    [docs/basemap.md](docs/basemap.md)). Without it the map stays empty, but the

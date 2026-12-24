@@ -2,6 +2,8 @@ package de.heatscout.usecases.search;
 
 import de.heatscout.domain.search.AreaLookupResult;
 import de.heatscout.domain.search.BoundaryRule;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
 
 /**
  * Use case: looks up the heat supply areas at a location (US-202, US-203). It does not log the location (NFR-001,

@@ -138,7 +138,8 @@ proposal for decision 2 was option 1; the developer chose option 2.
 Every service keeps one entry in `data-sources.md`, and the existing imports
 are adapted once for it (#119).
 
-- **Domain** (`domain.buildingcheck`): one immutable type per fact
+- **Domain** (`domain.shared.buildingcheck`, because the import slice needs the
+  types, ADR-0008): one immutable type per fact
   (`HeatPumpPotential`, `BuildingType`, `BuildingAge`, `GeothermalPermission`,
   `HeatingMix`) behind a sealed interface. A missing value is explicit and
   never 0.

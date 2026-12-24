@@ -1,2 +1,2 @@
-/** Use cases of the import of heat plan and address data (E1). */
+/** Use cases of the import of heat plan, address (E1) and building check data (E3). */
 package de.heatscout.usecases.importing;

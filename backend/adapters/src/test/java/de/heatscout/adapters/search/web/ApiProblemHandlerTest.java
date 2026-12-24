@@ -3,6 +3,9 @@ package de.heatscout.adapters.search.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import de.heatscout.adapters.shared.web.GeoJsonGeometry;
+import de.heatscout.adapters.shared.web.InvalidLocationException;
+import de.heatscout.adapters.shared.web.LookupLocationMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;

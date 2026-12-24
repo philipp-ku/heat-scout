@@ -1,6 +1,6 @@
-package de.heatscout.adapters.search.web;
+package de.heatscout.adapters.shared.web;
 
-import de.heatscout.usecases.search.LookupLocation;
+import de.heatscout.usecases.shared.LookupLocation;
 import java.util.List;
 import java.util.Objects;
 import org.locationtech.jts.geom.Coordinate;

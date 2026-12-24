@@ -1,5 +1,6 @@
 package de.heatscout.adapters.search.web;
 
+import de.heatscout.adapters.shared.web.GeoJsonGeometry;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

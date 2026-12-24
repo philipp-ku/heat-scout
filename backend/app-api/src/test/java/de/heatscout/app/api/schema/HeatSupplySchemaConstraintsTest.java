@@ -58,7 +58,7 @@ class HeatSupplySchemaConstraintsTest {
 
     @BeforeEach
     void deleteAllData() {
-        jdbc.execute("TRUNCATE data_version, heat_supply_area, supply_statement, address");
+        jdbc.execute("TRUNCATE data_version CASCADE");
     }
 
     @Test

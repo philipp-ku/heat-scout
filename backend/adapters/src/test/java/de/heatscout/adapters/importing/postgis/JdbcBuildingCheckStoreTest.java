@@ -1,0 +1,570 @@
+package de.heatscout.adapters.importing.postgis;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
+
+import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import de.heatscout.adapters.shared.postgis.PostgisSchema;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.domain.shared.heatsupply.SourceReference;
+import de.heatscout.usecases.importing.AreaGeometry;
+import de.heatscout.usecases.importing.BuildingCheckStore;
+import de.heatscout.usecases.importing.DataDate;
+import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.DataSetKey;
+import de.heatscout.usecases.importing.DataVersionMetadata;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
+import de.heatscout.usecases.importing.License;
+import de.heatscout.usecases.importing.SourceDescription;
+import de.heatscout.usecases.importing.SourceLock;
+import java.net.URI;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.stream.IntStream;
+import javax.sql.DataSource;
+import org.assertj.core.groups.Tuple;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.LinearRing;
+import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.Polygon;
+import org.locationtech.jts.io.WKBWriter;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * PostGIS integration test of the building check store (#102, US-301, ADR-0015): areas of both heat pump kinds with
+ * their share, 0 and missing values, the transformation from EPSG:25832 to EPSG:4326 including the repair of
+ * invalid geometries (ADR-0005), storing all or nothing, the version switch, the count of the areas of the active
+ * version of the data set and the deletion of old data versions with their areas and values. The schema is applied
+ * without Liquibase through {@link PostgisSchema}.
+ */
+@Testcontainers
+class JdbcBuildingCheckStoreTest {
+
+    private static final DataSetKey HEAT_PUMP = new DataSetKey("DS-HH-03", DataSet.HEAT_PUMP_POTENTIAL);
+    /** Artificial second data set of the source DS-HH-03. */
+    private static final DataSetKey SAME_SOURCE_OTHER_DATA_SET = new DataSetKey("DS-HH-03", DataSet.HEAT_SUPPLY_AREAS);
+    /** Artificial second source of the data set. */
+    private static final DataSetKey OTHER_SOURCE = new DataSetKey("DS-HH-04", DataSet.HEAT_PUMP_POTENTIAL);
+
+    private static final int SOURCE_SRID = 25832;
+    private static final long UNKNOWN_VERSION_ID = 999_999L;
+    private static final String AREA_KEY = "9818";
+    private static final String GROUND_SOURCE_KIND = "HEAT_PUMP_GROUND_SOURCE";
+    private static final String AIR_SOURCE_KIND = "HEAT_PUMP_AIR_SOURCE";
+    private static final String ATTRIBUTION =
+            "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft";
+    private static final LocalDate IMPORT_DATE = LocalDate.of(2026, 12, 24);
+    private static final License BY_LICENSE = new License(
+            "dl-de/by-2-0",
+            "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            URI.create("https://www.govdata.de/dl-de/by-2-0"));
+
+    /**
+     * Hamburg reference point EPSG:25832 (566000, 5934000), reference values computed independently with PROJ (same
+     * values as in PostgisCoordinateTransformationTest):
+     *
+     * <pre>
+     * pyproj 3.8.0, PROJ 9.8.1
+     * Transformer.from_crs(25832, 4326, always_xy=True).transform(566000.0, 5934000.0)
+     * </pre>
+     */
+    private static final double REFERENCE_EASTING = 566000.0;
+
+    private static final double REFERENCE_NORTHING = 5934000.0;
+    private static final double REFERENCE_LONGITUDE = 9.996191674290971;
+    private static final double REFERENCE_LATITUDE = 53.55073812999071;
+    /** About 1 cm. */
+    private static final double TOLERANCE_DEGREES = 1e-7;
+
+    /**
+     * The two triangles {@code ST_MakeValid} makes of {@link #bowTie()}: the ring crosses itself at (566005,
+     * 5934005).
+     */
+    private static final String BOW_TIE_REPAIRED_WKT = "MULTIPOLYGON(((566000 5934000, 566005 5934005, 566000 5934010,"
+            + " 566000 5934000)), ((566005 5934005, 566010 5934010, 566010 5934000, 566005 5934005)))";
+
+    @Container
+    private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
+
+    private static DataSource dataSource;
+    private static JdbcClient jdbc;
+    private static TransactionTemplate transactionTemplate;
+
+    private final GeometryFactory geometryFactory = new GeometryFactory();
+    private BuildingCheckStore store;
+
+    @BeforeAll
+    static void createSchema() {
+        PostgisSchema.apply(POSTGIS);
+        dataSource = new DriverManagerDataSource(POSTGIS.getJdbcUrl(), POSTGIS.getUsername(), POSTGIS.getPassword());
+        jdbc = JdbcClient.create(dataSource);
+        transactionTemplate = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+    }
+
+    @BeforeEach
+    void cleanTables() {
+        jdbc.sql("TRUNCATE data_version RESTART IDENTITY CASCADE").update();
+        store = newStore();
+    }
+
+    // --- constructor ---
+
+    @Test
+    void given_a_null_jdbc_client_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new JdbcBuildingCheckStore(null, transactionTemplate, dataSource));
+    }
+
+    @Test
+    void given_a_null_transaction_template_when_created_then_it_fails() {
+        assertThatNullPointerException().isThrownBy(() -> new JdbcBuildingCheckStore(jdbc, null, dataSource));
+    }
+
+    @Test
+    void given_a_null_data_source_when_created_then_it_fails() {
+        assertThatNullPointerException().isThrownBy(() -> new JdbcBuildingCheckStore(jdbc, transactionTemplate, null));
+    }
+
+    // --- beginVersion ---
+
+    @Test
+    void given_the_heat_pump_data_set_when_beginning_a_version_then_an_importing_row_with_its_metadata_is_created() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+
+        assertThat(jdbc.sql("""
+                        SELECT source_id, data_set, status, license_id, attribution_text, data_date
+                        FROM data_version WHERE id = ?
+                        """)
+                        .param(versionId)
+                        .query((rs, rowNum) -> tuple(
+                                rs.getString(1),
+                                rs.getString(2),
+                                rs.getString(3),
+                                rs.getString(4),
+                                rs.getString(5),
+                                rs.getObject(6, LocalDate.class)))
+                        .list())
+                .containsExactly(tuple(
+                        "DS-HH-03", "HEAT_PUMP_POTENTIAL", "IMPORTING", "dl-de/by-2-0", ATTRIBUTION, IMPORT_DATE));
+    }
+
+    // --- storeAreas: values, AC1 and AC2 ---
+
+    @Test
+    void
+            given_areas_of_both_kinds_with_value_zero_and_no_value_when_stored_then_each_has_its_value_and_missing_is_null() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        groundSource("9818", OptionalInt.of(62)),
+                        groundSource("4995", OptionalInt.of(0)),
+                        groundSource("11124", OptionalInt.empty()),
+                        airSource("9818", OptionalInt.of(100)),
+                        airSource("4995", OptionalInt.empty()),
+                        airSource("11124", OptionalInt.of(0))));
+
+        assertThat(storedValuesOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("HAMBURG", GROUND_SOURCE_KIND, "9818", 62),
+                        tuple("HAMBURG", GROUND_SOURCE_KIND, "4995", 0),
+                        tuple("HAMBURG", GROUND_SOURCE_KIND, "11124", null),
+                        tuple("HAMBURG", AIR_SOURCE_KIND, "9818", 100),
+                        tuple("HAMBURG", AIR_SOURCE_KIND, "4995", null),
+                        tuple("HAMBURG", AIR_SOURCE_KIND, "11124", 0));
+    }
+
+    @Test
+    void given_many_areas_when_stored_then_every_area_has_its_own_value() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+        List<ImportedBuildingCheckArea> areas = IntStream.range(0, 500)
+                .mapToObj(index -> groundSource(String.valueOf(index), OptionalInt.of(index % 101)))
+                .toList();
+
+        store.storeAreas(versionId, areas);
+
+        assertThat(storedValuesOf(versionId))
+                .containsExactlyInAnyOrderElementsOf(IntStream.range(0, 500)
+                        .mapToObj(index -> tuple("HAMBURG", GROUND_SOURCE_KIND, String.valueOf(index), index % 101))
+                        .toList());
+    }
+
+    @Test
+    void given_no_areas_when_stored_then_nothing_is_stored_and_the_version_stays_importing() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+
+        store.storeAreas(versionId, List.of());
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(statusOf(versionId)).isEqualTo("IMPORTING");
+    }
+
+    // --- storeAreas: geometry in EPSG:4326, AC1 ---
+
+    @Test
+    void given_an_area_in_epsg_25832_when_stored_then_its_first_vertex_matches_the_proj_reference() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+
+        store.storeAreas(versionId, List.of(groundSource(AREA_KEY, OptionalInt.of(62))));
+
+        Map<String, Object> vertex = jdbc.sql("""
+                        SELECT ST_X(p) AS lon, ST_Y(p) AS lat, ST_SRID(p) AS srid
+                        FROM (SELECT ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1) AS p
+                              FROM building_check_area) AS first_vertex
+                        """).query().singleRow();
+        assertThat((Integer) vertex.get("srid")).isEqualTo(4326);
+        assertThat((Double) vertex.get("lon")).isCloseTo(REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+        assertThat((Double) vertex.get("lat")).isCloseTo(REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+    }
+
+    // --- storeAreas: repair, holes and several polygons, AC3 ---
+
+    @Test
+    void given_a_self_intersecting_bow_tie_when_stored_then_both_triangles_are_kept_as_a_valid_multipolygon() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+
+        store.storeAreas(versionId, List.of(area(HeatPumpType.AIR_SOURCE, AREA_KEY, OptionalInt.of(45), bowTie())));
+
+        assertThat(jdbc.sql("""
+                        SELECT ST_IsValid(geom), GeometryType(geom), ST_SRID(geom), ST_NumGeometries(geom),
+                               ST_Equals(geom, ST_Transform(ST_GeomFromText(?, ?), 4326))
+                        FROM building_check_area
+                        """)
+                        .param(BOW_TIE_REPAIRED_WKT)
+                        .param(SOURCE_SRID)
+                        .query((rs, rowNum) ->
+                                tuple(rs.getBoolean(1), rs.getString(2), rs.getInt(3), rs.getInt(4), rs.getBoolean(5)))
+                        .list())
+                .containsExactly(tuple(true, "MULTIPOLYGON", 4326, 2, true));
+        assertThat(storedValuesOf(versionId)).containsExactly(tuple("HAMBURG", AIR_SOURCE_KIND, AREA_KEY, 45));
+    }
+
+    @Test
+    void given_several_polygons_and_a_hole_when_stored_then_they_are_kept_exactly_as_the_plain_transform() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+        ImportedBuildingCheckArea imported =
+                area(HeatPumpType.GROUND_SOURCE, AREA_KEY, OptionalInt.of(62), twoSquaresOneWithAHole());
+
+        store.storeAreas(versionId, List.of(imported));
+
+        assertThat(jdbc.sql("""
+                        SELECT ST_NumGeometries(geom), ST_NumInteriorRings(ST_GeometryN(geom, 1)),
+                               ST_NumInteriorRings(ST_GeometryN(geom, 2)),
+                               ST_AsBinary(geom) = ST_AsBinary(ST_Multi(ST_Transform(ST_GeomFromWKB(?, ?), 4326)))
+                        FROM building_check_area
+                        """)
+                        .param(imported.geometry().wkb())
+                        .param(imported.geometry().srid())
+                        .query((rs, rowNum) -> tuple(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getBoolean(4)))
+                        .list())
+                .containsExactly(tuple(2, 1, 0, true));
+    }
+
+    // --- storeAreas: all or nothing, AC4 ---
+
+    @Test
+    void given_a_duplicate_key_of_one_kind_when_stored_then_it_fails_and_no_row_of_the_call_remains() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+        List<ImportedBuildingCheckArea> areas = List.of(
+                groundSource("9818", OptionalInt.of(62)),
+                groundSource("4995", OptionalInt.of(10)),
+                groundSource("9818", OptionalInt.of(62)));
+
+        assertThatExceptionOfType(DataAccessException.class).isThrownBy(() -> store.storeAreas(versionId, areas));
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("heat_pump_potential")).isZero();
+    }
+
+    @Test
+    void given_a_value_that_cannot_be_stored_when_stored_then_it_fails_and_no_area_without_its_value_remains() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+        List<ImportedBuildingCheckArea> areas =
+                List.of(groundSource("9818", OptionalInt.of(62)), groundSource("4995", OptionalInt.of(13)));
+        jdbc.sql("ALTER TABLE heat_pump_potential ADD CONSTRAINT reject_13 CHECK (building_share_percent <> 13)")
+                .update();
+        try {
+            assertThatExceptionOfType(DataAccessException.class).isThrownBy(() -> store.storeAreas(versionId, areas));
+        } finally {
+            jdbc.sql("ALTER TABLE heat_pump_potential DROP CONSTRAINT reject_13")
+                    .update();
+        }
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("heat_pump_potential")).isZero();
+    }
+
+    // --- activate and markFailed, AC4 ---
+
+    @Test
+    void given_an_active_version_when_a_second_one_is_activated_then_only_the_first_of_the_data_set_is_superseded() {
+        long otherDataSet = activeVersion(SAME_SOURCE_OTHER_DATA_SET);
+        long first = activeVersion(HEAT_PUMP);
+        long second = storedVersion(HEAT_PUMP);
+
+        store.activate(second);
+
+        assertThat(statusOf(first)).isEqualTo("SUPERSEDED");
+        assertThat(statusOf(second)).isEqualTo("ACTIVE");
+        assertThat(statusOf(otherDataSet)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void given_an_unknown_version_when_activated_then_it_fails_and_the_previous_version_stays_active() {
+        long active = activeVersion(HEAT_PUMP);
+
+        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(() -> store.activate(UNKNOWN_VERSION_ID));
+
+        assertThat(statusOf(active)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void given_an_importing_version_when_marked_failed_then_it_is_failed_and_the_active_version_stays_active() {
+        long active = activeVersion(HEAT_PUMP);
+        long importing = storedVersion(HEAT_PUMP);
+
+        store.markFailed(importing);
+
+        assertThat(statusOf(importing)).isEqualTo("FAILED");
+        assertThat(statusOf(active)).isEqualTo("ACTIVE");
+    }
+
+    // --- tryLock ---
+
+    @Test
+    void given_a_locked_data_set_when_another_store_locks_then_only_another_data_set_of_the_source_is_granted() {
+        BuildingCheckStore otherProcess = newStore();
+
+        try (SourceLock lock = store.tryLock(HEAT_PUMP).orElseThrow()) {
+            assertThat(otherProcess.tryLock(HEAT_PUMP)).isEmpty();
+            Optional<SourceLock> otherLock = otherProcess.tryLock(SAME_SOURCE_OTHER_DATA_SET);
+            assertThat(otherLock).isPresent();
+            otherLock.orElseThrow().close();
+        }
+        Optional<SourceLock> again = otherProcess.tryLock(HEAT_PUMP);
+        assertThat(again).as("lock after the release").isPresent();
+        again.orElseThrow().close();
+    }
+
+    // --- countActiveAreas, AC4 ---
+
+    @Test
+    void given_an_active_version_with_both_kinds_when_counting_active_areas_then_the_areas_of_both_are_counted() {
+        long versionId = store.beginVersion(metadataOf(HEAT_PUMP));
+        store.storeAreas(
+                versionId,
+                List.of(
+                        groundSource("9818", OptionalInt.of(62)),
+                        groundSource("4995", OptionalInt.empty()),
+                        airSource("9818", OptionalInt.of(45))));
+        store.activate(versionId);
+
+        assertThat(store.countActiveAreas(HEAT_PUMP)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void
+            given_versions_in_other_statuses_sources_and_data_sets_when_counting_active_areas_then_only_the_active_version_of_the_data_set_counts() {
+        store.activate(versionWithAreas(HEAT_PUMP, 4));
+        store.markFailed(versionWithAreas(HEAT_PUMP, 5));
+        store.activate(versionWithAreas(HEAT_PUMP, 3));
+        versionWithAreas(HEAT_PUMP, 6); // IMPORTING
+        store.activate(versionWithAreas(SAME_SOURCE_OTHER_DATA_SET, 7));
+        store.activate(versionWithAreas(OTHER_SOURCE, 8));
+        assertThat(versionsOf(HEAT_PUMP))
+                .as("versions of the data set before counting")
+                .extracting(version -> version.toArray()[1])
+                .containsExactly("SUPERSEDED", "FAILED", "ACTIVE", "IMPORTING");
+
+        assertThat(store.countActiveAreas(HEAT_PUMP)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void given_no_active_version_of_the_data_set_when_counting_active_areas_then_it_is_empty() {
+        store.markFailed(versionWithAreas(HEAT_PUMP, 2));
+        versionWithAreas(HEAT_PUMP, 2); // IMPORTING
+        store.activate(versionWithAreas(SAME_SOURCE_OTHER_DATA_SET, 2));
+
+        assertThat(store.countActiveAreas(HEAT_PUMP)).isEmpty();
+    }
+
+    @Test
+    void given_an_active_version_without_areas_when_counting_active_areas_then_it_is_zero() {
+        store.activate(store.beginVersion(metadataOf(HEAT_PUMP)));
+
+        assertThat(store.countActiveAreas(HEAT_PUMP)).isEqualTo(OptionalInt.of(0));
+    }
+
+    // --- deleteOldVersions, AC4 ---
+
+    @Test
+    void given_old_versions_when_deleting_them_then_their_areas_and_values_are_gone_and_other_data_sets_are_kept() {
+        long otherSuperseded = activeVersion(SAME_SOURCE_OTHER_DATA_SET);
+        long otherSupersededNewest = activeVersion(SAME_SOURCE_OTHER_DATA_SET);
+        long otherActive = activeVersion(SAME_SOURCE_OTHER_DATA_SET);
+        activeVersion(HEAT_PUMP); // older SUPERSEDED
+        storedVersion(HEAT_PUMP); // orphan of a crashed run
+        long superseded = activeVersion(HEAT_PUMP);
+        long active = activeVersion(HEAT_PUMP);
+
+        int deleted = store.deleteOldVersions(HEAT_PUMP);
+
+        assertThat(deleted).as("one older SUPERSEDED and one orphan").isEqualTo(2);
+        assertThat(versionsOf(HEAT_PUMP)).containsExactly(tuple(superseded, "SUPERSEDED"), tuple(active, "ACTIVE"));
+        assertThat(jdbc.sql("""
+                        SELECT a.data_version_id
+                        FROM building_check_area a JOIN heat_pump_potential p ON p.area_id = a.id
+                        """).query(Long.class).list())
+                .containsExactlyInAnyOrder(otherSuperseded, otherSupersededNewest, otherActive, superseded, active);
+        assertThat(countRows("building_check_area")).isEqualTo(5);
+        assertThat(countRows("heat_pump_potential")).isEqualTo(5);
+    }
+
+    // --- helpers ---
+
+    private static BuildingCheckStore newStore() {
+        return new JdbcBuildingCheckStore(jdbc, transactionTemplate, dataSource);
+    }
+
+    /** A version with one area in status IMPORTING. */
+    private long storedVersion(DataSetKey key) {
+        return versionWithAreas(key, 1);
+    }
+
+    private long activeVersion(DataSetKey key) {
+        long versionId = storedVersion(key);
+        store.activate(versionId);
+        return versionId;
+    }
+
+    /** A version in status IMPORTING with the given number of ground source areas with distinct keys. */
+    private long versionWithAreas(DataSetKey key, int areaCount) {
+        long versionId = store.beginVersion(metadataOf(key));
+        store.storeAreas(
+                versionId,
+                IntStream.range(0, areaCount)
+                        .mapToObj(index -> groundSource(String.valueOf(index), OptionalInt.of(50)))
+                        .toList());
+        return versionId;
+    }
+
+    private static DataVersionMetadata metadataOf(DataSetKey key) {
+        return new DataVersionMetadata(
+                new SourceDescription(key.sourceId(), key.dataSet(), BY_LICENSE, Optional.of(ATTRIBUTION)),
+                new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
+    }
+
+    private ImportedBuildingCheckArea groundSource(String areaKey, OptionalInt share) {
+        return area(HeatPumpType.GROUND_SOURCE, areaKey, share, squareAtReferencePoint());
+    }
+
+    private ImportedBuildingCheckArea airSource(String areaKey, OptionalInt share) {
+        return area(HeatPumpType.AIR_SOURCE, areaKey, share, squareAtReferencePoint());
+    }
+
+    private static ImportedBuildingCheckArea area(
+            HeatPumpType type, String areaKey, OptionalInt share, MultiPolygon geometry) {
+        return new ImportedBuildingCheckArea(
+                new BuildingCheckArea(
+                        City.HAMBURG,
+                        new SourceReference(HEAT_PUMP.sourceId(), areaKey),
+                        new HeatPumpPotential(type, share)),
+                new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID));
+    }
+
+    /** City, kind, key and share of every area of the version that has a row with a value or NULL. */
+    private static List<Tuple> storedValuesOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT a.city, a.kind, a.area_key, p.building_share_percent
+                        FROM building_check_area a JOIN heat_pump_potential p ON p.area_id = a.id
+                        WHERE a.data_version_id = ?
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) ->
+                        tuple(rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, Integer.class)))
+                .list();
+    }
+
+    /** Id and status of every version of the data set, ordered by id. */
+    private static List<Tuple> versionsOf(DataSetKey key) {
+        return jdbc.sql("SELECT id, status FROM data_version WHERE source_id = ? AND data_set = ? ORDER BY id")
+                .param(key.sourceId())
+                .param(key.dataSet().name())
+                .query((rs, rowNum) -> tuple(rs.getLong(1), rs.getString(2)))
+                .list();
+    }
+
+    private static String statusOf(long versionId) {
+        return jdbc.sql("SELECT status FROM data_version WHERE id = ?")
+                .param(versionId)
+                .query(String.class)
+                .single();
+    }
+
+    private static long countRows(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Long.class).single();
+    }
+
+    /** A 100 m square in EPSG:25832 whose first vertex is the reference point. */
+    private MultiPolygon squareAtReferencePoint() {
+        return geometryFactory.createMultiPolygon(
+                new Polygon[] {geometryFactory.createPolygon(squareRing(REFERENCE_EASTING, REFERENCE_NORTHING, 100))});
+    }
+
+    /** Two separate squares in EPSG:25832, the first one with a hole. */
+    private MultiPolygon twoSquaresOneWithAHole() {
+        Polygon withHole = geometryFactory.createPolygon(
+                squareRing(REFERENCE_EASTING, REFERENCE_NORTHING, 100),
+                new LinearRing[] {squareRing(REFERENCE_EASTING + 40, REFERENCE_NORTHING + 40, 20)});
+        Polygon second = geometryFactory.createPolygon(squareRing(REFERENCE_EASTING + 200, REFERENCE_NORTHING, 100));
+        MultiPolygon geometry = geometryFactory.createMultiPolygon(new Polygon[] {withHole, second});
+        assertThat(geometry.isValid()).as("source geometry is valid").isTrue();
+        return geometry;
+    }
+
+    private LinearRing squareRing(double x, double y, double size) {
+        return geometryFactory.createLinearRing(new Coordinate[] {
+            new Coordinate(x, y),
+            new Coordinate(x + size, y),
+            new Coordinate(x + size, y + size),
+            new Coordinate(x, y + size),
+            new Coordinate(x, y)
+        });
+    }
+
+    /** A 10 m bow-tie in EPSG:25832: its exterior ring crosses itself at (566005, 5934005). */
+    private MultiPolygon bowTie() {
+        Polygon bowTie = geometryFactory.createPolygon(new Coordinate[] {
+            new Coordinate(566000, 5934000),
+            new Coordinate(566010, 5934010),
+            new Coordinate(566010, 5934000),
+            new Coordinate(566000, 5934010),
+            new Coordinate(566000, 5934000)
+        });
+        MultiPolygon multiPolygon = geometryFactory.createMultiPolygon(new Polygon[] {bowTie});
+        assertThat(multiPolygon.isValid()).as("bow-tie is invalid").isFalse();
+        return multiPolygon;
+    }
+}

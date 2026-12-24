@@ -1,8 +1,10 @@
 package de.heatscout.app.importer;
 
 import de.heatscout.adapters.importing.postgis.JdbcAddressStore;
+import de.heatscout.adapters.importing.postgis.JdbcBuildingCheckStore;
 import de.heatscout.adapters.importing.postgis.JdbcHeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportAddresses;
+import de.heatscout.usecases.importing.ImportBuildingCheck;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import java.net.http.HttpClient;
 import java.time.Clock;
@@ -42,6 +44,12 @@ public class ImportConfiguration {
         return new JdbcAddressStore(jdbcClient, transactionTemplate, dataSource);
     }
 
+    @Bean
+    JdbcBuildingCheckStore buildingCheckStore(
+            JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
+        return new JdbcBuildingCheckStore(jdbcClient, transactionTemplate, dataSource);
+    }
+
     /** The import date of a data version is the calendar date in Berlin (US-105). */
     @Bean
     Clock clock() {
@@ -54,7 +62,8 @@ public class ImportConfiguration {
             @Qualifier("importBerlinHeatSupplyAreas") ImportHeatSupplyAreas berlin,
             @Qualifier("importHamburgHeatSupplyAreas") ImportHeatSupplyAreas hamburg,
             @Qualifier("importBerlinAddresses") ImportAddresses berlinAddresses,
-            @Qualifier("importHamburgAddresses") ImportAddresses hamburgAddresses) {
+            @Qualifier("importHamburgAddresses") ImportAddresses hamburgAddresses,
+            @Qualifier("importHamburgHeatPumpPotential") ImportBuildingCheck hamburgHeatPumpPotential) {
         return new ImportSourceSelection(Map.of(
                 ImportSourceNames.BERLIN,
                 berlin,
@@ -63,6 +72,8 @@ public class ImportConfiguration {
                 ImportSourceNames.HAMBURG,
                 hamburg,
                 ImportSourceNames.HAMBURG_ADDRESSES,
-                hamburgAddresses));
+                hamburgAddresses,
+                ImportSourceNames.HAMBURG_HEAT_PUMP_POTENTIAL,
+                hamburgHeatPumpPotential));
     }
 }
