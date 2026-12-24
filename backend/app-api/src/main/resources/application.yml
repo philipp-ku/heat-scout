@@ -66,3 +66,6 @@ heatscout:
     # (0.1–1.0) and maximum number of returned addresses (1–20).
     address-similarity-threshold: 0.5
     address-result-limit: 20
+    # Maximum number of candidates the address search result is decided on
+    # (#84); from address-result-limit to 200.
+    address-candidate-pool-size: 50

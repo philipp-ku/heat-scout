@@ -22,11 +22,12 @@ import org.junit.jupiter.api.Test;
  * Use case of the address search (#71 criteria 1–4, decisions 3 and 5, Q-023): a postcode that is not in the active
  * address index answers {@code OUTSIDE_COVERAGE} before any similarity search; otherwise the candidates of the port
  * are ranked. The port gets the query text without city words and the cities of the query as a filter (decision 4 as
- * changed on 2026-12-22; an empty set means all cities). Both ports are fakes; no database.
+ * changed on 2026-12-22; an empty set means all cities). It is asked for the candidate pool size, not for the result
+ * limit (#84). Both ports are fakes; no database.
  */
 class SearchAddressTest {
 
-    private static final SearchAddressSettings SETTINGS = new SearchAddressSettings(0.4, 10);
+    private static final SearchAddressSettings SETTINGS = new SearchAddressSettings(0.4, 10, 50);
     private static final Address RATHAUSMARKT_1 = new Address(
             City.HAMBURG,
             "02;1;01;102;0102;R0530;1",
@@ -46,7 +47,7 @@ class SearchAddressTest {
 
     private final AddressCandidates candidates = (text, cities, threshold, limit) -> {
         candidateRequests.add(new CandidateRequest(text, Set.copyOf(cities), threshold, limit));
-        return candidatesToReturn;
+        return candidatesToReturn.stream().limit(limit).toList();
     };
     private final CoveredPostcodes coveredPostcodes = postcodes -> {
         postcodeRequests.add(Set.copyOf(postcodes));
@@ -84,14 +85,14 @@ class SearchAddressTest {
 
     @Test
     void
-            given_a_covered_postcode_and_a_city_word_when_searching_then_the_port_is_asked_with_text_city_threshold_limit() {
+            given_a_covered_postcode_and_a_city_word_when_searching_then_the_port_is_asked_with_text_city_threshold_pool() {
         candidatesToReturn = List.of(RATHAUSMARKT_1_MATCH);
 
         AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt 1, 20095 Hamburg"));
 
         assertThat(postcodeRequests).containsExactly(Set.of("20095"));
         assertThat(candidateRequests)
-                .containsExactly(new CandidateRequest("rathausmarkt 1 20095", Set.of(City.HAMBURG), 0.4, 10));
+                .containsExactly(new CandidateRequest("rathausmarkt 1 20095", Set.of(City.HAMBURG), 0.4, 50));
         assertThat(result).isEqualTo(AddressSearchResult.match(RATHAUSMARKT_1_MATCH));
     }
 
@@ -100,7 +101,7 @@ class SearchAddressTest {
         searchAddress.search(AddressQuery.parse("Torstraße 1 Berlin Hamburg"));
 
         assertThat(candidateRequests)
-                .containsExactly(new CandidateRequest("torstr 1", Set.of(City.BERLIN, City.HAMBURG), 0.4, 10));
+                .containsExactly(new CandidateRequest("torstr 1", Set.of(City.BERLIN, City.HAMBURG), 0.4, 50));
     }
 
     @Test
@@ -109,7 +110,7 @@ class SearchAddressTest {
 
         AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt"));
 
-        assertThat(candidateRequests).containsExactly(new CandidateRequest("rathausmarkt", Set.of(), 0.4, 10));
+        assertThat(candidateRequests).containsExactly(new CandidateRequest("rathausmarkt", Set.of(), 0.4, 50));
         assertThat(result).isEqualTo(AddressSearchResult.candidates(List.of(RATHAUSMARKT_1_MATCH)));
     }
 
@@ -123,20 +124,32 @@ class SearchAddressTest {
 
     @Test
     void given_more_candidates_than_the_limit_when_searching_then_the_ranking_applies_the_configured_limit() {
-        candidatesToReturn = IntStream.rangeClosed(1, 12)
-                .mapToObj(number -> new AddressMatch(
-                        new Address(
-                                City.HAMBURG,
-                                "key-" + number,
-                                "Rathausmarkt",
-                                number,
-                                Optional.empty(),
-                                "20095",
-                                "Hamburg-Altstadt",
-                                "Hamburg-Mitte"),
-                        new Wgs84Point(9.99, 53.55),
-                        0.9))
-                .toList();
+        candidatesToReturn = rathausmarkt(1, 12);
+
+        AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt"));
+
+        assertThat(result.kind()).isEqualTo(AddressSearchResultKind.CANDIDATES);
+        assertThat(result.addresses()).hasSize(10);
+    }
+
+    // --- candidate pool (#84) ---
+
+    /** #84 criterion 1: the fake port cuts its candidates to the requested number, as the database does. */
+    @Test
+    void given_the_exact_address_after_the_limit_in_the_pool_when_searching_then_it_is_a_match() {
+        List<AddressMatch> pool = new ArrayList<>(rathausmarkt(2, 16));
+        pool.add(RATHAUSMARKT_1_MATCH);
+        candidatesToReturn = pool;
+
+        AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt 1"));
+
+        assertThat(result).isEqualTo(AddressSearchResult.match(RATHAUSMARKT_1_MATCH));
+    }
+
+    /** #84 criterion 3. */
+    @Test
+    void given_a_full_pool_of_50_candidates_when_searching_then_only_the_limit_is_returned() {
+        candidatesToReturn = rathausmarkt(1, 50);
 
         AddressSearchResult result = searchAddress.search(AddressQuery.parse("Rathausmarkt"));
 
@@ -173,6 +186,23 @@ class SearchAddressTest {
         assertThatThrownBy(() -> failing.search(AddressQuery.parse("Rathausmarkt 1, 20095")))
                 .isSameAs(failure);
         assertThat(candidateRequests).isEmpty();
+    }
+
+    private static List<AddressMatch> rathausmarkt(int firstNumber, int lastNumber) {
+        return IntStream.rangeClosed(firstNumber, lastNumber)
+                .mapToObj(number -> new AddressMatch(
+                        new Address(
+                                City.HAMBURG,
+                                "key-" + number,
+                                "Rathausmarkt",
+                                number,
+                                Optional.empty(),
+                                "20095",
+                                "Hamburg-Altstadt",
+                                "Hamburg-Mitte"),
+                        new Wgs84Point(9.99, 53.55),
+                        0.9))
+                .toList();
     }
 
     /** One call of the candidates port. */
