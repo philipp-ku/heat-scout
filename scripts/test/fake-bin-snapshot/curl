@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Test double for curl, used by create-hamburg-snapshot.bats and hamburg-snapshot-replay.bats
+# (#93). Not production code.
+#
+# It answers only GetFeature requests for the three layers of the Hamburg snapshot. The body
+# comes from $FAKE_RESPONSES_DIR/<response>.xml, where <response> is <layer>.<hits|features>,
+# e.g. hauskoordinaten.features. The URL must be the last argument.
+#
+# Written to $FAKE_STATE_DIR:
+#   requests    one URL per line, in the order of the calls
+#   max-times   <response> <seconds of --max-time> per line
+#   work-dirs   directories the bodies were written to
+#   hanging     exists as soon as the response of FAKE_HANG has started
+#
+# Each of these variables names one <response>:
+#   FAKE_HTTP_ERROR   HTTP status 500: status 22 without a body with --fail, else an HTML body
+#   FAKE_ABORT        the connection breaks: half of the body and status 18
+#   FAKE_HANG         half of the body, then no end within 30 seconds
+set -euo pipefail
+
+: "${FAKE_STATE_DIR:?FAKE_STATE_DIR must be set}"
+: "${FAKE_RESPONSES_DIR:?FAKE_RESPONSES_DIR must be set}"
+
+unexpected() {
+    echo "fake curl: $1" >&2
+    exit 97
+}
+
+output=''
+fail=no
+max_time=''
+while (($# > 1)); do
+    case "$1" in
+        --output | -o)
+            output="$2"
+            shift
+            ;;
+        --max-time | -m)
+            max_time="$2"
+            shift
+            ;;
+        --connect-timeout | --speed-limit | -Y | --speed-time | -y) shift ;;
+        --fail | -f) fail=yes ;;
+        --compressed | --silent | -s | --show-error | -S | -sS) ;;
+        -fsS | -fs | -sSf) fail=yes ;;
+        *) unexpected "unknown option $1" ;;
+    esac
+    shift
+done
+(($# == 1)) || unexpected 'the URL must be the last argument'
+url="$1"
+[[ -n "$output" ]] || unexpected 'the body must be written to a file with --output'
+printf '%s\n' "$url" >>"$FAKE_STATE_DIR/requests"
+(cd "$(dirname "$output")" && pwd -P) >>"$FAKE_STATE_DIR/work-dirs"
+
+case "$url" in
+    *'TYPENAMES=de.hh.up%3Azielszenario'*) response=zielszenario ;;
+    *'TYPENAMES=dog%3AHauskoordinaten'*) response=hauskoordinaten ;;
+    *'TYPENAMES=dog%3ARegierungsbezirke'*) response=regierungsbezirke ;;
+    *) unexpected "unknown layer in $url" ;;
+esac
+case "$url" in
+    *'RESULTTYPE=hits'*) response+=.hits ;;
+    *) response+=.features ;;
+esac
+body="$FAKE_RESPONSES_DIR/$response.xml"
+printf '%s %s\n' "$response" "$max_time" >>"$FAKE_STATE_DIR/max-times"
+
+write_half_of_the_body() {
+    head -c "$(($(wc -c <"$body") / 2))" "$body" >"$output"
+}
+
+if [[ "${FAKE_HTTP_ERROR:-}" == "$response" ]]; then
+    if [[ "$fail" == yes ]]; then
+        echo 'curl: (22) The requested URL returned error: 500' >&2
+        exit 22
+    fi
+    echo '<html><body>Internal Server Error</body></html>' >"$output"
+elif [[ "${FAKE_ABORT:-}" == "$response" ]]; then
+    write_half_of_the_body
+    echo 'curl: (18) transfer closed with outstanding read data remaining' >&2
+    exit 18
+elif [[ "${FAKE_HANG:-}" == "$response" ]]; then
+    write_half_of_the_body
+    : >"$FAKE_STATE_DIR/hanging"
+    sleep 30
+    exit 28
+else
+    cat "$body" >"$output"
+fi

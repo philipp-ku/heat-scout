@@ -1,7 +1,7 @@
 # Backend CI: compile, tests (unit, ArchUnit, Testcontainers), JaCoCo method
 # coverage check and Spotless check for backend/ (ADR-0007, ADR-0012), plus
-# shellcheck and the Bats tests of scripts/ (#60). Runs only when the backend,
-# scripts/ or basemap/ change.
+# shellcheck and the Bats tests of scripts/ (#60, #76, #93). Runs only when
+# the backend, scripts/ or basemap/ change.
 name: Backend
 
 on:
@@ -89,7 +89,7 @@ jobs:
         run: docker compose build api import
 
   refresh-script:
-    # shellcheck and the Bats tests of scripts/ (#60, #76).
+    # shellcheck and the Bats tests of scripts/ (#60, #76, #93).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -106,6 +106,7 @@ jobs:
           shellcheck
           scripts/refresh-all-sources.sh scripts/test/fake-bin/docker
           scripts/build-basemap.sh scripts/test/fake-bin-basemap/docker
+          scripts/create-hamburg-snapshot.sh scripts/test/fake-bin-snapshot/curl
 
       - name: Install Bats
         working-directory: scripts
