@@ -5,7 +5,8 @@ package de.heatscout.usecases.search;
  *
  * @param similarityThreshold minimum trigram similarity of a candidate, finite, between 0.1 and 1.0 inclusive
  * @param limit maximum number of returned addresses, between 1 and 20 inclusive
- * @param candidatePoolSize number of candidates the result is decided on, between {@code limit} and 200 inclusive (#84)
+ * @param candidatePoolSize maximum number of candidates the result is decided on, between {@code limit} and 200
+ *     inclusive (#84)
  */
 public record SearchAddressSettings(double similarityThreshold, int limit, int candidatePoolSize) {
 

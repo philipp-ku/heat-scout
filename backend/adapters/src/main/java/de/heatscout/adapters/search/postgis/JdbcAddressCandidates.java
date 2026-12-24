@@ -21,8 +21,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * limit; an empty set means all cities.
  *
  * <p>Addresses that contain every word of the text come first (#84): words that are far apart in the search text lower
- * the similarity, so an exact address could otherwise fall behind the limit. This only decides which candidates are
- * returned; whether one of them is a match is decided in the domain.
+ * the similarity, so an exact address could otherwise fall behind the limit. Among equally similar addresses those that
+ * start with the text come first, because "Berliner Straße 41" also contains every word of "Straße 41 41". This only
+ * decides which candidates are returned; whether one of them is a match is decided in the domain.
  */
 public final class JdbcAddressCandidates implements AddressCandidates {
 
@@ -37,6 +38,7 @@ public final class JdbcAddressCandidates implements AddressCandidates {
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
             WHERE :text <<% a.search_text AND a.city IN (:cities)
             ORDER BY string_to_array(a.search_text, ' ') @> string_to_array(:text, ' ') DESC, similarity DESC,
+                     starts_with(a.search_text || ' ', :text || ' ') DESC,
                      a.street, a.house_number, a.house_number_suffix NULLS FIRST, a.postcode
             LIMIT :limit
             """;
