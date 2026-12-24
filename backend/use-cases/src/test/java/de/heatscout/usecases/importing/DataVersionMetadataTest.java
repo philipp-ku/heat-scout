@@ -3,6 +3,9 @@ package de.heatscout.usecases.importing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.Optional;

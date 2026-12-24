@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.entry;
 
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
 import de.heatscout.domain.shared.address.Address;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.net.URI;

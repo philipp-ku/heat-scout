@@ -38,4 +38,20 @@ class BuildingTypeTest {
     void given_a_null_category_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new BuildingType(null));
     }
+
+    /** #104, decision 3: "unknown" is a statement of the source, so it is a value. */
+    @ParameterizedTest
+    @EnumSource(BuildingTypeCategory.class)
+    void given_a_category_including_unknown_when_asked_for_a_value_then_it_has_one(BuildingTypeCategory category) {
+        BuildingCheckFact fact = new BuildingType(Optional.of(category));
+
+        assertThat(fact.hasValue()).isTrue();
+    }
+
+    @Test
+    void given_a_missing_category_when_asked_for_a_value_then_it_has_none() {
+        BuildingCheckFact fact = new BuildingType(Optional.empty());
+
+        assertThat(fact.hasValue()).isFalse();
+    }
 }

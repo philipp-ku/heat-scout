@@ -40,4 +40,20 @@ class BuildingAgeTest {
     void given_a_null_age_class_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new BuildingAge(null));
     }
+
+    /** #104, decision 3: "mixed" and "no residential buildings" are statements of the source, so they are values. */
+    @ParameterizedTest
+    @EnumSource(BuildingAgeClass.class)
+    void given_an_age_class_including_mixed_when_asked_for_a_value_then_it_has_one(BuildingAgeClass ageClass) {
+        BuildingCheckFact fact = new BuildingAge(Optional.of(ageClass));
+
+        assertThat(fact.hasValue()).isTrue();
+    }
+
+    @Test
+    void given_a_missing_age_class_when_asked_for_a_value_then_it_has_none() {
+        BuildingCheckFact fact = new BuildingAge(Optional.empty());
+
+        assertThat(fact.hasValue()).isFalse();
+    }
 }

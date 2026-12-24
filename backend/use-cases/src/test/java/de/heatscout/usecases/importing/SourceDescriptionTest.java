@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.domain.shared.License;
 import java.net.URI;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
