@@ -229,7 +229,8 @@ class JdbcNearestAddressesTest {
     void given_many_addresses_and_no_sequential_scans_when_searching_then_the_geography_index_is_used()
             throws InterruptedException {
         LocatedAddress[] spread = IntStream.rangeClosed(1, 2000)
-                .mapToObj(number -> berlinAt("Ahornweg", number, (number % 50) * 0.002, (number / 50) * 0.002 + 0.0001))
+                .mapToObj(number ->
+                        berlinAt("Ahornweg", number, ((number - 1) % 50) * 0.002, ((number - 1) / 50) * 0.002 + 0.0001))
                 .toArray(LocatedAddress[]::new);
         activeBerlin(spread);
         jdbc.sql("ANALYZE address").update();
