@@ -23,24 +23,25 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Data version operations shared by the PostGIS stores through JDBC: versions are begun with the metadata of their
- * source, switched after success and old versions deleted afterwards (ADR-0008, #58); the content of deleted
- * versions goes with them through {@code ON DELETE CASCADE}. Import runs of the same source are kept apart by a
- * PostgreSQL session advisory lock per source (#51). Touches only the table {@code data_version}, so it is
- * independent of the content of a version.
+ * data set, switched after success and old versions deleted afterwards (ADR-0008, #58); the content of deleted
+ * versions goes with them through {@code ON DELETE CASCADE}. Import runs of the same data set of a source are kept
+ * apart by a PostgreSQL session advisory lock per data set (#51, ADR-0015). Touches only the table {@code
+ * data_version}, so it is independent of the content of a version.
  */
 final class JdbcDataVersions implements DataVersionStore {
 
     private static final String ID_COLUMN = "id";
 
     private static final String INSERT_VERSION = """
-            INSERT INTO data_version (source_id, status, license_id, license_name, license_url,
+            INSERT INTO data_version (source_id, data_set, status, license_id, license_name, license_url,
                                       attribution_text, data_date, data_date_kind)
-            VALUES (?, 'IMPORTING', ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, 'IMPORTING', ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String SUPERSEDE_ACTIVE_VERSION = """
             UPDATE data_version SET status = 'SUPERSEDED'
-            WHERE status = 'ACTIVE' AND source_id = (SELECT source_id FROM data_version WHERE id = ?)
+            WHERE status = 'ACTIVE'
+              AND (source_id, data_set) = (SELECT source_id, data_set FROM data_version WHERE id = ?)
             """;
 
     private static final String ACTIVATE_VERSION = """
@@ -53,25 +54,26 @@ final class JdbcDataVersions implements DataVersionStore {
     /** The content of the deleted versions goes with them through {@code ON DELETE CASCADE}. */
     private static final String DELETE_OLD_VERSIONS = """
             DELETE FROM data_version old
-            WHERE old.source_id = ?
+            WHERE old.source_id = ? AND old.data_set = ?
               AND (old.status = 'IMPORTING'
                    OR (old.status IN ('SUPERSEDED', 'FAILED')
                        AND old.id < (SELECT max(newest.id) FROM data_version newest
-                                     WHERE newest.source_id = old.source_id AND newest.status = old.status)))
+                                     WHERE newest.source_id = old.source_id AND newest.data_set = old.data_set
+                                       AND newest.status = old.status)))
             """;
 
     private static final Log LOG = LogFactory.getLog(JdbcDataVersions.class);
 
     /**
-     * Class id of the import locks in the two-int key space of PostgreSQL advisory locks. The second key is
-     * {@code hashtext(sourceId)}, a 32-bit hash: two sources whose ids collide would only block each other's
-     * parallel runs, never corrupt data.
+     * Class id of the import locks in the two-int key space of PostgreSQL advisory locks. The second key is {@code
+     * hashtext} of source id and data set, a 32-bit hash: two data sets whose hashes collide would only block each
+     * other's parallel runs, never corrupt data.
      */
     private static final int IMPORT_LOCK_CLASS_ID = 1;
 
-    private static final String TRY_LOCK_SOURCE = "SELECT pg_try_advisory_lock(?, hashtext(?))";
+    private static final String TRY_LOCK_DATA_SET = "SELECT pg_try_advisory_lock(?, hashtext(?))";
 
-    private static final String UNLOCK_SOURCE = "SELECT pg_advisory_unlock(?, hashtext(?))";
+    private static final String UNLOCK_DATA_SET = "SELECT pg_advisory_unlock(?, hashtext(?))";
 
     private final JdbcClient jdbcClient;
     private final TransactionTemplate transactionTemplate;
@@ -82,7 +84,7 @@ final class JdbcDataVersions implements DataVersionStore {
      *
      * @param jdbcClient client for the data versions
      * @param transactionTemplate transactions for activating
-     * @param dataSource source of the dedicated connections that hold the source locks
+     * @param dataSource source of the dedicated connections that hold the locks of the data sets
      */
     JdbcDataVersions(JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
         this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient must not be null");
@@ -96,18 +98,17 @@ final class JdbcDataVersions implements DataVersionStore {
      */
     @Override
     public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
-        String sourceId = dataSetKey.sourceId(); // STUB #119: ignores the data set
         Connection connection = DataSourceUtils.getConnection(dataSource);
         JdbcClient lockClient = JdbcClient.create(new SingleConnectionDataSource(connection, true));
         boolean locked = false;
         try {
-            locked = advisoryLock(lockClient, TRY_LOCK_SOURCE, sourceId);
+            locked = advisoryLock(lockClient, TRY_LOCK_DATA_SET, dataSetKey);
         } finally {
             if (!locked) {
                 DataSourceUtils.releaseConnection(connection, dataSource);
             }
         }
-        return locked ? Optional.of(() -> unlock(lockClient, connection, sourceId)) : Optional.empty();
+        return locked ? Optional.of(() -> unlock(lockClient, connection, dataSetKey)) : Optional.empty();
     }
 
     @Override
@@ -118,12 +119,13 @@ final class JdbcDataVersions implements DataVersionStore {
         jdbcClient
                 .sql(INSERT_VERSION)
                 .param(1, source.sourceId(), Types.VARCHAR)
-                .param(2, license.id(), Types.VARCHAR)
-                .param(3, license.name(), Types.VARCHAR)
-                .param(4, license.url().toString(), Types.VARCHAR)
-                .param(5, source.attributionText().orElse(null), Types.VARCHAR)
-                .param(6, metadata.dataDate().date(), Types.DATE)
-                .param(7, metadata.dataDate().kind().name(), Types.VARCHAR)
+                .param(2, source.dataSet().name(), Types.VARCHAR)
+                .param(3, license.id(), Types.VARCHAR)
+                .param(4, license.name(), Types.VARCHAR)
+                .param(5, license.url().toString(), Types.VARCHAR)
+                .param(6, source.attributionText().orElse(null), Types.VARCHAR)
+                .param(7, metadata.dataDate().date(), Types.DATE)
+                .param(8, metadata.dataDate().kind().name(), Types.VARCHAR)
                 .update(keyHolder, ID_COLUMN);
         return Objects.requireNonNull(keyHolder.getKeyAs(Long.class), "no id generated for data version");
     }
@@ -152,8 +154,11 @@ final class JdbcDataVersions implements DataVersionStore {
     /** Deletes in one statement and thus in one transaction. */
     @Override
     public int deleteOldVersions(DataSetKey dataSetKey) {
-        // STUB #119: ignores the data set
-        return jdbcClient.sql(DELETE_OLD_VERSIONS).param(dataSetKey.sourceId()).update();
+        return jdbcClient
+                .sql(DELETE_OLD_VERSIONS)
+                .param(dataSetKey.sourceId())
+                .param(dataSetKey.dataSet().name())
+                .update();
     }
 
     /**
@@ -161,34 +166,38 @@ final class JdbcDataVersions implements DataVersionStore {
      * not succeed, the connection is aborted, so PostgreSQL ends its session and with it the lock, and a
      * pool never gets a connection that still holds the lock (#51 review).
      */
-    private void unlock(JdbcClient lockClient, Connection connection, String sourceId) {
+    private void unlock(JdbcClient lockClient, Connection connection, DataSetKey dataSetKey) {
         boolean unlocked = false;
         try {
-            unlocked = advisoryLock(lockClient, UNLOCK_SOURCE, sourceId);
+            unlocked = advisoryLock(lockClient, UNLOCK_DATA_SET, dataSetKey);
         } catch (RuntimeException e) {
-            LOG.warn("Releasing the import lock of source " + sourceId + " failed; aborting its connection", e);
+            LOG.warn("Releasing the import lock of source " + dataSetKey + " failed; aborting its connection", e);
         }
         if (unlocked) {
             DataSourceUtils.releaseConnection(connection, dataSource);
         } else {
-            abort(connection, sourceId);
+            abort(connection, dataSetKey);
         }
     }
 
-    private static void abort(Connection connection, String sourceId) {
+    private static void abort(Connection connection, DataSetKey dataSetKey) {
         try {
             connection.abort(Runnable::run);
         } catch (SQLException e) {
-            LOG.warn("Aborting the lock connection of source " + sourceId + " failed", e);
+            LOG.warn("Aborting the lock connection of source " + dataSetKey + " failed", e);
         }
     }
 
-    private static boolean advisoryLock(JdbcClient lockClient, String sql, String sourceId) {
+    private static boolean advisoryLock(JdbcClient lockClient, String sql, DataSetKey dataSetKey) {
         return lockClient
                 .sql(sql)
                 .param(IMPORT_LOCK_CLASS_ID)
-                .param(sourceId)
+                .param(lockText(dataSetKey))
                 .query(Boolean.class)
                 .single();
+    }
+
+    private static String lockText(DataSetKey dataSetKey) {
+        return dataSetKey.sourceId() + "/" + dataSetKey.dataSet().name();
     }
 }

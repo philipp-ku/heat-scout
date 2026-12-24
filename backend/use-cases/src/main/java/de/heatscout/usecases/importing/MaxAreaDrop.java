@@ -1,8 +1,8 @@
 package de.heatscout.usecases.importing;
 
 /**
- * Largest drop in the number of areas that an import run may show against the active version of its source
- * (US-106, #59): a run is implausible if it reads fewer than {@code (100 - percent) %} of the active areas.
+ * Largest drop in the number of areas that an import run may show against the active version of its data
+ * set (US-106, #59): a run is implausible if it reads fewer than {@code (100 - percent) %} of the active areas.
  *
  * @param percent the largest acceptable drop in whole percent, from 0 to 100
  */

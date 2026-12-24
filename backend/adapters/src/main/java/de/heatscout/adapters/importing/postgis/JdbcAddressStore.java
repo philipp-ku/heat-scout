@@ -24,8 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * plausibility check (#59).
  *
  * <p>Locks, data versions and their cleanup live in the shared table {@code data_version}, so they are delegated to
- * {@link JdbcDataVersions}, which touches only that table and the session advisory lock per source; the addresses of
- * deleted versions go with them through {@code ON DELETE CASCADE} (ADR-0008, #58).
+ * {@link JdbcDataVersions}, which touches only that table and the session advisory lock per data set; the
+ * addresses of deleted versions go with them through {@code ON DELETE CASCADE} (ADR-0008, #58).
  */
 public final class JdbcAddressStore implements AddressStore {
 
@@ -35,11 +35,11 @@ public final class JdbcAddressStore implements AddressStore {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_Transform(ST_GeomFromWKB(?, ?), 4326))
             """;
 
-    /** Has no row if the source has no active version. */
+    /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_ADDRESSES = """
             SELECT count(a.id)::int
             FROM data_version v LEFT JOIN address a ON a.data_version_id = v.id
-            WHERE v.source_id = ? AND v.status = 'ACTIVE'
+            WHERE v.source_id = ? AND v.data_set = ? AND v.status = 'ACTIVE'
             GROUP BY v.id
             """;
 
@@ -52,7 +52,7 @@ public final class JdbcAddressStore implements AddressStore {
      *
      * @param jdbcClient client for the data versions and addresses
      * @param transactionTemplate transactions for storing and activating
-     * @param dataSource source of the dedicated connections that hold the source locks
+     * @param dataSource source of the dedicated connections that hold the locks of the data sets
      */
     public JdbcAddressStore(JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
         this.jdbcClient = Objects.requireNonNull(jdbcClient, "jdbcClient must not be null");
@@ -82,7 +82,8 @@ public final class JdbcAddressStore implements AddressStore {
     public OptionalInt countActiveAddresses(DataSetKey dataSetKey) {
         return jdbcClient
                 .sql(COUNT_ACTIVE_ADDRESSES)
-                .param(dataSetKey.sourceId()) // STUB #119: ignores the data set
+                .param(dataSetKey.sourceId())
+                .param(dataSetKey.dataSet().name())
                 .query(Integer.class)
                 .optional()
                 .map(OptionalInt::of)

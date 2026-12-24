@@ -6,6 +6,7 @@ import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.HeatSupplyArea;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.usecases.importing.AreaGeometry;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
@@ -34,10 +35,10 @@ public final class HamburgHeatSupplyAreaSource implements HeatSupplyAreaSource {
     /** Id of the Hamburg target scenario source in docs/data-sources.md. */
     public static final String SOURCE_ID = "DS-HH-04";
 
-    /** License and attribution of the source as documented in docs/data-sources.md (US-105). */
+    /** Data set, license and attribution of the source as documented in docs/data-sources.md (US-105). */
     public static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
-            null, // STUB #119: the data set is missing
+            DataSet.HEAT_SUPPLY_AREAS,
             new License(
                     "dl-de/by-2-0",
                     "Datenlizenz Deutschland – Namensnennung – Version 2.0",

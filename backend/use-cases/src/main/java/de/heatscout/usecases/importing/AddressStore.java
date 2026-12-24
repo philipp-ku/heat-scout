@@ -13,9 +13,9 @@ public interface AddressStore extends DataVersionStore {
     void storeAddresses(long versionId, List<ImportedAddress> batch);
 
     /**
-     * Counts the addresses of the active data version of the given source.
+     * Counts the addresses of the active data version of the given data set.
      *
-     * @return the number of addresses, or empty if the source has no active version
+     * @return the number of addresses, or empty if the data set has no active version
      */
-    OptionalInt countActiveAddresses(DataSetKey dataSetKey); // STUB #119
+    OptionalInt countActiveAddresses(DataSetKey dataSetKey);
 }
