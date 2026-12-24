@@ -193,11 +193,14 @@ Proposed: **option 1 in all five decisions.**
   use can be permitted although a part of the property may be inside, because
   neighbouring areas are not shown (decision 4). The UI
   text must say that the water authority decides every case (US-305).
-- Follow-up work:
-  - #102: create `building_check_area`, the store and the first detail table;
-    move the shared types.
-  - #103: add DS-BER-04 to `data-sources.md` and move the two building layers
-    there, before any code uses the new ID; US-302 then names DS-BER-04.
-  - #104: endpoint, OpenAPI contract and lookup test with real addresses.
-  - #110 and #113: one detail table and one source each.
-  - #108: rules and response fields of the hint, after #107.
+- Follow-up work, in this order:
+  1. #102, import of the heat pump potential (DS-HH-03): create
+     `building_check_area`, the store and the first detail table; move the
+     shared types.
+  2. In any order: #103, import of the Berlin building type and age (adds
+     DS-BER-04 to `data-sources.md` before its own code uses it; US-302 then
+     names DS-BER-04); #113, import of the geothermal permission (DS-BER-03);
+     #110, import of the heating mix (DS-HH-01).
+  3. #104, after #102 and #103: endpoint, OpenAPI contract and lookup test
+     with real addresses. #111 and #114 add their facts to it.
+  4. #108, after #104 and #107: rules and response fields of the hint.
