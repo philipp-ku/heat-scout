@@ -15,9 +15,9 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-008 | Do we credit sources under dl-de/zero-2-0 in the UI voluntarily, and with which text? | dl-de/zero-2-0 does not require attribution; only DS-HH-03 (dl-de/by-2-0) does. Affects US-502 and the README. | developer | open | |
 | Q-009 | Which attributes and which spatial granularity does the Hamburg layer `aktuelle_waermeversorgung_kwp` have? | DS-HH-01. Only GetCapabilities was checked; DescribeFeatureType and sample features still need to be analysed. Needed for US-102 and US-103. | developer | answered | 23 attributes per area unit (`gebietseinheit`, IDs `BG#####`, 26,150 features): five building shares by heat supply type, heat network operator and contact, result of the suitability check, links and styling fields. Geometry MultiPolygon. Details: [R-009](#r-009-q-009-attributes-of-ds-hh-01). |
 | Q-010 | Do we use DS-HH-02 (deep and medium-deep geothermal potential) in the prototype, and for which story? | The layer describes deep geothermal potential, which is relevant for heat networks rather than for single buildings. No story uses it yet. | developer | open | |
-| Q-011 | Which Hamburg heat pump potential layers do we show: ground-source, air-source or both? | DS-HH-03 offers `erdwaermepumpenpotenzial` and `luftwaermepumpenpotenzial`. US-301. | developer | open | |
+| Q-011 | Which Hamburg heat pump potential layers do we show: ground-source, air-source or both? | DS-HH-03 offers `erdwaermepumpenpotenzial` and `luftwaermepumpenpotenzial`. US-301. | developer | answered | Both, decided by the developer on 2026-12-23 (#100). The air-source share is 100 % in most area units, so it hardly tells locations apart on its own. Details: [R-011](#r-011-q-011-and-q-013-building-check-data). |
 | Q-012 | Is 2 seconds the right target for the address search result, and how is it measured (percentile, network conditions)? | NFR-003. | developer | open | |
-| Q-013 | Which rules define the simple heat pump suitability hint, and which data feed it in Berlin, where no heat pump potential layer is listed? | US-303. | developer | open | |
+| Q-013 | Which rules define the simple heat pump suitability hint, and which data feed it in Berlin, where no heat pump potential layer is listed? | US-303. The rules are worked out in [#107](https://github.com/philipp-ku/heat-scout/issues/107), which records them here. Available data: [R-011](#r-011-q-011-and-q-013-building-check-data). | developer | open | |
 | Q-014 | Where do the installers for the referral come from (own partner network, existing directory, utilities)? | US-401; affects the business model. | developer | open | |
 | Q-015 | Who is the legal operator named in the imprint (private person, company)? | US-503, NFR-007. | developer | open | |
 | Q-016 | How long are contact requests (address and personal data) retained, and who deletes them? | NFR-001, US-402; GDPR storage limitation. | developer | open | |
@@ -31,6 +31,9 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-024 | What do the Hamburg house number suffix `hth`, the values `A` and `B` of `qualitaet`, and house number `0` with suffixes such as `pav.2a` mean in `dog:Hauskoordinaten`? | DS-HH-05, #70. None of them is documented in the service or its metadata. In a sample of 30,000 features (2026-12-20) `hth` occurs alone and in combinations (`a hth 1`), `qualitaet` is `A` for 28,143 and `B` for 1,857 features, and the live layer has 6 features with `hausnummer` 0 (e.g. Rathausmarkt "0pav.2a"). The import keeps every suffix as delivered, does not store `qualitaet` and skips features with house number 0 as `INVALID`; how the search matches multi-word suffixes is part of #71. | developer | open | |
 | Q-025 | What does an existing heat network mean in the heat plans of Berlin and Hamburg: district heating only, or also local heat networks? | DS-BER-01, DS-HH-04, #97. The summary at the address names the kinds of network. | developer | answered | Berlin: district heating only; local heat networks are a separate layer. Hamburg: every heat network that is larger than a building network, including local and low-temperature networks. Details: [R-025](#r-025-q-025-meaning-of-an-existing-heat-network). |
 | Q-026 | Should HeatScout show the existing Berlin local heat networks of the layer `waermeplanung:bu_nahwaermenetz`? | DS-BER-01. 216 of its 634 block segments are not "Wärmenetzgebiet - Bestand" (210 review areas, 6 without relevant heat demand), so HeatScout does not tell users there that a local network already exists ([R-025](#r-025-q-025-meaning-of-an-existing-heat-network)). | developer | open | |
+| Q-027 | What separates `MFH` from `GMH` in the Berlin building types, and what does `Unbekannt` mean? | DS-BER-01, layer `br_gebaeudetyp`, US-302. The content description names apartment building (MFH) and large apartment building (GMH) without a boundary and does not mention `Unbekannt` (1,615 of 14,079 blocks). Affects the texts and the hint of US-303. | developer | open | |
+| Q-028 | Why do some Hamburg area units have no heat pump potential, and which date do the data of DS-HH-03 describe? | US-301. 90 area units have no ground-source value and 66 have no air-source value (2026-12-23). The service explains neither the gaps nor the reference date. Until this is answered, a missing value is shown as "no information". | developer | open | |
+| Q-029 | Is there an open data source that shows where geothermal use is permitted in Hamburg? | US-305 covers Berlin only (DS-BER-03). Not researched yet. | developer | open | |
 
 ## Research notes
 
@@ -211,6 +214,78 @@ without geometry for the statistics) of `de.hh.up:aktuelle_waermeversorgung_kwp`
   suitability check, all with `BG` IDs. Joining by `gebietseinheit` needs
   a check for missing IDs.
 - What `BG` stands for is not documented in the service.
+
+### R-011: Q-011 and Q-013 building check data
+
+Checked on 2026-12-23 against the services and the
+[content description](https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf)
+of DS-BER-01.
+
+**Hamburg heat pump potential (DS-HH-03).** Number of area units by the share
+of buildings that could theoretically be heated with the heat pump type:
+
+| Share of buildings | Ground-source | Air-source |
+|---|---|---|
+| 0 | 6,791 | 365 |
+| 1–24 | 2,366 | 285 |
+| 25–49 | 2,269 | 735 |
+| 50–74 | 3,352 | 1,339 |
+| 75–99 | 4,292 | 1,756 |
+| 100 | 6,990 | 21,604 |
+| no value | 90 | 66 |
+
+The air-source share is 100 in 83 % of the area units, so on its own it hardly
+tells locations apart. This is why both types are shown (Q-011).
+
+**Berlin building type** (`br_gebaeudetyp`, attribute `hauptgebaeudetyp`,
+heated buildings, 14,079 RBS blocks):
+
+| Value | Meaning | Blocks |
+|---|---|---|
+| `NWG` | Non-residential building | 4,178 |
+| `GMH` | Large apartment building | 3,674 |
+| `EFH` | Detached house | 3,647 |
+| `Unbekannt` | Not explained (Q-027) | 1,615 |
+| `MFH` | Apartment building | 539 |
+| `RH` | Terraced house | 426 |
+
+**Berlin building age** (`bs_baualter`, attribute `ueberwiegendes_bj`,
+residential buildings, 16,578 RBS blocks):
+
+| Value | Blocks |
+|---|---|
+| `Gemischte Wohnbebauung diverser Baujahre` | 4,353 |
+| `keine Wohngebäude` | 4,010 |
+| `1919-1948` | 2,167 |
+| `1949-1978` | 2,155 |
+| `vor1919` | 1,929 |
+| `1991-2000` | 574 |
+| `1979-1990` | 571 |
+| `2011-2019` | 390 |
+| `2001-2010` | 354 |
+| `2020 und später` | 75 |
+
+- A block gets an age class if more than 50 % of its residential buildings
+  belong to it; otherwise it is "Gemischte Wohnbebauung".
+- The content description has one class 2001–2019, the service has two.
+- 14,058 blocks occur in both layers, so a block can have one value without
+  the other.
+
+**Berlin geothermal permission.** Values of `typ` in
+`b_geologie_rupelton_fl` (DS-BER-03), with the share in a random sample of
+20,000 addresses of DS-BER-02:
+
+| Value | Areas | Addresses |
+|---|---|---|
+| `kein weiteres Handlungserfordernis` | 190 | about 33 % |
+| `geologische Begleitung mindestens der ersten Bohrung des Vorhabens erforderlich` | 190 | about 27 % |
+| `geologische Begleitung sowie automatisierte Überwachung und Dokumentation der Abdichtung aller Bohrungen erforderlich` | 411 | about 24 % |
+| `Erdwärmenutzung nicht zulässig (Wasserschutzgebiete)` | 220 | about 17 % |
+| `Gewässer` | 621 | about 0.1 % |
+
+The older layer `cd_hinweise_geothermie` of DS-BER-01 (data from 2011) knows
+only "permitted in principle", "in parts of the block" and "not permitted" per
+block segment. Both layers agree for most of the sampled addresses.
 
 ### R-018: Q-018 Berlin attributes and values
 
