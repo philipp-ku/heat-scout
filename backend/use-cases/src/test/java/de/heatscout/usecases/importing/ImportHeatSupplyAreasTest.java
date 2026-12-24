@@ -101,7 +101,7 @@ class ImportHeatSupplyAreasTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("no areas")
                 .withNoCause();
         assertThat(store.calls).isEmpty();
@@ -260,7 +260,7 @@ class ImportHeatSupplyAreasTest {
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
                 .withMessageContaining("another import")
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withNoCause();
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
         assertThat(store.calls).isEmpty();
@@ -278,7 +278,7 @@ class ImportHeatSupplyAreasTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
         assertThat(store.calls).isEmpty();
@@ -470,7 +470,7 @@ class ImportHeatSupplyAreasTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("2 areas")
                 .withMessageContaining("3 areas")
                 .withMessageContaining("80 %");
@@ -509,7 +509,7 @@ class ImportHeatSupplyAreasTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .satisfies(thrown -> assertThat(thrown.getSuppressed()).containsExactly(markFailedFailure));
         assertThat(store.calls).doesNotContain("activate(" + VERSION_ID + ")");
         assertLockedAndReleasedOnce();
@@ -590,7 +590,7 @@ class ImportHeatSupplyAreasTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.calls).isEmpty();
         assertThat(store.beganMetadata).isNull();

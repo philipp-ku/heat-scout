@@ -129,7 +129,7 @@ class ImportAddressesTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("another import");
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
     }
@@ -143,7 +143,7 @@ class ImportAddressesTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .havingRootCause()
                 .isSameAs(failure);
         assertThat(store.calls)
@@ -163,7 +163,7 @@ class ImportAddressesTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .havingRootCause()
                 .isSameAs(failure);
         assertThat(store.calls)
@@ -181,7 +181,7 @@ class ImportAddressesTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("no addresses");
         assertThat(store.calls).containsExactly("beginVersion(" + SOURCE_ID + ")", "markFailed(" + VERSION_ID + ")");
         assertNoOldVersionsDeleted();
@@ -197,7 +197,7 @@ class ImportAddressesTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("3 addresses")
                 .withMessageContaining("4 addresses")
                 .withMessageContaining("80 %");

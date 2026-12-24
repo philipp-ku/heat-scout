@@ -99,7 +99,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("another import")
                 .withNoCause();
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
@@ -132,7 +132,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.events).containsExactly("tryLock(" + SOURCE_ID + ")");
     }
@@ -159,7 +159,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.calls).isEmpty();
         assertLockedAndReleasedOnce();
@@ -175,7 +175,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.calls).isEmpty();
         assertLockedAndReleasedOnce();
@@ -205,7 +205,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withCause(failure);
         assertThat(store.calls).containsExactly("beginVersion(" + SOURCE_ID + ")", "markFailed(" + VERSION_ID + ")");
         assertThat(store.events).endsWith("markFailed(" + VERSION_ID + ")", "unlock(" + SOURCE_ID + ")");
@@ -249,7 +249,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("no " + RECORD_NAME)
                 .withNoCause();
         assertThat(store.calls).containsExactly("beginVersion(" + SOURCE_ID + ")", "markFailed(" + VERSION_ID + ")");
@@ -266,7 +266,7 @@ class DataVersionImportTest {
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(() -> flow.run(content))
-                .withMessageContaining(SOURCE_ID)
+                .withMessageContaining(DATA_SET_KEY.toString())
                 .withMessageContaining("7 " + RECORD_NAME)
                 .withMessageContaining("10 " + RECORD_NAME)
                 .withMessageContaining("80 %");
