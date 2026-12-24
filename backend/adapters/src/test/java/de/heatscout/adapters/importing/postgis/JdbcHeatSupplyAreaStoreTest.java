@@ -44,6 +44,8 @@ import de.heatscout.domain.shared.heatsupply.SupplyStatement;
 import de.heatscout.usecases.importing.AreaGeometry;
 import de.heatscout.usecases.importing.DataDate;
 import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportedArea;
@@ -99,9 +101,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 class JdbcHeatSupplyAreaStoreTest {
 
-    private static final String BERLIN = "DS-BER-01";
-    private static final String HAMBURG = "DS-HH-01";
-    private static final String HAMBURG_TARGET = "DS-HH-04";
+    private static final DataSetKey BERLIN = new DataSetKey("DS-BER-01", DataSet.HEAT_SUPPLY_AREAS);
+    private static final DataSetKey HAMBURG = new DataSetKey("DS-HH-01", DataSet.HEAT_SUPPLY_AREAS);
+    private static final DataSetKey HAMBURG_TARGET = new DataSetKey("DS-HH-04", DataSet.HEAT_SUPPLY_AREAS);
+    /** Artificial second data set of the source DS-BER-01 (#119). */
+    private static final DataSetKey BERLIN_01_ADDRESSES = new DataSetKey("DS-BER-01", DataSet.ADDRESSES);
+
     private static final int SOURCE_SRID = 25833;
     private static final int HAMBURG_SRID = 25832;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
@@ -228,7 +233,7 @@ class JdbcHeatSupplyAreaStoreTest {
                         .param(versionId)
                         .query((rs, rowNum) -> tuple(rs.getString(1), rs.getString(2), rs.getObject(3)))
                         .list())
-                .containsExactly(tuple(BERLIN, "IMPORTING", null));
+                .containsExactly(tuple(BERLIN.sourceId(), "IMPORTING", null));
     }
 
     @Test
@@ -238,7 +243,7 @@ class JdbcHeatSupplyAreaStoreTest {
 
         assertThat(metadataColumnsOf(versionId))
                 .containsExactly(tuple(
-                        BERLIN,
+                        BERLIN.sourceId(),
                         "dl-de/zero-2-0",
                         "Datenlizenz Deutschland – Zero – Version 2.0",
                         "https://www.govdata.de/dl-de/zero-2-0",
@@ -250,7 +255,8 @@ class JdbcHeatSupplyAreaStoreTest {
     @Test
     void given_metadata_with_a_required_attribution_when_beginning_a_version_then_the_attribution_text_is_stored() {
         DataVersionMetadata hamburg = new DataVersionMetadata(
-                new SourceDescription("DS-HH-04", BY_LICENSE, Optional.of(HAMBURG_ATTRIBUTION)),
+                new SourceDescription(
+                        "DS-HH-04", DataSet.HEAT_SUPPLY_AREAS, BY_LICENSE, Optional.of(HAMBURG_ATTRIBUTION)),
                 new DataDate(LocalDate.of(2027, 1, 1), DataDateKind.REVISION_DATE));
 
         long versionId = store.beginVersion(hamburg);
@@ -830,6 +836,23 @@ class JdbcHeatSupplyAreaStoreTest {
         assertThat(store.countActiveAreas(BERLIN)).isEqualTo(OptionalInt.of(0));
     }
 
+    // --- countActiveAreas with several data sets of one source: #119 criterion 5 ---
+
+    @Test
+    void given_active_versions_of_two_data_sets_of_a_source_when_counting_one_then_only_its_areas_are_counted() {
+        store.activate(versionWithAreas(BERLIN, 3));
+        store.activate(versionWithAreas(BERLIN_01_ADDRESSES, 1));
+
+        assertThat(store.countActiveAreas(BERLIN)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void given_only_another_data_set_of_the_source_is_active_when_counting_active_areas_then_it_is_empty() {
+        store.activate(versionWithAreas(BERLIN_01_ADDRESSES, 3));
+
+        assertThat(store.countActiveAreas(BERLIN)).isEmpty();
+    }
+
     // --- helpers ---
 
     /**
@@ -863,18 +886,18 @@ class JdbcHeatSupplyAreaStoreTest {
     }
 
     /** Id and status of every version of the source, ordered by id. */
-    private static List<Tuple> versionsOf(String sourceId) {
+    private static List<Tuple> versionsOf(DataSetKey key) {
         return jdbc.sql("SELECT id, status FROM data_version WHERE source_id = ? ORDER BY id")
-                .param(sourceId)
+                .param(key.sourceId())
                 .query((rs, rowNum) -> tuple(rs.getLong(1), rs.getString(2)))
                 .list();
     }
 
-    private static long areaCountOf(String sourceId) {
+    private static long areaCountOf(DataSetKey key) {
         return jdbc.sql("""
                         SELECT count(*) FROM heat_supply_area a JOIN data_version v ON v.id = a.data_version_id
                         WHERE v.source_id = ?
-                        """).param(sourceId).query(Long.class).single();
+                        """).param(key.sourceId()).query(Long.class).single();
     }
 
     private static HeatSupplyAreaStore newStore() {
@@ -887,15 +910,15 @@ class JdbcHeatSupplyAreaStoreTest {
                 .single();
     }
 
-    private long storedVersion(String sourceId) {
-        long versionId = store.beginVersion(metadataOf(sourceId));
+    private long storedVersion(DataSetKey key) {
+        long versionId = store.beginVersion(metadataOf(key));
         store.storeAreas(versionId, List.of(handBuiltArea("0100980021000400")));
         return versionId;
     }
 
     /** A version of the source in status IMPORTING with the given number of areas with distinct keys. */
-    private long versionWithAreas(String sourceId, int areaCount) {
-        long versionId = store.beginVersion(metadataOf(sourceId));
+    private long versionWithAreas(DataSetKey key, int areaCount) {
+        long versionId = store.beginVersion(metadataOf(key));
         List<ImportedArea> areas = IntStream.range(0, areaCount)
                 .mapToObj(index -> handBuiltArea(String.format("01009800210%05d", index)))
                 .toList();
@@ -903,9 +926,9 @@ class JdbcHeatSupplyAreaStoreTest {
         return versionId;
     }
 
-    private static DataVersionMetadata metadataOf(String sourceId) {
+    private static DataVersionMetadata metadataOf(DataSetKey key) {
         return new DataVersionMetadata(
-                new SourceDescription(sourceId, ZERO_LICENSE, Optional.empty()),
+                new SourceDescription(key.sourceId(), key.dataSet(), ZERO_LICENSE, Optional.empty()),
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
     }
 
@@ -966,7 +989,7 @@ class JdbcHeatSupplyAreaStoreTest {
                         null,
                         NetworkKind.NEW_HEAT_NETWORK));
         return new ImportedArea(
-                new HeatSupplyArea(City.BERLIN, new SourceReference(BERLIN, areaKey), outlook),
+                new HeatSupplyArea(City.BERLIN, new SourceReference(BERLIN.sourceId(), areaKey), outlook),
                 new AreaGeometry(new WKBWriter(2).write(squareInBerlin()), SOURCE_SRID));
     }
 
@@ -1013,7 +1036,8 @@ class JdbcHeatSupplyAreaStoreTest {
                 Optional.empty(),
                 Optional.empty());
         return new ImportedArea(
-                new HeatSupplyArea(City.HAMBURG, new SourceReference(HAMBURG_TARGET, areaKey), List.of(target)),
+                new HeatSupplyArea(
+                        City.HAMBURG, new SourceReference(HAMBURG_TARGET.sourceId(), areaKey), List.of(target)),
                 new AreaGeometry(new WKBWriter(2).write(geometry), HAMBURG_SRID));
     }
 

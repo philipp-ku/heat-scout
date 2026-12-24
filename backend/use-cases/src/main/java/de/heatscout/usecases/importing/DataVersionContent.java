@@ -6,15 +6,15 @@ import java.util.OptionalInt;
 public interface DataVersionContent {
 
     /**
-     * Prepares the content before a data version exists, e.g. reads a source completely; called under the source
-     * lock. An {@link ImportFailedException} fails the run unchanged.
+     * Prepares the content before a data version exists, e.g. reads a source completely; called under the
+     * lock of the data set. An {@link ImportFailedException} fails the run unchanged.
      */
     void prepare();
 
     /**
-     * Counts the records of the active data version of the source.
+     * Counts the records of the active data version of the data set.
      *
-     * @return the number of records, or empty if the source has no active version
+     * @return the number of records, or empty if the data set has no active version
      */
     OptionalInt countActiveRecords();
 

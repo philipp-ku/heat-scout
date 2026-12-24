@@ -21,6 +21,8 @@ import de.heatscout.usecases.importing.AddressStore;
 import de.heatscout.usecases.importing.AreaGeometry;
 import de.heatscout.usecases.importing.DataDate;
 import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.ImportedAddress;
 import de.heatscout.usecases.importing.License;
@@ -67,8 +69,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 class JdbcAddressStoreTest {
 
-    private static final String BERLIN_ADDRESSES = "DS-BER-02";
-    private static final String HAMBURG_ADDRESSES = "DS-HH-05";
+    private static final DataSetKey BERLIN_ADDRESSES = new DataSetKey("DS-BER-02", DataSet.ADDRESSES);
+    private static final DataSetKey HAMBURG_ADDRESSES = new DataSetKey("DS-HH-05", DataSet.ADDRESSES);
+    private static final DataSetKey BERLIN_01_AREAS = new DataSetKey("DS-BER-01", DataSet.HEAT_SUPPLY_AREAS);
+    /** Artificial second data set of the source DS-BER-01 (#119). */
+    private static final DataSetKey BERLIN_01_ADDRESSES = new DataSetKey("DS-BER-01", DataSet.ADDRESSES);
+
     private static final int SOURCE_SRID = 25833;
     private static final int HAMBURG_SOURCE_SRID = 25832;
     private static final License ZERO_LICENSE = new License(
@@ -203,7 +209,7 @@ class JdbcAddressStoreTest {
                         .query((rs, rowNum) -> tuple(
                                 rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, LocalDate.class)))
                         .list())
-                .containsExactly(tuple(BERLIN_ADDRESSES, "IMPORTING", ZERO_LICENSE.id(), IMPORT_DATE));
+                .containsExactly(tuple(BERLIN_ADDRESSES.sourceId(), "IMPORTING", ZERO_LICENSE.id(), IMPORT_DATE));
     }
 
     // --- #69 criterion 1: point geometry in EPSG:4326 (ADR-0005) ---
@@ -333,6 +339,23 @@ class JdbcAddressStoreTest {
         assertThat(store.countActiveAddresses(HAMBURG_ADDRESSES)).isEqualTo(OptionalInt.of(1));
     }
 
+    // --- #119 criterion 5: only the active version of the same data set counts ---
+
+    @Test
+    void given_active_versions_of_two_data_sets_of_a_source_when_counting_one_then_only_its_addresses_are_counted() {
+        activeVersionWith(BERLIN_01_ADDRESSES, threeAddresses());
+        activeVersionWith(BERLIN_01_AREAS, List.of(rathausstrasse15()));
+
+        assertThat(store.countActiveAddresses(BERLIN_01_ADDRESSES)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void given_only_another_data_set_of_the_source_is_active_when_counting_active_addresses_then_it_is_empty() {
+        activeVersionWith(BERLIN_01_AREAS, threeAddresses());
+
+        assertThat(store.countActiveAddresses(BERLIN_01_ADDRESSES)).isEmpty();
+    }
+
     // --- #69 criterion 3: version switch, failed versions, cleanup and cascade (ADR-0008, #58) ---
 
     @Test
@@ -440,7 +463,7 @@ class JdbcAddressStoreTest {
                         WHERE v.source_id = ? AND v.status = 'ACTIVE' AND a.search_text % ?
                         ORDER BY similarity(a.search_text, ?) DESC, a.source_key
                         """)
-                .param(BERLIN_ADDRESSES)
+                .param(BERLIN_ADDRESSES.sourceId())
                 .param("hauptstr 1")
                 .param("hauptstr 1")
                 .query(String.class)
@@ -490,16 +513,16 @@ class JdbcAddressStoreTest {
         return new JdbcAddressStore(jdbc, transactionTemplate, dataSource);
     }
 
-    private long activeVersionWith(String sourceId, List<ImportedAddress> addresses) {
-        long versionId = store.beginVersion(metadataOf(sourceId));
+    private long activeVersionWith(DataSetKey key, List<ImportedAddress> addresses) {
+        long versionId = store.beginVersion(metadataOf(key));
         store.storeAddresses(versionId, addresses);
         store.activate(versionId);
         return versionId;
     }
 
-    private static DataVersionMetadata metadataOf(String sourceId) {
+    private static DataVersionMetadata metadataOf(DataSetKey key) {
         return new DataVersionMetadata(
-                new SourceDescription(sourceId, ZERO_LICENSE, Optional.empty()),
+                new SourceDescription(key.sourceId(), key.dataSet(), ZERO_LICENSE, Optional.empty()),
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
     }
 
@@ -517,9 +540,9 @@ class JdbcAddressStoreTest {
                 .single();
     }
 
-    private static List<Long> versionIdsOf(String sourceId) {
+    private static List<Long> versionIdsOf(DataSetKey key) {
         return jdbc.sql("SELECT id FROM data_version WHERE source_id = ? ORDER BY id")
-                .param(sourceId)
+                .param(key.sourceId())
                 .query(Long.class)
                 .list();
     }

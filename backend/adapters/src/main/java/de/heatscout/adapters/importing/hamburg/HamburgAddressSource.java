@@ -7,6 +7,7 @@ import de.heatscout.domain.shared.address.Address;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.importing.AddressSource;
 import de.heatscout.usecases.importing.AreaGeometry;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedAddress;
 import de.heatscout.usecases.importing.License;
@@ -39,9 +40,10 @@ public final class HamburgAddressSource implements AddressSource {
     /** Id of the Hamburg address source in docs/data-sources.md. */
     public static final String SOURCE_ID = "DS-HH-05";
 
-    /** License and attribution of the source as documented in docs/data-sources.md (US-105). */
+    /** Data set, license and attribution of the source as documented in docs/data-sources.md (US-105). */
     public static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            DataSet.ADDRESSES,
             new License(
                     "dl-de/by-2-0",
                     "Datenlizenz Deutschland – Namensnennung – Version 2.0",

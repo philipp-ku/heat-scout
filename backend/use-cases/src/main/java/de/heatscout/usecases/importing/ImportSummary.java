@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  * @param unknownSourceValues distinct unknown source values, sorted ascending
  * @param geometryProblems distinct validation messages of invalid source geometries, sorted ascending
  * @param anomalyCountsByField number of anomalies per source field, sorted by field
- * @param deletedVersionCount number of old data versions of the source deleted after the activation
+ * @param deletedVersionCount number of old data versions of the data set deleted after the activation
  * @param cleanupFailure message of the failure that stopped the deletion of old data versions, if any
  */
 public record ImportSummary(
@@ -48,7 +48,7 @@ public record ImportSummary(
 
     /**
      * Summarises the result of reading a source that was stored as the given data version, together with the
-     * outcome of deleting the old data versions of the source.
+     * outcome of deleting the old data versions of the data set.
      */
     public static ImportSummary of(
             long versionId, SourceReadResult result, int deletedVersionCount, Optional<String> cleanupFailure) {

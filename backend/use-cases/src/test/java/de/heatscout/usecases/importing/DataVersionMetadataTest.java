@@ -13,6 +13,7 @@ class DataVersionMetadataTest {
 
     private static final SourceDescription SOURCE = new SourceDescription(
             "DS-BER-01",
+            DataSet.HEAT_SUPPLY_AREAS,
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",

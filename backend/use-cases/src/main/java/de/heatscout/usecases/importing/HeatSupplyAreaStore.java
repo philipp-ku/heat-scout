@@ -10,11 +10,11 @@ import java.util.OptionalInt;
 public interface HeatSupplyAreaStore extends DataVersionStore {
 
     /**
-     * Counts the areas of the active data version of the given source.
+     * Counts the areas of the active data version of the given data set.
      *
-     * @return the number of areas, or empty if the source has no active version
+     * @return the number of areas, or empty if the data set has no active version
      */
-    OptionalInt countActiveAreas(String sourceId);
+    OptionalInt countActiveAreas(DataSetKey dataSetKey);
 
     /** Stores all areas with their statements in the given data version; all or nothing. */
     void storeAreas(long versionId, List<ImportedArea> areas);

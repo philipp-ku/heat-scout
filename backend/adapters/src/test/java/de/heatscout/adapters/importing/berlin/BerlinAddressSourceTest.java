@@ -21,6 +21,7 @@ import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.domain.shared.address.Address;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.importing.AddressSource;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.ImportedAddress;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import java.time.Duration;
@@ -73,6 +74,12 @@ class BerlinAddressSourceTest {
         assertThat(BerlinAddressSource.DESCRIPTION.sourceId())
                 .isEqualTo(BerlinAddressSource.SOURCE_ID)
                 .isEqualTo("DS-BER-02");
+    }
+
+    /** The data set of this source in {@code data_version} (#119). */
+    @Test
+    void given_the_description_then_its_data_set_is_addresses() {
+        assertThat(BerlinAddressSource.DESCRIPTION.dataSet()).isEqualTo(DataSet.ADDRESSES);
     }
 
     @Test

@@ -7,7 +7,7 @@ import java.util.Optional;
  *
  * @param versionId id of the stored and activated data version
  * @param recordCount number of stored records
- * @param deletedVersionCount number of old data versions of the source deleted after the activation
+ * @param deletedVersionCount number of old data versions of the data set deleted after the activation
  * @param cleanupFailure message of the failure that stopped the deletion of old data versions, if any
  */
 public record DataVersionOutcome(

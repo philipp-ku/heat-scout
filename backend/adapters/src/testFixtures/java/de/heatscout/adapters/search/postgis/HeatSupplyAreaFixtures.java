@@ -26,9 +26,9 @@ public final class HeatSupplyAreaFixtures {
     public static final int WGS84_SRID = 4326;
 
     private static final String INSERT_VERSION = """
-            INSERT INTO data_version (source_id, status, activated_at, license_id, license_name, license_url,
+            INSERT INTO data_version (source_id, data_set, status, activated_at, license_id, license_name, license_url,
                                       data_date, data_date_kind)
-            VALUES (?, ?, CASE WHEN ? = 'ACTIVE' THEN now() END, 'dl-de/zero-2-0',
+            VALUES (?, ?, ?, CASE WHEN ? = 'ACTIVE' THEN now() END, 'dl-de/zero-2-0',
                     'Datenlizenz Deutschland – Zero – Version 2.0', 'https://www.govdata.de/dl-de/zero-2-0',
                     DATE '2026-12-18', 'IMPORT_DATE')
             RETURNING id
@@ -60,13 +60,19 @@ public final class HeatSupplyAreaFixtures {
         execute("TRUNCATE data_version RESTART IDENTITY CASCADE");
     }
 
-    /** Inserts a data version of the given source with status {@code IMPORTING}, {@code ACTIVE}, … */
+    /** Inserts a heat supply data version of the given source with status {@code IMPORTING}, {@code ACTIVE}, … */
     public long insertVersion(String sourceId, String status) {
+        return insertVersion(sourceId, "HEAT_SUPPLY_AREAS", status);
+    }
+
+    /** Inserts a data version of the given data set of the source with status {@code IMPORTING}, {@code ACTIVE}, … */
+    long insertVersion(String sourceId, String dataSet, String status) {
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(INSERT_VERSION)) {
             statement.setString(1, sourceId);
-            statement.setString(2, status);
+            statement.setString(2, dataSet);
             statement.setString(3, status);
+            statement.setString(4, status);
             return singleLong(statement);
         } catch (SQLException e) {
             throw new IllegalStateException("could not insert a data version", e);

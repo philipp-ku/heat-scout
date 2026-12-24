@@ -37,9 +37,9 @@ public final class AddressFixtures {
         versions.deleteAll();
     }
 
-    /** Inserts a data version of the given source with status {@code IMPORTING}, {@code ACTIVE}, … */
+    /** Inserts an address data version of the given source with status {@code IMPORTING}, {@code ACTIVE}, … */
     public long insertVersion(String sourceId, String status) {
-        return versions.insertVersion(sourceId, status);
+        return versions.insertVersion(sourceId, "ADDRESSES", status);
     }
 
     /** Changes the status of a data version, e.g. to switch the active version. */

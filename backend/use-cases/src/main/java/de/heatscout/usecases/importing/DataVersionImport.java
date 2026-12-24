@@ -7,10 +7,10 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The data version flow shared by all imports (ADR-0008): locks the source, prepares the content, counts the
+ * The data version flow shared by all imports (ADR-0008): locks the data set, prepares the content, counts the
  * records of the active version, begins a new version, stores the content into it and activates it only if it holds
  * records and not implausibly fewer than the active version (#25, #59). After an activation the old data versions
- * of the source are deleted (#58); a failing cleanup does not fail the run. A failed run marks its version as
+ * of the data set are deleted (#58); a failing cleanup does not fail the run. A failed run marks its version as
  * failed and keeps the previously active version.
  */
 public final class DataVersionImport {
@@ -25,7 +25,7 @@ public final class DataVersionImport {
      * Creates the flow.
      *
      * @param store the store to write the data version into
-     * @param description description of the source, stored with the data version
+     * @param description description of the data set, stored with the data version
      * @param clock clock whose date in its zone becomes the import date of the data version
      * @param maxDrop largest acceptable drop in the number of records against the active version
      * @param recordName plural name of the records in failure messages, e.g. {@code areas}
@@ -47,27 +47,27 @@ public final class DataVersionImport {
      * Runs the flow for the given content.
      *
      * @return the outcome of the run
-     * @throws ImportFailedException if another import of the source is running, the source cannot be locked, the
+     * @throws ImportFailedException if another import of the data set is running, the data set cannot be locked, the
      *     content cannot be prepared or stored, holds no records or implausibly few records, or the version cannot
      *     be activated
      */
     public DataVersionOutcome run(DataVersionContent content) {
-        try (SourceLock lock = lockSource()) {
+        try (SourceLock lock = lockDataSet()) {
             return runLocked(content);
         }
     }
 
-    private SourceLock lockSource() {
+    private SourceLock lockDataSet() {
         return tryLock()
                 .orElseThrow(() -> new ImportFailedException(
-                        "Cannot import source " + sourceId() + ": another import of it is running"));
+                        "Cannot import source " + dataSetKey() + ": another import of it is running"));
     }
 
     private Optional<SourceLock> tryLock() {
         try {
-            return store.tryLock(sourceId());
+            return store.tryLock(dataSetKey());
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Locking source " + sourceId() + " failed", e);
+            throw new ImportFailedException("Locking source " + dataSetKey() + " failed", e);
         }
     }
 
@@ -85,7 +85,7 @@ public final class DataVersionImport {
         } catch (ImportFailedException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Preparing the import of source " + sourceId() + " failed", e);
+            throw new ImportFailedException("Preparing the import of source " + dataSetKey() + " failed", e);
         }
     }
 
@@ -94,7 +94,7 @@ public final class DataVersionImport {
             return content.countActiveRecords();
         } catch (RuntimeException e) {
             throw new ImportFailedException(
-                    "Counting the active " + recordName + " of source " + sourceId() + " failed", e);
+                    "Counting the active " + recordName + " of source " + dataSetKey() + " failed", e);
         }
     }
 
@@ -102,7 +102,7 @@ public final class DataVersionImport {
         try {
             return store.beginVersion(metadata());
         } catch (RuntimeException e) {
-            throw new ImportFailedException("Creating a data version of source " + sourceId() + " failed", e);
+            throw new ImportFailedException("Creating a data version of source " + dataSetKey() + " failed", e);
         }
     }
 
@@ -136,13 +136,13 @@ public final class DataVersionImport {
     private ImportFailedException storingFailed(long versionId, RuntimeException failure) {
         markFailed(versionId, failure);
         return new ImportFailedException(
-                "Storing data version " + versionId + " of source " + sourceId() + " failed", failure);
+                "Storing data version " + versionId + " of source " + dataSetKey() + " failed", failure);
     }
 
     /** An empty run would replace the active version with nothing, so it is rejected (#25). */
     private void requireRecords(long versionId, int recordCount) {
         if (recordCount == 0) {
-            reject(versionId, new ImportFailedException("Source " + sourceId() + " returned no " + recordName));
+            reject(versionId, new ImportFailedException("Source " + dataSetKey() + " returned no " + recordName));
         }
     }
 
@@ -156,7 +156,7 @@ public final class DataVersionImport {
         }
         reject(
                 versionId,
-                new ImportFailedException("Source " + sourceId() + " returned " + newCount + " " + recordName
+                new ImportFailedException("Source " + dataSetKey() + " returned " + newCount + " " + recordName
                         + ", fewer than " + maxDrop.minimumSharePercent() + " % of the " + activeCount.getAsInt()
                         + " " + recordName + " of the active version"));
     }
@@ -172,7 +172,7 @@ public final class DataVersionImport {
      */
     private DataVersionOutcome deleteOldVersions(long versionId, int recordCount) {
         try {
-            int deletedVersionCount = store.deleteOldVersions(sourceId());
+            int deletedVersionCount = store.deleteOldVersions(dataSetKey());
             return new DataVersionOutcome(versionId, recordCount, deletedVersionCount, Optional.empty());
         } catch (RuntimeException e) {
             return new DataVersionOutcome(
@@ -188,7 +188,7 @@ public final class DataVersionImport {
         }
     }
 
-    private String sourceId() {
-        return description.sourceId();
+    private DataSetKey dataSetKey() {
+        return description.dataSetKey();
     }
 }
