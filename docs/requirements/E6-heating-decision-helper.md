@@ -53,7 +53,8 @@ assessment fits my house and not only the area around it.
    **When** I go back
    **Then** my answers are still there and I can change them.
 
-**Notes:** The list of questions is open, see Q-031.
+**Notes:** The list of questions is open, see Q-031. Hamburg has no building
+age or building type in the listed sources, so no area hint is shown there.
 
 ### US-602: Get an assessment of the heating options for my house
 
@@ -85,7 +86,7 @@ that I can make a well-founded decision about my next heating system.
 **Notes:** Effort L: split into tickets before planning. Whether one option is
 named as the best or several are compared see Q-030; options see Q-031; rules
 and their review see Q-032; costs see Q-034. The geothermal permission in
-Berlin (#113, #114) is a further input.
+Berlin (US-305) is a further input.
 
 ### US-603: See how to bridge the time until the heat network arrives
 
@@ -106,12 +107,15 @@ of the heat network so that I know whether I have to bridge a gap.
 2. **Given** the planned heat network
    **When** the period is shown
    **Then** it is stated that the heat plan does not guarantee a connection.
-3. **Given** an address without a planned heat network, or an unknown age of my
-   heating
+3. **Given** an address without a planned heat network
    **When** the assessment is shown
-   **Then** no gap is shown and the reason is stated.
+   **Then** no gap is shown, and I see that no heat network is planned there.
+4. **Given** an unknown age of my heating
+   **When** the assessment is shown
+   **Then** no gap is shown, and I see that the age is missing.
 
-**Notes:** Hamburg gives only the start of a period and Berlin a period per
+**Notes:** The age of the heating comes from the user's answer (US-601); the
+data sources only supply the period of the planned heat network. Hamburg gives only the start of a period and Berlin a period per
 base year, see Q-017. An assumed service life of a heating system needs a
 source, see Q-032.
 
