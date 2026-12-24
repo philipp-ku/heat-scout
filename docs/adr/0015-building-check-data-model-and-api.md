@@ -36,11 +36,13 @@ What the existing code and data say (checked on 2026-12-24):
   `br_gebaeudetyp` block and 99.7 % inside a `bs_baualter` block. Within
   10 m, 0.4 % and 0.9 % of the addresses see more than one value. For the
   geothermal permission, 0.1 % are outside a water protection area but
-  within 10 m of one.
+  within 10 m of one. Method: address points of DS-BER-02 against the full
+  layers in EPSG:25833, intersection and distance of at most 10 m.
 
 ## Decision drivers
 
-- A new fact must not change existing tables, endpoints or imports.
+- A new fact must not change the behaviour of existing tables, endpoints or
+  imports.
 - Typed values: a wrong unit or an unknown value fails at import, not in the
   UI.
 - Little repeated code for a single developer: import, lookup and data
@@ -116,16 +118,30 @@ What the existing code and data say (checked on 2026-12-24):
    - Pro: simplest.
    - Con: loses addresses that are just outside a block.
 
+### Decision 5: where the suitability hint is derived
+
+1. **In the backend domain, returned with the building check response.**
+   - Pro: the rules of Q-013 are pure domain code with unit tests, and a
+     later API for partners gets the same hint.
+   - Con: a rule change needs a backend release.
+2. **In the frontend, from the returned values.**
+   - Pro: no additional API fields.
+   - Con: a business rule in the UI layer, against the Clean Architecture
+     rule of this project.
+
 ## Decision
 
-Proposed: **option 1 in all four decisions.**
+Proposed: **option 1 in all five decisions.**
 
 - **Domain** (`domain.buildingcheck`): one immutable type per fact
   (`HeatPumpPotential`, `BuildingType`, `BuildingAge`, `GeothermalPermission`,
   `HeatingMix`) behind a sealed interface. A missing value is explicit and
   never 0.
 - **Storage:** `building_check_area` (data version, city, area key, kind,
-  geometry in EPSG:4326) and one detail table per kind. Areas of different
+  geometry in EPSG:4326) and one detail table per type of value. The kinds
+  are `HEAT_PUMP_GROUND_SOURCE`, `HEAT_PUMP_AIR_SOURCE`, `BUILDING_TYPE`,
+  `BUILDING_AGE`, `GEOTHERMAL_PERMISSION` and `HEATING_MIX`, one per source
+  layer; both heat pump kinds share one detail table. Areas of different
   layers are stored separately, even if they share a key, because their
   geometries can differ. No keys are joined across sources; the location
   connects the facts.
@@ -134,15 +150,28 @@ Proposed: **option 1 in all four decisions.**
   `berlin-buildings` (DS-BER-04), `berlin-geothermal-permission` (DS-BER-03)
   and `hamburg-heating-mix` (DS-HH-01). A source with two layers fails if one
   of them is empty.
-- **API:** `POST /api/v1/building-check/lookup` with the location in the body
-  (ADR-0013). Each fact is present, or marked as "no information"; facts that
-  do not exist for the city are left out. Each fact carries its source ID,
-  attribution text and data date. The hint of US-303 is added to this
-  response with the values and the rule it is based on.
+- **API:** `POST /api/v1/building-check/lookup` with the location and the
+  city of the address in the body (ADR-0013). The city decides which facts
+  the response contains; facts that do not exist for a city are left out.
+  - Each fact has a status enum: a value, or `NO_INFORMATION` without a
+    value. This also applies if the location is in no area of the source, or
+    if the source has no active data version yet.
+  - A fact with a value carries its source ID, attribution text and data
+    date.
+  - An unknown city or an invalid location gives the problem response of
+    ADR-0013. A location outside both cities cannot be recognised as such
+    and gives `NO_INFORMATION` for every fact.
+- **Hint:** derived in `domain.buildingcheck` by the rules of Q-013 and
+  returned with the values and the rule it is based on. The sentence about
+  a heat network at the address comes from the heat supply result, which the
+  frontend already has, so the slices stay independent.
 - **Boundaries:** the containing area, otherwise the nearest one within the
   same configured tolerance as the heat supply lookup.
-- **Shared code:** the location and tolerance types move from the slice
-  `search` to `shared`.
+- **Shared code:** `LookupLocation` and `BoundaryTolerance` move from
+  `usecases.search` to `usecases.shared`, and the mapping of the request
+  location from `adapters.search` to `adapters.shared`. ADR-0008 allows every
+  slice to use `shared`. This is a pure refactoring: package names change,
+  behaviour, API and database do not.
 
 ## Consequences
 
@@ -153,11 +182,12 @@ Proposed: **option 1 in all four decisions.**
 - Negative: two requests per address, and two lookups in the database.
 - Negative: every further kind of fact needs a migration and a new domain type.
 - Negative: near a water protection area, the result can say that geothermal
-  use can be permitted although a part of the property may be inside. The UI
+  use can be permitted although a part of the property may be inside, because
+  neighbouring areas are not shown (decision 4). The UI
   text must say that the water authority decides every case (US-305).
 - Follow-up work:
   - #102: create `building_check_area`, the store and the first detail table;
     move the shared types.
   - #103: add DS-BER-04 to `data-sources.md` and move the two building layers
-    there; US-302 then names DS-BER-04.
+    there, before any code uses the new ID; US-302 then names DS-BER-04.
   - #104: endpoint, OpenAPI contract and lookup test with real addresses.
