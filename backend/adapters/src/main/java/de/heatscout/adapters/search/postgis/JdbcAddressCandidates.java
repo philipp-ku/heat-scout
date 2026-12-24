@@ -19,6 +19,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * operator {@code <<%} uses the trigram index of the search text; its threshold is set for the current transaction
  * only, so a pooled connection keeps no setting of an earlier search. The cities filter the candidates before the
  * limit; an empty set means all cities.
+ *
+ * <p>Addresses that contain every word of the text come first (#84): words that are far apart in the search text lower
+ * the similarity, so an exact address could otherwise fall behind the limit. This only decides which candidates are
+ * returned; whether one of them is a match is decided in the domain.
  */
 public final class JdbcAddressCandidates implements AddressCandidates {
 
@@ -32,7 +36,8 @@ public final class JdbcAddressCandidates implements AddressCandidates {
             FROM address a
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
             WHERE :text <<% a.search_text AND a.city IN (:cities)
-            ORDER BY similarity DESC, a.street, a.house_number, a.house_number_suffix NULLS FIRST, a.postcode
+            ORDER BY string_to_array(a.search_text, ' ') @> string_to_array(:text, ' ') DESC, similarity DESC,
+                     a.street, a.house_number, a.house_number_suffix NULLS FIRST, a.postcode
             LIMIT :limit
             """;
 

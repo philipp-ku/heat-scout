@@ -8,7 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param boundaryToleranceMetres distance in metres within which areas around a location are considered (Q-005)
  * @param addressSimilarityThreshold minimum trigram similarity of an address search candidate (#71)
  * @param addressResultLimit maximum number of addresses of an address search result (#71)
- * @param addressCandidatePoolSize number of candidates an address search result is decided on (#84)
+ * @param addressCandidatePoolSize number of candidates an address search result is decided on, from the result
+ *     limit to 200 (#84)
  */
 @ConfigurationProperties("heatscout.search")
 public record SearchProperties(
