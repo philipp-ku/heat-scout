@@ -26,12 +26,12 @@ interface AddressSearchProps {
   readonly onSelect: (address: FoundAddress) => void
   /** Called once when the user changes the text after selecting an address. */
   readonly onEdit?: () => void
-  /** STUB (#124, test-writer): has no effect yet. */
+  /** The selected address; another object replaces the text, e.g. after a click on the map. */
   readonly address?: FoundAddress
 }
 
 /** Address search as a WAI-ARIA 1.2 combobox with a list of suggested addresses. */
-export function AddressSearch({ onSelect, onEdit }: AddressSearchProps) {
+export function AddressSearch({ onSelect, onEdit, address }: AddressSearchProps) {
   const { t } = useTranslation()
   const ids = useId()
   const inputId = `${ids}-input`
@@ -43,6 +43,7 @@ export function AddressSearch({ onSelect, onEdit }: AddressSearchProps) {
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(NO_HIGHLIGHT)
   const [selected, setSelected] = useState(false)
+  const [shownAddress, setShownAddress] = useState<FoundAddress>()
   const suggestions = useAddressSuggestions(query)
 
   const options = suggestions.response?.addresses ?? []
@@ -50,15 +51,26 @@ export function AddressSearch({ onSelect, onEdit }: AddressSearchProps) {
   const highlightedOption = expanded ? options[highlighted] : undefined
   const message = messageKey(suggestions)
 
+  if (address !== shownAddress) {
+    setShownAddress(address)
+    if (address) {
+      show(address)
+    }
+  }
+
   function closeList(): void {
     setOpen(false)
     setHighlighted(NO_HIGHLIGHT)
   }
 
-  function select(address: FoundAddress): void {
-    onSelect(address)
+  function select(option: FoundAddress): void {
+    onSelect(option)
+    show(option)
+  }
+
+  function show({ formatted }: FoundAddress): void {
     setSelected(true)
-    setText(address.formatted)
+    setText(formatted)
     setQuery('')
     closeList()
   }

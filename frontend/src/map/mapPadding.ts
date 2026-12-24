@@ -14,9 +14,13 @@ const STACKED = { top: rem(1), bottom: rem(17.5) }
 // only the search field.
 const RESULT_CARD_HEIGHT_SHARE = 0.45
 const SEARCH_CARD_HEIGHT = rem(6)
+// The panel in the wide layout with the gap next to it, and the credits below the cards.
+const WIDE_PANEL_WIDTH = rem(23)
+const WIDE_CREDITS_HEIGHT = rem(4)
 
 // The marker stands on the location, so it needs its height above the centre of the free part.
 const MARKER_HEIGHT_PX = 41
+const MARKER_WIDTH_PX = 27
 const MIN_FREE_HEIGHT_PX = 16
 
 /** The current size of the page, which the map fills. */
@@ -35,13 +39,20 @@ export function freeMapPadding({ width, height }: Viewport, hasResult: boolean):
   return { ...keepFreeHeight(height, MARKER_HEIGHT_PX, bottom), left: WIDE.left, right: 0 }
 }
 
+/** Whether a marker at the point of the page is covered by a card or the credits while a result is shown. */
+export function isMarkerCovered(
+  { x, y }: { readonly x: number; readonly y: number },
+  viewport: Viewport,
+): boolean {
+  const { width, height } = viewport
+  const { top, bottom, left } = freeMapPadding(viewport, true)
+  const isBesidePanel = !isStackedLayout(width) && x < width - WIDE_PANEL_WIDTH - MARKER_WIDTH_PX / 2
+  const coveredBottom = isBesidePanel ? WIDE_CREDITS_HEIGHT : bottom
+  return x < left || x > width || y < top || y > height - coveredBottom
+}
+
 /** Shrinks both paddings in proportion if they would not leave enough of a low viewport. */
 function keepFreeHeight(height: number, top: number, bottom: number) {
   const scale = Math.min(1, (height - MIN_FREE_HEIGHT_PX) / (top + bottom))
   return { top: top * scale, bottom: bottom * scale }
-}
-
-// STUB (#124, test-writer): no behaviour yet, only the signature for the tests.
-export function isMarkerCovered(_point: { readonly x: number; readonly y: number }, _viewport: Viewport): boolean {
-  throw new Error('isMarkerCovered is not implemented yet (#124)')
 }

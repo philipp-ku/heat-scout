@@ -1,10 +1,16 @@
-import type { PostOutcome } from './postJson.ts'
-import type { GeoJsonPoint, NearestAddressResponse } from './types.ts'
+import { type PostOutcome, postJson } from './postJson.ts'
+import type { GeoJsonPoint, NearestAddressRequest, NearestAddressResponse } from './types.ts'
 
-// STUB (#124, test-writer): no behaviour yet, only the signature for the tests.
-export function findNearestAddress(
-  _location: GeoJsonPoint,
-  _signal: AbortSignal,
-): Promise<PostOutcome<NearestAddressResponse>> {
-  return Promise.reject(new Error('findNearestAddress is not implemented yet (#124)'))
+const NEAREST_URL = '/api/v1/addresses/nearest'
+
+export type NearestAddressOutcome = PostOutcome<NearestAddressResponse>
+
+/**
+ * Finds the address nearest to a location with POST /api/v1/addresses/nearest. The location travels
+ * only in the request body; it is never put into the URL, logged or stored (NFR-001/002).
+ * Rejects with an AbortError when the signal aborts the request.
+ */
+export function findNearestAddress(location: GeoJsonPoint, signal: AbortSignal): Promise<NearestAddressOutcome> {
+  const body: NearestAddressRequest = { location }
+  return postJson<NearestAddressResponse>(NEAREST_URL, body, signal)
 }

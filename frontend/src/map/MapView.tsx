@@ -13,6 +13,7 @@ import {
 } from './mapHooks.ts'
 import type { MapTarget } from './mapTarget.ts'
 import './MapView.css'
+import { type PlaceMessageKey, useAddressAtClick, useSelectablePointer } from './useAddressAtClick.ts'
 
 interface MapViewProps {
   readonly city: City
@@ -21,7 +22,7 @@ interface MapViewProps {
   readonly target: MapTarget
   /** The selected address; its result covers a part of the map. */
   readonly location?: GeoJsonPoint
-  /** STUB (#124, test-writer): never called yet. */
+  /** Called when the user selects an address with a click on the map. */
   readonly onAddressSelect: (address: FoundAddress) => void
 }
 
@@ -37,7 +38,14 @@ interface MapInOneLanguageProps extends MapViewProps {
   readonly language: Language
 }
 
-function MapInOneLanguage({ language, city, baseYear, target, location }: MapInOneLanguageProps) {
+function MapInOneLanguage({
+  language,
+  city,
+  baseYear,
+  target,
+  location,
+  onAddressSelect,
+}: MapInOneLanguageProps) {
   const { i18n } = useTranslation()
   // The `t` of useTranslation is also replaced when the language is set to the same value again.
   const [t] = useState(() => i18n.getFixedT(language))
@@ -48,21 +56,29 @@ function MapInOneLanguage({ language, city, baseYear, target, location }: MapInO
   const isBelowHeatSupplyZoom = useIsBelowHeatSupplyZoom(map)
   useMapTarget(map, target, hasResult)
   useAddressMarker(map, location, t)
+  useSelectablePointer(map)
+  const placeMessage = useAddressAtClick(map, target, location, onAddressSelect)
 
   return (
     <>
       <div ref={containerRef} className="map-view" data-testid="map" />
-      <MapMessage hasFailed={hasFailed} isBelowHeatSupplyZoom={isBelowHeatSupplyZoom} />
+      <MapMessage
+        hasFailed={hasFailed}
+        placeMessage={placeMessage}
+        isBelowHeatSupplyZoom={isBelowHeatSupplyZoom}
+      />
     </>
   )
 }
 
 interface MapMessageProps {
   readonly hasFailed: boolean
+  readonly placeMessage?: PlaceMessageKey
   readonly isBelowHeatSupplyZoom: boolean
 }
 
-function MapMessage({ hasFailed, isBelowHeatSupplyZoom }: MapMessageProps) {
+/** Only the most important message, because there is no room for more. */
+function MapMessage({ hasFailed, placeMessage, isBelowHeatSupplyZoom }: MapMessageProps) {
   const { t } = useTranslation()
   if (hasFailed) {
     return (
@@ -71,12 +87,12 @@ function MapMessage({ hasFailed, isBelowHeatSupplyZoom }: MapMessageProps) {
       </p>
     )
   }
-  if (isBelowHeatSupplyZoom) {
-    return (
+  const status = placeMessage ?? (isBelowHeatSupplyZoom ? 'map.zoomHint' : undefined)
+  return (
+    status && (
       <p role="status" className="map-message">
-        {t('map.zoomHint')}
+        {t(status)}
       </p>
     )
-  }
-  return null
+  )
 }

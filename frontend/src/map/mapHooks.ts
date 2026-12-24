@@ -15,7 +15,7 @@ import {
 } from './heatSupplyLayers.ts'
 import { setUpMapLibre } from './mapLibreSetup.ts'
 import { mapOptions } from './mapOptions.ts'
-import { currentViewport } from './mapPadding.ts'
+import { currentViewport, isMarkerCovered } from './mapPadding.ts'
 import { type MapTarget, type TargetCamera, targetCamera } from './mapTarget.ts'
 
 const MARKER_COLOR = '#111'
@@ -52,7 +52,7 @@ export function useMap(
 }
 
 /**
- * Moves the map to each new target. It does not move to the first one, where `useMap` places it,
+ * Moves the map to each new target, to a clicked address only if its marker would be covered. It does not move to the first one, where `useMap` places it,
  * unless the target changes before the map has loaded.
  */
 export function useMapTarget(map: Map | undefined, target: MapTarget, hasResult: boolean): void {
@@ -64,7 +64,11 @@ export function useMapTarget(map: Map | undefined, target: MapTarget, hasResult:
     }
     shownTarget.current = target
     // Not essential, so MapLibre skips the animation for users who prefer reduced motion.
-    map.flyTo(currentCamera(target, hasResult))
+    if (target.kind !== 'clickedAddress') {
+      map.flyTo(currentCamera(target, hasResult))
+    } else if (isMarkerCovered(map.project(target.location.coordinates as [number, number]), currentViewport())) {
+      map.easeTo({ ...currentCamera(target, true), zoom: map.getZoom() })
+    }
   }, [map, target, hasResult])
 }
 
@@ -147,7 +151,10 @@ function currentCamera(target: MapTarget, hasResult: boolean): TargetCamera {
 
 function addMarker(map: Map, position: LngLatLike, name: string): Marker {
   const marker = new Marker({ color: MARKER_COLOR })
-  marker.getElement().setAttribute('aria-label', name)
+  const element = marker.getElement()
+  element.setAttribute('aria-label', name)
+  // The pin stands above its location, so the map would take the click for a different place.
+  element.addEventListener('click', (event) => event.stopPropagation())
   return marker.setLngLat(position).addTo(map)
 }
 
