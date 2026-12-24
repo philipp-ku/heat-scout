@@ -1,14 +1,9 @@
 package de.heatscout.usecases.importing;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.SortedMap;
-import java.util.TreeMap;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Summary of a successful heat supply import run.
@@ -36,14 +31,13 @@ public record ImportSummary(
     public ImportSummary {
         requireNotNegative(areaCount, "areaCount");
         requireNotNegative(statementCount, "statementCount");
-        Objects.requireNonNull(unknownSourceValues, "unknownSourceValues must not be null");
-        Objects.requireNonNull(geometryProblems, "geometryProblems must not be null");
-        Objects.requireNonNull(anomalyCountsByField, "anomalyCountsByField must not be null");
         requireNotNegative(deletedVersionCount, "deletedVersionCount");
         Objects.requireNonNull(cleanupFailure, "cleanupFailure must not be null");
-        unknownSourceValues = List.copyOf(unknownSourceValues);
-        geometryProblems = List.copyOf(geometryProblems);
-        anomalyCountsByField = Collections.unmodifiableSortedMap(new TreeMap<>(anomalyCountsByField));
+        AnomalyStatistics anomalies =
+                new AnomalyStatistics(unknownSourceValues, geometryProblems, anomalyCountsByField);
+        unknownSourceValues = anomalies.unknownSourceValues();
+        geometryProblems = anomalies.geometryProblems();
+        anomalyCountsByField = anomalies.countsByField();
     }
 
     /**
@@ -52,13 +46,14 @@ public record ImportSummary(
      */
     public static ImportSummary of(
             long versionId, SourceReadResult result, int deletedVersionCount, Optional<String> cleanupFailure) {
+        AnomalyStatistics anomalies = AnomalyStatistics.of(result.anomalies());
         return new ImportSummary(
                 versionId,
                 result.areas().size(),
                 countStatements(result.areas()),
-                unknownSourceValues(result.anomalies()),
-                geometryProblems(result.anomalies()),
-                countAnomaliesByField(result.anomalies()),
+                anomalies.unknownSourceValues(),
+                anomalies.geometryProblems(),
+                anomalies.countsByField(),
                 deletedVersionCount,
                 cleanupFailure);
     }
@@ -70,8 +65,9 @@ public record ImportSummary(
     @Override
     public String toLogText() {
         return "Imported data version " + versionId + ": " + areaCount + " areas, " + statementCount
-                + " statements, unknown source values " + unknownSourceValues + ", geometry problems "
-                + geometryProblems + ", anomalies " + anomalyCountsByField + ", deleted " + deletedVersionCount
+                + " statements, "
+                + new AnomalyStatistics(unknownSourceValues, geometryProblems, anomalyCountsByField).toLogText()
+                + ", deleted " + deletedVersionCount
                 + " old data versions"
                 + cleanupFailure
                         .map(failure -> ", cleanup of old data versions failed: " + failure)
@@ -82,29 +78,6 @@ public record ImportSummary(
         return areas.stream()
                 .mapToInt(imported -> imported.area().outlook().size())
                 .sum();
-    }
-
-    private static List<String> unknownSourceValues(List<SourceAnomaly> anomalies) {
-        return distinctSortedValues(anomalies.stream()
-                .filter(anomaly -> !isGeometryProblem(anomaly))
-                .filter(anomaly -> !SourceAnomaly.MISSING.equals(anomaly.value())));
-    }
-
-    private static List<String> geometryProblems(List<SourceAnomaly> anomalies) {
-        return distinctSortedValues(anomalies.stream().filter(ImportSummary::isGeometryProblem));
-    }
-
-    private static boolean isGeometryProblem(SourceAnomaly anomaly) {
-        return SourceAnomaly.GEOMETRY_FIELD.equals(anomaly.field());
-    }
-
-    private static List<String> distinctSortedValues(Stream<SourceAnomaly> anomalies) {
-        return anomalies.map(SourceAnomaly::value).distinct().sorted().toList();
-    }
-
-    private static SortedMap<String, Long> countAnomaliesByField(List<SourceAnomaly> anomalies) {
-        return anomalies.stream()
-                .collect(Collectors.groupingBy(SourceAnomaly::field, TreeMap::new, Collectors.counting()));
     }
 
     private static void requireNotNegative(int count, String name) {
