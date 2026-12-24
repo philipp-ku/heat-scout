@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
@@ -113,6 +115,7 @@ class ImportSourceSelectionTest {
     private static ImportHeatSupplyAreas importOf(String sourceId) {
         SourceDescription description = new SourceDescription(
                 sourceId,
+                DataSet.HEAT_SUPPLY_AREAS,
                 new License(
                         "dl-de/zero-2-0",
                         "Datenlizenz Deutschland – Zero – Version 2.0",
@@ -130,12 +133,12 @@ class ImportSourceSelectionTest {
     private static final class UnusedStore implements HeatSupplyAreaStore {
 
         @Override
-        public Optional<SourceLock> tryLock(String sourceId) {
+        public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
             throw new UnsupportedOperationException("selection must not lock");
         }
 
         @Override
-        public OptionalInt countActiveAreas(String sourceId) {
+        public OptionalInt countActiveAreas(DataSetKey dataSetKey) {
             throw new UnsupportedOperationException("selection must not read the store");
         }
 
@@ -160,7 +163,7 @@ class ImportSourceSelectionTest {
         }
 
         @Override
-        public int deleteOldVersions(String sourceId) {
+        public int deleteOldVersions(DataSetKey dataSetKey) {
             throw new UnsupportedOperationException("selection must not write");
         }
     }

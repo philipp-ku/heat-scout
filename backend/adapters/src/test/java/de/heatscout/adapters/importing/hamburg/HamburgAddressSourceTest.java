@@ -40,6 +40,7 @@ import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.domain.shared.address.Address;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.importing.AddressSource;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedAddress;
 import de.heatscout.usecases.importing.SourceAnomaly;
@@ -105,6 +106,12 @@ class HamburgAddressSourceTest {
     }
 
     // --- criterion 5: license and attribution (US-105) ---
+
+    /** The data set of this source in {@code data_version} (#119). */
+    @Test
+    void given_the_description_then_its_data_set_is_addresses() {
+        assertThat(HamburgAddressSource.DESCRIPTION.dataSet()).isEqualTo(DataSet.ADDRESSES);
+    }
 
     @Test
     void given_the_description_then_it_has_the_dl_de_by_license_and_the_exact_attribution() {

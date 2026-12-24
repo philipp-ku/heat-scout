@@ -32,7 +32,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Rollback of the heat supply schema (#23, #52, ADR-0010): every changeset has a working {@code
  * --rollback}, so rolling back all changesets and updating again succeeds; rolling back the source
  * metadata changeset (0005) drops its columns again, and rolling back the geography index changeset (0007, #72)
- * drops the index again.
+ * drops the index again; rolling back the data set changeset (0008, #119) drops the column and restores the unique
+ * index per source.
  */
 @Testcontainers
 @SpringBootTest(
@@ -54,6 +55,13 @@ class HeatSupplySchemaRollbackTest {
     private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0006-address";
 
     private static final String GEOGRAPHY_INDEX = "heat_supply_area_geog_idx";
+
+    /** Changeset that precedes the data set of the data version (#119). */
+    private static final String LAST_CHANGE_SET_BEFORE_DATA_SET = "0007-heat-supply-area-geography-index";
+
+    private static final String DATA_SET_COLUMN = "data_set";
+    private static final String ACTIVE_SOURCE_INDEX = "data_version_active_source_uk";
+    private static final String ACTIVE_DATA_SET_INDEX = "data_version_active_data_set_uk";
 
     @Container
     @ServiceConnection
@@ -119,6 +127,35 @@ class HeatSupplySchemaRollbackTest {
 
         assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
         assertThat(hasGeographyIndex(schema)).as("index after the update").isTrue();
+    }
+
+    @Test
+    void givenMigratedDatabase_whenRollingBackTheDataSetChangeSet_thenColumnsAndIndexAreRestoredAndUpdatingWorksAgain()
+            throws Exception {
+        SchemaInspector schema = new SchemaInspector(jdbc);
+        int appliedChangeSets = schema.appliedChangeSetCount();
+        assertThat(columnNamesOfDataVersion()).as("columns before the rollback").contains(DATA_SET_COLUMN);
+
+        rollback(changeSetsAfter(LAST_CHANGE_SET_BEFORE_DATA_SET));
+
+        assertThat(columnNamesOfDataVersion())
+                .containsAll(SOURCE_METADATA_COLUMNS)
+                .contains("id", "source_id", "status", "created_at", "activated_at")
+                .hasSize(SOURCE_METADATA_COLUMNS.size() + 5);
+        assertThat(schema.indexDefinitions("data_version"))
+                .as("indexes after the rollback")
+                .anyMatch(definition -> definition.matches(
+                        "CREATE UNIQUE INDEX " + ACTIVE_SOURCE_INDEX + " .*\\(source_id\\) WHERE .*'ACTIVE'.*"))
+                .noneMatch(definition -> definition.contains(ACTIVE_DATA_SET_INDEX));
+
+        update();
+
+        assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
+        assertThat(columnNamesOfDataVersion()).contains(DATA_SET_COLUMN);
+        assertThat(schema.indexDefinitions("data_version"))
+                .as("indexes after the update")
+                .anyMatch(definition -> definition.contains(ACTIVE_DATA_SET_INDEX))
+                .noneMatch(definition -> definition.contains(ACTIVE_SOURCE_INDEX));
     }
 
     private static boolean hasGeographyIndex(SchemaInspector schema) {

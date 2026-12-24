@@ -54,7 +54,10 @@ public class SearchConfiguration {
 
     @Bean
     SearchAddressSettings searchAddressSettings(SearchProperties properties) {
-        return new SearchAddressSettings(properties.addressSimilarityThreshold(), properties.addressResultLimit());
+        return new SearchAddressSettings(
+                properties.addressSimilarityThreshold(),
+                properties.addressResultLimit(),
+                properties.addressCandidatePoolSize());
     }
 
     @Bean

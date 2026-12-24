@@ -5,7 +5,6 @@ import { describeStatement, type TextPart } from './statementText.ts'
 
 type Category = SupplyStatement['category']
 type Qualifier = NonNullable<SupplyStatement['qualifier']>
-type NetworkKind = NonNullable<SupplyStatement['networkKind']>
 
 function statement(fields: Partial<SupplyStatement> & Pick<SupplyStatement, 'category'>): SupplyStatement {
   return { kind: 'BASE_YEAR', referenceYear: 2045, ...fields }
@@ -32,8 +31,6 @@ const QUALIFIERS: readonly Qualifier[] = [
   'OWN_INITIATIVE_REQUIRED',
   'EQUALLY_SUITED_FOR_DECENTRALISED',
 ]
-
-const NETWORK_KINDS: readonly NetworkKind[] = ['DISTRICT_HEATING_EXTENSION', 'NEW_HEAT_NETWORK']
 
 describe('describeStatement', () => {
   describe('category', () => {
@@ -93,17 +90,9 @@ describe('describeStatement', () => {
     })
   })
 
+  // The network kind is part of the lead of the summary (#97), see summary.test.ts.
   describe('network kind', () => {
-    it.each(NETWORK_KINDS)('given HEAT_NETWORK_EXISTING with network kind %s, when described, then it gives the category and the network kind key', (networkKind) => {
-      const existing = statement({ category: 'HEAT_NETWORK_EXISTING', networkKind })
-
-      expect(describeStatement(existing)).toEqual([
-        { key: 'category.HEAT_NETWORK_EXISTING' },
-        { key: `networkKind.${networkKind}` },
-      ])
-    })
-
-    it('given a planned 2045 statement with period and network kind, when described, then the order is category, period, network kind', () => {
+    it('given a planned 2045 statement with period and network kind, when described, then it gives the category and the period without the network kind', () => {
       const planned = statement({
         category: 'HEAT_NETWORK_PLANNED',
         expectedPeriod: { from: 2040, until: 2045 },
@@ -113,7 +102,6 @@ describe('describeStatement', () => {
       expect(describeStatement(planned)).toEqual([
         { key: 'category.HEAT_NETWORK_PLANNED' },
         { key: 'period.between', params: { from: 2040, until: 2045 } },
-        { key: 'networkKind.DISTRICT_HEATING_EXTENSION' },
       ])
     })
   })
@@ -199,22 +187,6 @@ describe('describeStatement', () => {
       expect(translate(periodPart)).toBe(en)
       await initI18n('de')
       expect(translate(periodPart)).toBe(de)
-    })
-
-    it.each([
-      {
-        networkKind: 'DISTRICT_HEATING_EXTENSION',
-        en: 'Extension of the district heating network',
-        de: 'Erweiterung des Fernwärmenetzes',
-      },
-      { networkKind: 'NEW_HEAT_NETWORK', en: 'Construction of a new heat network', de: 'Neubau eines Wärmenetzes' },
-    ] as const)('given network kind $networkKind, when translated, then English is "$en" and German is "$de"', async ({ networkKind, en, de }) => {
-      const [, networkKindPart] = describeStatement(statement({ category: 'HEAT_NETWORK_EXISTING', networkKind }))
-
-      await initI18n('en')
-      expect(translate(networkKindPart)).toBe(en)
-      await initI18n('de')
-      expect(translate(networkKindPart)).toBe(de)
     })
   })
 })

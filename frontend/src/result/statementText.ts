@@ -1,17 +1,22 @@
 import type { SupplyStatement } from '../api/types.ts'
 import type { en } from '../i18n/locales/en.ts'
 
-type Category = SupplyStatement['category']
-type Qualifier = NonNullable<SupplyStatement['qualifier']>
-type NetworkKind = NonNullable<SupplyStatement['networkKind']>
+export type Category = SupplyStatement['category']
+export type Qualifier = NonNullable<SupplyStatement['qualifier']>
+export type NetworkKind = NonNullable<SupplyStatement['networkKind']>
 type ExpectedPeriod = NonNullable<SupplyStatement['expectedPeriod']>
 
 type CategoryKey = `category.${keyof typeof en.category}`
 type QualifierKey = `qualifier.${keyof typeof en.qualifier}`
 type PeriodKey = `period.${keyof typeof en.period}`
-type NetworkKindKey = `networkKind.${keyof typeof en.networkKind}`
+export type SummaryKey = `summary.${LeafPath<typeof en.summary>}`
 
-export type TextKey = CategoryKey | QualifierKey | PeriodKey | NetworkKindKey
+/** The dotted paths to all texts of a part of the catalog. */
+type LeafPath<T> = {
+  [K in keyof T & string]: T[K] extends string ? K : `${K}.${LeafPath<T[K]>}`
+}[keyof T & string]
+
+export type TextKey = CategoryKey | QualifierKey | PeriodKey | SummaryKey
 
 /** One translatable part of a statement: a catalog key and its interpolation parameters. */
 export interface TextPart {
@@ -37,35 +42,33 @@ const QUALIFIER_KEYS: Readonly<Record<Qualifier, QualifierKey>> = {
   EQUALLY_SUITED_FOR_DECENTRALISED: 'qualifier.EQUALLY_SUITED_FOR_DECENTRALISED',
 }
 
-const NETWORK_KIND_KEYS: Readonly<Record<NetworkKind, NetworkKindKey>> = {
-  DISTRICT_HEATING_EXTENSION: 'networkKind.DISTRICT_HEATING_EXTENSION',
-  NEW_HEAT_NETWORK: 'networkKind.NEW_HEAT_NETWORK',
-}
-
-/** The catalog key of a category, e.g. for a headline or a legend. */
+/** The catalog key of a category, e.g. for a legend. */
 export function categoryKey(category: Category): CategoryKey {
   return CATEGORY_KEYS[category]
 }
 
 /**
  * Describes an outlook statement (ADR-0004) as translatable parts in reading order: category,
- * qualifier, expected period and network kind. Absent values give no part.
+ * qualifier and expected period. Absent values give no part.
  */
 export function describeStatement(statement: SupplyStatement): TextPart[] {
   return [
     { key: categoryKey(statement.category) },
     statement.qualifier && { key: QUALIFIER_KEYS[statement.qualifier] },
-    statement.expectedPeriod && periodPart(statement.expectedPeriod),
-    statement.networkKind && { key: NETWORK_KIND_KEYS[statement.networkKind] },
+    statement.expectedPeriod && periodPart('period', statement.expectedPeriod),
   ].filter((part): part is TextPart => part !== undefined)
 }
 
-function periodPart({ from, until }: ExpectedPeriod): TextPart | undefined {
+/** The text of an expected period from the given group of the catalog; an empty period gives none. */
+export function periodPart(
+  group: 'period' | 'summary.lead.period',
+  { from, until }: ExpectedPeriod,
+): TextPart | undefined {
   if (from !== undefined && until !== undefined) {
-    return { key: 'period.between', params: { from, until } }
+    return { key: `${group}.between`, params: { from, until } }
   }
   if (from !== undefined) {
-    return { key: 'period.from', params: { from } }
+    return { key: `${group}.from`, params: { from } }
   }
-  return until === undefined ? undefined : { key: 'period.until', params: { until } }
+  return until === undefined ? undefined : { key: `${group}.until`, params: { until } }
 }

@@ -48,7 +48,7 @@ class AddressSearchControllerTest {
         return Set.of();
     };
     private final AddressSearchController controller = new AddressSearchController(
-            new SearchAddress(candidates, coveredPostcodes, new SearchAddressSettings(0.5, 10)));
+            new SearchAddress(candidates, coveredPostcodes, new SearchAddressSettings(0.5, 10, 50)));
 
     @Test
     void given_a_valid_query_when_searching_then_the_use_case_result_is_returned_as_response() {

@@ -41,11 +41,11 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * End-to-end test of {@code POST /api/v1/addresses/search} (#71, US-201, US-204, ADR-0013): the API runs against
- * PostGIS with the Liquibase schema and the default configuration (threshold 0.5, limit 20). The active address
- * versions of both cities are written with the search text of {@code AddressSearchText.of}, as the import does, so
- * the search text has no city name; city words of the query filter the candidates (decision 4 as changed on
- * 2026-12-22). The
- * typed text is sent only in the POST body, never in the URL. Web, JDBC and HeatScout loggers run at DEBUG, so the
+ * PostGIS with the Liquibase schema and the default configuration (threshold 0.5, limit 20,
+ * candidate pool 50). The active address versions of both cities are written with the search text of
+ * {@code AddressSearchText.of}, as the import does, so the search text has no city name; city words of the query filter
+ * the candidates (decision 4 as changed on 2026-12-22). The typed text is sent only in the POST body, never in the URL.
+ * Web, JDBC and HeatScout loggers run at DEBUG, so the
  * log capture test also sees request and response body logging (NFR-001, NFR-002).
  */
 @Testcontainers
@@ -296,6 +296,40 @@ class AddressSearchApiTest {
         assertThat(formattedTexts(body)).first().isEqualTo(expectedFirst);
     }
 
+    // --- #84: exact addresses that rank below many similar ones ---
+
+    /** #84 criterion 1, US-201 AC1: 60 addresses "Buchholzer Straße" resemble the input more than the address. */
+    @Test
+    void givenExactAddressBelowMoreSimilarOnes_whenSearching_thenItIsAMatch() throws Exception {
+        replaceBerlinAddresses(berlin("Straße 55", 4, Optional.empty(), "13127", "Französisch Buchholz"));
+        assertSimilarAddressesAbove("str 55 4 buchholz", "str 55 4 13127 franzoesisch buchholz");
+
+        JsonNode body = searchOk("Straße 55 4 Buchholz");
+
+        assertThat(body.path("result").asString()).isEqualTo("MATCH");
+        assertThat(formattedTexts(body)).containsExactly("Straße 55 4, 13127 Berlin");
+    }
+
+    /**
+     * #84 criteria 2 and 3, US-201 AC2: the second address ranks below the similar ones, the first above them. The
+     * district "Buchholz" is made up, so that the first address is the most similar of all.
+     */
+    @Test
+    void givenTwoExactAddressesOneBelowMoreSimilarOnes_whenSearching_thenBothAreInAListOfAtMostTwenty()
+            throws Exception {
+        replaceBerlinAddresses(
+                berlin("Straße 55", 4, Optional.empty(), "13127", "Französisch Buchholz"),
+                berlin("Straße 55", 4, Optional.empty(), "13129", "Buchholz"));
+        assertSimilarAddressesAbove("str 55 4 buchholz", "str 55 4 13127 franzoesisch buchholz");
+
+        JsonNode body = searchOk("Straße 55 4 Buchholz");
+
+        assertThat(body.path("result").asString()).isEqualTo("CANDIDATES");
+        assertThat(formattedTexts(body))
+                .hasSize(LIMIT)
+                .contains("Straße 55 4, 13127 Berlin", "Straße 55 4, 13129 Berlin");
+    }
+
     // --- criterion 3: outside coverage ---
 
     /** #71 criterion 3, US-204 AC1, Q-023: the postcode does not occur in the address index. */
@@ -431,6 +465,30 @@ class AddressSearchApiTest {
     }
 
     // --- helpers ---
+
+    /** Replaces all addresses by the given ones plus "Buchholzer Straße 1" to "60". */
+    private void replaceBerlinAddresses(LocatedAddress... addresses) {
+        AddressFixtures fixtures = new AddressFixtures(dataSource);
+        fixtures.deleteAll();
+        List<LocatedAddress> all = new ArrayList<>(IntStream.rangeClosed(1, 60)
+                .mapToObj(number -> berlin("Buchholzer Straße", number, Optional.empty(), "13156", "Niederschönhausen"))
+                .toList());
+        all.addAll(List.of(addresses));
+        fixtures.insertVersionWith(BERLIN_ADDRESSES, "ACTIVE", all);
+    }
+
+    /** Guards the test data: at least 60 stored addresses are more similar to the text than the exact address. */
+    private void assertSimilarAddressesAbove(String text, String exactSearchText) {
+        assertThat(new JdbcTemplate(dataSource)
+                        .queryForObject(
+                                "SELECT count(*) FROM address"
+                                        + " WHERE strict_word_similarity(?, search_text) > strict_word_similarity(?, ?)",
+                                Integer.class,
+                                text,
+                                text,
+                                exactSearchText))
+                .isGreaterThanOrEqualTo(60);
+    }
 
     private JsonNode searchOk(String query) throws IOException, InterruptedException {
         HttpResponse<String> response = post(SEARCH_PATH, queryBody(query));

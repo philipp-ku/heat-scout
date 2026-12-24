@@ -25,7 +25,7 @@ public final class ImportAddresses implements ImportRun {
      *
      * @param source the source to read
      * @param store the store to write the data version into
-     * @param description description of the source, stored with the data version
+     * @param description description of the data set, stored with the data version
      * @param clock clock whose date in its zone becomes the import date of the data version
      * @param maxDrop largest acceptable drop in the number of addresses against the active version
      */
@@ -41,8 +41,8 @@ public final class ImportAddresses implements ImportRun {
      * Runs one import.
      *
      * @return the summary of the run
-     * @throws ImportFailedException if another import of the source is running, the source cannot be locked or
-     *     read completely, returns no addresses or implausibly few addresses, or the addresses cannot be stored
+     * @throws ImportFailedException if another import of the data set is running, the data set cannot be locked
+     *     or read completely, returns no addresses or implausibly few addresses, or the addresses cannot be stored
      */
     @Override
     public AddressImportSummary run() {
@@ -64,7 +64,7 @@ public final class ImportAddresses implements ImportRun {
 
         @Override
         public OptionalInt countActiveRecords() {
-            return store.countActiveAddresses(description.sourceId());
+            return store.countActiveAddresses(description.dataSetKey());
         }
 
         @Override

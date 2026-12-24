@@ -33,6 +33,7 @@ import de.heatscout.domain.shared.heatsupply.NetworkKind;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
@@ -89,6 +90,12 @@ class BerlinHeatSupplyAreaSourceTest {
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.sourceId())
                 .isEqualTo(BerlinHeatSupplyAreaSource.SOURCE_ID)
                 .isEqualTo("DS-BER-01");
+    }
+
+    /** The data set of this source in {@code data_version} (#119). */
+    @Test
+    void given_the_description_then_its_data_set_is_heat_supply_areas() {
+        assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.dataSet()).isEqualTo(DataSet.HEAT_SUPPLY_AREAS);
     }
 
     @Test

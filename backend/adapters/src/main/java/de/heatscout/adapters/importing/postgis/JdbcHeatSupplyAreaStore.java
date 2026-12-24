@@ -2,6 +2,7 @@ package de.heatscout.adapters.importing.postgis;
 
 import de.heatscout.domain.shared.heatsupply.ExpectedPeriod;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.DataVersionStore;
 import de.heatscout.usecases.importing.HeatSupplyAreaStore;
@@ -22,12 +23,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Stores imported heat supply areas in PostGIS through JDBC; invalid geometries are repaired with {@code
- * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code
- * ST_Transform} (ADR-0005), versions are switched after success and old versions deleted afterwards
- * (ADR-0008, #58), and the areas of the active version are counted for the plausibility check (#59). Import
- * runs of the same source are kept apart by a PostgreSQL session advisory lock per source. Locks and data versions
- * are delegated to {@link JdbcDataVersions}; areas and statements of deleted versions go with them through {@code
- * ON DELETE CASCADE}.
+ * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code ST_Transform}
+ * (ADR-0005), versions are switched after success and old versions deleted afterwards (ADR-0008, #58), and the
+ * areas of the active version are counted for the plausibility check (#59). Import runs of the same data set are
+ * kept apart by a PostgreSQL session advisory lock per data set. Locks and data versions are delegated to {@link
+ * JdbcDataVersions}; areas and statements of deleted versions go with them through {@code ON DELETE CASCADE}.
  */
 public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
@@ -47,11 +47,11 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
-    /** Has no row if the source has no active version. */
+    /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_AREAS = """
             SELECT count(a.id)::int
             FROM data_version v LEFT JOIN heat_supply_area a ON a.data_version_id = v.id
-            WHERE v.source_id = ? AND v.status = 'ACTIVE'
+            WHERE v.source_id = ? AND v.data_set = ? AND v.status = 'ACTIVE'
             GROUP BY v.id
             """;
 
@@ -64,7 +64,7 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
      *
      * @param jdbcClient client for the data versions and areas
      * @param transactionTemplate transactions for storing and activating
-     * @param dataSource source of the dedicated connections that hold the source locks
+     * @param dataSource source of the dedicated connections that hold the locks of the data sets
      */
     public JdbcHeatSupplyAreaStore(
             JdbcClient jdbcClient, TransactionTemplate transactionTemplate, DataSource dataSource) {
@@ -74,15 +74,16 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     }
 
     @Override
-    public Optional<SourceLock> tryLock(String sourceId) {
-        return dataVersions.tryLock(sourceId);
+    public Optional<SourceLock> tryLock(DataSetKey dataSetKey) {
+        return dataVersions.tryLock(dataSetKey);
     }
 
     @Override
-    public OptionalInt countActiveAreas(String sourceId) {
+    public OptionalInt countActiveAreas(DataSetKey dataSetKey) {
         return jdbcClient
                 .sql(COUNT_ACTIVE_AREAS)
-                .param(sourceId)
+                .param(dataSetKey.sourceId())
+                .param(dataSetKey.dataSet().name())
                 .query(Integer.class)
                 .optional()
                 .map(OptionalInt::of)
@@ -116,8 +117,8 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     }
 
     @Override
-    public int deleteOldVersions(String sourceId) {
-        return dataVersions.deleteOldVersions(sourceId);
+    public int deleteOldVersions(DataSetKey dataSetKey) {
+        return dataVersions.deleteOldVersions(dataSetKey);
     }
 
     private List<Long> insertAreas(long versionId, List<ImportedArea> areas) {

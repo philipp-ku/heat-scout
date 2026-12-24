@@ -8,6 +8,7 @@ import de.heatscout.domain.shared.heatsupply.NetworkKind;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
 import de.heatscout.usecases.importing.AreaGeometry;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
@@ -43,9 +44,10 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
     /** Id of the Berlin heat planning source in docs/data-sources.md. */
     public static final String SOURCE_ID = "DS-BER-01";
 
-    /** License and attribution of the source as documented in docs/data-sources.md (US-105). */
+    /** Data set, license and attribution of the source as documented in docs/data-sources.md (US-105). */
     public static final SourceDescription DESCRIPTION = new SourceDescription(
             SOURCE_ID,
+            DataSet.HEAT_SUPPLY_AREAS,
             new License(
                     "dl-de/zero-2-0",
                     "Datenlizenz Deutschland – Zero – Version 2.0",

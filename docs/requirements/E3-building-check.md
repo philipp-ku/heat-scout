@@ -3,16 +3,16 @@
 ## Goal
 
 Give homeowners additional orientation about their building: heat pump
-potential in Hamburg, building age and type in Berlin, and later a simple
-heat pump suitability hint.
+potential in Hamburg, building age and type and the permission for geothermal
+use in Berlin, and later a simple heat pump suitability hint.
 
 ## Scope
 
 - Heat pump potential for Hamburg addresses
 - Building age and building type for Berlin addresses
+- Whether geothermal use can be permitted at Berlin addresses
 - A simple, rule-based heat pump suitability hint (Could)
-- The current heating mix of Hamburg area units from DS-HH-01 (story to be
-  written)
+- The current heating mix of Hamburg area units from DS-HH-01 (Could)
 
 ## Out of scope
 
@@ -30,23 +30,28 @@ heat pump suitability hint.
 - **Depends on:** US-201, US-104, US-105
 - **Data source:** DS-HH-03
 
-As a homeowner in Hamburg I want to see the heat pump potential at my address
-so that I can judge whether a heat pump is an option.
+As a homeowner in Hamburg I want to see the potential for ground-source and
+air-source heat pumps at my address so that I can judge whether a heat pump is
+an option.
 
 **Acceptance criteria**
 
 1. **Given** a Hamburg address inside the data of DS-HH-03
    **When** the result is shown
-   **Then** I see the heat pump potential for that location in plain language.
+   **Then** I see for each of the two types, in plain language, which share of
+   the buildings in the area could theoretically be heated with it, and that
+   this describes the area, not the individual building.
 2. **Given** heat pump potential is shown
    **When** the result is shown
    **Then** the attribution "Freie und Hansestadt Hamburg, Behörde für Umwelt,
    Klima, Energie und Agrarwirtschaft" is visible next to it (dl-de/by-2-0).
-3. **Given** a Hamburg address without heat pump potential data
+3. **Given** a Hamburg address without heat pump potential data, or with data
+   for only one type
    **When** the result is shown
-   **Then** I see that no information is available.
+   **Then** I see for each missing value that no information is available.
 
-**Notes:** Which layers are shown see Q-011.
+**Notes:** Both layers of DS-HH-03 are shown, see Q-011. Values see R-011.
+Missing values see Q-028.
 
 ### US-302: Show building age and building type for Berlin addresses
 
@@ -64,17 +69,20 @@ like mine.
 
 1. **Given** a Berlin address
    **When** the result is shown
-   **Then** I see the predominant building age class from `bs_baualter` and
-   the predominant building type from `br_gebaeudetyp`.
+   **Then** I see the predominant building age class (`ueberwiegendes_bj` in
+   the layer `bs_baualter`) and the predominant building type
+   (`hauptgebaeudetyp` in the layer `br_gebaeudetyp`) in plain language.
 2. **Given** these values
    **When** they are shown
    **Then** it is stated that they describe the area, not the individual
    building.
-3. **Given** a Berlin address without these data
+3. **Given** a Berlin address without one or both of these data
    **When** the result is shown
-   **Then** I see that no information is available.
+   **Then** I see for each missing value that no information is available.
 
-**Notes:** Granularity see Q-005.
+**Notes:** Both layers use RBS blocks (`blocknr`), not the block segments of
+the heat supply areas. Values see R-011, meaning of the building types see
+Q-027.
 
 ### US-303: Simple suitability hint for a heat pump
 
@@ -100,3 +108,62 @@ location so that I know whether it is worth talking to an installer.
    **Then** no hint is shown and the reason is stated.
 
 **Notes:** Rules are not defined yet, see Q-013.
+
+### US-304: Show the current heating mix for Hamburg addresses
+
+- **Epic:** E3 Building check
+- **Priority:** Could
+- **Effort:** M
+- **Depends on:** US-201, US-104, US-105
+- **Data source:** DS-HH-01
+
+As a homeowner in Hamburg I want to see how the buildings around my address are
+heated today so that I can compare my own heating with my neighbourhood.
+
+**Acceptance criteria**
+
+1. **Given** a Hamburg address inside the data of DS-HH-01
+   **When** the result is shown
+   **Then** I see the shares of buildings per heating type (heat network,
+   electric, biogenic, fossil, unknown) in plain language.
+2. **Given** the heating mix
+   **When** it is shown
+   **Then** it is stated that it describes the area today, not the individual
+   building and not the heat plan.
+3. **Given** a Hamburg address without these data
+   **When** the result is shown
+   **Then** I see that no information is available.
+
+**Notes:** Attributes see R-009.
+
+### US-305: Show whether geothermal use is permitted at Berlin addresses
+
+- **Epic:** E3 Building check
+- **Priority:** Should
+- **Effort:** M
+- **Depends on:** US-201, US-104, US-105
+- **Data source:** DS-BER-03
+
+As a homeowner in Berlin I want to see whether geothermal use can be permitted
+at my address so that I know whether a ground-source heat pump is an option at
+all.
+
+**Acceptance criteria**
+
+1. **Given** a Berlin address in an area where geothermal use is not permitted
+   **When** the result is shown
+   **Then** I see this, and that air-source heat pumps are not affected by it.
+2. **Given** a Berlin address outside these areas
+   **When** the result is shown
+   **Then** I see that geothermal use can be permitted in principle, and which
+   measures the authority asks for.
+3. **Given** this information
+   **When** it is shown
+   **Then** it says that the water authority decides every case, and the source
+   and its data date are visible.
+4. **Given** a Berlin address without these data
+   **When** the result is shown
+   **Then** I see that no information is available.
+
+**Notes:** The information does not change the hint level of US-303 (decided by
+the developer on 2026-12-23). Values see R-011. Hamburg see Q-029.

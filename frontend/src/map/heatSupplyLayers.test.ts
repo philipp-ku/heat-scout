@@ -9,24 +9,26 @@ import {
   berlinTileArea,
   hamburgTileArea,
   HATCHED,
+  isOutlined,
   solid,
 } from '../test/heatSupplyMap.ts'
-import { BASE_YEARS, type BaseYear } from './baseYears.ts'
+import type { BaseYear, City } from './heatPlans.ts'
 import { HEAT_SUPPLY_SOURCE_ID, heatSupplyLayers, heatSupplySource } from './heatSupplyLayers.ts'
 
 const ORIGIN = 'https://heatscout.example'
+const BERLIN_YEARS = [2025, 2030, 2035, 2040, 2045] as const
 
 const EXISTING = solid('#a50f3c', 0.75)
 const PLANNED = solid('#ef6c1a', 0.75)
 const POSSIBLE = solid('#f4c20d', 0.75)
 const DECENTRALISED = solid('#5b4bb5', 0.75)
 
-function layersOf(year: BaseYear, language: Language = 'en') {
-  return heatSupplyLayers(year, i18n.getFixedT(language))
+function layersOf(city: City, year: BaseYear, language: Language = 'en') {
+  return heatSupplyLayers(city, year, i18n.getFixedT(language))
 }
 
 function textsOn(area: AreaProperties, { year = 2040, language = 'en', zoom = 15 } = {}): string[] {
-  return areaTexts(layersOf(year as BaseYear, language as Language), area, zoom).map(({ text }) => text)
+  return areaTexts(layersOf('BERLIN', year as BaseYear, language as Language), area, zoom).map(({ text }) => text)
 }
 
 describe('heatSupplySource', () => {
@@ -39,8 +41,11 @@ describe('heatSupplySource', () => {
 })
 
 describe('heatSupplyLayers', () => {
-  it.each(BASE_YEARS)('given %i, when the layers are built, then they are a valid MapLibre style of the heat tiles', (year) => {
-    const layers = layersOf(year)
+  it.each<{ city: City; year: BaseYear }>([
+    ...BERLIN_YEARS.map((year) => ({ city: 'BERLIN' as const, year })),
+    { city: 'HAMBURG', year: 2040 },
+  ])('given $city and $year, when the layers are built, then they are a valid MapLibre style of the heat tiles', ({ city, year }) => {
+    const layers = layersOf(city, year)
 
     expect(layers).not.toHaveLength(0)
     for (const layer of layers) {
@@ -65,15 +70,15 @@ describe('heatSupplyLayers', () => {
       { year: 2040, fill: PLANNED },
       { year: 2045, fill: EXISTING },
     ] as const)('given a Berlin area, when $year is selected, then it has the style of its category in that year', ({ year, fill }) => {
-      expect(areaFills(layersOf(year), berlinTileArea)).toEqual([fill])
+      expect(areaFills(layersOf('BERLIN', year), berlinTileArea)).toEqual([fill])
     })
 
     it.each([9, 12, 14, 18])('given zoom level %i, when an area is shown, then its fill is the same', (zoom) => {
-      expect(areaFills(layersOf(2045), berlinTileArea, zoom)).toEqual([EXISTING])
+      expect(areaFills(layersOf('BERLIN', 2045), berlinTileArea, zoom)).toEqual([EXISTING])
     })
 
     it('given no relevant heat demand, when the area is shown, then it is neither hatched nor in another category colour', () => {
-      const fills = areaFills(layersOf(2040), { city: 'BERLIN', category_2040: 'NO_RELEVANT_HEAT_DEMAND' })
+      const fills = areaFills(layersOf('BERLIN', 2040), { city: 'BERLIN', category_2040: 'NO_RELEVANT_HEAT_DEMAND' })
 
       expect(fills).toHaveLength(1)
       expect([HATCHED, EXISTING, PLANNED, POSSIBLE, DECENTRALISED]).not.toContainEqual(fills[0])
@@ -82,19 +87,44 @@ describe('heatSupplyLayers', () => {
     it.each(['NO_INFORMATION', 'UNKNOWN', 'A_FUTURE_CATEGORY'])(
       'given the category %s, when the area is shown, then it is hatched',
       (category) => {
-        expect(areaFills(layersOf(2040), { city: 'BERLIN', category_2040: category })).toEqual([HATCHED])
+        expect(areaFills(layersOf('BERLIN', 2040), { city: 'BERLIN', category_2040: category })).toEqual([HATCHED])
       },
     )
 
-    it.each([2025, 2030, 2035, 2045] as const)(
-      'given a Hamburg area without a statement for %i, when this year is selected, then it is hatched',
-      (year) => {
-        expect(areaFills(layersOf(year), hamburgTileArea)).toEqual([HATCHED])
-      },
-    )
+    it('given a Hamburg area, when the Hamburg plan is selected, then it has the style of its category', () => {
+      expect(areaFills(layersOf('HAMBURG', 2040), hamburgTileArea)).toEqual([PLANNED])
+    })
 
-    it('given a Hamburg area, when 2040 is selected, then it has the style of its category', () => {
-      expect(areaFills(layersOf(2040), hamburgTileArea)).toEqual([PLANNED])
+    it.each<{ city: City; properties: AreaProperties }>([
+      { city: 'HAMBURG', properties: { category_2040: 'NO_INFORMATION' } },
+      { city: 'HAMBURG', properties: {} },
+      { city: 'BERLIN', properties: {} },
+    ])('given an area of $city with $properties, when its plan is selected, then it is hatched', ({ city, properties }) => {
+      expect(areaFills(layersOf(city, 2040), { city, ...properties })).toEqual([HATCHED])
+    })
+  })
+
+  describe('areas of the other city', () => {
+    it.each(BERLIN_YEARS)('given the Berlin plan and %i, when a Hamburg area is in view, then nothing of it is drawn', (year) => {
+      const layers = layersOf('BERLIN', year)
+
+      expect(areaFills(layers, hamburgTileArea)).toEqual([])
+      expect(areaTexts(layers, hamburgTileArea)).toEqual([])
+      expect(isOutlined(layers, hamburgTileArea)).toBe(false)
+      expect(isOutlined(layers, berlinTileArea)).toBe(true)
+    })
+
+    it('given the Hamburg plan, when a Berlin area is in view, then nothing of it is drawn', () => {
+      const layers = layersOf('HAMBURG', 2040)
+
+      expect(areaFills(layers, berlinTileArea)).toEqual([])
+      expect(areaTexts(layers, berlinTileArea)).toEqual([])
+      expect(isOutlined(layers, berlinTileArea)).toBe(false)
+      expect(isOutlined(layers, hamburgTileArea)).toBe(true)
+    })
+
+    it('given the Hamburg plan, when a planned Hamburg area is in view, then it shows its expected period', () => {
+      expect(areaTexts(layersOf('HAMBURG', 2040), hamburgTileArea).map(({ text }) => text)).toEqual(['until 2030'])
     })
   })
 
@@ -120,6 +150,7 @@ describe('heatSupplyLayers', () => {
 
     it('given periods that differ per year, when a year is selected, then only the period of this year is shown', () => {
       const area = {
+        city: 'BERLIN',
         category_2035: 'HEAT_NETWORK_PLANNED',
         expected_until_2035: 2035,
         category_2040: 'HEAT_NETWORK_PLANNED',
@@ -137,7 +168,7 @@ describe('heatSupplyLayers', () => {
       (category) => {
         const period = { expected_from_2040: 2030, expected_until_2040: 2035 }
 
-        expect(textsOn({ category_2040: category, ...period })).toEqual([])
+        expect(textsOn({ ...planned, category_2040: category, ...period })).toEqual([])
         expect(textsOn({ ...planned, ...period })).toHaveLength(1)
       },
     )
@@ -148,7 +179,7 @@ describe('heatSupplyLayers', () => {
     })
 
     it('given the text, when its font is read, then it is one font that we host', () => {
-      const [text] = areaTexts(layersOf(2040), berlinTileArea)
+      const [text] = areaTexts(layersOf('BERLIN', 2040), berlinTileArea)
 
       expect(['Noto Sans Medium', 'Noto Sans Regular']).toContain(text?.fonts)
     })

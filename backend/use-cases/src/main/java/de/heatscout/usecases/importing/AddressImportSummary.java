@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
  * @param versionId id of the stored and activated data version
  * @param addressCount number of stored addresses
  * @param anomalyCountsByField number of skipped source features per source field, sorted by field
- * @param deletedVersionCount number of old data versions of the source deleted after the activation
+ * @param deletedVersionCount number of old data versions of the data set deleted after the activation
  * @param cleanupFailure message of the failure that stopped the deletion of old data versions, if any
  */
 public record AddressImportSummary(

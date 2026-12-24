@@ -43,6 +43,7 @@ import de.heatscout.domain.shared.heatsupply.HeatSupplyQualifier;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.domain.shared.heatsupply.StatementKind;
 import de.heatscout.domain.shared.heatsupply.SupplyStatement;
+import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplyAreaSource;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedArea;
@@ -101,6 +102,12 @@ class HamburgHeatSupplyAreaSourceTest {
         assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.sourceId())
                 .isEqualTo(HamburgHeatSupplyAreaSource.SOURCE_ID)
                 .isEqualTo("DS-HH-04");
+    }
+
+    /** The data set of this source in {@code data_version} (#119). */
+    @Test
+    void given_the_description_then_its_data_set_is_heat_supply_areas() {
+        assertThat(HamburgHeatSupplyAreaSource.DESCRIPTION.dataSet()).isEqualTo(DataSet.HEAT_SUPPLY_AREAS);
     }
 
     @Test

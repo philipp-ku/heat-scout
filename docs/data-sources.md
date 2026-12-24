@@ -18,7 +18,7 @@ in code. CRS and layer names below were taken from each service's
 | Layers used | `waermeplanung:ae_waermeversorgungsgeb_2025` (base year 2025, status quo), `waermeplanung:ad_waermeversorgungsgeb_2030`, `waermeplanung:ac_waermeversorgungsgeb_2035`, `waermeplanung:ab_waermeversorgungsgeb_2040`, `waermeplanung:aa_waermeversorgungsgeb_2045` (heat supply areas per base year; the import reads each year from its own layer, see Notes); `waermeplanung:br_gebaeudetyp` (predominant building type); `waermeplanung:bs_baualter` (predominant building age class, residential); `waermeplanung:bo_waermeerzeuger_waermepumpe` (number of decentralised heat pumps); `waermeplanung:bu_nahwaermenetz` (local heat networks) |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=84450c5b-5e02-4b26-8478-5afbf34ecf89> |
 | Update frequency | As needed (ISO metadata `asNeeded`); publication 2026-06-15, revision 2026-07-31. Heat plan review at least every five years (§ 25 WPG). See [R-004](open-questions.md#r-004-q-004-update-frequency). |
-| Notes | Granularity: one feature per ISU5 block segment, key `schl5`, 26,397 features per layer (2026-12-12). Coverage has gaps; boundary handling is open, see [Q-005](open-questions.md) and [R-005](open-questions.md#r-005-q-005-berlin-granularity-and-boundaries). Content and format descriptions: <https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf> and <https://gdi.berlin.de/data/waermeplanung/docs/Datenformatbeschreibung_Waermeplanung.pdf> (analysed, see [R-018](open-questions.md#r-018-q-018-berlin-attributes-and-values)). Heat supply import (#24): every base-year layer carries `wvg_2025` to `wvg_2045` (identical on 2026-12-17), but the import reads each year only from its own layer (`ae` 2025 with geometry, `ad` 2030, `ac` 2035, `ab` 2040, `aa` 2045 with `wvg_2045_diff`), so it does not depend on the layers staying identical; missing values are absent elements; pages are requested sorted by `schl5` (paging is not transaction safe); output is GML 3.2 only. Attributes and values: [R-018](open-questions.md#r-018-q-018-berlin-attributes-and-values). The service offers further layers (consumption densities, energy carriers, potentials) that are not used yet. |
+| Notes | Granularity of the heat supply layers `aa`–`ae`: one feature per ISU5 block segment, key `schl5`, 26,397 features per layer (2026-12-12). Granularity of the building layers: one feature per RBS block, key `blocknr`, 14,079 features in `br_gebaeudetyp` (attribute `hauptgebaeudetyp`) and 16,578 in `bs_baualter` (attribute `ueberwiegendes_bj`) on 2026-12-23; both are planned for US-302 and not used yet, values: [R-011](open-questions.md#r-011-q-011-and-q-013-building-check-data). Coverage has gaps; boundary handling is open, see [Q-005](open-questions.md) and [R-005](open-questions.md#r-005-q-005-berlin-granularity-and-boundaries). Content and format descriptions: <https://gdi.berlin.de/data/waermeplanung/docs/Inhaltliche_Beschreibung_Waermeplanung.pdf> and <https://gdi.berlin.de/data/waermeplanung/docs/Datenformatbeschreibung_Waermeplanung.pdf> (analysed, see [R-018](open-questions.md#r-018-q-018-berlin-attributes-and-values)). Heat supply import (#24): every base-year layer carries `wvg_2025` to `wvg_2045` (identical on 2026-12-17), but the import reads each year only from its own layer (`ae` 2025 with geometry, `ad` 2030, `ac` 2035, `ab` 2040, `aa` 2045 with `wvg_2045_diff`), so it does not depend on the layers staying identical; missing values are absent elements; pages are requested sorted by `schl5` (paging is not transaction safe); output is GML 3.2 only. Attributes and values: [R-018](open-questions.md#r-018-q-018-berlin-attributes-and-values). The service offers further layers (consumption densities, energy carriers, potentials) that are not used yet. |
 
 ## DS-HH-01: Hamburg current heat supply WFS (municipal heat planning)
 
@@ -31,7 +31,7 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0) |
 | Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
-| Layers used | None yet. Planned for E3: `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category) |
+| Layers used | None yet. Planned for US-304: `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category) |
 | Metadata | MetaVer dataset record `d88d258f-60d4-4b6d-ae02-22448cb2cdba` |
 | Update frequency | As needed (ISO metadata `asNeeded`); publication 2025-08-01, revision 2026-06-18. See [R-004](open-questions.md#r-004-q-004-update-frequency). |
 | Notes | Shows the current state only; planned areas are in DS-HH-04. Granularity: area units `gebietseinheit` (`BG` + 5 digits), 26,150 features (2026-12-12), aggregated for data protection. Building counts per heating type are percentages. Attribute list: [R-009](open-questions.md#r-009-q-009-attributes-of-ds-hh-01). Output formats include GeoJSON. |
@@ -62,9 +62,9 @@ in code. CRS and layer names below were taken from each service's
 | License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0) |
 | Attribution text | **Required:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft" |
 | CRS | Default `EPSG:25832` |
-| Layers used | `de.hh.up:erdwaermepumpenpotenzial` (ground-source heat pump potential), `de.hh.up:luftwaermepumpenpotenzial` (air-source heat pump potential); which ones are shown is open, see [Q-011](open-questions.md) |
+| Layers used | `de.hh.up:erdwaermepumpenpotenzial` (ground-source heat pump potential), `de.hh.up:luftwaermepumpenpotenzial` (air-source heat pump potential); both are planned for US-301, see [Q-011](open-questions.md), and not used yet |
 | Update frequency | Unknown, see [Q-004](open-questions.md) |
-| Notes | The attribution text is confirmed by the `Fees` element of the service capabilities. |
+| Notes | The attribution text is confirmed by the `Fees` element of the service capabilities. Granularity: 26,150 area units per layer with the same integer key `gebietskennung` in both. `potenzial_erdwaermepumpen` and `potenzial_luftwaermepumpen` give the share of buildings in the area unit (0 to 100) that could theoretically be heated with such a heat pump; the attribute is absent for some area units ([Q-028](open-questions.md)). According to the source, a low potential does not rule out a heat pump, and the values do not replace planning by a specialist. Geometry `geom` is a GML `MultiSurface` in EPSG:25832. The service declares `ImplementsResultPaging` FALSE; `GetFeature` responses carry `numberMatched="unknown"` and `numberReturned="0"`, `RESULTTYPE=hits` returns the count (checked 2026-12-23). Values: [R-011](open-questions.md#r-011-q-011-and-q-013-building-check-data). |
 
 ## DS-HH-04: Hamburg target scenario WFS (municipal heat planning)
 
@@ -97,6 +97,23 @@ in code. CRS and layer names below were taken from each service's
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=3754c6e2-7abe-4b2c-bd80-1772fa5d5a61> |
 | Update frequency | Unknown |
 | Notes | Attributes include `strnam`, `hausnr`, `hausnrz`, `postleit`, `ot_name`, `bez_name`, `str_typ`, `blk`. Also contains objects that are not buildings (attribute `str_typ`, for example waters or allotments). Output formats include JSON. |
+
+## DS-BER-03: Berlin drilling depths and geothermal permission WFS
+
+| Field | Value |
+|---|---|
+| ID | DS-BER-03 |
+| Status | Planned for US-305, not used yet |
+| Owner | Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin; metadata also name the Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin |
+| URL | `https://gdi.berlin.de/services/wfs/geologie_rupelton` |
+| Service type | OGC WFS 2.0.0 |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
+| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
+| Layers used | None yet. Planned for US-305: `geologie_rupelton:b_geologie_rupelton_fl` (information on enforcement by the water authority, 1,632 areas on 2026-12-23), attributes `id`, `typ`, `geom` (GML `MultiSurface`) |
+| Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=d4edbb04-512a-4079-9b14-bf6388b23fb9> |
+| Update frequency | As needed (ISO metadata `asNeeded`); creation 2025-07-01, publication 2025-11-07 |
+| Notes | Title of the dataset: "Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug". Geothermal use is not permitted in water protection areas; elsewhere the layer names the measures the authority asks for. Values of `typ`: [R-011](open-questions.md#r-011-q-011-and-q-013-building-check-data). The areas have their own boundaries and no block key. The layer `cd_hinweise_geothermie` of DS-BER-01 answers a similar question, but per block segment and with data from 2011. Content description: <https://gdi.berlin.de/data/geologie_rupelton/docs/Inhaltliche_Beschreibung_Rupelton.pdf> |
 
 ## DS-HH-05: Hamburg house coordinates WFS (central address service)
 

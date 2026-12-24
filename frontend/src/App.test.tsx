@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 import App from './App.tsx'
 import { i18n } from './i18n/i18n.ts'
 import { HEAT_SUPPLY_SOURCE_ID } from './map/heatSupplyLayers.ts'
+import { type MapTarget, targetCamera } from './map/mapTarget.ts'
 import {
   candidatesResponse,
   jungfernstieg1,
@@ -12,11 +13,12 @@ import {
   torstrasse11,
 } from './test/addressFixtures.ts'
 import { fakeMaps, resetFakeMaps } from './test/fakeMaplibre.ts'
-import { areaFills, berlinTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
+import { type AreaProperties, areaFills, berlinTileArea, hamburgTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtures.ts'
 import { flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
+const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
 
@@ -181,7 +183,7 @@ describe('App with the result panel', () => {
     await selectTorstrasse11(input)
 
     const panel = screen.getByRole('region', { name: 'Heat supply at this address' })
-    expect(within(panel).getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+    expect(within(panel).getByText(BERLIN_LEAD)).toBeInTheDocument()
     expect(lookupCalls()).toHaveLength(1)
     const [, init] = lookupCalls()[0]
     expect(JSON.parse(String(init?.body))).toEqual({ location: torstrasse11.location })
@@ -203,21 +205,124 @@ describe('App with the result panel', () => {
       act(() => fakeMaps[0].finishLoading())
     }
 
-    /** What fills an area on the map whose category differs in every year. */
-    function shownFills() {
+    const PLANNED = solid('#ef6c1a', 0.75)
+
+    function planSelector(): HTMLElement {
+      return screen.getByRole('combobox', { name: 'Heat plan' })
+    }
+
+    function shownYears(): (string | undefined)[] {
+      return screen.getAllByRole<HTMLInputElement>('radio').map((radio) => radio.labels?.[0]?.textContent?.trim())
+    }
+
+    function cameraAt(target: MapTarget, hasResult: boolean) {
+      return targetCamera(target, { width: window.innerWidth, height: window.innerHeight }, hasResult)
+    }
+
+    async function selectJungfernstieg1(): Promise<void> {
+      const input = screen.getByRole('combobox', { name: 'Address' })
+      await user.clear(input)
+      await user.type(input, 'Jungfernstieg 1')
+      await passDebounce()
+      await user.click(screen.getByRole('option', { name: jungfernstieg1.formatted }))
+      await flushPromises()
+    }
+
+    /** What fills an area on the map; the Berlin area has another category in every year. */
+    function shownFills(area: AreaProperties = berlinTileArea) {
       const { layers } = fakeMaps[0]
       return areaFills(
         layers.filter((layer) => 'source' in layer && layer.source === HEAT_SUPPLY_SOURCE_ID),
-        berlinTileArea,
+        area,
       )
     }
 
-    it('given the start page, when it is shown, then 2040 is selected and the map shows its categories', () => {
+    it('given the start page, when it is shown, then Berlin and 2040 are selected and the map shows the areas of Berlin', () => {
       render(<App />)
       loadMap()
 
+      expect(planSelector()).toHaveDisplayValue('Berlin')
       expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
-      expect(shownFills()).toEqual([solid('#ef6c1a', 0.75)])
+      expect(shownFills()).toEqual([PLANNED])
+      expect(shownFills(hamburgTileArea)).toEqual([])
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'BERLIN' }, false))
+      expect(fakeMaps[0].cameraMoves).toEqual([])
+    })
+
+    it('given Berlin and 2030, when the user selects the Hamburg plan, then only 2040 is offered and the map moves to the areas of Hamburg', async () => {
+      render(<App />)
+      loadMap()
+      await user.click(screen.getByRole('radio', { name: '2030' }))
+
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      expect(planSelector()).toHaveDisplayValue('Hamburg')
+      expect(shownYears()).toEqual(['2040'])
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(shownFills(hamburgTileArea)).toEqual([PLANNED])
+      expect(shownFills()).toEqual([])
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'HAMBURG' }, false))
+      expect(fakeMaps[0].cameraMoves).toHaveLength(1)
+      expect(fakeMaps).toHaveLength(1)
+    })
+
+    it('given Hamburg and 2040, when the user selects the Berlin plan, then 2040 stays selected among the five years', async () => {
+      render(<App />)
+      loadMap()
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      await user.selectOptions(planSelector(), 'Berlin')
+
+      expect(shownYears()).toEqual(['2025', '2030', '2035', '2040', '2045'])
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'BERLIN' }, false))
+    })
+
+    it('given Berlin and 2025, when the user selects a Hamburg address, then Hamburg and 2040 are selected and the map moves only to the address', async () => {
+      render(<App />)
+      loadMap()
+      await user.click(screen.getByRole('radio', { name: '2025' }))
+
+      await selectJungfernstieg1()
+
+      expect(planSelector()).toHaveDisplayValue('Hamburg')
+      expect(shownYears()).toEqual(['2040'])
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(shownFills(hamburgTileArea)).toEqual([PLANNED])
+      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([jungfernstieg1.location.coordinates])
+      expect(fakeMaps[0].cameraMoves).toHaveLength(1)
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'address', location: jungfernstieg1.location }, true))
+    })
+
+    it('given a Berlin address, when the user selects the Hamburg plan, then the map moves there and address, marker and result stay', async () => {
+      render(<App />)
+      loadMap()
+      const input = screen.getByRole('combobox', { name: 'Address' })
+      await selectTorstrasse11(input)
+
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'HAMBURG' }, true))
+      expect(fakeMaps[0].cameraMoves).toHaveLength(2)
+      expect(input).toHaveValue(torstrasse11.formatted)
+      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
+      expect(lookupCalls()).toHaveLength(1)
+    })
+
+    it('given a Hamburg address, when the user edits the search text, then heat plan, year and view stay', async () => {
+      render(<App />)
+      loadMap()
+      await selectJungfernstieg1()
+      const { camera } = fakeMaps[0]
+
+      await user.type(screen.getByRole('combobox', { name: 'Address' }), '{Backspace}')
+
+      expect(fakeMaps[0].markers).toEqual([])
+      expect(planSelector()).toHaveDisplayValue('Hamburg')
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(fakeMaps[0].camera).toEqual(camera)
+      expect(fakeMaps[0].cameraMoves).toHaveLength(1)
     })
 
     it('given the start page, when the user selects 2025, then the same map shows the categories of 2025', async () => {
@@ -254,17 +359,18 @@ describe('App with the result panel', () => {
 
       await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
 
+      expect(planSelector()).toHaveDisplayValue('Berlin')
       expect(screen.getByRole('radio', { name: '2030' })).toBeChecked()
-      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
 
       await user.click(screen.getByRole('radio', { name: '2035' }))
 
-      expect(screen.getByText('Target 2045: Heat network exists')).toBeInTheDocument()
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
       expect(lookupCalls()).toHaveLength(1)
     })
   })
 
-  it('given German as language, when a Berlin and then a Hamburg address are selected, then the headline, the target row and the uncovered note are German', async () => {
+  it('given German as language, when a Berlin and then a Hamburg address are selected, then the complete summary of each is German', async () => {
     await act(async () => {
       await i18n.changeLanguage('de')
     })
@@ -274,7 +380,14 @@ describe('App with the result panel', () => {
     await selectTorstrasse11(input)
 
     const berlinPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
-    expect(within(berlinPanel).getByText('Ziel 2045: Wärmenetz vorhanden')).toBeInTheDocument()
+    expect(
+      within(berlinPanel).getByText('In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme).'),
+    ).toBeInTheDocument()
+    expect(
+      within(berlinPanel).getByText(
+        'Laut Wärmeplan gilt das von 2025 bis 2045. Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
+      ),
+    ).toBeInTheDocument()
     expect(within(berlinPanel).getByRole('article')).toHaveAccessibleName('Gebiet Ihrer Adresse')
 
     await user.clear(input)
@@ -284,10 +397,16 @@ describe('App with the result panel', () => {
     await flushPromises()
 
     const hamburgPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
-    expect(within(hamburgPanel).getByText('Ziel 2040: Wärmenetz vorhanden')).toBeInTheDocument()
-    expect(within(hamburgPanel).getByRole('listitem')).toHaveTextContent(/^2040 \(Ziel\)/)
     expect(
-      within(hamburgPanel).getByText('Für 2025, 2030, 2035 und 2045 macht der Wärmeplan keine Aussage.'),
+      within(hamburgPanel).getByText(
+        'In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme, Nahwärme oder kalte Nahwärme).',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(hamburgPanel).getByText(
+        'Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht. ' +
+          'Der Hamburger Wärmeplan beschreibt nur das Zieljahr 2040. Für andere Jahre macht er keine Aussage.',
+      ),
     ).toBeInTheDocument()
   })
 })

@@ -25,7 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Constraints of the heat supply schema (#23, #52, ADR-0004, ADR-0005, ADR-0008): data versions with at
- * most one active version per source, allowed enum values (including the data date kind), the expected period, uniqueness, the
+ * most one active version per source and data set (#119), allowed enum values (including the data date kind), the expected period, uniqueness, the
  * geometry type and SRID, and cascading deletes.
  */
 @Testcontainers
@@ -36,12 +36,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class HeatSupplySchemaConstraintsTest {
 
     private static final String UNIQUE_VIOLATION = "23505";
+    private static final String NOT_NULL_VIOLATION = "23502";
     private static final String CHECK_VIOLATION = "23514";
     /** PostGIS reports a geometry type or SRID that does not match the column as invalid_parameter_value. */
     private static final String INVALID_PARAMETER_VALUE = "22023";
 
     private static final String BERLIN_SOURCE = "DS-BER-01";
     private static final String HAMBURG_SOURCE = "DS-HH-01";
+    private static final String HEAT_SUPPLY_AREAS = "HEAT_SUPPLY_AREAS";
+    private static final String ADDRESSES = "ADDRESSES";
     private static final String MULTI_POLYGON_4326 =
             "MULTIPOLYGON(((13.30 52.50, 13.31 52.50, 13.31 52.51, 13.30 52.50)))";
     private static final int EPSG_4326 = 4326;
@@ -78,6 +81,27 @@ class HeatSupplySchemaConstraintsTest {
         assertThat(countRows("data_version")).isEqualTo(4);
     }
 
+    /** #119 criterion 2. */
+    @Test
+    void givenActiveVersionOfASource_whenInsertingAnActiveVersionOfAnotherDataSetOfIt_thenItIsAcceptedOnlyOnce() {
+        insertDataVersion(BERLIN_SOURCE, HEAT_SUPPLY_AREAS, "ACTIVE");
+
+        assertThatCode(() -> insertDataVersion(BERLIN_SOURCE, ADDRESSES, "ACTIVE"))
+                .doesNotThrowAnyException();
+        assertThat(countRows("data_version")).isEqualTo(2);
+        assertRejectedWith(UNIQUE_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, ADDRESSES, "ACTIVE"));
+    }
+
+    @Test
+    void givenUnknownDataSet_whenInsertingADataVersion_thenItIsRejected() {
+        assertRejectedWith(CHECK_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, "HEAT_SUPPLY_AREA", "IMPORTING"));
+    }
+
+    @Test
+    void givenNoDataSet_whenInsertingADataVersion_thenItIsRejected() {
+        assertRejectedWith(NOT_NULL_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, null, "IMPORTING"));
+    }
+
     @Test
     void givenUnknownStatus_whenInsertingADataVersion_thenItIsRejected() {
         assertRejectedWith(CHECK_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, "DELETED"));
@@ -85,7 +109,9 @@ class HeatSupplySchemaConstraintsTest {
 
     @Test
     void givenUnknownDataDateKind_whenInsertingADataVersion_thenItIsRejected() {
-        assertRejectedWith(CHECK_VIOLATION, () -> insertDataVersion(BERLIN_SOURCE, "IMPORTING", "PUBLICATION_DATE"));
+        assertRejectedWith(
+                CHECK_VIOLATION,
+                () -> insertDataVersion(BERLIN_SOURCE, HEAT_SUPPLY_AREAS, "IMPORTING", "PUBLICATION_DATE"));
     }
 
     @Test
@@ -159,18 +185,22 @@ class HeatSupplySchemaConstraintsTest {
     }
 
     private long insertDataVersion(String sourceId, String status) {
-        return insertDataVersion(sourceId, status, "IMPORT_DATE");
+        return insertDataVersion(sourceId, HEAT_SUPPLY_AREAS, status);
     }
 
-    /** Inserts a data version with valid source metadata (#52) and the given data date kind. */
-    private long insertDataVersion(String sourceId, String status, String dataDateKind) {
+    private long insertDataVersion(String sourceId, String dataSet, String status) {
+        return insertDataVersion(sourceId, dataSet, status, "IMPORT_DATE");
+    }
+
+    /** Inserts a data version with valid source metadata (#52) and the given data set and data date kind. */
+    private long insertDataVersion(String sourceId, String dataSet, String status, String dataDateKind) {
         return jdbc.queryForObject("""
                 INSERT INTO data_version
-                    (source_id, status, license_id, license_name, license_url, data_date, data_date_kind)
-                VALUES (?, ?, 'dl-de/zero-2-0', 'Datenlizenz Deutschland – Zero – Version 2.0',
+                    (source_id, data_set, status, license_id, license_name, license_url, data_date, data_date_kind)
+                VALUES (?, ?, ?, 'dl-de/zero-2-0', 'Datenlizenz Deutschland – Zero – Version 2.0',
                         'https://www.govdata.de/dl-de/zero-2-0', DATE '2026-12-18', ?)
                 RETURNING id
-                """, Long.class, sourceId, status, dataDateKind);
+                """, Long.class, sourceId, dataSet, status, dataDateKind);
     }
 
     private long insertArea(long dataVersionId, String areaKey) {

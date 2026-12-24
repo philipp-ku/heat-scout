@@ -66,6 +66,10 @@ a referral to qualified installers.
     catalog, German translation typed against it, language from the
     browser with English fallback
     ([ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md))
+  - Building check: one area table with typed detail tables, data versions
+    per source and data set, own lookup endpoint, suitability hint derived
+    in the backend domain
+    ([ADR-0015](docs/adr/0015-building-check-data-model-and-api.md))
 
 ## Data sources
 
@@ -346,6 +350,8 @@ Decision Records in `docs/adr/`.
     API contract with code-first OpenAPI
   - [ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md):
     frontend internationalisation with i18next
+  - [ADR-0015](docs/adr/0015-building-check-data-model-and-api.md):
+    building check data model and API
 
 ## Development process
 
