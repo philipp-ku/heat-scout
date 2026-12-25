@@ -13,7 +13,9 @@ describes one building. All facts of ADR-0015 describe an area with many
 buildings.
 
 ADR-0015 covers storage, data versions, imports and the endpoint for this fact
-as well. Its decision 4 does not fit: an address in no area gets the value of
+as well. Its
+[decision 4](0015-building-check-data-model-and-api.md#decision-4-addresses-on-boundaries-and-in-gaps)
+does not fit: an address in no area gets the value of
 the nearest area within 10 m. For area data this is a good estimate, because
 neighbouring blocks are often similar. For a building it would show the roof of
 somebody else.
