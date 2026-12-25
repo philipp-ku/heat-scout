@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:geologie_rupelton="geologie_rupelton" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="6" numberReturned="6" timeStamp="2026-12-25T17:18:11.833+01:00" xsi:schemaLocation="geologie_rupelton https://gdi.berlin.de/services/wfs/geologie_rupelton?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=geologie_rupelton%3Ab_geologie_rupelton_fl http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>382025.07249993 5803493.67829968</gml:lowerCorner>
+      <gml:upperCorner>411320.32859998 5829318.10019968</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.7">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>408147.67919998 5803493.67829968</gml:lowerCorner>
+          <gml:upperCorner>408149.67169998 5803494.82479968</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>7</geologie_rupelton:id>
+      <geologie_rupelton:typ>geologische Begleitung sowie automatisierte Überwachung und Dokumentation der Abdichtung aller Bohrungen erforderlich</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.7.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.7.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>408149.67169998 5803494.23039968 408147.67919998 5803494.82479968 408149.51029998 5803493.67829968 408149.67169998 5803494.23039968</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.416">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>411315.06239998 5805174.00809969</gml:lowerCorner>
+          <gml:upperCorner>411320.32859998 5805179.81929969</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>416</geologie_rupelton:id>
+      <geologie_rupelton:typ>geologische Begleitung mindestens der ersten Bohrung des Vorhabens erforderlich</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.416.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.416.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>411320.32859998 5805179.81929969 411319.12759998 5805179.60359968 411315.06239998 5805174.00809969 411320.32859998 5805179.81929969</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.604">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>407576.67439998 5805140.99699968</gml:lowerCorner>
+          <gml:upperCorner>407583.93809998 5805154.97589968</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>604</geologie_rupelton:id>
+      <geologie_rupelton:typ>Erdwärmenutzung nicht zulässig (Wasserschutzgebiete)</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.604.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.604.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>407580.48519998 5805146.62299968 407583.93809998 5805154.97589968 407576.67439998 5805140.99699968 407580.48519998 5805146.62299968</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.862">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>382025.07249993 5807459.39789963</gml:lowerCorner>
+          <gml:upperCorner>382066.41729993 5807471.80239963</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>862</geologie_rupelton:id>
+      <geologie_rupelton:typ>Gewässer</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.862.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.862.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>382064.18109993 5807460.10009963 382025.07249993 5807471.80239963 382053.68189993 5807461.56219963 382066.41729993 5807459.39789963 382064.18109993 5807460.10009963</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.1314">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>398054.37579997 5829234.01019968</gml:lowerCorner>
+          <gml:upperCorner>398121.87689997 5829318.10019968</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>1314</geologie_rupelton:id>
+      <geologie_rupelton:typ>Gewässer</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.1314.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.1314.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>398121.87689997 5829276.10049968 398104.42489997 5829287.97329969 398069.43559997 5829313.76079969 398064.33189997 5829317.74269968 398062.26569997 5829318.04109968 398059.15899997 5829318.10019968 398056.28659997 5829316.85999968 398055.22149997 5829315.32639968 398054.37579997 5829311.71679968 398055.06869997 5829307.30099969 398056.52339997 5829302.09359968 398062.15729997 5829285.15259968 398063.36789997 5829280.72689968 398064.50949997 5829272.67669968 398063.91769997 5829268.80329968 398062.53949997 5829264.42689968 398060.11089997 5829259.29349968 398060.56949997 5829256.17699968 398062.04469997 5829254.48549969 398090.26559997 5829234.01019968 398098.60409997 5829245.02679968 398121.87689997 5829276.10049968</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+              <gml:interior>
+                <gml:LinearRing>
+                  <gml:posList>398082.10149997 5829258.09779968 398080.60249997 5829259.33399969 398080.63169997 5829260.86899968 398081.27109997 5829262.18769968 398082.66139997 5829262.62189968 398083.82269997 5829261.78079968 398084.41519997 5829260.64339969 398084.44619997 5829258.83009968 398083.39589997 5829258.07309968 398082.10149997 5829258.09779968</gml:posList>
+                </gml:LinearRing>
+              </gml:interior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+  <wfs:member>
+    <geologie_rupelton:b_geologie_rupelton_fl gml:id="b_geologie_rupelton_fl.1443">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>404675.42759998 5804825.86749968</gml:lowerCorner>
+          <gml:upperCorner>404679.48799998 5804828.73689968</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <geologie_rupelton:id>1443</geologie_rupelton:id>
+      <geologie_rupelton:typ>kein weiteres Handlungserfordernis</geologie_rupelton:typ>
+      <geologie_rupelton:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="b_geologie_rupelton_fl.1443.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="b_geologie_rupelton_fl.1443.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>404678.11249998 5804827.84849968 404675.42759998 5804828.73689968 404679.48799998 5804825.86749968 404678.11249998 5804827.84849968</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </geologie_rupelton:geom>
+    </geologie_rupelton:b_geologie_rupelton_fl>
+  </wfs:member>
+</wfs:FeatureCollection>

@@ -89,6 +89,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 new BuildingType(Optional.ofNullable(row.getString("category")).map(BuildingTypeCategory::valueOf));
             case BUILDING_AGE ->
                 new BuildingAge(Optional.ofNullable(row.getString("age_class")).map(BuildingAgeClass::valueOf));
+            // STUB of #113 so that the switch is exhaustive; the implementation is missing.
+            case GEOTHERMAL_PERMISSION -> throw new UnsupportedOperationException("stub of #113");
         };
     }
 

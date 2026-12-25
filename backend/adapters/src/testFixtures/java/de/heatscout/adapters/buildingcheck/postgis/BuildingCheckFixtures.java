@@ -7,6 +7,7 @@ import de.heatscout.domain.shared.License;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.net.URI;
@@ -30,6 +31,9 @@ public final class BuildingCheckFixtures {
     /** Data set of the Berlin building type and age. */
     public static final String BUILDINGS = "BUILDINGS";
 
+    /** Data set of the Berlin geothermal permission. */
+    public static final String GEOTHERMAL_PERMISSION = "GEOTHERMAL_PERMISSION";
+
     /** Data set of the Hamburg heat pump potential. */
     public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
 
@@ -42,6 +46,14 @@ public final class BuildingCheckFixtures {
                     URI.create("https://www.govdata.de/dl-de/zero-2-0")),
             Optional.empty(),
             new DataDate(LocalDate.of(2026, 12, 23), DataDateKind.IMPORT_DATE));
+
+    /** Berlin source with a license that requires no attribution, but with a voluntary one. */
+    public static final FactSource BERLIN_GEOTHERMAL_SOURCE = new FactSource(
+            "DS-BER-03",
+            BERLIN_SOURCE.license(),
+            Optional.of("Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie"
+                    + " und Informationen zum wasserbehördlichen Vollzug"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
 
     /** Hamburg source with a license that requires attribution. */
     public static final FactSource HAMBURG_SOURCE = new FactSource(
@@ -151,6 +163,13 @@ public final class BuildingCheckFixtures {
                         "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)",
                         areaId,
                         age.ageClass().map(Enum::name).orElse(null),
+                        Types.VARCHAR);
+            case GeothermalPermission permission ->
+                insertValue(
+                        connection,
+                        "INSERT INTO geothermal_permission (area_id, permission_type) VALUES (?, ?)",
+                        areaId,
+                        permission.type().map(Enum::name).orElse(null),
                         Types.VARCHAR);
         }
     }

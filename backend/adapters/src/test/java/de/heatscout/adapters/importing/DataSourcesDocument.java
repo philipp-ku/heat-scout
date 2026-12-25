@@ -26,7 +26,9 @@ public final class DataSourcesDocument {
     private static final Pattern LICENSE_CELL =
             Pattern.compile("^(.+?) \\(([^()]+)\\), <(https?://[^>]+)>(?: \\([^()]*\\))?$");
 
-    private static final String REQUIRED_MARKER = "**Required:**";
+    /** Start of an attribution cell whose quoted text must be stored: demanded by the license or credited voluntarily. */
+    private static final List<String> ATTRIBUTION_MARKERS = List.of("**Required:**", "**Voluntary:**");
+
     private static final Pattern QUOTED_TEXT = Pattern.compile("\"([^\"]+)\"");
 
     private final List<String> lines;
@@ -57,7 +59,7 @@ public final class DataSourcesDocument {
                 matcher.group(2),
                 matcher.group(1),
                 URI.create(matcher.group(3)),
-                requiredAttribution(cell(section, "Attribution text", sourceId), sourceId));
+                attribution(cell(section, "Attribution text", sourceId), sourceId));
     }
 
     private List<String> section(String sourceId) {
@@ -89,13 +91,13 @@ public final class DataSourcesDocument {
                 .orElseThrow(() -> new IllegalStateException("no row '" + field + "' in section " + sourceId));
     }
 
-    private static Optional<String> requiredAttribution(String cell, String sourceId) {
-        if (!cell.startsWith(REQUIRED_MARKER)) {
+    private static Optional<String> attribution(String cell, String sourceId) {
+        if (ATTRIBUTION_MARKERS.stream().noneMatch(cell::startsWith)) {
             return Optional.empty();
         }
         Matcher quoted = QUOTED_TEXT.matcher(cell);
         if (!quoted.find()) {
-            throw new IllegalStateException("required attribution of " + sourceId + " has no quoted text");
+            throw new IllegalStateException("attribution of " + sourceId + " has no quoted text");
         }
         return Optional.of(quoted.group(1));
     }
@@ -103,7 +105,7 @@ public final class DataSourcesDocument {
     /**
      * License and attribution of one source as documented.
      *
-     * @param attributionText the quoted text if the docs mark the attribution as required, else empty
+     * @param attributionText the quoted text if the docs mark the attribution as required or voluntary, else empty
      */
     public record Entry(String licenseId, String licenseName, URI licenseUrl, Optional<String> attributionText) {}
 }

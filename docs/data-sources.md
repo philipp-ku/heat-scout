@@ -109,7 +109,7 @@ in code. CRS and layer names below were taken from each service's
 | URL | `https://gdi.berlin.de/services/wfs/geologie_rupelton` |
 | Service type | OGC WFS 2.0.0 |
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
-| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| Attribution text | **Voluntary:** "Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug" (not required by the license; our own wording from the portal and the title of the dataset, see [Q-008](open-questions.md)) |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
 | Layers used | None yet. Planned for US-305: `geologie_rupelton:b_geologie_rupelton_fl` (information on enforcement by the water authority, 1,632 areas on 2026-12-23), attributes `id`, `typ`, `geom` (GML `MultiSurface`) |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=d4edbb04-512a-4079-9b14-bf6388b23fb9> |

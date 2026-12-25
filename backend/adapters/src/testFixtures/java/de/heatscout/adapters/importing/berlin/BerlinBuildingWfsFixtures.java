@@ -3,10 +3,6 @@ package de.heatscout.adapters.importing.berlin;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.importing.wfs.WfsXml;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -51,14 +47,7 @@ public final class BerlinBuildingWfsFixtures {
     private BerlinBuildingWfsFixtures() {}
 
     public static String load(String fileName) {
-        try (InputStream in = BerlinBuildingWfsFixtures.class.getResourceAsStream("building-wfs/" + fileName)) {
-            if (in == null) {
-                throw new IllegalStateException("missing test resource building-wfs/" + fileName);
-            }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return WfsFixtures.loadResource("building-wfs/" + fileName);
     }
 
     /** A block of the layer {@code br_gebaeudetyp} with the given text as {@code hauptgebaeudetyp}. */
@@ -108,8 +97,8 @@ public final class BerlinBuildingWfsFixtures {
     public static Function<StubRequest, StubResponse> serving(List<String> typeMembers, List<String> ageMembers) {
         return request -> StubResponse.ok(
                 isTypeLayer(request)
-                        ? typePage(typeMembers.size(), requestedMembers(request, typeMembers))
-                        : agePage(ageMembers.size(), requestedMembers(request, ageMembers)));
+                        ? typePage(typeMembers.size(), WfsFixtures.requestedMembers(request, typeMembers))
+                        : agePage(ageMembers.size(), WfsFixtures.requestedMembers(request, ageMembers)));
     }
 
     private static boolean isTypeLayer(StubRequest request) {
@@ -118,12 +107,6 @@ public final class BerlinBuildingWfsFixtures {
             throw new IllegalArgumentException("unexpected layer " + typeName);
         }
         return TYPE_NAME_BUILDING_TYPE.equals(typeName);
-    }
-
-    private static List<String> requestedMembers(StubRequest request, List<String> members) {
-        int start = Math.min(request.startIndex(), members.size());
-        int end = Math.min(start + Integer.parseInt(request.parameter("COUNT")), members.size());
-        return members.subList(start, end);
     }
 
     private static String member(String fileName, String blockKey, String valueElement) {
