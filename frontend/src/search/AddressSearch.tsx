@@ -26,7 +26,10 @@ interface AddressSearchProps {
   readonly onSelect: (address: FoundAddress) => void
   /** Called once when the user changes the text after selecting an address. */
   readonly onEdit?: () => void
-  /** The selected address; another object replaces the text, e.g. after a click on the map. */
+  /**
+   * The selected address; another object replaces the text, e.g. after a click on the map.
+   * Removing it from outside empties the field; after an edit by the user the text stays.
+   */
   readonly address?: FoundAddress
 }
 
@@ -55,6 +58,8 @@ export function AddressSearch({ onSelect, onEdit, address }: AddressSearchProps)
     setShownAddress(address)
     if (address) {
       show(address)
+    } else if (selected) {
+      clear()
     }
   }
 
@@ -73,6 +78,11 @@ export function AddressSearch({ onSelect, onEdit, address }: AddressSearchProps)
     setText(formatted)
     setQuery('')
     closeList()
+  }
+
+  function clear(): void {
+    setSelected(false)
+    setText('')
   }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>): void {

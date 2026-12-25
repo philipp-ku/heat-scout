@@ -25,6 +25,11 @@ export default function App() {
     selectPlan(address.city, { kind, location: address.location })
   }
 
+  function selectPlanWithoutAddress(nextCity: City): void {
+    setSelectedAddress(undefined)
+    selectPlan(nextCity, { kind: 'plan', city: nextCity })
+  }
+
   return (
     <div className="app">
       <MapView
@@ -44,7 +49,7 @@ export default function App() {
       </div>
       <MapPanel
         city={city}
-        onCityChange={(nextCity) => selectPlan(nextCity, { kind: 'plan', city: nextCity })}
+        onCityChange={selectPlanWithoutAddress}
         baseYear={baseYear}
         onBaseYearChange={setBaseYear}
       />

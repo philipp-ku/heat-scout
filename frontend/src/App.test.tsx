@@ -32,6 +32,14 @@ const BERLIN_LEAD = 'There is already a heat network in this area (district heat
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
 
+/** Neither the search field nor the map nor the results show an address. */
+function expectNoAddress(): void {
+  expect(screen.getByRole('combobox', { name: 'Address' })).toHaveValue('')
+  expect(fakeMaps[0].markers).toEqual([])
+  expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
+}
+
 describe('App', () => {
   beforeEach(() => {
     resetFakeMaps()
@@ -307,20 +315,100 @@ describe('App with the result panel', () => {
       expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'address', location: jungfernstieg1.location }, true))
     })
 
-    it('given a Berlin address, when the user selects the Hamburg plan, then the map moves there and address, marker and result stay', async () => {
+    it('#140 AC1, AC2: given a Berlin address and 2030, when the user selects the Hamburg plan, then address, marker and result disappear and the map moves to Hamburg with 2040', async () => {
+      render(<App />)
+      loadMap()
+      await user.click(screen.getByRole('radio', { name: '2030' }))
+      await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
+      expect(fakeMaps[0].markers).toHaveLength(1)
+
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      expectNoAddress()
+      expect(planSelector()).toHaveDisplayValue('Hamburg')
+      expect(shownYears()).toEqual(['2040'])
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'HAMBURG' }, false))
+      expect(fakeMaps[0].cameraMoves).toHaveLength(2)
+      expect(lookupCalls()).toHaveLength(1)
+    })
+
+    it('#140 AC1, AC2: given a Hamburg address with its heat pump section, when the user selects the Berlin plan, then everything about the address disappears and 2040 stays', async () => {
+      render(<App />)
+      loadMap()
+      await selectJungfernstieg1()
+      expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+
+      await user.selectOptions(planSelector(), 'Berlin')
+
+      expectNoAddress()
+      expect(planSelector()).toHaveDisplayValue('Berlin')
+      expect(shownYears()).toEqual(['2025', '2030', '2035', '2040', '2045'])
+      expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'BERLIN' }, false))
+      expect(fakeMaps[0].cameraMoves).toHaveLength(2)
+    })
+
+    it('#140 AC5: given a running lookup, when the user selects the other plan, then the request is aborted and its late answer shows no result', async () => {
+      const late = deferred<Response>()
+      fetchMock.mockImplementation(async (url, init) =>
+        url === LOOKUP_URL ? late.promise : answerByRequest(String(url), JSON.parse(String(init?.body))),
+      )
+      render(<App />)
+      loadMap()
+      await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
+      expect(lookupCalls()).toHaveLength(1)
+
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      expect(lookupCalls()[0][1]?.signal?.aborted).toBe(true)
+      late.resolve(json(berlinInsideResponse))
+      await flushPromises()
+      expectNoAddress()
+      expect(screen.queryByText(BERLIN_LEAD)).not.toBeInTheDocument()
+      expect(lookupCalls()).toHaveLength(1)
+    })
+
+    it('#140: given an address removed by a plan change, when the user selects the same address again, then it is shown with its plan, marker and result', async () => {
       render(<App />)
       loadMap()
       const input = screen.getByRole('combobox', { name: 'Address' })
       await selectTorstrasse11(input)
+      await user.selectOptions(planSelector(), 'Hamburg')
+      expectNoAddress()
+
+      await selectTorstrasse11(input)
+
+      expect(input).toHaveValue(torstrasse11.formatted)
+      expect(planSelector()).toHaveDisplayValue('Berlin')
+      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
+      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'address', location: torstrasse11.location }, true))
+      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
+      expect(lookupCalls()).toHaveLength(2)
+    })
+
+    it('#140: given typed text without a selected address, when the user selects the other plan, then the text stays', async () => {
+      render(<App />)
+      loadMap()
+      const input = screen.getByRole('combobox', { name: 'Address' })
+      await user.type(input, 'Jungfernstieg')
 
       await user.selectOptions(planSelector(), 'Hamburg')
 
-      expect(fakeMaps[0].camera).toEqual(cameraAt({ kind: 'plan', city: 'HAMBURG' }, true))
-      expect(fakeMaps[0].cameraMoves).toHaveLength(2)
-      expect(input).toHaveValue(torstrasse11.formatted)
-      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
-      expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
-      expect(lookupCalls()).toHaveLength(1)
+      expect(input).toHaveValue('Jungfernstieg')
+    })
+
+    it('#140: given a selected address with edited text, when the user selects the other plan, then the edited text stays', async () => {
+      render(<App />)
+      loadMap()
+      const input = screen.getByRole('combobox', { name: 'Address' })
+      await selectTorstrasse11(input)
+      await user.type(input, '{Backspace}')
+
+      await user.selectOptions(planSelector(), 'Hamburg')
+
+      expect(input).toHaveValue(torstrasse11.formatted.slice(0, -1))
     })
 
     it('given a Hamburg address, when the user edits the search text, then heat plan, year and view stay', async () => {
@@ -365,12 +453,13 @@ describe('App with the result panel', () => {
       expect(fakeMaps[0].cameraMoves).toHaveLength(1)
     })
 
-    it('given a selected year, when an address is selected and the year changes again, then year and result do not affect each other', async () => {
+    it('#140 AC3: given a selected year, when an address is selected and the year changes again, then address, marker and result stay', async () => {
       render(<App />)
       loadMap()
       await user.click(screen.getByRole('radio', { name: '2030' }))
 
-      await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
+      const input = screen.getByRole('combobox', { name: 'Address' })
+      await selectTorstrasse11(input)
 
       expect(planSelector()).toHaveDisplayValue('Berlin')
       expect(screen.getByRole('radio', { name: '2030' })).toBeChecked()
@@ -378,6 +467,9 @@ describe('App with the result panel', () => {
 
       await user.click(screen.getByRole('radio', { name: '2035' }))
 
+      expect(screen.getByRole('radio', { name: '2035' })).toBeChecked()
+      expect(input).toHaveValue(torstrasse11.formatted)
+      expect(fakeMaps[0].markers.map((marker) => marker.coordinates)).toEqual([torstrasse11.location.coordinates])
       expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
       expect(lookupCalls()).toHaveLength(1)
     })
@@ -769,6 +861,36 @@ describe('App with a click on the map', () => {
     expect(searchField()).toHaveValue(jungfernstieg1.formatted)
     expect(planSelector()).toHaveDisplayValue('Hamburg')
     expect(map.markers.map((marker) => marker.coordinates)).toEqual([jungfernstieg1.location.coordinates])
+  })
+
+  it('#140: given a click with a pending request, when the user selects the other plan, then the request is aborted and its late answer selects nothing', async () => {
+    const map = renderAtStreetLevel()
+    const late = deferred<Response>()
+    answerNearest.mockReturnValueOnce(late.promise)
+    await clickMap(map)
+    expect(requestsTo(NEAREST_URL)).toHaveLength(1)
+
+    await user.selectOptions(planSelector(), 'Hamburg')
+
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === NEAREST_URL) ?? []
+    expect(init?.signal?.aborted).toBe(true)
+    late.resolve(json(foundNearby(addressAt(map, FREE_POINT))))
+    await flushPromises()
+    expectNoAddress()
+    expect(planSelector()).toHaveDisplayValue('Hamburg')
+    expect(requestsTo(LOOKUP_URL)).toEqual([])
+  })
+
+  it('#140 AC1: given an address selected by click, when the user selects the other plan, then search field, marker and result are cleared', async () => {
+    const map = renderAtStreetLevel()
+    const address = addressAt(map, FREE_POINT)
+    await selectByClick(map, address)
+    expectSelected(map, address)
+
+    await user.selectOptions(planSelector(), 'Hamburg')
+
+    expectNoAddress()
+    expect(planSelector()).toHaveDisplayValue('Hamburg')
   })
 
   it('given a user who is typing, when a click selects an address, then it replaces the text and closes the suggestions', async () => {

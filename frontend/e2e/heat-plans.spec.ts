@@ -1,4 +1,4 @@
-// US-205, #96: the heat plan decides which areas and years are shown and where the map is.
+// US-205, #96, #140: the heat plan decides which areas and years are shown and where the map is.
 import { expect, type Locator, type Page } from '@playwright/test'
 import { jungfernstieg1 } from '../src/test/addressFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
@@ -108,4 +108,24 @@ test('given the Berlin plan and 2025, when the user selects a Hamburg address, t
   await expect(page.getByRole('region', { name: 'Heat supply at this address' }).getByRole('article')).toBeAttached()
   await expect.poll(() => shareOfAreaColour(page, marker, HAMBURG_COLOUR)).toBeGreaterThan(MOST_OF_THE_MAP)
   await expect.poll(() => coveredCorners(marker)).toEqual([])
+})
+
+test('#140 AC1, AC2: given a Hamburg address, when the user selects the Berlin plan, then search field, marker and result are cleared and the map shows the areas of Berlin', async ({ page }) => {
+  await page.route('**/api/v1/heat-supply-areas/lookup', (route) => route.fulfill({ json: hamburgInsideResponse }))
+  await page.goto('/')
+  const searchField = page.getByRole('combobox', { name: 'Address' })
+  await searchField.fill('Jungfernstieg 1')
+  await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
+  const marker = page.getByLabel('Selected address')
+  const results = page.getByRole('region', { name: /Heat supply at this address|Heat pumps in the area/ })
+  await expect(marker).toBeVisible()
+  await expect(results).toHaveCount(2)
+
+  await planSelector(page).selectOption('Berlin')
+
+  await expect(searchField).toHaveValue('')
+  await expect(marker).toHaveCount(0)
+  await expect(results).toHaveCount(0)
+  await expectAreas(page, BERLIN_COLOUR)
+  await expect(page.getByRole('radio', { name: '2040' })).toBeChecked()
 })
