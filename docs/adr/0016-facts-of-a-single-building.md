@@ -1,6 +1,6 @@
 # ADR-0016: Facts of a single building
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Deciders:** Philipp
 - **Related:** #141, #145, #146, #147, US-306, Q-039, R-039, ADR-0003,
@@ -66,7 +66,7 @@ US-306 asks that no value of a neighbouring building is shown.
 
 ## Decision
 
-Proposed option: "Option 2", because it is the simplest rule that never picks a
+Chosen option: "Option 2", because it is the simplest rule that never picks a
 building the address point is not in. The developer chose it on 2026-12-25 with
 the plan of #141.
 
