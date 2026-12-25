@@ -52,6 +52,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -67,7 +68,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, US-306, ADR-0015, ADR-0016,
+ * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, US-306, US-307, ADR-0015, ADR-0016,
  * ADR-0013): the API runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
  * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
  * sees request body logging (NFR-001, NFR-002).
@@ -201,6 +202,7 @@ class BuildingCheckLookupApiTest {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "CONTAINS", "source": %1$s
                   },
                   "geothermalPermission": { "status": "NO_INFORMATION" },
+                  "groundSourceYield": { "status": "NO_INFORMATION" },
                   "solarPotential": { "status": "NO_INFORMATION" },
                   "heatPumpHint": { "level": "MORE_COMPLEX", "reason": "APARTMENTS_OLDER_OR_MIXED_AGE" }
                 }
@@ -327,35 +329,118 @@ class BuildingCheckLookupApiTest {
         assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
     }
 
-    // --- ground-source yield (#144, US-307) ---
+    // --- ground-source yield (#142, US-307) ---
 
-    /** #144 only imports the ground-source yield; the response gets it with #142. */
-    @Test
-    void givenAnActiveGroundSourceYield_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
+    /**
+     * US-307 AC1 to AC3: the yield has its own source and changes no other field. It is returned also where geothermal
+     * use is not permitted, because the frontend decides on the display.
+     */
+    @ParameterizedTest
+    @EnumSource(
+            value = GeothermalPermissionType.class,
+            names = {"NO_FURTHER_MEASURES", "NOT_PERMITTED"})
+    void givenAnActiveGroundSourceYield_whenLookingUp_thenItIsReturnedAndTheOtherFieldsStayTheSame(
+            GeothermalPermissionType permission) throws Exception {
         insertActiveTypeAndAge();
+        insertBerlin(insertGeothermalVersion("ACTIVE"), KEY_1, permission(permission), BERLIN_SQUARE);
+        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true)), BUILDING);
+        JsonNode before = lookUpOk(insideBuilding(), "BERLIN");
+        insertBerlin(
+                insertYieldVersion("ACTIVE"), KEY_1, groundYield(GroundSourceYieldClass.FROM_30_TO_35), BERLIN_SQUARE);
+
+        JsonNode after = lookUpOk(insideBuilding(), "BERLIN");
+
+        assertThat(after.path("groundSourceYield")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "yieldClass": "FROM_30_TO_35",
+                  "boreholeDepthMetres": 100,
+                  "operatingHoursPerYear": 2400,
+                  "relation": "CONTAINS",
+                  "source": {
+                    "sourceId": "DS-BER-05",
+                    "attributionText": "%s",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-25",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """.formatted(
+                        BERLIN_YIELD_SOURCE.attributionText().orElseThrow())));
+        for (String field : List.of(
+                "city", "buildingType", "buildingAge", "geothermalPermission", "solarPotential", "heatPumpHint")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+        assertThat(after.path("geothermalPermission").path("permission").asString())
+                .isEqualTo(permission.name());
+        assertThat(after.path("heatPumpHint").path("level").asString()).isEqualTo("MORE_COMPLEX");
+    }
+
+    /** #142: the nearest area within 10 m, independent of the area of the permission. */
+    @Test
+    void givenLocationInNoYieldAreaButWithin10Metres_whenLookingUp_thenOnlyTheYieldIsReturnedAsNearest()
+            throws Exception {
+        insertBerlin(
+                insertGeothermalVersion("ACTIVE"),
+                KEY_1,
+                permission(GeothermalPermissionType.NO_FURTHER_MEASURES),
+                square(EAST_EDGE_X, MIN_Y, SIDE));
+        insertBerlin(
+                insertYieldVersion("ACTIVE"), KEY_1, groundYield(GroundSourceYieldClass.FROM_35_TO_40), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X + 6, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertThat(body.path("groundSourceYield").path("yieldClass").asString()).isEqualTo("FROM_35_TO_40");
+        assertThat(body.path("groundSourceYield").path("relation").asString()).isEqualTo("NEAREST");
+        assertPermission(body, "NO_FURTHER_MEASURES", "CONTAINS");
+    }
+
+    /** US-307 AC4: the value of the neighbour 2 m away is not shown as the own one. */
+    @Test
+    void givenAYieldAreaWithoutClassNextToOneWithAClass_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = insertYieldVersion("ACTIVE");
+        insertBerlin(versionId, KEY_2, new GroundSourceYield(Optional.empty(), 100, 2400), BERLIN_SQUARE);
+        insertBerlin(
+                versionId,
+                KEY_1,
+                groundYield(GroundSourceYieldClass.FROM_30_TO_35),
+                square(EAST_EDGE_X + 1, MIN_Y, SIDE));
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X - 1, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertNoInformation(body, "groundSourceYield");
+    }
+
+    /** US-307 AC4: a running first import is not visible, and the permission is not affected. */
+    @Test
+    void givenNoActiveYieldVersion_whenLookingUp_thenOnlyTheYieldHasNoInformation() throws Exception {
         insertBerlin(
                 insertGeothermalVersion("ACTIVE"),
                 KEY_1,
                 permission(GeothermalPermissionType.NO_FURTHER_MEASURES),
                 BERLIN_SQUARE);
-        JsonNode before = lookUpOk(insideBerlinSquare(), "BERLIN");
-
         insertBerlin(
-                fixtures.insertVersion(BERLIN_YIELD_SOURCE, GROUND_SOURCE_YIELD, "ACTIVE"),
+                insertYieldVersion("IMPORTING"),
                 KEY_1,
-                new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), 100, 2400),
+                groundYield(GroundSourceYieldClass.FROM_30_TO_35),
                 BERLIN_SQUARE);
-        JsonNode after = lookUpOk(insideBerlinSquare(), "BERLIN");
 
-        assertThat(before.propertyNames())
-                .containsExactlyInAnyOrder(
-                        "city",
-                        "buildingType",
-                        "buildingAge",
-                        "geothermalPermission",
-                        "solarPotential",
-                        "heatPumpHint");
-        assertThat(after).isEqualTo(before);
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertNoInformation(body, "groundSourceYield");
+        assertPermission(body, "NO_FURTHER_MEASURES", "CONTAINS");
+    }
+
+    /** #142, decision 7: Hamburg never has the field, even at a location with a yield. */
+    @Test
+    void givenTheCityHamburg_whenLookingUpInAYieldArea_thenThereIsNoGroundSourceYield() throws Exception {
+        insertBerlin(
+                insertYieldVersion("ACTIVE"), KEY_1, groundYield(GroundSourceYieldClass.FROM_30_TO_35), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
+
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
     }
 
     // --- solar potential (#141, US-306) ---
@@ -525,12 +610,12 @@ class BuildingCheckLookupApiTest {
         assertNoInformation(body, "buildingAge");
     }
 
-    /** #104 AC3, US-301 AC3, US-302 AC3, US-305 AC4: no active version of the data sets. */
+    /** #104 AC3, US-301 AC3, US-302 AC3, US-305 AC4, US-307 AC4: no active version of the data sets. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({
         "HAMBURG, heatPumpGroundSource heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
-        "BERLIN, buildingType buildingAge geothermalPermission solarPotential,"
-                + " city buildingType buildingAge geothermalPermission solarPotential heatPumpHint"
+        "BERLIN, buildingType buildingAge geothermalPermission groundSourceYield solarPotential,"
+                + " city buildingType buildingAge geothermalPermission groundSourceYield solarPotential heatPumpHint"
     })
     void givenNoDataAtAll_whenLookingUp_thenEveryFactOfTheCityHasNoInformation(String city, String facts, String fields)
             throws Exception {
@@ -826,6 +911,10 @@ class BuildingCheckLookupApiTest {
         return fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, status);
     }
 
+    private long insertYieldVersion(String status) {
+        return fixtures.insertVersion(BERLIN_YIELD_SOURCE, GROUND_SOURCE_YIELD, status);
+    }
+
     private long insertSolarVersion(String status) {
         return fixtures.insertVersion(BERLIN_SOLAR_SOURCE, SOLAR_POTENTIAL, status);
     }
@@ -873,6 +962,10 @@ class BuildingCheckLookupApiTest {
 
     private static BuildingCheckFact permission(GeothermalPermissionType type) {
         return new GeothermalPermission(Optional.of(type));
+    }
+
+    private static BuildingCheckFact groundYield(GroundSourceYieldClass yieldClass) {
+        return new GroundSourceYield(Optional.of(yieldClass), 100, 2400);
     }
 
     private static BuildingCheckFact solar(SolarCapacity capacity, Optional<Boolean> monument) {

@@ -18,6 +18,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -99,6 +101,20 @@ class BuildingCheckResponseMapperTest {
             new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null);
     private static final GeothermalPermissionResponse NO_PERMISSION =
             new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
+    private static final FactSource BERLIN_YIELD_SOURCE = new FactSource(
+            "DS-BER-05",
+            BERLIN_SOURCE.license(),
+            Optional.of("Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+    private static final FactSourceResponse BERLIN_YIELD_SOURCE_RESPONSE = new FactSourceResponse(
+            "DS-BER-05",
+            "Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)",
+            "Datenlizenz Deutschland – Zero – Version 2.0",
+            "https://www.govdata.de/dl-de/zero-2-0",
+            LocalDate.of(2026, 12, 25),
+            DataDateKind.IMPORT_DATE);
+    private static final GroundSourceYieldResponse NO_YIELD =
+            new GroundSourceYieldResponse(FactStatus.NO_INFORMATION, null, null, null, null, null);
     private static final HeatPumpPotentialResponse NO_POTENTIAL =
             new HeatPumpPotentialResponse(FactStatus.NO_INFORMATION, null, null, null);
 
@@ -117,6 +133,7 @@ class BuildingCheckResponseMapperTest {
                                 FactStatus.AVAILABLE, 64, FactRelation.CONTAINS, HAMBURG_SOURCE_RESPONSE),
                         new HeatPumpPotentialResponse(
                                 FactStatus.AVAILABLE, 81, FactRelation.NEAREST, HAMBURG_SOURCE_RESPONSE),
+                        null,
                         null,
                         null,
                         null,
@@ -146,6 +163,7 @@ class BuildingCheckResponseMapperTest {
                                 FactRelation.CONTAINS,
                                 BERLIN_SOURCE_RESPONSE),
                         NO_PERMISSION,
+                        NO_YIELD,
                         NO_SOLAR_POTENTIAL,
                         new HeatPumpHintResponse(
                                 HeatPumpHintLevel.MORE_COMPLEX, HeatPumpHintReason.APARTMENTS_OLDER_OR_MIXED_AGE)));
@@ -164,7 +182,7 @@ class BuildingCheckResponseMapperTest {
     void given_no_facts_in_Hamburg_when_mapping_then_both_heat_pump_types_are_no_information() {
         assertThat(mapper.toResponse(hamburg()))
                 .isEqualTo(new BuildingCheckLookupResponse(
-                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null, null, null));
+                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null, null, null, null));
     }
 
     @Test
@@ -177,6 +195,7 @@ class BuildingCheckResponseMapperTest {
                         new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null),
                         new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null),
                         NO_PERMISSION,
+                        NO_YIELD,
                         NO_SOLAR_POTENTIAL,
                         new HeatPumpHintResponse(null, HeatPumpHintReason.BUILDING_TYPE_UNKNOWN)));
     }
@@ -355,6 +374,68 @@ class BuildingCheckResponseMapperTest {
                 .usingRecursiveComparison()
                 .ignoringFields("solarPotential")
                 .isEqualTo(without);
+    }
+
+    /** US-307 AC1 and AC3; depth and hours differ from the import, so constants in the mapper would be seen. */
+    @ParameterizedTest
+    @EnumSource(GroundSourceYieldClass.class)
+    void given_any_ground_source_yield_when_mapping_then_it_has_class_depth_hours_relation_and_source(
+            GroundSourceYieldClass yieldClass) {
+        LookedUpFact groundSourceYield = new LookedUpFact(
+                new GroundSourceYield(Optional.of(yieldClass), 80, 1800), FactRelation.CONTAINS, BERLIN_YIELD_SOURCE);
+
+        assertThat(mapper.toResponse(berlin(groundSourceYield)).groundSourceYield())
+                .isEqualTo(new GroundSourceYieldResponse(
+                        FactStatus.AVAILABLE,
+                        yieldClass,
+                        80,
+                        1800,
+                        FactRelation.CONTAINS,
+                        BERLIN_YIELD_SOURCE_RESPONSE));
+    }
+
+    /** #142: each fact has its own relation. */
+    @Test
+    void given_a_yield_of_the_nearest_area_when_mapping_then_only_its_relation_is_nearest() {
+        BuildingCheckLookupResponse response = mapper.toResponse(berlin(
+                permission(GeothermalPermissionType.NO_FURTHER_MEASURES, FactRelation.CONTAINS),
+                groundYield(FactRelation.NEAREST)));
+
+        assertThat(response.groundSourceYield().relation()).isEqualTo(FactRelation.NEAREST);
+        assertThat(response.geothermalPermission().relation()).isEqualTo(FactRelation.CONTAINS);
+    }
+
+    /** US-307 AC2: the API returns both facts, whatever the permission is; the frontend decides on the display. */
+    @ParameterizedTest
+    @EnumSource(GeothermalPermissionType.class)
+    void given_a_yield_with_any_permission_when_mapping_then_every_other_field_is_the_same_as_without_the_yield(
+            GeothermalPermissionType type) {
+        LookedUpFact buildingType = type(BuildingTypeCategory.DETACHED_HOUSE, FactRelation.CONTAINS);
+        LookedUpFact buildingAge = age(BuildingAgeClass.SINCE_2020, FactRelation.CONTAINS);
+        LookedUpFact permission = permission(type, FactRelation.CONTAINS);
+        LookedUpFact solarPotential = solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true), Optional.empty());
+
+        BuildingCheckLookupResponse without =
+                mapper.toResponse(berlin(buildingType, buildingAge, permission, solarPotential));
+        BuildingCheckLookupResponse with = mapper.toResponse(
+                berlin(buildingType, buildingAge, permission, solarPotential, groundYield(FactRelation.CONTAINS)));
+
+        assertThat(without.groundSourceYield()).isEqualTo(NO_YIELD);
+        assertThat(with.groundSourceYield().yieldClass()).isEqualTo(GroundSourceYieldClass.FROM_30_TO_35);
+        assertThat(with.heatPumpHint())
+                .isEqualTo(new HeatPumpHintResponse(
+                        HeatPumpHintLevel.GOOD_CONDITIONS, HeatPumpHintReason.HOUSES_FROM_1979));
+        assertThat(with)
+                .usingRecursiveComparison()
+                .ignoringFields("groundSourceYield")
+                .isEqualTo(without);
+    }
+
+    private static LookedUpFact groundYield(FactRelation relation) {
+        return new LookedUpFact(
+                new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), 100, 2400),
+                relation,
+                BERLIN_YIELD_SOURCE);
     }
 
     private static BuildingCheckResult hamburg(LookedUpFact... facts) {

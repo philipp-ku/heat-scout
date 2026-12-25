@@ -15,6 +15,8 @@ const GEOTHERMAL_RECORD = 'd4edbb04-512a-4079-9b14-bf6388b23fb9'
 
 const SOLAR_RECORD = 'd721672d-e309-4fcf-8159-92e405637d1a'
 
+const GROUND_YIELD_RECORD = '0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519'
+
 /** The section of one source in docs/data-sources.md. */
 function documentation(source: string): string {
   return dataSources.split(/^## /m).find((section) => section.startsWith(`${source}:`)) ?? ''
@@ -65,6 +67,16 @@ describe('datasetUrlOf', () => {
   it('given DS-BER-04, when its dataset is compared with docs/data-sources.md, then it is the documented record', () => {
     expect(documentedRow('DS-BER-04', 'Metadata')).toContain(`id=${SOLAR_RECORD}>`)
     expect(datasetUrlOf('DS-BER-04')?.split('/').at(-1)).toBe(SOLAR_RECORD)
+  })
+
+  it('US-307 AC3: given DS-BER-05, when its dataset is requested, then it is its page in the Berlin geoportal', () => {
+    expect(datasetUrlOf('DS-BER-05')).toBe(
+      `https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/${GROUND_YIELD_RECORD}`,
+    )
+  })
+
+  it('given DS-BER-05, when its dataset is compared with docs/data-sources.md, then it is the documented page', () => {
+    expect(documentedRow('DS-BER-05', 'Metadata')).toContain(`<${datasetUrlOf('DS-BER-05')}>`)
   })
 
   it('given an unknown source, when its dataset is requested, then there is none', () => {

@@ -44,6 +44,9 @@ public record BuildingCheckLookupResponse(
                         + " BERLIN.")
         GeothermalPermissionResponse geothermalPermission,
 
+        // STUB (#142): only so that the tests compile; the OpenAPI description is still missing.
+        GroundSourceYieldResponse groundSourceYield,
+
         @Schema(
                 description = "Solar potential of the building that contains the location, not of an area; only for"
                         + " BERLIN.")

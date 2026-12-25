@@ -15,6 +15,7 @@ import {
   buildingAgeOf,
   buildingTypeOf,
   geothermalPermissionOf,
+  groundSourceYieldOf,
   noGeothermalPermission,
   noSuitableRoof,
 } from '../test/buildingCheckFixtures.ts'
@@ -812,6 +813,67 @@ describe('ResultPanel', () => {
       expect(await within(solarSection()).findByText(NO_SUITABLE_ROOF)).toBeInTheDocument()
       expect(screen.queryByText(SOLAR_VALUE)).not.toBeInTheDocument()
       expect(buildingCheckMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  // The criteria numbers below are those of US-307.
+  describe('#142: ground-source yield', () => {
+    const GEOTHERMAL_NAME = 'Geothermal energy at your address'
+    const YIELD_TITLE = 'Heat from the ground'
+    const YIELD_VALUE = 'Over 30 to 35 watts per metre of borehole'
+    const ANY_YIELD_TEXT = /heat from the ground|watts? per metre|Geothermisches Potenzial/i
+
+    function geothermalSection(): HTMLElement {
+      return screen.getByRole('region', { name: GEOTHERMAL_NAME })
+    }
+
+    beforeEach(() => {
+      answerWith(berlinInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: berlinBuildingCheckResponse })
+    })
+
+    it('given a Berlin address with a permission and a yield (AC1), when the panel is shown, then the yield is part of the geothermal section, no section is added and one request is sent', async () => {
+      renderPanel()
+
+      expect(await within(geothermalSection()).findByText(YIELD_VALUE)).toBeInTheDocument()
+      expect(within(geothermalSection()).getByRole('heading', { level: 3, name: YIELD_TITLE })).toBeInTheDocument()
+      expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+        PANEL_NAME,
+        BUILDINGS_NAME,
+        GEOTHERMAL_NAME,
+        'Solar power from the roof',
+      ])
+      expect(buildingCheckMock).toHaveBeenCalledTimes(1)
+      expect(buildingCheckMock).toHaveBeenCalledWith(torstrasse1, expect.any(AbortSignal))
+    })
+
+    it('given a shown yield, when an address without permission is chosen (AC2), then the yield disappears although the API returns one', async () => {
+      const { rerender } = renderPanel(torstrasse1)
+      await screen.findByText(YIELD_VALUE)
+      buildingCheckMock.mockResolvedValue({
+        kind: 'answer',
+        response: berlinGeothermal(geothermalPermissionOf('NOT_PERMITTED'), groundSourceYieldOf('FROM_30_TO_35')),
+      })
+
+      rerender(<ResultPanel address={torstrasse11} />)
+
+      expect(
+        await within(geothermalSection()).findByText('Air-source heat pumps are not affected by this.', { exact: false }),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(ANY_YIELD_TEXT)).not.toBeInTheDocument()
+      expect(buildingCheckMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('given a shown yield, when a Hamburg address is chosen, then nothing of the yield is shown', async () => {
+      const { rerender } = renderPanel(torstrasse1)
+      await screen.findByText(YIELD_VALUE)
+      answerWith(hamburgInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: bothPotentialsResponse })
+
+      rerender(<ResultPanel address={jungfernstieg1} />)
+
+      expect(await screen.findByText('64 % of the buildings')).toBeInTheDocument()
+      expect(screen.queryByText(ANY_YIELD_TEXT)).not.toBeInTheDocument()
     })
   })
 

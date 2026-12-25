@@ -3,10 +3,12 @@ package de.heatscout.domain.buildingcheck;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_YIELD_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYield;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.permission;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
@@ -19,6 +21,7 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,6 +241,65 @@ class BuildingCheckResultTest {
                 .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
         assertThat(new BuildingCheckResult(City.BERLIN, List.of(solarPotential)).heatPumpHint())
                 .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    // --- ground-source yield (#142) ---
+
+    /** US-307 AC1. */
+    @ParameterizedTest
+    @EnumSource(GroundSourceYieldClass.class)
+    void given_Berlin_with_a_ground_source_yield_when_created_then_it_is_found_by_its_kind(
+            GroundSourceYieldClass yieldClass) {
+        LookedUpFact groundSourceYield = groundSourceYield(yieldClass);
+
+        BuildingCheckResult result =
+                new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, groundSourceYield));
+
+        assertThat(result.factOf(BuildingCheckKind.GROUND_SOURCE_YIELD)).contains(groundSourceYield);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_TYPE)).contains(BUILDING_TYPE);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_AGE)).contains(BUILDING_AGE);
+    }
+
+    /** US-307 AC2: the domain keeps both facts side by side; the yield does not replace the permission. */
+    @Test
+    void given_Berlin_with_a_yield_where_geothermal_use_is_not_permitted_when_created_then_both_facts_are_found() {
+        LookedUpFact permission = geothermalPermission(GeothermalPermissionType.NOT_PERMITTED);
+        LookedUpFact groundSourceYield = groundSourceYield(GroundSourceYieldClass.FROM_30_TO_35);
+
+        BuildingCheckResult result = new BuildingCheckResult(City.BERLIN, List.of(permission, groundSourceYield));
+
+        assertThat(result.factOf(BuildingCheckKind.GEOTHERMAL_PERMISSION)).contains(permission);
+        assertThat(result.factOf(BuildingCheckKind.GROUND_SOURCE_YIELD)).contains(groundSourceYield);
+    }
+
+    /** #142, decision 7: Hamburg is not part of the ticket. */
+    @Test
+    void given_Hamburg_with_a_ground_source_yield_when_created_then_it_fails() {
+        LookedUpFact groundSourceYield = groundSourceYield(GroundSourceYieldClass.FROM_30_TO_35);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, groundSourceYield)))
+                .withMessageContaining("GROUND_SOURCE_YIELD");
+    }
+
+    /** US-307: the yield does not change the hint, whether there is a level or not. */
+    @ParameterizedTest
+    @EnumSource(GroundSourceYieldClass.class)
+    void given_any_ground_source_yield_when_asking_for_the_hint_then_it_is_the_same_as_without_it(
+            GroundSourceYieldClass yieldClass) {
+        LookedUpFact groundSourceYield = groundSourceYield(yieldClass);
+
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, groundSourceYield))
+                        .heatPumpHint())
+                .contains(HeatPumpHintReason.HOUSES_FROM_1979);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, groundSourceYield)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(groundSourceYield)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    private static LookedUpFact groundSourceYield(GroundSourceYieldClass yieldClass) {
+        return new LookedUpFact(groundYield(yieldClass), FactRelation.CONTAINS, BERLIN_YIELD_SOURCE);
     }
 
     private static LookedUpFact solarPotential(int moduleCount) {
