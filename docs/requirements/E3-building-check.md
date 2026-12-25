@@ -4,14 +4,14 @@
 
 Give homeowners additional orientation about their building: heat pump
 potential in Hamburg, building age and type and the permission for geothermal
-use in Berlin, and later a simple heat pump suitability hint.
+use in Berlin, and later a simple heat pump suitability hint in Berlin.
 
 ## Scope
 
 - Heat pump potential for Hamburg addresses
 - Building age and building type for Berlin addresses
 - Whether geothermal use can be permitted at Berlin addresses
-- A simple, rule-based heat pump suitability hint (Could)
+- A simple, rule-based heat pump suitability hint for Berlin addresses (Could)
 - The current heating mix of Hamburg area units from DS-HH-01 (Could)
 
 ## Out of scope
@@ -89,25 +89,35 @@ Q-027.
 - **Epic:** E3 Building check
 - **Priority:** Could
 - **Effort:** M
-- **Depends on:** US-301, US-302
-- **Data source:** DS-BER-01, DS-HH-03
+- **Depends on:** US-302
+- **Data source:** DS-BER-01
 
-As a homeowner I want a simple hint whether a heat pump could suit my
-location so that I know whether it is worth talking to an installer.
+As a homeowner in Berlin I want a simple hint whether a heat pump could suit
+my location so that I know whether it is worth talking to an installer.
 
 **Acceptance criteria**
 
-1. **Given** the defined rules and the available data for an address
+1. **Given** a Berlin address for which the rules of Q-013 give a level
    **When** the result is shown
-   **Then** I see one of the defined hint levels with a short reason.
+   **Then** I see the level ("good conditions", "possible" or "more complex")
+   with a short reason, and next to it what it is based on: building type, age
+   class, that they describe the area and not my building, the source and its
+   data date.
 2. **Given** the hint
    **When** it is shown
    **Then** it is marked as orientation, not advice (US-501).
-3. **Given** missing input data for the rules
+3. **Given** a Berlin address for which the rules give no level
    **When** the result is shown
-   **Then** no hint is shown and the reason is stated.
+   **Then** no level is shown and the reason is stated.
+4. **Given** a Berlin address with a level and an existing or planned heat
+   network
+   **When** the result is shown
+   **Then** I also see that a connection to the heat network may be an
+   alternative, and the level is the same as without the network.
 
-**Notes:** Rules are not defined yet, see Q-013.
+**Notes:** Hamburg addresses get no hint; the shares of US-301 stand for
+themselves. Levels, rules and reasons see R-013. There is no level
+"unsuitable", because area data cannot rule out a heat pump.
 
 ### US-304: Show the current heating mix for Hamburg addresses
 
