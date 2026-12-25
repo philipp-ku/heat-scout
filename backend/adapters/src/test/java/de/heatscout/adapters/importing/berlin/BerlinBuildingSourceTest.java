@@ -89,18 +89,18 @@ class BerlinBuildingSourceTest {
     }
 
     @Test
-    void given_the_description_then_license_and_absent_attribution_match_the_ds_ber_01_entry_in_the_data_sources() {
+    void given_the_description_then_license_and_required_attribution_match_the_ds_ber_01_entry_in_the_data_sources() {
         DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-BER-01");
 
-        assertThat(documented.licenseId()).as("documented license id").isEqualTo("dl-de/zero-2-0");
+        assertThat(documented.licenseId()).as("documented license id").isEqualTo("cc-by/4.0");
         assertThat(documented.licenseUrl())
                 .as("documented license url")
-                .isEqualTo(URI.create("https://www.govdata.de/dl-de/zero-2-0"));
+                .isEqualTo(URI.create("https://creativecommons.org/licenses/by/4.0/legalcode.de"));
         assertThat(BerlinBuildingSource.DESCRIPTION.license().id()).isEqualTo(documented.licenseId());
         assertThat(BerlinBuildingSource.DESCRIPTION.license().url()).isEqualTo(documented.licenseUrl());
         assertThat(BerlinBuildingSource.DESCRIPTION.license().name()).isEqualTo(documented.licenseName());
-        assertThat(documented.attributionText()).as("documented attribution").isEmpty();
-        assertThat(BerlinBuildingSource.DESCRIPTION.attributionText()).isEmpty();
+        assertThat(documented.attributionText()).as("documented attribution").isPresent();
+        assertThat(BerlinBuildingSource.DESCRIPTION.attributionText()).isEqualTo(documented.attributionText());
     }
 
     @Test

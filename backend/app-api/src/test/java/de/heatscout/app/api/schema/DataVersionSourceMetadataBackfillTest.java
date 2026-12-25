@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.domain.shared.License;
+import de.heatscout.usecases.importing.SourceDescription;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -36,8 +37,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Migration of existing data versions to the source metadata of #52 (ADR-0010): a database migrated up
  * to changeset 0004 with Berlin data versions and areas is updated to the current changelog; the
- * versions are backfilled with the Berlin license, no attribution and the creation date in
- * Europe/Berlin as import date, and no version, area or statement is lost. Runs Liquibase directly
+ * versions hold the license and attribution of the Berlin source (backfilled by 0005, corrected by 0013, #130) and the
+ * creation date in Europe/Berlin as import date, and no version, area or statement is lost. Runs Liquibase directly
  * without Spring, so the API does not migrate the database to the latest changeset at startup.
  */
 @Testcontainers
@@ -89,9 +90,7 @@ class DataVersionSourceMetadataBackfillTest {
     }
 
     @Test
-    void givenBerlinVersionsCreatedBefore0005_whenMigrated_thenTheyHoldTheBerlinLicenseWithoutAttribution() {
-        License berlinLicense = BerlinHeatSupplyAreaSource.DESCRIPTION.license();
-
+    void givenBerlinVersionsCreatedBefore0005_whenMigrated_thenTheyHoldTheLicenseAndAttributionOfTheBerlinSource() {
         assertThat(jdbc.query(
                         """
                         SELECT id, license_id, license_name, license_url, attribution_text
@@ -99,8 +98,7 @@ class DataVersionSourceMetadataBackfillTest {
                         """,
                         (rs, rowNum) -> tuple(
                                 rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5))))
-                .containsExactly(
-                        licenseRow(supersededVersionId, berlinLicense), licenseRow(activeVersionId, berlinLicense));
+                .containsExactly(licenseRow(supersededVersionId), licenseRow(activeVersionId));
     }
 
     @Test
@@ -148,8 +146,15 @@ class DataVersionSourceMetadataBackfillTest {
                 .containsExactly(areaId);
     }
 
-    private static Tuple licenseRow(long versionId, License license) {
-        return tuple(versionId, license.id(), license.name(), license.url().toString(), null);
+    private static Tuple licenseRow(long versionId) {
+        SourceDescription berlin = BerlinHeatSupplyAreaSource.DESCRIPTION;
+        License license = berlin.license();
+        return tuple(
+                versionId,
+                license.id(),
+                license.name(),
+                license.url().toString(),
+                berlin.attributionText().orElse(null));
     }
 
     private static long insertDataVersion(String status, OffsetDateTime createdAt, OffsetDateTime activatedAt) {

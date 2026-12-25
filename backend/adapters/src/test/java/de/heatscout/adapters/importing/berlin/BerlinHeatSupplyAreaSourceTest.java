@@ -103,21 +103,24 @@ class BerlinHeatSupplyAreaSourceTest {
         DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-BER-01");
 
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION).isNotNull();
-        assertThat(documented.licenseId()).as("documented license id").isEqualTo("dl-de/zero-2-0");
+        assertThat(documented.licenseId()).as("documented license id").isEqualTo("cc-by/4.0");
         assertThat(documented.licenseUrl())
                 .as("documented license url")
-                .isEqualTo(URI.create("https://www.govdata.de/dl-de/zero-2-0"));
+                .isEqualTo(URI.create("https://creativecommons.org/licenses/by/4.0/legalcode.de"));
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().id()).isEqualTo(documented.licenseId());
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().url()).isEqualTo(documented.licenseUrl());
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.license().name()).isEqualTo(documented.licenseName());
     }
 
     @Test
-    void given_the_description_then_the_attribution_text_is_absent_as_the_docs_mark_it_not_required() {
+    void given_the_description_then_the_attribution_text_is_the_one_the_docs_mark_as_required() {
         DataSourcesDocument.Entry documented = DataSourcesDocument.read().entry("DS-BER-01");
 
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION).isNotNull();
-        assertThat(documented.attributionText()).as("documented attribution").isEmpty();
+        assertThat(documented.attributionText())
+                .as("documented attribution")
+                .contains("Abwasserwärme: Berliner Wasserbetriebe / Abwasserwärmepotenzial aus dem Kanalnetz,"
+                        + " restliche Daten: Geoportal / Wärmeplanung");
         assertThat(BerlinHeatSupplyAreaSource.DESCRIPTION.attributionText()).isEqualTo(documented.attributionText());
     }
 
