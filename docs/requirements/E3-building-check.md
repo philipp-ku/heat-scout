@@ -109,11 +109,14 @@ my location so that I know whether it is worth talking to an installer.
 3. **Given** a Berlin address for which the rules give no level
    **When** the result is shown
    **Then** no level is shown and the reason is stated.
-4. **Given** a Hamburg address
+4. **Given** a Berlin address with a level and an existing or planned heat
+   network
    **When** the result is shown
-   **Then** no hint is shown; the shares of US-301 stand for themselves.
+   **Then** I also see that a connection to the heat network may be an
+   alternative, and the level is the same as without the network.
 
-**Notes:** Levels, rules and reasons see R-013. There is no level
+**Notes:** Hamburg addresses get no hint; the shares of US-301 stand for
+themselves. Levels, rules and reasons see R-013. There is no level
 "unsuitable", because area data cannot rule out a heat pump.
 
 ### US-304: Show the current heating mix for Hamburg addresses

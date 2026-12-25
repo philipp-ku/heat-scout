@@ -312,7 +312,8 @@ wording of the note in rule B2), see
 | no level | The data do not support a statement; the reason is shown |
 
 There is no level "unsuitable", because area data cannot rule out a heat pump.
-Texts for `MORE_COMPLEX` must not sound like one.
+Texts for `MORE_COMPLEX` must not sound like one. The texts of the app are
+written in the message catalogs (ADR-0014), not copied from here.
 
 **Berlin.** Inputs are the building type (`br_gebaeudetyp`) and the age class
 (`bs_baualter`) of DS-BER-01 at the address. The first matching rule applies.
@@ -339,15 +340,16 @@ numbers can differ slightly.
 **Hamburg.** There is no level; the result shows only the shares of US-301.
 With the higher of both shares and a threshold of 75, 23,505 of 26,150 area
 units (89.9 %) would have had the best level, so it would hardly tell
-addresses apart.
+addresses apart (numbers from
+[#107](https://github.com/philipp-ku/heat-scout/issues/107)).
 
 **Heat network at the address.** An existing or planned heat network does not
 change the level, because it says nothing about technical suitability. It adds
 a sentence that a connection may be an alternative. The geothermal permission
 (US-305) does not change the level either.
 
-**Basis.** Assigning types and ages to levels is our own assumption. The
-sources, read on 2026-12-25, do not contradict it:
+**Basis.** Assigning types and ages to levels, the boundary at 1979 and treating
+mixed ages as older are our own assumptions. The sources, read on 2026-12-25, do not contradict it:
 
 - **Houses (B1, B2):** Fraunhofer ISE measured 77 heat pumps in one- to
   three-family houses. The mean seasonal performance factor was 3.4 (air) and
