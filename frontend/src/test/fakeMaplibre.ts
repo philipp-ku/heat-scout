@@ -2,13 +2,14 @@
 // Use it with `vi.mock('maplibre-gl', () => import('../test/fakeMaplibre'))` and inspect
 // `fakeMaps` to see which maps were created and removed.
 //
-// The fake map keeps the state that a user would see (sources, ordered layers, images, markers and
-// camera movements), so tests check the result and not which MapLibre method led to it. Like the
+// The fake map keeps the state that a user would see (sources, ordered layers, images, markers,
+// credits and camera movements), so tests check the result and not which MapLibre method led to it. Like the
 // real map, it rejects changes of the style before the style has loaded and after its removal.
 //
 // Clicks are DOM events on the canvas, which the map turns into its own events like the real one: a
 // click on a marker therefore reaches the map as well, unless the marker stops it.
 import type {
+  AttributionControlOptions,
   CameraOptions,
   LayerSpecification,
   LngLatLike,
@@ -45,6 +46,12 @@ export interface SourceReload {
 type Listener = (event: { type: string; [property: string]: unknown }) => unknown
 type LayerGroup = 'paint' | 'layout'
 
+/** What the map needs of a control. */
+interface FakeControl {
+  onAdd(map: FakeMap): void
+  onRemove(map: FakeMap): void
+}
+
 /** What the map shows after all movements have ended. */
 export interface FakeCamera {
   readonly center?: readonly [longitude: number, latitude: number]
@@ -79,14 +86,15 @@ export class FakeMap {
   readonly sourceReloads: SourceReload[] = []
   readonly tileRefreshes: TileRefresh[] = []
   readonly remove = vi.fn(() => {
+    this.controls.splice(0).forEach((control) => control.onRemove(this))
     this.isRemoved = true
     this.listeners.clear()
     this.canvasContainer.remove()
     this.container?.classList.remove('maplibregl-map')
   })
-  readonly addControl = vi.fn().mockReturnThis()
   readonly resize = vi.fn().mockReturnThis()
 
+  private readonly controls: FakeControl[] = []
   private readonly container?: HTMLElement
   private readonly canvasContainer = document.createElement('div')
   private readonly canvas = document.createElement('canvas')
@@ -104,6 +112,7 @@ export class FakeMap {
     this.view = { center: center && lngLat(center), zoom: zoom ?? DEFAULT_ZOOM }
     this.container = typeof options.container === 'string' ? undefined : options.container
     this.setUpContainer()
+    this.addDefaultAttributionControl()
     fakeMaps.push(this)
   }
 
@@ -199,6 +208,38 @@ export class FakeMap {
 
   get sources(): Readonly<Record<string, SourceSpecification>> {
     return this.style.sources
+  }
+
+  /** The controls with credits that the map shows at the moment. */
+  get attributionControls(): readonly FakeAttributionControl[] {
+    return this.controls.filter((control) => control instanceof FakeAttributionControl)
+  }
+
+  /** The credits in all controls, as HTML; two controls with the same credit show it twice. */
+  get credits(): readonly string[] {
+    return this.attributionControls.flatMap((control) => control.credits)
+  }
+
+  // --- Controls ---
+
+  addControl(control: FakeControl): this {
+    this.assertUsable()
+    control.onAdd(this)
+    this.controls.push(control)
+    return this
+  }
+
+  // Like in the real map, the control is told even if it is not on the map (any more).
+  removeControl(control: FakeControl): this {
+    if (this.hasControl(control)) {
+      this.controls.splice(this.controls.indexOf(control), 1)
+    }
+    control.onRemove(this)
+    return this
+  }
+
+  hasControl(control: FakeControl): boolean {
+    return this.controls.includes(control)
   }
 
   // --- Container and positions ---
@@ -396,6 +437,13 @@ export class FakeMap {
     return this.recordMove('fitBounds', { bounds } as CameraMove['options'])
   }
 
+  private addDefaultAttributionControl(): void {
+    const options = this.options.attributionControl as false | AttributionControlOptions | undefined
+    if (options !== false) {
+      this.addControl(new FakeAttributionControl(options))
+    }
+  }
+
   private setUpContainer(): void {
     this.canvasContainer.className = 'maplibregl-canvas-container maplibregl-interactive'
     this.canvas.className = 'maplibregl-canvas'
@@ -514,6 +562,44 @@ export class FakeMap {
   }
 }
 
+/** The control that shows the credits of the map and of the sources in its style. */
+export class FakeAttributionControl implements FakeControl {
+  readonly options: AttributionControlOptions
+  private map?: FakeMap
+
+  constructor(options: AttributionControlOptions = { compact: true }) {
+    this.options = options
+  }
+
+  onAdd(map: FakeMap): void {
+    this.map = map
+  }
+
+  // The real control fails here if it is removed a second time, e.g. after the map was removed.
+  onRemove(): void {
+    if (!this.map) {
+      throw new TypeError('The attribution control is not on a map.')
+    }
+    this.map = undefined
+  }
+
+  /** Own credits first; a credit that is part of another one is left out, as in the real control. */
+  get credits(): readonly string[] {
+    const own = [this.options.customAttribution ?? []].flat()
+    const credits = [...new Set([...own, ...this.creditsOfSources()])]
+    return credits.filter((credit) => !credits.some((other) => other !== credit && other.includes(credit)))
+  }
+
+  private creditsOfSources(): string[] {
+    if (!this.map?.isStyleLoaded()) {
+      return []
+    }
+    return Object.values(this.map.sources).flatMap((source) =>
+      'attribution' in source && source.attribution ? [source.attribution] : [],
+    )
+  }
+}
+
 interface FakeMarkerOptions {
   readonly element?: HTMLElement
 }
@@ -614,6 +700,7 @@ export function resetFakeMaps(): void {
 // maplibre-gl 6 has named exports only (no default export), so the fake mirrors that.
 export const Map = FakeMap
 export const Marker = FakeMarker
+export const AttributionControl = FakeAttributionControl
 
 // Global setup functions of maplibre-gl, called by map/mapLibreSetup.ts.
 export const setWorkerUrl = vi.fn()

@@ -3,7 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
 import { BERLIN_ATTRIBUTION } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
-import { overlaps } from './support/overlaps.ts'
+import { overlaps } from './support/layout.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.

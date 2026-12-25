@@ -168,7 +168,7 @@ characters applies to the input without these city names.
 - **Priority:** Must
 - **Effort:** L
 - **Depends on:** US-104, US-201
-- **Data source:** DS-BER-01, DS-HH-04
+- **Data source:** DS-BER-01, DS-HH-04, DS-MAP-01
 
 As a homeowner I want to see my location and the surrounding heat supply
 areas on a map so that I understand the situation in my neighbourhood.
@@ -213,6 +213,9 @@ areas on a map so that I understand the situation in my neighbourhood.
     **When** the page is opened
     **Then** the heat plan of Berlin and the year 2040 are selected and the map
     shows Berlin.
+12. **Given** the map at street level
+    **When** heat supply areas are shown
+    **Then** the outlines of the buildings are visible on top of the areas.
 
 **Notes:** Effort L: split into tickets #75 (vector tiles), #76 (base map
 and attributions), #77 (area styling, legend, year selector, marker)
@@ -220,6 +223,8 @@ and #96 (heat plan selection, AC7 to AC11).
 Map library, base map and tile delivery are decided in ADR-0002 and
 ADR-0006: MapLibre GL JS, a self-hosted Protomaps PMTiles base map
 (DS-MAP-01) and heat layers served with PostGIS `ST_AsMVT`.
+Ticket #135 (AC12, requested by the developer on 2026-12-25) draws the
+building outlines from the base map, from zoom 15.
 
 ### US-206: Select an address on the map
 

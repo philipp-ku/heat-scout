@@ -2,8 +2,8 @@
 
 Real features of `https://gdi.berlin.de/services/wfs/waermeplanung`
 (GeoServer, WFS 2.0.0, GML 3.2), recorded on 2026-12-24 through `GetFeature`
-requests. License of the data: Datenlizenz Deutschland – Zero 2.0
-(dl-de/zero-2-0), see `docs/data-sources.md`.
+requests. License of the data: CC BY 4.0,
+credit required, see `docs/data-sources.md`.
 
 Each file holds three members of the complete response of its layer. The
 members are unchanged except for line endings (LF). `numberMatched` and

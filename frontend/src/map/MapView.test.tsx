@@ -1,11 +1,18 @@
 import { act, render, screen } from '@testing-library/react'
-import type { LayerSpecification, MapOptions, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl'
+import type { LayerSpecification, MapOptions, StyleSpecification } from 'maplibre-gl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n/i18n.ts'
 import { jungfernstieg1, torstrasse1 } from '../test/addressFixtures.ts'
 import { type FakeMap, fakeMaps, resetFakeMaps } from '../test/fakeMaplibre.ts'
-import { areaFills, areaTexts, berlinTileArea, hamburgTileArea, solid } from '../test/heatSupplyMap.ts'
-import { attributionHtml } from './attributions.ts'
+import {
+  areaFills,
+  areaTexts,
+  berlinTileArea,
+  hamburgTileArea,
+  isBuildingOutline,
+  outlineStyles,
+  solid,
+} from '../test/heatSupplyMap.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
 import { HATCH_IMAGE_ID, HEAT_SUPPLY_MIN_ZOOM, HEAT_SUPPLY_SOURCE_ID, heatSupplySource } from './heatSupplyLayers.ts'
 import { freeMapPadding } from './mapPadding.ts'
@@ -119,26 +126,6 @@ describe('MapView with the base map', () => {
     expect(baseMapLayers(style.layers)).toEqual(baseMapStyle(window.location.origin, language).layers)
   })
 
-  it.each(['en', 'de'] as const)(
-    'given the UI language %s, when it mounts, then every credit is passed exactly once and never collapses',
-    async (language) => {
-      await act(async () => {
-        await i18n.changeLanguage(language)
-      })
-
-      const { attributionControl, style } = renderedOptions()
-
-      expect(attributionControl).toMatchObject({ compact: false })
-      // The OpenStreetMap credit may be passed as attribution of the source, which replaces the
-      // one in the metadata of the tile file.
-      const custom = attributionControl ? attributionControl.customAttribution : undefined
-      const source = style.sources.protomaps as VectorSourceSpecification | undefined
-      const shown = [source?.attribution, custom].flat().filter((credit) => credit !== undefined)
-      expect(shown).toHaveLength(3)
-      expect(new Set(shown)).toEqual(new Set(attributionHtml(i18n.t)))
-    },
-  )
-
   it('given any target, when it mounts, then the map cannot leave the surroundings of both cities', () => {
     expect(renderedOptions()).toMatchObject({
       minZoom: 5.5,
@@ -147,6 +134,99 @@ describe('MapView with the base map', () => {
         [18, 55.6],
       ],
     })
+  })
+})
+
+describe('MapView with the credits', () => {
+  // Texts that only the credit of one source has; the complete credits are tested in attributions.test.ts.
+  const CREDIT_TEXTS = {
+    'OpenStreetMap': 'OpenStreetMap',
+    'Geoportal / Wärmeplanung': 'Berlin heat plan',
+    'Behörde für Umwelt, Klima, Energie und Agrarwirtschaft': 'Hamburg heat plan',
+    'Landesbetrieb Geoinformation und Vermessung': 'Hamburg addresses',
+  }
+  const BERLIN_CREDITS = ['Berlin heat plan', 'OpenStreetMap']
+  const HAMBURG_CREDITS = ['Hamburg addresses', 'Hamburg heat plan', 'OpenStreetMap']
+
+  beforeEach(() => {
+    resetFakeMaps()
+  })
+
+  afterEach(async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en')
+    })
+  })
+
+  /** The sources that the map credits, in alphabetical order; a source credited twice is there twice. */
+  function creditedSources(map: FakeMap): string[] {
+    return map.credits
+      .map((credit) => Object.entries(CREDIT_TEXTS).find(([text]) => credit.includes(text))?.[1] ?? credit)
+      .toSorted()
+  }
+
+  function renderLoadedMap() {
+    const view = render(<MapView {...BERLIN} />)
+    finishLoading(fakeMaps[0])
+    return { ...view, map: fakeMaps[0] }
+  }
+
+  it.each([
+    { language: 'en', dataset: '>Dataset<' },
+    { language: 'de', dataset: '>Datensatz<' },
+  ])('given the UI language $language, when the Berlin plan is shown, then OpenStreetMap and Berlin are credited once in this language and never collapse', async ({ language, dataset }) => {
+    await act(async () => {
+      await i18n.changeLanguage(language)
+    })
+
+    const { map } = renderLoadedMap()
+
+    expect(creditedSources(map)).toEqual(BERLIN_CREDITS)
+    expect(map.credits.filter((credit) => credit.includes(dataset))).toHaveLength(1)
+    expect(map.attributionControls.map(({ options }) => options.compact)).toEqual([false])
+  })
+
+  it('given the Berlin plan, when the plan changes to Hamburg and back, then the same map credits only the shown plan', () => {
+    const { map, rerender } = renderLoadedMap()
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" />)
+    expect(creditedSources(map)).toEqual(HAMBURG_CREDITS)
+    expect(map.attributionControls.map(({ options }) => options.compact)).toEqual([false])
+
+    rerender(<MapView {...BERLIN} />)
+    expect(creditedSources(map)).toEqual(BERLIN_CREDITS)
+    expect(fakeMaps).toEqual([map])
+  })
+
+  it('given a map that is still loading, when the plan changes, then the loaded map credits the new plan', () => {
+    const { rerender } = render(<MapView {...BERLIN} />)
+
+    rerender(<MapView {...BERLIN} city="HAMBURG" />)
+    finishLoading(fakeMaps[0])
+
+    expect(creditedSources(fakeMaps[0])).toEqual(HAMBURG_CREDITS)
+  })
+
+  it('given a loaded map, when the language changes, then the new map shows the credits in the new language', async () => {
+    renderLoadedMap()
+
+    await act(async () => {
+      await i18n.changeLanguage('de')
+    })
+    const newMap = fakeMaps[fakeMaps.length - 1]
+    finishLoading(newMap)
+
+    expect(fakeMaps).toHaveLength(2)
+    expect(creditedSources(newMap)).toEqual(BERLIN_CREDITS)
+    expect(newMap.credits.filter((credit) => credit.includes('>Datensatz<'))).toHaveLength(1)
+  })
+
+  it('given a loaded map, when it unmounts, then the credits are removed without an error', () => {
+    const { map, unmount } = renderLoadedMap()
+
+    expect(unmount).not.toThrow()
+
+    expect(map.attributionControls).toEqual([])
   })
 })
 
@@ -222,6 +302,64 @@ describe('MapView with the heat supply areas', () => {
     expect(areaTexts(heatLayers, hamburgTileArea).map(({ text }) => text)).toEqual(['until 2030'])
     expect(areaFills(heatLayers, berlinTileArea)).toEqual([])
     expect(areaTexts(heatLayers, berlinTileArea)).toEqual([])
+  })
+})
+
+describe('MapView with building outlines', () => {
+  const STACK = ['base map', 'area fills', 'building outlines', 'area borders', 'labels', 'expected periods']
+
+  beforeEach(() => {
+    resetFakeMaps()
+  })
+
+  function kindOf(layer: LayerSpecification): string {
+    if (isHeatLayer(layer)) {
+      return { fill: 'area fills', line: 'area borders', symbol: 'expected periods' }[layer.type as string] ?? layer.type
+    }
+    if (isBuildingOutline(layer)) {
+      return 'building outlines'
+    }
+    return layer.type === 'symbol' ? 'labels' : 'base map'
+  }
+
+  /** The kinds of layers from bottom to top; neighbours of the same kind count as one. */
+  function stack(map: FakeMap): string[] {
+    return map.layers.map(kindOf).filter((kind, index, kinds) => kind !== kinds[index - 1])
+  }
+
+  function renderLoadedMap() {
+    const view = render(<MapView {...BERLIN} />)
+    finishLoading(fakeMaps[0])
+    return { ...view, map: fakeMaps[0] }
+  }
+
+  it('given a loaded map, when its layers are read, then the building outlines lie above all area fills and below area borders and labels', () => {
+    const { map } = renderLoadedMap()
+
+    expect(stack(map)).toEqual(STACK)
+    expect(map.layers.filter(isBuildingOutline)).toHaveLength(1)
+  })
+
+  it.each([
+    { change: 'year', props: { baseYear: 2045 } },
+    { change: 'heat plan', props: { city: 'HAMBURG' } },
+  ] as const)('given building outlines, when the $change changes, then the order stays the same with one outline layer', ({ props }) => {
+    const { map, rerender } = renderLoadedMap()
+
+    rerender(<MapView {...BERLIN} {...props} />)
+
+    expect(fakeMaps).toEqual([map])
+    expect(stack(map)).toEqual(STACK)
+    expect(map.layers.filter(isBuildingOutline)).toHaveLength(1)
+  })
+
+  it('given heat supply tiles that cannot be loaded, when the error occurs, then buildings still have outlines at street level', () => {
+    const { map } = renderLoadedMap()
+
+    act(() => map.fire('error', { sourceId: HEAT_SUPPLY_SOURCE_ID, error: new Error('Failed to fetch') }))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(outlineStyles(map.layers.filter(isBuildingOutline), { kind: 'building' }, 15)).toHaveLength(1)
   })
 })
 

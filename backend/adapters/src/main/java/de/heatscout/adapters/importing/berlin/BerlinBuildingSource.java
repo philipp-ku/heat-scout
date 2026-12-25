@@ -32,7 +32,10 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
 
     /** Data set, license and attribution of the source as documented in docs/data-sources.md (US-105). */
     public static final SourceDescription DESCRIPTION = new SourceDescription(
-            SOURCE_ID, DataSet.BUILDINGS, BerlinHeatSupplyAreaSource.DESCRIPTION.license(), Optional.empty());
+            SOURCE_ID,
+            DataSet.BUILDINGS,
+            BerlinHeatSupplyAreaSource.DESCRIPTION.license(),
+            BerlinHeatSupplyAreaSource.DESCRIPTION.attributionText());
 
     /** Namespace of the feature elements of the source. */
     public static final String SOURCE_NAMESPACE = BerlinHeatSupplyAreaSource.SOURCE_NAMESPACE;

@@ -76,7 +76,8 @@ a referral to qualified installers.
 Details are maintained in `docs/data-sources.md`.
 
 - **Berlin:** WFS `https://gdi.berlin.de/services/wfs/waermeplanung`
-  - License: Datenlizenz Deutschland – Zero 2.0 (dl-de/zero-2-0)
+  - License: Creative Commons Attribution 4.0 (CC BY 4.0),
+    **attribution required**
   - CRS: EPSG:25833
   - Heat supply areas for 2025–2045 (layers `aa`–`ae`), plus building age,
     building type, heat generators, potentials.

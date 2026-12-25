@@ -1,8 +1,10 @@
 import type { TFunction } from 'i18next'
-import { type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
+import { AttributionControl, type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
+import { attributionHtml } from './attributions.ts'
+import { BUILDING_OUTLINES_LAYER_ID } from './baseMapStyle.ts'
 import type { BaseYear, City } from './heatPlans.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
 import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
@@ -22,13 +24,12 @@ const MARKER_COLOR = '#111'
 
 /**
  * Creates the map in the container at the first target and returns it as soon as its style can be
- * changed. Another language or `t` would replace the map under the other hooks, so both must stay
- * the same as long as the component is mounted.
+ * changed. Another language would replace the map under the other hooks, so it must stay the same as
+ * long as the component is mounted.
  */
 export function useMap(
   containerRef: RefObject<HTMLDivElement | null>,
   language: Language,
-  t: TFunction,
   target: MapTarget,
   hasResult: boolean,
 ): Map | undefined {
@@ -41,12 +42,12 @@ export function useMap(
       return
     }
     setUpMapLibre()
-    const map = new Map({ container, ...mapOptions(language, t) })
+    const map = new Map({ container, ...mapOptions(language) })
     // The options of the map have no padding.
     map.jumpTo(startCamera)
     void map.once('style.load', () => setLoadedMap(map))
     return () => map.remove()
-  }, [containerRef, language, t, startCamera])
+  }, [containerRef, language, startCamera])
 
   return loadedMap
 }
@@ -102,6 +103,27 @@ export function useHeatSupplyAreas(
   }, [map, city, year, t])
 
   return hasFailed
+}
+
+/** Shows the credits of the base map and of the city's heat plan. */
+export function useCredits(
+  map: Map | undefined,
+  city: City,
+  t: TFunction,
+): void {
+  useEffect(() => {
+    if (!map) {
+      return
+    }
+    const control = new AttributionControl({ compact: false, customAttribution: attributionHtml(t, city) })
+    map.addControl(control)
+    return () => {
+      // When the component unmounts, `useMap` has already removed the map with its controls.
+      if (map.hasControl(control)) {
+        map.removeControl(control)
+      }
+    }
+  }, [map, city, t])
 }
 
 /** Whether the zoom level is too low to show heat supply areas; false until the map has loaded. */
@@ -164,7 +186,19 @@ function showHeatSupplyLayers(map: Map, layers: LayerSpecification[]): void {
   layers.filter(({ id }) => map.getLayer(id)).forEach(({ id }) => map.removeLayer(id))
   const firstLabel = map.getStyle().layers.find(({ type }) => type === 'symbol')?.id
   for (const layer of layers) {
-    // The areas lie below the labels of the base map, their own texts above everything.
-    map.addLayer(layer, layer.type === 'symbol' ? undefined : firstLabel)
+    map.addLayer(layer, layerAbove(layer, firstLabel))
+  }
+}
+
+/** The layer of the base map that a heat supply layer lies directly below; undefined puts it on top. */
+function layerAbove({ type }: LayerSpecification, firstLabel: string | undefined): string | undefined {
+  switch (type) {
+    case 'fill':
+      // The areas would cover the building outlines.
+      return BUILDING_OUTLINES_LAYER_ID
+    case 'symbol':
+      return undefined
+    default:
+      return firstLabel
   }
 }

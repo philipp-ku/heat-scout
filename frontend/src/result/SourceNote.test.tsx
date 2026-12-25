@@ -2,7 +2,8 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FactSource } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
-import { HAMBURG_ATTRIBUTION, heatPumpSource } from '../test/buildingCheckFixtures.ts'
+import { BERLIN_ATTRIBUTION, buildingSource, HAMBURG_ATTRIBUTION, heatPumpSource } from '../test/buildingCheckFixtures.ts'
+import { datasetUrlOf } from '../sources.ts'
 import { SourceNote } from './SourceNote.tsx'
 
 const LICENSE_URL = 'https://www.govdata.de/dl-de/by-2-0'
@@ -28,6 +29,14 @@ describe('SourceNote', () => {
     expect(noteText(heatPumpSource)).toBe(
       `Source: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Dataset, data modified. Data retrieved on 24 December 2026.`,
     )
+  })
+
+  it('NFR-006: given the Berlin source, when it is shown, then credit, short license name and dataset are named and linked', () => {
+    expect(noteText(buildingSource)).toBe(
+      `Source: ${BERLIN_ATTRIBUTION}, CC BY 4.0, Dataset, data modified. Data retrieved on 25 December 2026.`,
+    )
+    expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', buildingSource.licenseUrl)
+    expect(screen.getByRole('link', { name: 'Dataset' })).toHaveAttribute('href', datasetUrlOf('DS-BER-01'))
   })
 
   it('given a revision date, when the source is shown, then the data date is "as of"', () => {

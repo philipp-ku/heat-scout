@@ -6,6 +6,7 @@ import type { Language } from '../i18n/languages.ts'
 import type { BaseYear, City } from './heatPlans.ts'
 import {
   useAddressMarker,
+  useCredits,
   useHeatSupplyAreas,
   useIsBelowHeatSupplyZoom,
   useMap,
@@ -29,7 +30,7 @@ interface MapViewProps {
 /** The map with the heat supply areas of a heat plan for one year and the selected address. */
 export function MapView(props: MapViewProps) {
   const { i18n } = useTranslation()
-  // The language is part of the map style and the credits, so each language gets its own map.
+  // The language is part of the map style, the marker and the credits, so each language gets its own map.
   const language = i18n.resolvedLanguage as Language
   return <MapInOneLanguage key={language} language={language} {...props} />
 }
@@ -51,8 +52,9 @@ function MapInOneLanguage({
   const [t] = useState(() => i18n.getFixedT(language))
   const containerRef = useRef<HTMLDivElement>(null)
   const hasResult = location !== undefined
-  const map = useMap(containerRef, language, t, target, hasResult)
+  const map = useMap(containerRef, language, target, hasResult)
   const hasFailed = useHeatSupplyAreas(map, city, baseYear, t)
+  useCredits(map, city, t)
   const isBelowHeatSupplyZoom = useIsBelowHeatSupplyZoom(map)
   useMapTarget(map, target, hasResult)
   useAddressMarker(map, location, t)
