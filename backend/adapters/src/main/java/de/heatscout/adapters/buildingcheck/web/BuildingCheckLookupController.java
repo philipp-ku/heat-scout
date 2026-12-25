@@ -18,8 +18,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /api/v1/building-check/lookup}: building check facts at a location (US-301, US-302). The location is
- * sent only in the body and is neither logged nor stored (ADR-0013, NFR-001, NFR-002).
+ * {@code POST /api/v1/building-check/lookup}: building check facts at a location (US-301, US-302) and the heat pump hint
+ * for Berlin (US-303). The location is sent only in the body and is neither logged nor stored (ADR-0013, NFR-001,
+ * NFR-002).
  */
 @RestController
 @Tag(name = "Building check", description = "Facts about the buildings at a location in Berlin or Hamburg.")
@@ -43,15 +44,17 @@ public class BuildingCheckLookupController {
     @Operation(
             operationId = "lookUpBuildingCheck",
             summary = "Look up the building check facts at a location",
-            description = "Returns the heat pump potential for Hamburg, or the predominant building type and age for"
-                    + " Berlin. Every value describes an area, not a single building: the area containing the location,"
-                    + " or the nearest area within the boundary tolerance. Every value has its source, license and"
-                    + " data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the"
-                    + " given city has it for every fact. The location is sent only in the request body and is neither"
-                    + " logged nor stored.")
+            description = "Returns the heat pump potential for Hamburg, or the predominant building type and age and a"
+                    + " heat pump suitability hint derived from them for Berlin. The hint is always present for BERLIN"
+                    + " and never for HAMBURG; it is orientation, not advice. Every value describes an area, not a"
+                    + " single building: the area containing the location, or the nearest area within the boundary"
+                    + " tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular"
+                    + " status of a fact, not an error; a location outside the given city has it for every fact. The"
+                    + " location is sent only in the request body and is neither logged nor stored.")
     @ApiResponse(
             responseCode = "200",
-            description = "Every fact of the city with its status; facts of the other city are omitted.",
+            description = "Every fact of the city with its status, and for BERLIN the heat pump hint; fields of the"
+                    + " other city are omitted.",
             content =
                     @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,

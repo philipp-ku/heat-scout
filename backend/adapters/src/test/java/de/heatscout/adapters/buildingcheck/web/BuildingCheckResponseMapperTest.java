@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.heatscout.domain.buildingcheck.BuildingCheckResult;
 import de.heatscout.domain.buildingcheck.FactRelation;
 import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.buildingcheck.HeatPumpHintLevel;
+import de.heatscout.domain.buildingcheck.HeatPumpHintReason;
 import de.heatscout.domain.buildingcheck.LookedUpFact;
 import de.heatscout.domain.shared.DataDate;
 import de.heatscout.domain.shared.DataDateKind;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
@@ -81,6 +84,7 @@ class BuildingCheckResponseMapperTest {
                         new HeatPumpPotentialResponse(
                                 FactStatus.AVAILABLE, 81, FactRelation.NEAREST, HAMBURG_SOURCE_RESPONSE),
                         null,
+                        null,
                         null));
     }
 
@@ -104,7 +108,9 @@ class BuildingCheckResponseMapperTest {
                                 FactStatus.AVAILABLE,
                                 BuildingAgeClass.FROM_1919_TO_1948,
                                 FactRelation.CONTAINS,
-                                BERLIN_SOURCE_RESPONSE)));
+                                BERLIN_SOURCE_RESPONSE),
+                        new HeatPumpHintResponse(
+                                HeatPumpHintLevel.MORE_COMPLEX, HeatPumpHintReason.APARTMENTS_OLDER_OR_MIXED_AGE)));
     }
 
     @Test
@@ -119,7 +125,7 @@ class BuildingCheckResponseMapperTest {
     @Test
     void given_no_facts_in_Hamburg_when_mapping_then_both_heat_pump_types_are_no_information() {
         assertThat(mapper.toResponse(hamburg()))
-                .isEqualTo(new BuildingCheckLookupResponse(City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null));
+                .isEqualTo(new BuildingCheckLookupResponse(City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null));
     }
 
     @Test
@@ -130,7 +136,39 @@ class BuildingCheckResponseMapperTest {
                         null,
                         null,
                         new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null),
-                        new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null)));
+                        new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null),
+                        new HeatPumpHintResponse(null, HeatPumpHintReason.BUILDING_TYPE_UNKNOWN)));
+    }
+
+    /** #108 AC1 and AC4: rules B1 to B4. */
+    @ParameterizedTest(name = "{0}, {1}: {3}")
+    @CsvSource({
+        "DETACHED_HOUSE, SINCE_2020, GOOD_CONDITIONS, HOUSES_FROM_1979",
+        "TERRACED_HOUSE, BEFORE_1919, GOOD_CONDITIONS, HOUSES_OLDER_OR_MIXED_AGE",
+        "APARTMENT_BUILDING, FROM_1979_TO_1990, POSSIBLE, APARTMENTS_FROM_1979",
+        "LARGE_APARTMENT_BUILDING, MIXED, MORE_COMPLEX, APARTMENTS_OLDER_OR_MIXED_AGE"
+    })
+    void given_a_type_and_age_with_a_level_when_mapping_then_the_hint_has_level_and_reason(
+            BuildingTypeCategory type, BuildingAgeClass age, HeatPumpHintLevel level, HeatPumpHintReason reason) {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(berlin(type(type, FactRelation.CONTAINS), age(age, FactRelation.CONTAINS)));
+
+        assertThat(response.heatPumpHint()).isEqualTo(new HeatPumpHintResponse(level, reason));
+    }
+
+    /** #108 AC2 and AC4: rules B5 to B7. */
+    @ParameterizedTest(name = "{0}, {1}: {2}")
+    @CsvSource({
+        "NON_RESIDENTIAL_BUILDING, SINCE_2020, NON_RESIDENTIAL_BUILDINGS",
+        "UNKNOWN, SINCE_2020, BUILDING_TYPE_UNKNOWN",
+        "DETACHED_HOUSE, NO_RESIDENTIAL_BUILDINGS, BUILDING_AGE_UNKNOWN"
+    })
+    void given_a_type_and_age_without_a_level_when_mapping_then_the_hint_has_only_the_reason(
+            BuildingTypeCategory type, BuildingAgeClass age, HeatPumpHintReason reason) {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(berlin(type(type, FactRelation.CONTAINS), age(age, FactRelation.CONTAINS)));
+
+        assertThat(response.heatPumpHint()).isEqualTo(new HeatPumpHintResponse(null, reason));
     }
 
     @Test
