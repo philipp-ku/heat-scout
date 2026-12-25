@@ -8,6 +8,10 @@ import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
+import java.net.URI;
+import java.util.Optional;
 
 /** Maps the domain result of a building check lookup to the response DTOs. */
 public final class BuildingCheckResponseMapper {
@@ -20,6 +24,8 @@ public final class BuildingCheckResponseMapper {
             new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final GeothermalPermissionResponse NO_PERMISSION =
             new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
+    private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
+            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null);
 
     /** Returns the response for the given result; a fact of the city without a value has only its status. */
     public BuildingCheckLookupResponse toResponse(BuildingCheckResult result) {
@@ -32,6 +38,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         null,
                         null,
+                        null,
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
@@ -41,6 +48,7 @@ public final class BuildingCheckResponseMapper {
                         buildingTypeOf(result),
                         buildingAgeOf(result),
                         geothermalPermissionOf(result),
+                        solarPotentialOf(result),
                         heatPumpHintOf(result));
         };
     }
@@ -67,6 +75,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(BuildingCheckKind.GEOTHERMAL_PERMISSION)
                 .map(lookedUp -> toGeothermalPermission((GeothermalPermission) lookedUp.fact(), lookedUp))
                 .orElse(NO_PERMISSION);
+    }
+
+    private static SolarPotentialResponse solarPotentialOf(BuildingCheckResult result) {
+        return result.factOf(BuildingCheckKind.SOLAR_POTENTIAL)
+                .map(lookedUp -> toSolarPotential((SolarPotential) lookedUp.fact(), lookedUp))
+                .orElse(NO_SOLAR_POTENTIAL);
     }
 
     private static HeatPumpHintResponse heatPumpHintOf(BuildingCheckResult result) {
@@ -99,6 +113,19 @@ public final class BuildingCheckResponseMapper {
                 FactStatus.AVAILABLE,
                 permission.type().orElseThrow(),
                 lookedUp.relation(),
+                toSource(lookedUp.source()));
+    }
+
+    /** Without a suitable roof area there are no numbers, because a small area or 0 kWp would be misread. */
+    private static SolarPotentialResponse toSolarPotential(SolarPotential potential, LookedUpFact lookedUp) {
+        Optional<SolarCapacity> suitableRoof = potential.capacity().filter(SolarCapacity::hasSuitableRoofArea);
+        return new SolarPotentialResponse(
+                FactStatus.AVAILABLE,
+                suitableRoof.isPresent(),
+                suitableRoof.map(SolarCapacity::peakPowerKilowatts).orElse(null),
+                suitableRoof.map(SolarCapacity::suitableAreaSquareMetres).orElse(null),
+                potential.monument().orElse(null),
+                potential.calculatorUrl().map(URI::toString).orElse(null),
                 toSource(lookedUp.source()));
     }
 

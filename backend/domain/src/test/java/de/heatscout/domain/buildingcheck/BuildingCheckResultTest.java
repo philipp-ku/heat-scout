@@ -1,12 +1,14 @@
 package de.heatscout.domain.buildingcheck;
 
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_GEOTHERMAL_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.permission;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -23,6 +25,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Result of a building check lookup (#104): at most one fact per kind, only kinds of the city. */
 class BuildingCheckResultTest {
@@ -194,6 +197,51 @@ class BuildingCheckResultTest {
                 .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
         assertThat(new BuildingCheckResult(City.BERLIN, List.of(permission)).heatPumpHint())
                 .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    // --- solar potential (#141) ---
+
+    /** #141 criteria 1 and 2: 0 modules is a value, too. */
+    @ParameterizedTest(name = "{0} modules")
+    @ValueSource(ints = {0, 30})
+    void given_Berlin_with_a_solar_potential_when_created_then_it_is_found_by_its_kind(int moduleCount) {
+        LookedUpFact solarPotential = solarPotential(moduleCount);
+
+        BuildingCheckResult result =
+                new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, solarPotential));
+
+        assertThat(result.factOf(BuildingCheckKind.SOLAR_POTENTIAL)).contains(solarPotential);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_TYPE)).contains(BUILDING_TYPE);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_AGE)).contains(BUILDING_AGE);
+    }
+
+    /** #141, out of scope: Hamburg follows with #147. */
+    @Test
+    void given_Hamburg_with_a_solar_potential_when_created_then_it_fails() {
+        LookedUpFact solarPotential = solarPotential(30);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, solarPotential)))
+                .withMessageContaining("SOLAR_POTENTIAL");
+    }
+
+    /** #141 criterion 6: the solar potential does not change the hint, whether there is a level or not. */
+    @ParameterizedTest(name = "{0} modules")
+    @ValueSource(ints = {0, 30})
+    void given_a_solar_potential_when_asking_for_the_hint_then_it_is_the_same_as_without_it(int moduleCount) {
+        LookedUpFact solarPotential = solarPotential(moduleCount);
+
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, solarPotential))
+                        .heatPumpHint())
+                .contains(HeatPumpHintReason.HOUSES_FROM_1979);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, solarPotential)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(solarPotential)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    private static LookedUpFact solarPotential(int moduleCount) {
+        return new LookedUpFact(solar(moduleCount), FactRelation.CONTAINS, BERLIN_SOLAR_SOURCE);
     }
 
     private static LookedUpFact geothermalPermission(GeothermalPermissionType type) {

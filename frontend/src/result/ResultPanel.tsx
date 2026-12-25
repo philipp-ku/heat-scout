@@ -7,6 +7,7 @@ import { heatNetworkOptionOf } from './heatNetworkOption.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
+import { SolarSection } from './SolarSection.tsx'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
 import type { Lookup } from './useLookup.ts'
@@ -27,6 +28,7 @@ export function ResultPanel({ address }: ResultPanelProps) {
         <>
           <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
           <GeothermalSection lookup={buildingCheck} />
+          <SolarSection lookup={buildingCheck} />
         </>
       )}
       {address.city === 'HAMBURG' && <HeatPumpSection lookup={buildingCheck} />}

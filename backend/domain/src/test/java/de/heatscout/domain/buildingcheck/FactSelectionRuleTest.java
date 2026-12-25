@@ -1,5 +1,6 @@
 package de.heatscout.domain.buildingcheck;
 
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
@@ -8,6 +9,8 @@ import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.contained
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSourceWithoutValue;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.outside;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithoutValue;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.source;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,11 +26,12 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Rule for the area of a fact (#104 decisions 2 and 4, ADR-0015 decision 4): per kind the containing area, otherwise
  * the nearest one; ties are decided by distance rounded to 0.01 m, source id and area key. An area without a value
- * is never replaced by a neighbour.
+ * is never replaced by a neighbour. A fact of a single building needs exactly one containing building (#141, ADR-0016).
  */
 class FactSelectionRuleTest {
 
@@ -205,6 +209,105 @@ class FactSelectionRuleTest {
                     .as("order %s", shuffled)
                     .isEqualTo(expected);
         }
+    }
+
+    // --- facts of a single building (#141, ADR-0016) ---
+
+    /** #141 criteria 1 and 2: 0 modules is a value, too. */
+    @ParameterizedTest(name = "{0} modules")
+    @ValueSource(ints = {0, 30})
+    void given_exactly_one_containing_building_when_selecting_then_its_value_is_the_fact(int moduleCount) {
+        assertThat(selectInBerlin(contained(solar(moduleCount), KEY_1, BERLIN_SOLAR_SOURCE)))
+                .isEqualTo(solarResult(moduleCount));
+    }
+
+    /** #141 criterion 3: a location on the edge of a building is contained at distance 0. */
+    @Test
+    void
+            given_a_location_on_the_edge_of_one_building_next_to_another_when_selecting_then_the_building_with_the_edge_counts() {
+        assertThat(selectInBerlin(
+                        outside(solar(10), KEY_1, 0.0, BERLIN_SOLAR_SOURCE),
+                        new FactCandidate(solar(30), KEY_2, true, 0.0, BERLIN_SOLAR_SOURCE)))
+                .isEqualTo(solarResult(30));
+    }
+
+    /** #141 criterion 3: the building is not certain, even if only one of the two has a value. */
+    @Test
+    void given_two_containing_buildings_when_selecting_then_the_fact_is_absent() {
+        assertThat(selectInBerlin(
+                                contained(solar(10), KEY_1, BERLIN_SOLAR_SOURCE),
+                                contained(solar(30), KEY_2, BERLIN_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
+        assertThat(selectInBerlin(
+                                contained(solar(10), KEY_1, BERLIN_SOLAR_SOURCE),
+                                contained(solarWithoutValue(), KEY_2, BERLIN_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
+    }
+
+    /** #141 criterion 3: unlike for areas, the boundary tolerance does not apply. */
+    @ParameterizedTest(name = "{0} m")
+    @ValueSource(doubles = {0.0, 0.01, 10.0})
+    void given_a_location_outside_the_only_near_building_when_selecting_then_the_fact_is_absent(double distance) {
+        assertThat(selectInBerlin(outside(solar(30), KEY_1, distance, BERLIN_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
+    }
+
+    /** #141 criterion 3. */
+    @Test
+    void given_a_containing_building_without_a_value_next_to_one_with_a_value_when_selecting_then_the_fact_is_absent() {
+        assertThat(selectInBerlin(
+                                outside(solar(30), KEY_1, 0.01, BERLIN_SOLAR_SOURCE),
+                                contained(solarWithoutValue(), KEY_2, BERLIN_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
+    }
+
+    @Test
+    void given_a_containing_building_next_to_others_when_selecting_then_the_neighbours_do_not_matter() {
+        assertThat(selectInBerlin(
+                        outside(solar(10), KEY_1, 0.01, BERLIN_SOLAR_SOURCE),
+                        contained(solar(30), KEY_2, BERLIN_SOLAR_SOURCE),
+                        outside(solarWithoutValue(), KEY_3, 0.5, BERLIN_SOLAR_SOURCE)))
+                .isEqualTo(solarResult(30));
+    }
+
+    /** ADR-0016: area facts keep the rule of ADR-0015, whatever the buildings are. */
+    @Test
+    void given_a_location_outside_every_building_and_block_when_selecting_then_only_the_area_fact_uses_the_nearest() {
+        BuildingCheckResult result = selectInBerlin(
+                outside(solar(30), KEY_1, 1.0, BERLIN_SOLAR_SOURCE),
+                outside(type(BuildingTypeCategory.TERRACED_HOUSE), KEY_1, 1.0, BERLIN_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(
+                        type(BuildingTypeCategory.TERRACED_HOUSE), FactRelation.NEAREST, BERLIN_SOURCE));
+    }
+
+    /** ADR-0016: areas do not count as buildings, and two containing areas are still decided by their key. */
+    @Test
+    void given_one_containing_building_in_two_overlapping_blocks_when_selecting_then_each_fact_follows_its_own_rule() {
+        BuildingCheckResult result = selectInBerlin(
+                contained(solar(30), KEY_3, BERLIN_SOLAR_SOURCE),
+                contained(type(BuildingTypeCategory.DETACHED_HOUSE), KEY_2, BERLIN_SOURCE),
+                contained(type(BuildingTypeCategory.TERRACED_HOUSE), KEY_1, BERLIN_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(
+                        new LookedUpFact(
+                                type(BuildingTypeCategory.TERRACED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE),
+                        new LookedUpFact(solar(30), FactRelation.CONTAINS, BERLIN_SOLAR_SOURCE));
+    }
+
+    private static BuildingCheckResult solarResult(int moduleCount) {
+        return new BuildingCheckResult(
+                City.BERLIN, List.of(new LookedUpFact(solar(moduleCount), FactRelation.CONTAINS, BERLIN_SOLAR_SOURCE)));
+    }
+
+    private static BuildingCheckResult selectInBerlin(FactCandidate... candidates) {
+        return FactSelectionRule.select(City.BERLIN, List.of(candidates));
     }
 
     private static BuildingCheckResult selectInHamburg(FactCandidate... candidates) {

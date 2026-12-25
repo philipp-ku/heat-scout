@@ -8,7 +8,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Rule for the area of a fact (ADR-0015, decision 4), applied to each kind of the city independently.
+ * Rule for the area of a fact, applied to each kind of the city independently.
+ *
+ * <p>Kinds that describe an area (ADR-0015, decision 4):
  *
  * <ol>
  *   <li>Areas that contain the location come first, then candidates are ordered by distance rounded to 0.01 m, source
@@ -16,6 +18,9 @@ import java.util.Optional;
  *   <li>The first candidate decides the fact. If it has no value, the fact is absent: the value of another area is
  *       never shown as the own one.
  * </ol>
+ *
+ * <p>Kinds that describe a single building (ADR-0016): the fact is present only if exactly one building contains the
+ * location and this building has a value. A building nearby is never used instead.
  */
 public final class FactSelectionRule {
 
@@ -44,11 +49,19 @@ public final class FactSelectionRule {
     }
 
     private static Optional<LookedUpFact> selectFact(BuildingCheckKind kind, List<FactCandidate> candidates) {
-        return candidates.stream()
+        List<FactCandidate> candidatesOfKind = candidates.stream()
                 .filter(candidate -> candidate.fact().kind() == kind)
-                .min(ORDER)
-                .filter(candidate -> candidate.fact().hasValue())
-                .map(FactSelectionRule::lookedUp);
+                .toList();
+        Optional<FactCandidate> deciding = kind.describesSingleBuilding()
+                ? onlyContaining(candidatesOfKind)
+                : candidatesOfKind.stream().min(ORDER);
+        return deciding.filter(candidate -> candidate.fact().hasValue()).map(FactSelectionRule::lookedUp);
+    }
+
+    private static Optional<FactCandidate> onlyContaining(List<FactCandidate> candidates) {
+        List<FactCandidate> containing =
+                candidates.stream().filter(FactCandidate::containsLocation).toList();
+        return containing.size() == 1 ? Optional.of(containing.getFirst()) : Optional.empty();
     }
 
     private static LookedUpFact lookedUp(FactCandidate candidate) {

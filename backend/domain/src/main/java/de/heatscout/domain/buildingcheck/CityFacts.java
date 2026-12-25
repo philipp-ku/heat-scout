@@ -23,7 +23,8 @@ public final class CityFacts {
                         EnumSet.of(
                                 BuildingCheckKind.BUILDING_TYPE,
                                 BuildingCheckKind.BUILDING_AGE,
-                                BuildingCheckKind.GEOTHERMAL_PERMISSION);
+                                BuildingCheckKind.GEOTHERMAL_PERMISSION,
+                                BuildingCheckKind.SOLAR_POTENTIAL);
                 });
     }
 }
