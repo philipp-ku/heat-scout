@@ -24,10 +24,13 @@ test('given a Berlin address, when the user scrolls the result, then the buildin
   await selectBerlinAddress(page)
   await expect(page.getByRole('heading', { name: 'Heat supply at this address' })).toBeInViewport()
 
+  // The geothermal section (#114) follows, so the end of the result is no longer the end of this section.
   await page.locator('.result-panel').hover()
-  await page.mouse.wheel(0, 5000)
+  await expect(async () => {
+    await page.mouse.wheel(0, 100)
+    await expect(buildingSection(page).getByText(BERLIN_ATTRIBUTION)).toBeInViewport({ ratio: 0.99, timeout: 200 })
+  }).toPass()
 
-  await expect(buildingSection(page).getByText(BERLIN_ATTRIBUTION)).toBeInViewport({ ratio: 0.99 })
   await expect(buildingSection(page).getByRole('link').last()).toBeInViewport({ ratio: 0.99 })
 })
 

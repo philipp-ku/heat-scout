@@ -1,10 +1,12 @@
 package de.heatscout.domain.buildingcheck;
 
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.permission;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -14,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.util.ArrayList;
 import java.util.List;
@@ -148,5 +151,52 @@ class BuildingCheckResultTest {
                 .isEmpty();
         assertThat(new BuildingCheckResult(City.HAMBURG, List.of()).heatPumpHint())
                 .isEmpty();
+    }
+
+    // --- geothermal permission (#114) ---
+
+    /** #114 AC1 and AC2. */
+    @ParameterizedTest
+    @EnumSource(GeothermalPermissionType.class)
+    void given_Berlin_with_a_geothermal_permission_when_created_then_it_is_found_by_its_kind(
+            GeothermalPermissionType type) {
+        LookedUpFact permission = geothermalPermission(type);
+
+        BuildingCheckResult result =
+                new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, permission));
+
+        assertThat(result.factOf(BuildingCheckKind.GEOTHERMAL_PERMISSION)).contains(permission);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_TYPE)).contains(BUILDING_TYPE);
+        assertThat(result.factOf(BuildingCheckKind.BUILDING_AGE)).contains(BUILDING_AGE);
+    }
+
+    /** #114 AC7. */
+    @Test
+    void given_Hamburg_with_a_geothermal_permission_when_created_then_it_fails() {
+        LookedUpFact permission = geothermalPermission(GeothermalPermissionType.NOT_PERMITTED);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, permission)))
+                .withMessageContaining("GEOTHERMAL_PERMISSION");
+    }
+
+    /** #114 AC5: the permission does not change the hint, whether there is a level or not. */
+    @ParameterizedTest
+    @EnumSource(GeothermalPermissionType.class)
+    void given_any_geothermal_permission_when_asking_for_the_hint_then_it_is_the_same_as_without_it(
+            GeothermalPermissionType type) {
+        LookedUpFact permission = geothermalPermission(type);
+
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE, permission))
+                        .heatPumpHint())
+                .contains(HeatPumpHintReason.HOUSES_FROM_1979);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, permission)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of(permission)).heatPumpHint())
+                .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    private static LookedUpFact geothermalPermission(GeothermalPermissionType type) {
+        return new LookedUpFact(permission(type), FactRelation.CONTAINS, BERLIN_GEOTHERMAL_SOURCE);
     }
 }

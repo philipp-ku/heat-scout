@@ -35,6 +35,9 @@ public record BuildingCheckLookupResponse(
         @Schema(description = "Predominant building age; only for BERLIN.")
         BuildingAgeResponse buildingAge,
 
+        // STUB (#114): hidden from the API contract until the implementation documents and fills it.
+        @Schema(hidden = true) GeothermalPermissionResponse geothermalPermission,
+
         @Schema(
                 description =
                         "Heat pump suitability hint derived from buildingType and buildingAge; only for BERLIN and"

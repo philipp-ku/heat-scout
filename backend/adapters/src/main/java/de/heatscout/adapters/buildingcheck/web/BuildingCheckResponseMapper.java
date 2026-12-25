@@ -28,6 +28,7 @@ public final class BuildingCheckResponseMapper {
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE),
                         null,
                         null,
+                        null,
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
@@ -36,6 +37,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         buildingTypeOf(result),
                         buildingAgeOf(result),
+                        null, // STUB (#114): the implementation maps the geothermal permission
                         heatPumpHintOf(result));
         };
     }

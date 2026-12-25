@@ -1,11 +1,12 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the sources are the ones the API returns for DS-HH-03 and DS-BER-01.
+// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01 and DS-BER-03.
 import type {
   BuildingAge,
   BuildingCheckLookupResponse,
   BuildingType,
   FactSource,
+  GeothermalPermission,
   HeatPumpPotential,
 } from '../api/types.ts'
 
@@ -85,12 +86,46 @@ export function buildingAgeOf(
   return { status: 'AVAILABLE', ageClass, relation: 'CONTAINS', source: buildingSource, ...fields }
 }
 
-/** The answer for a Berlin address. */
-export function berlinBuildings(buildingType: BuildingType, buildingAge: BuildingAge): BuildingCheckLookupResponse {
-  return { city: 'BERLIN', buildingType, buildingAge }
+export const GEOTHERMAL_ATTRIBUTION =
+  'Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug'
+
+export const geothermalSource: FactSource = {
+  sourceId: 'DS-BER-03',
+  attributionText: GEOTHERMAL_ATTRIBUTION,
+  licenseName: 'Datenlizenz Deutschland – Zero – Version 2.0',
+  licenseUrl: 'https://www.govdata.de/dl-de/zero-2-0',
+  dataDate: '2026-12-25',
+  dataDateKind: 'IMPORT_DATE',
 }
 
-export const berlinBuildingCheckResponse = berlinBuildings(
-  buildingTypeOf('LARGE_APARTMENT_BUILDING'),
-  buildingAgeOf('FROM_1949_TO_1978'),
-)
+export type GeothermalPermissionType = NonNullable<GeothermalPermission['permission']>
+
+export const noGeothermalPermission: GeothermalPermission = { status: 'NO_INFORMATION' }
+
+/** A geothermal permission with a value, by default of the area that contains the address. */
+export function geothermalPermissionOf(
+  permission: GeothermalPermissionType,
+  fields: Pick<GeothermalPermission, 'relation' | 'source'> = {},
+): GeothermalPermission {
+  return { status: 'AVAILABLE', permission, relation: 'CONTAINS', source: geothermalSource, ...fields }
+}
+
+/** The answer for a Berlin address, by default without a geothermal permission. */
+export function berlinBuildings(
+  buildingType: BuildingType,
+  buildingAge: BuildingAge,
+  geothermalPermission: GeothermalPermission = noGeothermalPermission,
+): BuildingCheckLookupResponse {
+  return { city: 'BERLIN', buildingType, buildingAge, geothermalPermission }
+}
+
+/** The answer for a Berlin address with the given permission; type and age always have a value. */
+export function berlinGeothermal(geothermalPermission: GeothermalPermission): BuildingCheckLookupResponse {
+  return berlinBuildings(
+    buildingTypeOf('LARGE_APARTMENT_BUILDING'),
+    buildingAgeOf('FROM_1949_TO_1978'),
+    geothermalPermission,
+  )
+}
+
+export const berlinBuildingCheckResponse = berlinGeothermal(geothermalPermissionOf('FIRST_BOREHOLE_SUPERVISED'))

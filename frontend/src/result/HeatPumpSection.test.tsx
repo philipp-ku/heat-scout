@@ -1,10 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { lookUpBuildingCheck } from '../api/lookUpBuildingCheck.ts'
-import type { PostOutcome } from '../api/postJson.ts'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { BuildingCheckLookupResponse, FactSource } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
-import { jungfernstieg1 } from '../test/addressFixtures.ts'
 import {
   bothPotentialsResponse,
   HAMBURG_ATTRIBUTION,
@@ -16,12 +13,7 @@ import {
   onlyAirSourceResponse,
   potentialOf,
 } from '../test/buildingCheckFixtures.ts'
-import { deferred } from '../test/deferred.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
-
-vi.mock('../api/lookUpBuildingCheck.ts', () => ({ lookUpBuildingCheck: vi.fn() }))
-
-const lookUpMock = vi.mocked(lookUpBuildingCheck)
 
 const TITLE = 'Heat pumps in the area of your address'
 const GROUND_SOURCE = 'Ground-source heat pump'
@@ -50,16 +42,11 @@ function shownTexts(name?: string): (string | undefined)[] {
 }
 
 async function renderAnswer(response: BuildingCheckLookupResponse): Promise<void> {
-  lookUpMock.mockResolvedValue({ kind: 'answer', response })
-  render(<HeatPumpSection address={jungfernstieg1} />)
+  render(<HeatPumpSection lookup={{ status: 'answer', response }} />)
   await screen.findAllByRole('heading', { level: 3 })
 }
 
 describe('HeatPumpSection', () => {
-  beforeEach(() => {
-    lookUpMock.mockReset()
-  })
-
   afterEach(async () => {
     await act(async () => {
       await i18n.changeLanguage('en')
@@ -156,22 +143,18 @@ describe('HeatPumpSection', () => {
 
   describe('states', () => {
     it('given a pending lookup, when the section is shown, then it says "Loading…" in a live region until the answer arrives', async () => {
-      const answer = deferred<PostOutcome<BuildingCheckLookupResponse>>()
-      lookUpMock.mockReturnValue(answer.promise)
-      render(<HeatPumpSection address={jungfernstieg1} />)
+      const { rerender } = render(<HeatPumpSection lookup={{ status: 'loading' }} />)
 
       const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
       expect(live).toHaveTextContent(LOADING)
 
-      answer.resolve({ kind: 'answer', response: bothPotentialsResponse })
+      rerender(<HeatPumpSection lookup={{ status: 'answer', response: bothPotentialsResponse }} />)
       expect(await within(live!).findByRole('heading', { level: 3, name: GROUND_SOURCE })).toBeInTheDocument()
       expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
     })
 
     it('AC6: given a failed lookup, when the section is shown, then it only says that the information is unavailable', async () => {
-      lookUpMock.mockResolvedValue({ kind: 'failed' })
-
-      render(<HeatPumpSection address={jungfernstieg1} />)
+      render(<HeatPumpSection lookup={{ status: 'failed' }} />)
 
       await screen.findByText(FAILED)
       expect(shownTexts()).toEqual([FAILED])
@@ -210,9 +193,7 @@ describe('HeatPumpSection', () => {
     })
 
     it('given a failed lookup, when the section is shown, then the error is German', async () => {
-      lookUpMock.mockResolvedValue({ kind: 'failed' })
-
-      render(<HeatPumpSection address={jungfernstieg1} />)
+      render(<HeatPumpSection lookup={{ status: 'failed' }} />)
 
       expect(
         await screen.findByText(
