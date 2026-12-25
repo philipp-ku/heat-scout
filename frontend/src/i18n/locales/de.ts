@@ -141,6 +141,24 @@ export const de: Translation = {
     permitLink: 'Informationen der Stadt zur Erlaubnis',
     failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
+  groundYield: {
+    title: 'Wärme aus dem Boden',
+    value: {
+      UP_TO_25: 'Bis 25 Watt pro Meter Bohrung',
+      FROM_25_TO_30: 'Über 25 bis 30 Watt pro Meter Bohrung',
+      FROM_30_TO_35: 'Über 30 bis 35 Watt pro Meter Bohrung',
+      FROM_35_TO_40: 'Über 35 bis 40 Watt pro Meter Bohrung',
+      FROM_40_TO_45: 'Über 40 bis 45 Watt pro Meter Bohrung',
+      ABOVE_45: 'Über 45 Watt pro Meter Bohrung',
+    },
+    meaning:
+      'Je höher der Wert, desto weniger Bohrmeter sind für dieselbe Wärme nötig. An den meisten Adressen in Berlin liegt er zwischen 30 und 40.',
+    basis:
+      'Berechnet von der Stadt für ein Einfamilienhaus mit zwei Bohrungen von je 100 Metern, für Heizung und Warmwasser. Für größere Gebäude gilt der Wert nicht. Die Bohrdaten sind von 2018.',
+    orientation:
+      'Der Wert dient der Orientierung und ersetzt keine Planung durch einen Fachbetrieb. Die zulässige Bohrtiefe kann geringer sein.',
+    noInformation: 'Dazu liegen keine Informationen vor.',
+  },
   solar: {
     title: 'Solarstrom vom Dach',
     power: '<strong>Bis zu {{power}}\u00a0kWp möglich</strong>',

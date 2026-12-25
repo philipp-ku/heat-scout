@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import type { BuildingCheckLookupResponse } from '../api/types.ts'
 import { GEOTHERMAL_PERMIT_URL } from '../sources.ts'
 import { ExternalLink } from './ExternalLink.tsx'
+import { GroundYield } from './GroundYield.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNote } from './SourceNote.tsx'
 import type { Lookup } from './useLookup.ts'
@@ -10,7 +11,7 @@ interface GeothermalSectionProps {
   readonly lookup: Lookup<BuildingCheckLookupResponse>
 }
 
-/** Whether geothermal use can be permitted at a Berlin address, according to the water authority. */
+/** Whether geothermal use can be permitted at a Berlin address and, if so, how much heat the ground gives. */
 export function GeothermalSection({ lookup }: GeothermalSectionProps) {
   const { t } = useTranslation()
 
@@ -43,6 +44,7 @@ function GeothermalAnswer({ response }: { readonly response: BuildingCheckLookup
         </p>
       )}
       {source && <SourceNote source={source} />}
+      {canBePermitted && <GroundYield groundYield={response.groundSourceYield} />}
     </>
   )
 }

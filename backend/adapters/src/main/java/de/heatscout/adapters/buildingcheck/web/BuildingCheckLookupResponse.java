@@ -15,6 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param buildingAge predominant building age, or {@code null} outside Berlin
  * @param geothermalPermission what the source says about the permission of geothermal use (US-305), or {@code null}
  *     outside Berlin
+ * @param groundSourceYield how much heat the ground gives to borehole heat exchangers (US-307), or {@code null} outside
+ *     Berlin
  * @param solarPotential solar potential of the building that contains the location (US-306), or {@code null} outside
  *     Berlin
  * @param heatPumpHint heat pump hint derived from type and age (US-303), or {@code null} outside Berlin
@@ -44,7 +46,9 @@ public record BuildingCheckLookupResponse(
                         + " BERLIN.")
         GeothermalPermissionResponse geothermalPermission,
 
-        // STUB (#142): only so that the tests compile; the OpenAPI description is still missing.
+        @Schema(
+                description = "How much heat the ground gives to borehole heat exchangers; it does not imply that"
+                        + " geothermal use is permitted; only for BERLIN.")
         GroundSourceYieldResponse groundSourceYield,
 
         @Schema(

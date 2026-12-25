@@ -144,6 +144,27 @@ export const en = {
     permitLink: 'Information from the city about the permit',
     failed: 'The information on geothermal use is currently unavailable. Please try again later.',
   },
+  // Heat from the ground at a Berlin address (US-307), shown only where geothermal use can be permitted. The lower
+  // bounds are exclusive.
+  groundYield: {
+    title: 'Heat from the ground',
+    value: {
+      UP_TO_25: 'Up to 25 watts per metre of borehole',
+      FROM_25_TO_30: 'Over 25 to 30 watts per metre of borehole',
+      FROM_30_TO_35: 'Over 30 to 35 watts per metre of borehole',
+      FROM_35_TO_40: 'Over 35 to 40 watts per metre of borehole',
+      FROM_40_TO_45: 'Over 40 to 45 watts per metre of borehole',
+      ABOVE_45: 'Over 45 watts per metre of borehole',
+    },
+    // Shares of the classes: R-040.
+    meaning:
+      'The higher the value, the fewer metres of borehole are needed for the same heat. For most addresses in Berlin it is between 30 and 40.',
+    basis:
+      'Calculated by the city for a detached house with two boreholes of 100 metres each, for heating and hot water. The value does not apply to larger buildings. The borehole data are from 2018.',
+    orientation:
+      'The value is for orientation and does not replace planning by a specialist company. The permitted drilling depth may be lower.',
+    noInformation: 'No information is available.',
+  },
   // Solar potential of the building at a Berlin address (US-306). The city calculated it; the unit kWp is inferred (R-039).
   solar: {
     title: 'Solar power from the roof',
