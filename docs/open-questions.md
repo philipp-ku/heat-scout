@@ -17,7 +17,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-010 | Do we use DS-HH-02 (deep and medium-deep geothermal potential) in the prototype, and for which story? | The layer describes deep geothermal potential, which is relevant for heat networks rather than for single buildings. No story uses it yet. | developer | open | |
 | Q-011 | Which Hamburg heat pump potential layers do we show: ground-source, air-source or both? | DS-HH-03 offers `erdwaermepumpenpotenzial` and `luftwaermepumpenpotenzial`. US-301. | developer | answered | Both, decided by the developer on 2026-12-23 (#100). The air-source share is 100 % in most area units, so it hardly tells locations apart on its own. Details: [R-011](#r-011-q-011-and-q-013-building-check-data). |
 | Q-012 | Is 2 seconds the right target for the address search result, and how is it measured (percentile, network conditions)? | NFR-003. | developer | open | |
-| Q-013 | Which rules define the simple heat pump suitability hint, and which data feed it in Berlin, where no heat pump potential layer is listed? | US-303. The rules are worked out in [#107](https://github.com/philipp-ku/heat-scout/issues/107), which records them here. Available data: [R-011](#r-011-q-011-and-q-013-building-check-data). | developer | open | |
+| Q-013 | Which rules define the simple heat pump suitability hint, and which data feed it in Berlin, where no heat pump potential layer is listed? | US-303, #107. Available data: [R-011](#r-011-q-011-and-q-013-building-check-data). | developer | answered | Berlin: a level from the predominant building type and age of the block (DS-BER-01). Hamburg: no level, only the two shares of US-301. The table, the reasons and their basis are in [R-013](#r-013-q-013-rules-of-the-heat-pump-hint). Decided by the developer on 2026-12-23 (Berlin) and 2026-12-25 (Hamburg). |
 | Q-014 | Where do the installers for the referral come from (own partner network, existing directory, utilities)? | US-401; affects the business model. | developer | open | |
 | Q-015 | Who is the legal operator named in the imprint (private person, company)? | US-503, NFR-007. | developer | open | |
 | Q-016 | How long are contact requests (address and personal data) retained, and who deletes them? | NFR-001, US-402; GDPR storage limitation. | developer | open | |
@@ -295,6 +295,83 @@ residential buildings, 16,578 RBS blocks):
 The older layer `cd_hinweise_geothermie` of DS-BER-01 (data from 2011) knows
 only "permitted in principle", "in parts of the block" and "not permitted" per
 block segment. Both layers agree for most of the sampled addresses.
+
+### R-013: Q-013 Rules of the heat pump hint
+
+Decided by the developer on 2026-12-23 (Berlin) and 2026-12-25 (Hamburg,
+wording of the note in rule B2), see
+[#107](https://github.com/philipp-ku/heat-scout/issues/107).
+
+**Levels**
+
+| Level | Meaning |
+|---|---|
+| `GOOD_CONDITIONS` | A heat pump is usually a realistic option here |
+| `POSSIBLE` | Possible, but the building needs a closer look |
+| `MORE_COMPLEX` | More effort is likely; have it checked individually |
+| no level | The data do not support a statement; the reason is shown |
+
+There is no level "unsuitable", because area data cannot rule out a heat pump.
+Texts for `MORE_COMPLEX` must not sound like one. The texts of the app are
+written in the message catalogs (ADR-0014), not copied from here.
+
+**Berlin.** Inputs are the building type (`br_gebaeudetyp`) and the age class
+(`bs_baualter`) of DS-BER-01 at the address. The first matching rule applies.
+
+- "Older": `vor1919`, `1919-1948`, `1949-1978` and
+  `Gemischte Wohnbebauung diverser Baujahre`
+- "From 1979": `1979-1990`, `1991-2000`, `2001-2010`, `2011-2019` and
+  `2020 und später`
+
+| Rule | Building type | Age class | Result | Reason | Addresses |
+|---|---|---|---|---|---|
+| B1 | `EFH`, `RH` | from 1979 | `GOOD_CONDITIONS` | Mostly houses, mostly built from 1979 on | 25,194 (6.2 %) |
+| B2 | `EFH`, `RH` | older | `GOOD_CONDITIONS` | Mostly houses, older or of various ages; check radiators and flow temperature first | 119,619 (29.6 %) |
+| B3 | `MFH`, `GMH` | from 1979 | `POSSIBLE` | Mostly apartment buildings, mostly built from 1979 on | 14,870 (3.7 %) |
+| B4 | `MFH`, `GMH` | older | `MORE_COMPLEX` | Mostly apartment buildings, older or of various ages; more planning is likely | 96,196 (23.8 %) |
+| B5 | `NWG` | any or missing | no level | Mostly non-residential buildings | 89,896 (22.2 %) |
+| B6 | `Unbekannt` or missing | any or missing | no level | Building type unknown | 57,742 (14.3 %) |
+| B7 | `EFH`, `RH`, `MFH`, `GMH` | `keine Wohngebäude` or missing | no level | Building age unknown | 861 (0.2 %) |
+
+The counts are the 404,378 addresses of DS-BER-02 on 2026-12-23, assigned to
+blocks with the attribute `blk`. The app uses the location instead, so its
+numbers can differ slightly.
+
+**Hamburg.** There is no level; the result shows only the shares of US-301.
+With the higher of both shares and a threshold of 75, 23,505 of 26,150 area
+units (89.9 %) would have had the best level, so it would hardly tell
+addresses apart (numbers from
+[#107](https://github.com/philipp-ku/heat-scout/issues/107)).
+
+**Heat network at the address.** An existing or planned heat network does not
+change the level, because it says nothing about technical suitability. It adds
+a sentence that a connection may be an alternative. The geothermal permission
+(US-305) does not change the level either.
+
+**Basis.** Assigning types and ages to levels, the boundary at 1979 and treating
+mixed ages as older are our own assumptions. The sources, read on 2026-12-25, do not contradict it:
+
+- **Houses (B1, B2):** Fraunhofer ISE measured 77 heat pumps in one- to
+  three-family houses. The mean seasonal performance factor was 3.4 (air) and
+  4.3 (ground), without a correlation with the year of construction. Large
+  enough radiators ran at temperatures similar to those of underfloor heating
+  ([press release, 2025-11-03](https://www.ise.fraunhofer.de/de/presse-und-medien/presseinformationen/2025/waermepumpen-heizen-auch-im-altbau-klimafreundlich-forschungsprojekt-des-fraunhofer-ise-abgeschlossen.html)).
+- **Note in B2:** According to a report for the city of Hamburg, insulation
+  remains useful but is no longer a precondition for a heat pump
+  ([summary](https://www.hamburg.de/politik-und-verwaltung/behoerden/behoerde-fuer-stadtentwicklung-und-wohnen/projekte-und-kampagnen/energetisch-sanieren/waermepumpen-neues-gutachten-zeigt-einbau-lohnt-sich-schon-vor-energetischer-sanierung-967196)).
+  So the note names radiators and flow temperature, not insulation.
+- **Apartment buildings (B3, B4):** Fraunhofer ISE calls the required output,
+  high flow temperatures and dense surroundings a challenge, but heat pumps
+  possible in general
+  ([news, 2023-09-19](https://www.ise.fraunhofer.de/de/presse-und-medien/news/2023/handreichung-so-funktionieren-waermepumpen-im-bestand.html)).
+- **1979:** The first thermal insulation ordinance applied to building
+  applications from 1977-11-01
+  ([leaflet](https://www.thueringerenergie.de/Content/Documents/teag_kp003_merkblatt_waermeschutzverordnung.pdf));
+  1979 is the closest class boundary in the data.
+
+Not read in full: the final report of the ISE field test (protected PDF), the
+ISE guide on apartment buildings and the Hamburg report (only the linked web
+pages), and the leaflet (only search excerpts).
 
 ### R-018: Q-018 Berlin attributes and values
 

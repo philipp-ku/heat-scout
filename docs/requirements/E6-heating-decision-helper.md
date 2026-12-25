@@ -86,7 +86,8 @@ that I can make a well-founded decision about my next heating system.
 **Notes:** Effort L: split into tickets before planning. Whether one option is
 named as the best or several are compared see Q-030; options see Q-031; rules
 and their review see Q-032; costs see Q-034. The geothermal permission in
-Berlin (US-305) is a further input.
+Berlin (US-305) is a further input. US-303 gives a hint for Berlin only; for
+Hamburg the shares of US-301 are used directly.
 
 ### US-603: See how to bridge the time until the heat network arrives
 
