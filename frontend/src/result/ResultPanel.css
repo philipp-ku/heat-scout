@@ -46,16 +46,20 @@
   font-size: 0.875rem;
 }
 
-.heat-pump__type {
+.fact__title {
   margin: 0.75rem 0 0;
   font-size: 1rem;
 }
 
-.heat-pump__value {
+.fact__value {
   margin: 0.25rem 0 0;
 }
 
-.heat-pump__note {
+.fact__value + .result-panel__text {
+  margin-top: 0.25rem;
+}
+
+.result-panel__note {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;
 }

@@ -60,6 +60,38 @@ export const en = {
       'The values are a theoretical estimate for the whole area, not for your building. A heat pump may be possible even if the value is low. A specialist can tell you whether it suits your building.',
     failed: 'The information on heat pumps is currently unavailable. Please try again later.',
   },
+  // Buildings in the block of a Berlin address (US-302). Type and age only rephrase the source values.
+  building: {
+    title: 'Buildings in your block',
+    typeTitle: 'Building type',
+    type: {
+      DETACHED_HOUSE: 'Mostly single-family houses',
+      TERRACED_HOUSE: 'Mostly terraced houses',
+      APARTMENT_BUILDING: 'Mostly apartment buildings',
+      LARGE_APARTMENT_BUILDING: 'Mostly large apartment buildings',
+      NON_RESIDENTIAL_BUILDING: 'Mostly non-residential buildings',
+      UNKNOWN: 'The data state the building type as unknown.',
+    },
+    // The age covers only residential buildings, the type all heated buildings.
+    ageTitle: 'Construction period of the residential buildings',
+    age: {
+      BEFORE_1919: 'Mostly before 1919',
+      FROM_1919_TO_1948: 'Mostly 1919 to 1948',
+      FROM_1949_TO_1978: 'Mostly 1949 to 1978',
+      FROM_1979_TO_1990: 'Mostly 1979 to 1990',
+      FROM_1991_TO_2000: 'Mostly 1991 to 2000',
+      FROM_2001_TO_2010: 'Mostly 2001 to 2010',
+      FROM_2011_TO_2019: 'Mostly 2011 to 2019',
+      SINCE_2020: 'Mostly 2020 or later',
+      MIXED: 'Various construction years, no period predominates',
+      NO_RESIDENTIAL_BUILDINGS: 'The data list no residential buildings here.',
+    },
+    noInformation: 'No information is available.',
+    nearestHint: 'Your address is not in any block of these data. The value is that of the nearest block.',
+    note:
+      'The information describes the whole block, not your building. Your building may be of a different type or age.',
+    failed: 'The information on the buildings is currently unavailable. Please try again later.',
+  },
   // Source of a shown value; its other parts are the texts of map.attribution.
   source: {
     label: 'Source:',
