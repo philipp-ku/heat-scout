@@ -30,9 +30,13 @@ public final class BuildingCheckResponseMapper {
                         null,
                         null);
             case BERLIN ->
-                // STUB of the test phase of #108: the hint is not mapped yet.
                 new BuildingCheckLookupResponse(
-                        result.city(), null, null, buildingTypeOf(result), buildingAgeOf(result), null);
+                        result.city(),
+                        null,
+                        null,
+                        buildingTypeOf(result),
+                        buildingAgeOf(result),
+                        heatPumpHintOf(result));
         };
     }
 
@@ -52,6 +56,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(BuildingCheckKind.BUILDING_AGE)
                 .map(lookedUp -> toBuildingAge((BuildingAge) lookedUp.fact(), lookedUp))
                 .orElse(NO_AGE);
+    }
+
+    private static HeatPumpHintResponse heatPumpHintOf(BuildingCheckResult result) {
+        return result.heatPumpHint()
+                .map(reason -> new HeatPumpHintResponse(reason.level().orElse(null), reason))
+                .orElse(null);
     }
 
     private static HeatPumpPotentialResponse toPotential(HeatPumpPotential potential, LookedUpFact lookedUp) {

@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the building check facts at a location
-         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age for Berlin. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
+         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age and a heat pump suitability hint derived from them for Berlin. The hint is always present for BERLIN and never for HAMBURG; it is orientation, not advice. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
          */
         post: operations["lookUpBuildingCheck"];
         delete?: never;
@@ -172,7 +172,7 @@ export interface components {
             city: "BERLIN" | "HAMBURG";
             location: components["schemas"]["GeoJsonGeometry"];
         };
-        /** @description Result of a building check lookup. It has one field for every fact that exists for the city; facts of the other city are omitted. */
+        /** @description Result of a building check lookup. It has one field for every fact that exists for the city, and for BERLIN also the heat pump hint; fields of the other city are omitted. */
         BuildingCheckLookupResponse: {
             /** @description Predominant building age; only for BERLIN. */
             buildingAge?: components["schemas"]["BuildingAgeResponse"];
@@ -187,6 +187,8 @@ export interface components {
             heatPumpAirSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Potential of ground-source heat pumps; only for HAMBURG. */
             heatPumpGroundSource?: components["schemas"]["HeatPumpPotentialResponse"];
+            /** @description Heat pump suitability hint derived from buildingType and buildingAge; only for BERLIN and always present there. */
+            heatPumpHint?: components["schemas"]["HeatPumpHintResponse"];
         };
         /** @description Predominant building type of the area at the location. */
         BuildingTypeResponse: {
@@ -263,6 +265,19 @@ export interface components {
              * @enum {string}
              */
             type: "Point";
+        };
+        /** @description Hint on how suitable the area at the location is for heat pumps, derived by HeatScout from buildingType and buildingAge of the same response. It is orientation, not advice, and describes the area, not the single building. */
+        HeatPumpHintResponse: {
+            /**
+             * @description GOOD_CONDITIONS: a heat pump is usually a realistic option here. POSSIBLE: possible, but the building needs a closer look. MORE_COMPLEX: more effort is likely and needs an individual check. Omitted if the data do not support a statement; this does not mean that a heat pump is unsuitable.
+             * @enum {string}
+             */
+            level?: "GOOD_CONDITIONS" | "POSSIBLE" | "MORE_COMPLEX";
+            /**
+             * @description Rule that led to the hint. HOUSES_FROM_1979 (uses type and age): mostly detached or terraced houses, mostly built from 1979 on. HOUSES_OLDER_OR_MIXED_AGE (uses type and age): mostly detached or terraced houses, built before 1979 or of various ages. APARTMENTS_FROM_1979 (uses type and age): mostly apartment buildings, mostly built from 1979 on. APARTMENTS_OLDER_OR_MIXED_AGE (uses type and age): mostly apartment buildings, built before 1979 or of various ages. NON_RESIDENTIAL_BUILDINGS (uses type): mostly non-residential buildings, no level. BUILDING_TYPE_UNKNOWN (uses type): the type is UNKNOWN or has NO_INFORMATION, no level. BUILDING_AGE_UNKNOWN (uses type and age): mostly residential buildings, but the age is NO_RESIDENTIAL_BUILDINGS or has NO_INFORMATION, no level. So a value stated as unknown by the source and a missing value have the same reason; the status of the input tells them apart. The inputs are buildingType (type) and buildingAge (age) of the same response, each with its source and data date.
+             * @enum {string}
+             */
+            reason: "HOUSES_FROM_1979" | "HOUSES_OLDER_OR_MIXED_AGE" | "APARTMENTS_FROM_1979" | "APARTMENTS_OLDER_OR_MIXED_AGE" | "NON_RESIDENTIAL_BUILDINGS" | "BUILDING_TYPE_UNKNOWN" | "BUILDING_AGE_UNKNOWN";
         };
         /** @description Heat pump potential of the area at the location, for one type of heat pump. */
         HeatPumpPotentialResponse: {
@@ -542,7 +557,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Every fact of the city with its status; facts of the other city are omitted. */
+            /** @description Every fact of the city with its status, and for BERLIN the heat pump hint; fields of the other city are omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;

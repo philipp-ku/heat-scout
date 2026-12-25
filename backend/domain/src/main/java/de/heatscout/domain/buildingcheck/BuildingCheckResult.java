@@ -1,6 +1,10 @@
 package de.heatscout.domain.buildingcheck;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.util.EnumSet;
 import java.util.List;
@@ -9,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Result of a building check lookup (US-301, US-302).
+ * Result of a building check lookup (US-301, US-302, US-303).
  *
  * @param city city whose facts were looked up
  * @param facts the facts with a value, at most one per kind of the city; a missing kind means no information
@@ -28,9 +32,23 @@ public record BuildingCheckResult(City city, List<LookedUpFact> facts) {
         return facts.stream().filter(lookedUp -> lookedUp.fact().kind() == kind).findFirst();
     }
 
-    /** STUB of the test phase of #108: replaced by the implementation. */
+    /**
+     * Returns the reason of the heat pump hint (US-303), which also has the level. Berlin always has one, even without
+     * any fact; Hamburg never has one (R-013).
+     */
     public Optional<HeatPumpHintReason> heatPumpHint() {
-        throw new UnsupportedOperationException("stub of #108: heatPumpHint() is not implemented yet");
+        return switch (city) {
+            case HAMBURG -> Optional.empty();
+            case BERLIN -> Optional.of(HeatPumpHintRule.reasonFor(buildingType(), buildingAge()));
+        };
+    }
+
+    private Optional<BuildingTypeCategory> buildingType() {
+        return factOf(BuildingCheckKind.BUILDING_TYPE).flatMap(lookedUp -> ((BuildingType) lookedUp.fact()).category());
+    }
+
+    private Optional<BuildingAgeClass> buildingAge() {
+        return factOf(BuildingCheckKind.BUILDING_AGE).flatMap(lookedUp -> ((BuildingAge) lookedUp.fact()).ageClass());
     }
 
     private static void requireDistinctKindsOfCity(City city, List<LookedUpFact> facts) {
