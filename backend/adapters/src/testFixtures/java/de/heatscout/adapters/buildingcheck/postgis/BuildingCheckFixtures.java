@@ -8,6 +8,7 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.net.URI;
@@ -34,6 +35,9 @@ public final class BuildingCheckFixtures {
     /** Data set of the Berlin geothermal permission. */
     public static final String GEOTHERMAL_PERMISSION = "GEOTHERMAL_PERMISSION";
 
+    /** Data set of the Berlin ground-source yield. */
+    public static final String GROUND_SOURCE_YIELD = "GROUND_SOURCE_YIELD";
+
     /** Data set of the Hamburg heat pump potential. */
     public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
 
@@ -53,6 +57,13 @@ public final class BuildingCheckFixtures {
             BERLIN_SOURCE.license(),
             Optional.of("Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie"
                     + " und Informationen zum wasserbehördlichen Vollzug"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+
+    /** Berlin source of the ground-source yield, also with a voluntary attribution. */
+    public static final FactSource BERLIN_YIELD_SOURCE = new FactSource(
+            "DS-BER-05",
+            BERLIN_SOURCE.license(),
+            Optional.of("Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)"),
             new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
 
     /** Hamburg source with a license that requires attribution. */
@@ -76,6 +87,11 @@ public final class BuildingCheckFixtures {
             INSERT INTO building_check_area (data_version_id, city, area_key, kind, geom)
             VALUES (?, ?, ?, ?, ST_Multi(ST_Transform(ST_GeomFromText(?, ?), 4326)))
             RETURNING id
+            """;
+
+    private static final String INSERT_YIELD = """
+            INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
+            VALUES (?, ?, ?, ?)
             """;
 
     private final DataSource dataSource;
@@ -171,6 +187,19 @@ public final class BuildingCheckFixtures {
                         areaId,
                         permission.type().map(Enum::name).orElse(null),
                         Types.VARCHAR);
+            case GroundSourceYield groundSourceYield -> insertYield(connection, areaId, groundSourceYield);
+        }
+    }
+
+    private static void insertYield(Connection connection, long areaId, GroundSourceYield groundSourceYield)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_YIELD)) {
+            statement.setLong(1, areaId);
+            statement.setString(
+                    2, groundSourceYield.yieldClass().map(Enum::name).orElse(null));
+            statement.setInt(3, groundSourceYield.boreholeDepthMetres());
+            statement.setInt(4, groundSourceYield.operatingHoursPerYear());
+            statement.executeUpdate();
         }
     }
 

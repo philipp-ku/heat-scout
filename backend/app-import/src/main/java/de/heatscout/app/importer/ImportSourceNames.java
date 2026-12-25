@@ -17,6 +17,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin geothermal permission source (#113). */
     static final String BERLIN_GEOTHERMAL_PERMISSION = "berlin-geothermal-permission";
 
+    /** STUB (#144): empty and not in {@link #ALL}, so that the tests compile. */
+    static final String BERLIN_GROUND_SOURCE_YIELD = "";
+
     /** Name of the Hamburg source. */
     static final String HAMBURG = "hamburg";
 

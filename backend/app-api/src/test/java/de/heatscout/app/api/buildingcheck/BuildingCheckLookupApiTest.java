@@ -2,8 +2,10 @@ package de.heatscout.app.api.buildingcheck;
 
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_YIELD_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
@@ -26,6 +28,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -306,6 +310,32 @@ class BuildingCheckLookupApiTest {
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
         assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+    }
+
+    // --- ground-source yield (#144, US-307) ---
+
+    /** #144 only imports the ground-source yield; the response gets it with #142. */
+    @Test
+    void givenAnActiveGroundSourceYield_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
+        insertActiveTypeAndAge();
+        insertBerlin(
+                insertGeothermalVersion("ACTIVE"),
+                KEY_1,
+                permission(GeothermalPermissionType.NO_FURTHER_MEASURES),
+                BERLIN_SQUARE);
+        JsonNode before = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        insertBerlin(
+                fixtures.insertVersion(BERLIN_YIELD_SOURCE, GROUND_SOURCE_YIELD, "ACTIVE"),
+                KEY_1,
+                new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), 100, 2400),
+                BERLIN_SQUARE);
+        JsonNode after = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(before.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "city", "buildingType", "buildingAge", "geothermalPermission", "heatPumpHint");
+        assertThat(after).isEqualTo(before);
     }
 
     // --- missing values ---

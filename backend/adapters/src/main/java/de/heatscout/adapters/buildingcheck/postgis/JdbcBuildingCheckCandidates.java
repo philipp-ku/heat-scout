@@ -108,6 +108,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             case GEOTHERMAL_PERMISSION ->
                 new GeothermalPermission(
                         Optional.ofNullable(row.getString("permission_type")).map(GeothermalPermissionType::valueOf));
+            case GROUND_SOURCE_YIELD -> throw new UnsupportedOperationException("STUB (#144)");
         };
     }
 

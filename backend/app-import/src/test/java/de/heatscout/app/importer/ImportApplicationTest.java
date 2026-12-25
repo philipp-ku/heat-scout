@@ -20,6 +20,7 @@ import de.heatscout.adapters.importing.berlin.BerlinAddressSource;
 import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinBuildingWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinGeothermalPermissionWfsFixtures;
+import de.heatscout.adapters.importing.berlin.BerlinGroundSourceYieldWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
@@ -69,7 +70,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #144): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -111,6 +112,9 @@ class ImportApplicationTest {
     private static final String SOURCE_BERLIN_GEOTHERMAL_PERMISSION = "--source=berlin-geothermal-permission";
     private static final String GEOTHERMAL_SOURCE_ID = "DS-BER-03";
     private static final int GEOTHERMAL_PAGE_SIZE = 2;
+    private static final String SOURCE_BERLIN_GROUND_SOURCE_YIELD = "--source=berlin-ground-source-yield";
+    private static final String YIELD_SOURCE_ID = "DS-BER-05";
+    private static final int YIELD_PAGE_SIZE = 2;
     /**
      * Street names and districts of the recorded Hamburg addresses in the spellings the import produces (source value
      * and normalised search text), the raw suffixes and the source keys, which contain the house number and suffix;
@@ -136,8 +140,8 @@ class ImportApplicationTest {
             HamburgAddressWfsFixtures.KEY_ABBESTRASSE_44_HTH);
     /** The known source names as listed in usage errors (#57). */
     private static final String KNOWN_SOURCES =
-            "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission, hamburg, hamburg-addresses,"
-                    + " hamburg-heat-pump-potential";
+            "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission,"
+                    + " berlin-ground-source-yield, hamburg, hamburg-addresses, hamburg-heat-pump-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -645,7 +649,7 @@ class ImportApplicationTest {
     // --- #60: --list-sources prints the sources the refresh script starts ---
 
     @Test
-    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheSevenSourcesExitsZeroAndStartsNoContext(
+    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheEightSourcesExitsZeroAndStartsNoContext(
             CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
@@ -656,6 +660,7 @@ class ImportApplicationTest {
                         "berlin-addresses",
                         "berlin-buildings",
                         "berlin-geothermal-permission",
+                        "berlin-ground-source-yield",
                         "hamburg",
                         "hamburg-addresses",
                         "hamburg-heat-pump-potential")
@@ -1434,6 +1439,147 @@ class ImportApplicationTest {
         }
     }
 
+    // --- #144 / US-307: the Berlin ground-source yield is its own source berlin-ground-source-yield ---
+
+    @Test
+    void givenReachableYieldLayer_whenImportRunsWithSourceBerlinGroundSourceYield_thenAllAreasAreInTheActiveVersion(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+        WfsStubServer yields = wfsAnswering(GroundSourceYieldResponses.responder());
+
+        int exitCode = runYieldImport(berlin, yields);
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(YIELD_SOURCE_ID);
+        assertThat(yieldAreasOf(versionId)).isEqualTo(GroundSourceYieldResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 13.0 AND 13.8"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 52.3 AND 52.7",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Berlin, all but the collapsed area 375")
+                .isEqualTo("7");
+        assertThat(singleString(
+                        "SELECT concat_ws('|', ST_IsValid(geom), GeometryType(geom), ST_SRID(geom), ST_IsEmpty(geom))"
+                                + " FROM building_check_area WHERE data_version_id = ? AND area_key = '375'",
+                        versionId))
+                .as("area 375, whose only ring encloses nothing")
+                .isEqualTo("t|MULTIPOLYGON|4326|t");
+        assertThat(output)
+                .contains("areas {GROUND_SOURCE_YIELD=8}")
+                .contains("missing values {GROUND_SOURCE_YIELD=3}")
+                .contains("unknown source values [" + GroundSourceYieldResponses.UNLISTED_VALUE + "]")
+                .contains("anomalies {entzug=2, geometry=1}");
+        assertThat(berlin.requests())
+                .as("requests to the Berlin heat supply WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceBerlinGroundSourceYield_whenImportRuns_thenTheLayerIsRequestedByIdWithTheConfiguredPageSize() {
+        WfsStubServer yields = wfsAnswering(GroundSourceYieldResponses.responder());
+
+        int exitCode = runYieldImport(berlinWfs(), yields);
+
+        assertThat(exitCode).isZero();
+        assertThat(yields.requests()).hasSize(4).allSatisfy(request -> {
+            assertThat(request.parameter("TYPENAMES")).isEqualTo(BerlinGroundSourceYieldWfsFixtures.TYPE_NAME);
+            assertThat(request.parameter("SORTBY")).isEqualTo("id ASC");
+            assertThat(request.parameter("COUNT")).isEqualTo(String.valueOf(YIELD_PAGE_SIZE));
+        });
+    }
+
+    @Test
+    void givenSourceBerlinGroundSourceYield_whenImportRuns_thenTheVersionHoldsDataSetLicenseAttributionAndImportDate()
+            throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(YIELD_SOURCE_ID);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
+                                + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("GROUND_SOURCE_YIELD|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/zero-2-0|Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)"
+                        + "|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveYieldVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(YIELD_SOURCE_ID);
+
+        int exitCode = runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(YIELD_SOURCE_ID);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(yieldAreasOf(current)).isEqualTo(GroundSourceYieldResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenAnActiveYieldVersion_whenTheSecondPageAnswersHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+            CapturedOutput output) throws SQLException {
+        assertThat(runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(YIELD_SOURCE_ID);
+
+        int exitCode =
+                runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responderWithFailingSecondPage()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(YIELD_SOURCE_ID);
+        assertThat(activeVersionId(YIELD_SOURCE_ID)).isEqualTo(previous);
+        assertThat(versionCount(YIELD_SOURCE_ID))
+                .as("data versions after the failed run (the source is read before anything is written)")
+                .isEqualTo(1);
+        assertThat(yieldAreasOf(previous)).isEqualTo(GroundSourceYieldResponses.EXPECTED_AREAS);
+    }
+
+    /** Six of eight areas are a drop of 25 %, more than the default limit of 20 %. */
+    @Test
+    void givenAnActiveYieldVersion_whenTheWfsReturnsAnImplausibleDrop_thenExitCodeIsOneAndTheOldVersionStaysActive()
+            throws SQLException {
+        assertThat(runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(YIELD_SOURCE_ID);
+
+        int exitCode =
+                runYieldImport(berlinWfs(), wfsAnswering(GroundSourceYieldResponses.responderWithSixOfEightAreas()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(YIELD_SOURCE_ID)).isEqualTo(previous);
+        assertThat(yieldAreasOf(previous)).isEqualTo(GroundSourceYieldResponses.EXPECTED_AREAS);
+        assertThat(singleLong(
+                        "SELECT count(*) FROM data_version WHERE source_id = ? AND status = 'FAILED'", YIELD_SOURCE_ID))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void givenNoGroundSourceYieldProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            BerlinGroundSourceYieldWfsProperties properties =
+                    context.getBean(BerlinGroundSourceYieldWfsProperties.class);
+
+            assertThat(properties.baseUrl())
+                    .isEqualTo(URI.create("https://gdi.berlin.de/services/wfs/ua_geothermisches_potenzial"));
+            assertThat(properties.pageSize()).isEqualTo(5000);
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("berlin-ground-source-yield", 20);
+        }
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -1460,6 +1606,7 @@ class ImportApplicationTest {
                             "berlin-addresses",
                             "berlin-buildings",
                             "berlin-geothermal-permission",
+                            "berlin-ground-source-yield",
                             "hamburg",
                             "hamburg-addresses",
                             "hamburg-heat-pump-potential");
@@ -1629,6 +1776,16 @@ class ImportApplicationTest {
                 SOURCE_BERLIN_GEOTHERMAL_PERMISSION);
     }
 
+    /** Runs the import of the Berlin ground-source yield against the given stub with two areas per page. */
+    private int runYieldImport(WfsStubServer berlin, WfsStubServer yields) {
+        return runImport(
+                berlin,
+                hamburgWfs(),
+                "--heatscout.import.berlin-ground-source-yield.wfs.base-url=" + yields.baseUrl(),
+                "--heatscout.import.berlin-ground-source-yield.wfs.page-size=" + YIELD_PAGE_SIZE,
+                SOURCE_BERLIN_GROUND_SOURCE_YIELD);
+    }
+
     /** Points the Hamburg address source at the given stub; the source argument is not part of it. */
     private List<String> hamburgAddressArguments(WfsStubServer addresses) {
         return List.of(
@@ -1783,6 +1940,16 @@ class ImportApplicationTest {
         return stringRows(
                 "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(p.permission_type, '-'))"
                         + " FROM building_check_area a JOIN geothermal_permission p ON p.area_id = a.id"
+                        + " WHERE a.data_version_id = ? ORDER BY a.area_key::int",
+                versionId);
+    }
+
+    /** Every yield area as {@code city|key|kind|class|depth|hours}, sorted; a missing class is {@code -}. */
+    private static List<String> yieldAreasOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(y.yield_class, '-'),"
+                        + " y.borehole_depth_metres, y.operating_hours_per_year)"
+                        + " FROM building_check_area a JOIN ground_source_yield y ON y.area_id = a.id"
                         + " WHERE a.data_version_id = ? ORDER BY a.area_key::int",
                 versionId);
     }

@@ -3,6 +3,7 @@ package de.heatscout.adapters.importing.postgis;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
 import de.heatscout.usecases.importing.DataSetKey;
@@ -142,6 +143,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
                 case GeothermalPermission permission ->
                     geothermalPermissions.add(areaId, nameOrNull(permission.type()));
+                case GroundSourceYield groundSourceYield -> throw new UnsupportedOperationException("STUB (#144)");
             }
         }
         potentials.insert();

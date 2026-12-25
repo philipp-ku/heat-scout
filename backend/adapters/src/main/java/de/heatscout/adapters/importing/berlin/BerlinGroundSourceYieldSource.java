@@ -1,0 +1,26 @@
+package de.heatscout.adapters.importing.berlin;
+
+import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
+import de.heatscout.usecases.importing.BuildingCheckReadResult;
+import de.heatscout.usecases.importing.BuildingCheckSource;
+import de.heatscout.usecases.importing.SourceDescription;
+
+/** STUB (#144): empty constants and no behaviour, so that the tests compile. */
+public final class BerlinGroundSourceYieldSource implements BuildingCheckSource {
+
+    public static final String SOURCE_ID = "";
+    public static final SourceDescription DESCRIPTION = null;
+    public static final String SOURCE_NAMESPACE = "";
+    public static final String AREA_KEY = "";
+    public static final String GEOMETRY = "";
+    public static final int SOURCE_SRID = 0;
+
+    /** STUB (#144). */
+    public BerlinGroundSourceYieldSource(
+            BerlinWfsClient client, WfsFeatureParser parser, BerlinGroundSourceYieldValueMapper mapper) {}
+
+    @Override
+    public BuildingCheckReadResult read() {
+        throw new UnsupportedOperationException("STUB (#144)");
+    }
+}

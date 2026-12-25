@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ua_geothermisches_potenzial="ua_geothermisches_potenzial" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="6" numberReturned="6" timeStamp="2026-12-25T19:44:17.931+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd ua_geothermisches_potenzial https://gdi.berlin.de/services/wfs/ua_geothermisches_potenzial?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=ua_geothermisches_potenzial%3Alb_geopot_2400100_fl http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>375503.04932118 5805231.03757591</gml:lowerCorner>
+      <gml:upperCorner>411406.84707064 5833550</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.5">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>396950 5833450</gml:lowerCorner>
+          <gml:upperCorner>397050 5833550</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>5</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.5.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.5.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>397050 5833450 396950 5833450 396950 5833550 397050 5833550 397050 5833450</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+      <ua_geothermisches_potenzial:entzug>&gt; 30 - 35</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.27">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>375800 5826050</gml:lowerCorner>
+          <gml:upperCorner>375950 5826250</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>27</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.27.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.27.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>375950 5826050 375800 5826050 375800 5826250 375950 5826250 375950 5826050</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+      <ua_geothermisches_potenzial:entzug>&gt; 35 - 40</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.93">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>377400 5816050</gml:lowerCorner>
+          <gml:upperCorner>377450 5816100</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>93</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.93.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.93.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>377400 5816100 377450 5816100 377450 5816050 377400 5816050 377400 5816100</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+      <ua_geothermisches_potenzial:entzug>≤ 25</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.128">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>375503.04932118 5814250</gml:lowerCorner>
+          <gml:upperCorner>376000 5814807.62459993</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>128</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.128.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.128.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>375900 5814250 375600 5814250 375600 5814300 375503.04932118 5814300 375507.24700022 5814313.92129994 375521.26420021 5814364.52960014 375549.80119991 5814411.40630007 375574.24650002 5814434.93919993 375591.76490021 5814455.45660019 375633.46140003 5814505.29180002 375646.32310009 5814532.21619988 375671.76450014 5814571.2407999 375770.49499989 5814704.68440008 375849.24569988 5814807.62459993 375968.6171999 5814725.94059992 376000 5814783.29334226 376000 5814350 375950 5814350 375950 5814300 375900 5814300 375900 5814250</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+              <gml:interior>
+                <gml:LinearRing>
+                  <gml:posList>375800 5814450 375800 5814500 375750 5814500 375750 5814450 375800 5814450</gml:posList>
+                </gml:LinearRing>
+              </gml:interior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+      <ua_geothermisches_potenzial:entzug>&gt; 25 - 30</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.375">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>411404.22867829 5806204.17284174</gml:lowerCorner>
+          <gml:upperCorner>411406.84707064 5806206.78187089</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>375</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.375.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.375.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>411406.84707064 5806206.78187089 411406.84707064 5806206.78187089 411404.22867829 5806204.17284174 411404.22867829 5806204.17284174 411406.84707064 5806206.78187089</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+      <ua_geothermisches_potenzial:entzug>&gt; 30 - 35</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.689">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>404369.01340008 5805231.03757591</gml:lowerCorner>
+          <gml:upperCorner>404379.57450008 5805231.76749992</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>689</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="lb_geopot_2400100_fl.689.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="lb_geopot_2400100_fl.689.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>404379.57450008 5805231.76749992 404369.01360011 5805231.03757591 404369.01340008 5805231.03760004 404379.57450008 5805231.76749992</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_geothermisches_potenzial:geom>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+</wfs:FeatureCollection>
