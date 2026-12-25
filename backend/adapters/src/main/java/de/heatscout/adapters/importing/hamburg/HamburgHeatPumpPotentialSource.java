@@ -23,7 +23,6 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -71,12 +70,8 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
     /** Properties to request from both layers; empty for all. */
     public static final List<String> PROPERTY_NAMES = List.of();
 
-    private static final Pattern SHARE = Pattern.compile("\\d{1,3}");
-    private static final int MAX_SHARE = 100;
-
     private final Layer groundSourceLayer;
     private final Layer airSourceLayer;
-    private final WfsFeatureParser parser;
 
     /**
      * Creates the source.
@@ -91,13 +86,14 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
                 GROUND_SOURCE_LAYER,
                 "potenzial_erdwaermepumpen",
                 HeatPumpType.GROUND_SOURCE,
-                Objects.requireNonNull(groundSourceClient, "groundSourceClient must not be null"));
+                new HamburgLayerReader(
+                        Objects.requireNonNull(groundSourceClient, "groundSourceClient must not be null"), parser));
         this.airSourceLayer = new Layer(
                 AIR_SOURCE_LAYER,
                 "potenzial_luftwaermepumpen",
                 HeatPumpType.AIR_SOURCE,
-                Objects.requireNonNull(airSourceClient, "airSourceClient must not be null"));
-        this.parser = Objects.requireNonNull(parser, "parser must not be null");
+                new HamburgLayerReader(
+                        Objects.requireNonNull(airSourceClient, "airSourceClient must not be null"), parser));
     }
 
     /**
@@ -126,23 +122,13 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
     private BuildingCheckLayerCollector read(Layer layer) {
         BuildingCheckLayerCollector collector = new BuildingCheckLayerCollector(
                 layer.name(), City.HAMBURG, SOURCE_ID, SOURCE_SRID, feature -> readShare(layer, feature));
-        long announcedCount = layer.client().fetchAll(in -> parser.parse(in, collector::add));
-        requireAnnouncedCount(layer, collector.count(), announcedCount);
-        collector.requireNotEmpty();
+        layer.reader().readInto(layer.name(), collector);
         return collector;
-    }
-
-    private static void requireAnnouncedCount(Layer layer, int count, long announcedCount) {
-        if (count != announcedCount) {
-            throw new HeatSupplySourceException("WFS returned " + count + " features of layer " + layer.name()
-                    + " but announced " + announcedCount + " in the hits response");
-        }
     }
 
     private static FactReading readShare(Layer layer, WfsFeature feature) {
         Optional<String> value = feature.value(layer.valueAttribute());
-        OptionalInt share =
-                value.map(HamburgHeatPumpPotentialSource::parseShare).orElseGet(OptionalInt::empty);
+        OptionalInt share = value.map(BuildingSharePercent::parse).orElseGet(OptionalInt::empty);
         Optional<SourceAnomaly> anomaly = share.isPresent()
                 ? Optional.empty()
                 : value.map(unusable -> new SourceAnomaly(feature.areaKey(), layer.valueAttribute(), unusable));
@@ -163,14 +149,6 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
                 .toList();
     }
 
-    private static OptionalInt parseShare(String value) {
-        if (!SHARE.matcher(value).matches()) {
-            return OptionalInt.empty();
-        }
-        int share = Integer.parseInt(value);
-        return share <= MAX_SHARE ? OptionalInt.of(share) : OptionalInt.empty();
-    }
-
     /** One layer of the source with the attribute that holds its values. */
-    private record Layer(String name, String valueAttribute, HeatPumpType type, HamburgWfsClient client) {}
+    private record Layer(String name, String valueAttribute, HeatPumpType type, HamburgLayerReader reader) {}
 }

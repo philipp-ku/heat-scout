@@ -1,14 +1,22 @@
 package de.heatscout.adapters.importing.hamburg;
 
 import java.util.OptionalInt;
+import java.util.regex.Pattern;
 
-/** STUB of #110: without behaviour, so that the tests compile. */
+/** Parses the shares of buildings in the layers of the Hamburg heat planning, which are whole percentages. */
 public final class BuildingSharePercent {
+
+    private static final Pattern SHARE = Pattern.compile("\\d{1,3}");
+    private static final int MAX_SHARE = 100;
 
     private BuildingSharePercent() {}
 
-    /** STUB of #110. */
+    /** Returns the share, or empty if the source value is no integer from 0 to 100. */
     public static OptionalInt parse(String sourceValue) {
-        throw new UnsupportedOperationException("STUB of #110");
+        if (!SHARE.matcher(sourceValue).matches()) {
+            return OptionalInt.empty();
+        }
+        int share = Integer.parseInt(sourceValue);
+        return share <= MAX_SHARE ? OptionalInt.of(share) : OptionalInt.empty();
     }
 }

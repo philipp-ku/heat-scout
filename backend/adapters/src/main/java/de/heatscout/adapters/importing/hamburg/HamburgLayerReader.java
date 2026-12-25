@@ -2,15 +2,43 @@ package de.heatscout.adapters.importing.hamburg;
 
 import de.heatscout.adapters.importing.wfs.BuildingCheckLayerCollector;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
+import de.heatscout.usecases.importing.HeatSupplySourceException;
+import java.util.Objects;
 
-/** STUB of #110: without behaviour, so that the tests compile. */
+/** Reads one building check layer of a Hamburg WFS completely (ADR-0015). */
 public final class HamburgLayerReader {
 
-    /** STUB of #110. */
-    public HamburgLayerReader(HamburgWfsClient client, WfsFeatureParser parser) {}
+    private final HamburgWfsClient client;
+    private final WfsFeatureParser parser;
 
-    /** STUB of #110. */
+    /**
+     * Creates the reader.
+     *
+     * @param client client of the layer
+     * @param parser parser for the features of the layer
+     */
+    public HamburgLayerReader(HamburgWfsClient client, WfsFeatureParser parser) {
+        this.client = Objects.requireNonNull(client, "client must not be null");
+        this.parser = Objects.requireNonNull(parser, "parser must not be null");
+    }
+
+    /**
+     * Adds all features of the layer to the given empty collector.
+     *
+     * @param layerName name of the layer for error messages
+     * @throws HeatSupplySourceException if the layer cannot be read or is empty, the number of its features differs
+     *     from the announced count or the collector rejects a feature
+     */
     public void readInto(String layerName, BuildingCheckLayerCollector collector) {
-        throw new UnsupportedOperationException("STUB of #110");
+        long announcedCount = client.fetchAll(in -> parser.parse(in, collector::add));
+        requireAnnouncedCount(layerName, collector.count(), announcedCount);
+        collector.requireNotEmpty();
+    }
+
+    private static void requireAnnouncedCount(String layerName, int count, long announcedCount) {
+        if (count != announcedCount) {
+            throw new HeatSupplySourceException("WFS returned " + count + " features of layer " + layerName
+                    + " but announced " + announcedCount + " in the hits response");
+        }
     }
 }

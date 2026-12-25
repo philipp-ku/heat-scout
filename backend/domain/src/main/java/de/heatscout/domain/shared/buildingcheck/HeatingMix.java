@@ -1,17 +1,27 @@
 package de.heatscout.domain.shared.buildingcheck;
 
+import java.util.Objects;
 import java.util.Optional;
 
-/** STUB of #110: without behaviour, so that the tests compile. */
+/**
+ * How the buildings of an area are heated today.
+ *
+ * @param shares the shares per heating type; empty if the source gives no usable ones, which is not the same as 100
+ *     percent unknown
+ */
 public record HeatingMix(Optional<HeatingShares> shares) implements BuildingCheckFact {
+
+    public HeatingMix {
+        Objects.requireNonNull(shares, "shares must not be null");
+    }
 
     @Override
     public BuildingCheckKind kind() {
-        throw new UnsupportedOperationException("STUB of #110");
+        return BuildingCheckKind.HEATING_MIX;
     }
 
     @Override
     public boolean hasValue() {
-        throw new UnsupportedOperationException("STUB of #110");
+        return shares.isPresent();
     }
 }
