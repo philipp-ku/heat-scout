@@ -28,7 +28,7 @@ in code. CRS and layer names below were taken from each service's
 | Owner | Freie und Hansestadt Hamburg; service operated by LGV Hamburg |
 | URL | `https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp` |
 | Service type | OGC WFS 2.0.0 / 1.1.0 |
-| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
 | Attribution text | **Voluntary:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg" (not required by the license; publisher and title of the dataset, decided by the developer on 2026-12-25, see [Q-008](open-questions.md)) |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
 | Layers used | None yet. Planned for US-304: `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category) |

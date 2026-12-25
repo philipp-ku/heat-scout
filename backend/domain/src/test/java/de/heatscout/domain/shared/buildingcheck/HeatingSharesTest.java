@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** The shares of the buildings of one area per heating type (#110, US-304): each 0 to 100, together exactly 100. */
+/** The shares of the buildings of one area per heating type (#110, US-304): each 0 to 100. */
 class HeatingSharesTest {
 
     @Test
@@ -30,13 +30,13 @@ class HeatingSharesTest {
                 .doesNotThrowAnyException();
     }
 
-    @ParameterizedTest(name = "sum {5}")
-    @CsvSource({"0, 0, 0, 0, 0, 0", "0, 21, 0, 77, 1, 99", "0, 21, 0, 79, 1, 101", "100, 100, 100, 100, 100, 500"})
-    void given_shares_with_another_sum_than_100_when_created_then_it_fails_and_names_the_sum(
-            int heatNetwork, int electric, int biogenic, int fossil, int unknown, int sum) {
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new HeatingShares(heatNetwork, electric, biogenic, fossil, unknown))
-                .withMessageContaining(String.valueOf(sum));
+    /** Which sums are accepted is decided by the configured tolerance of the import. */
+    @ParameterizedTest(name = "{0}, {1}, {2}, {3}, {4}")
+    @CsvSource({"0, 21, 0, 77, 1", "0, 21, 0, 79, 1"})
+    void given_rounded_shares_with_the_sum_99_or_101_when_created_then_they_are_valid(
+            int heatNetwork, int electric, int biogenic, int fossil, int unknown) {
+        assertThatCode(() -> new HeatingShares(heatNetwork, electric, biogenic, fossil, unknown))
+                .doesNotThrowAnyException();
     }
 
     /** The other shares make up for the wrong one, so the sum alone does not reveal it. */

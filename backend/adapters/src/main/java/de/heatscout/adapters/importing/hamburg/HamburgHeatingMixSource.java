@@ -21,7 +21,7 @@ public final class HamburgHeatingMixSource implements BuildingCheckSource {
     public static final List<String> PROPERTY_NAMES = List.of();
 
     /** STUB of #110. */
-    public HamburgHeatingMixSource(HamburgWfsClient client, WfsFeatureParser parser) {}
+    public HamburgHeatingMixSource(HamburgWfsClient client, WfsFeatureParser parser, ShareSumTolerance tolerance) {}
 
     @Override
     public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {

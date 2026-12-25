@@ -44,7 +44,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Liquibase changeset {@code 0017-heating-mix.sql} of the Hamburg heating mix (#110, US-304, ADR-0015, ADR-0010): the
  * data set and the kind {@code HEATING_MIX} next to all earlier ones, the detail table that holds either all five
- * shares with the sum 100 or none, cascading deletes, and the rollback with updating again.
+ * shares or none, cascading deletes, and the rollback with updating again.
  */
 @Testcontainers
 @SpringBootTest(
@@ -157,7 +157,7 @@ class HeatingMixSchemaTest {
         assertRejectedWith(CHECK_VIOLATION, () -> insertArea(versionId, "HEATING"));
     }
 
-    // --- all five shares with the sum 100, or none ---
+    // --- all five shares or none; the tolerance for their sum belongs to the import ---
 
     @ParameterizedTest(name = "{0}, {1}, {2}, {3}, {4}")
     @CsvSource({
@@ -167,9 +167,11 @@ class HeatingMixSchemaTest {
         "0, 0, 100, 0, 0",
         "0, 0, 0, 100, 0",
         "0, 0, 0, 0, 100",
+        "0, 21, 0, 77, 1",
+        "0, 21, 0, 79, 1",
         ", , , , "
     })
-    void givenSharesWithTheSum100OrNone_whenInsertingThem_thenTheyAreStoredUnchanged(
+    void givenAllSharesOrNone_whenInsertingThem_thenTheyAreStoredUnchanged(
             Integer heatNetwork, Integer electric, Integer biogenic, Integer fossil, Integer unknown) {
         long areaId = insertArea(insertMixVersion(), HEATING_MIX);
 
@@ -178,7 +180,7 @@ class HeatingMixSchemaTest {
         assertThat(storedShares(areaId)).containsExactly(heatNetwork, electric, biogenic, fossil, unknown);
     }
 
-    /** A comparison with NULL is not false, so a check that only compares the sum would accept these rows. */
+    /** A comparison with NULL is not false, so a check that only compares the values would accept these rows. */
     @ParameterizedTest(name = "{0}, {1}, {2}, {3}, {4}")
     @CsvSource({
         ", 0, 0, 0, 100",
@@ -192,13 +194,6 @@ class HeatingMixSchemaTest {
     })
     void givenOnlySomeShares_whenInsertingThem_thenTheyAreRejected(
             Integer heatNetwork, Integer electric, Integer biogenic, Integer fossil, Integer unknown) {
-        assertSharesRejected(heatNetwork, electric, biogenic, fossil, unknown);
-    }
-
-    @ParameterizedTest(name = "{0}, {1}, {2}, {3}, {4}")
-    @CsvSource({"0, 21, 0, 77, 1", "0, 21, 0, 79, 1", "0, 0, 0, 0, 0"})
-    void givenSharesWithTheSum99Or101Or0_whenInsertingThem_thenTheyAreRejected(
-            int heatNetwork, int electric, int biogenic, int fossil, int unknown) {
         assertSharesRejected(heatNetwork, electric, biogenic, fossil, unknown);
     }
 

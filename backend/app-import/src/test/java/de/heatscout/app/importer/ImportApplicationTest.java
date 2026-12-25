@@ -1855,9 +1855,27 @@ class ImportApplicationTest {
                     .isEqualTo(URI.create("https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp"));
             assertThat(properties.timeout()).isEqualTo(Duration.ofMinutes(5));
             assertThat(properties.downloadDirectory()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+            assertThat(context.getBean(HamburgHeatingMixProperties.class).shareSumTolerance())
+                    .isEqualTo(0.0);
             assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
                     .containsEntry("hamburg-heating-mix", 20);
         }
+    }
+
+    /** BG00003 has the sum 99: no information by default, stored with a tolerance of one percentage point. */
+    @Test
+    void givenAConfiguredShareSumTolerance_whenTheHeatingMixImportRuns_thenSharesWithinItAreStored(
+            CapturedOutput output) throws SQLException {
+        int exitCode = runHeatingMixImport(
+                hamburgWfs(),
+                wfsAnswering(HeatingMixResponses.responder()),
+                "--heatscout.import.hamburg-heating-mix.share-sum-tolerance=1.0");
+
+        assertThat(exitCode).isZero();
+        assertThat(heatingMixAreasOf(activeVersionId(HEATING_MIX_SOURCE_ID)))
+                .hasSize(HeatingMixResponses.EXPECTED_AREAS.size())
+                .contains("HAMBURG|BG00003|HEATING_MIX|0|21|0|77|1");
+        assertThat(output).contains("missing values {HEATING_MIX=1}").doesNotContain("sum of building shares");
     }
 
     // --- context: wiring of both sources (#51) ---
@@ -2079,13 +2097,13 @@ class ImportApplicationTest {
     }
 
     /** Runs the import of the Hamburg heating mix against the given stub. */
-    private int runHeatingMixImport(WfsStubServer hamburg, WfsStubServer heatingMix) {
-        return runImport(
-                berlinWfs(),
-                hamburg,
+    private int runHeatingMixImport(WfsStubServer hamburg, WfsStubServer heatingMix, String... furtherArguments) {
+        List<String> arguments = new ArrayList<>(List.of(
                 "--heatscout.import.hamburg-heating-mix.wfs.base-url=" + heatingMix.baseUrl(),
                 "--heatscout.import.hamburg-heating-mix.wfs.download-directory=" + hamburgDownloadDirectory,
-                SOURCE_HAMBURG_HEATING_MIX);
+                SOURCE_HAMBURG_HEATING_MIX));
+        arguments.addAll(List.of(furtherArguments));
+        return runImport(berlinWfs(), hamburg, arguments.toArray(String[]::new));
     }
 
     /** Points the Hamburg address source at the given stub; the source argument is not part of it. */

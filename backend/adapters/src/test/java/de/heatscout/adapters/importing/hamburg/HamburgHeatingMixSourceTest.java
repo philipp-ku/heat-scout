@@ -66,6 +66,7 @@ class HamburgHeatingMixSourceTest {
     private static final String CREDIT = "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und"
             + " Agrarwirtschaft / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg";
     private static final String SUM_FIELD = "sum of building shares";
+    private static final ShareSumTolerance EXACT = new ShareSumTolerance(0.0);
     private static final String KEY_1 = "BG00001";
     private static final String KEY_2 = "BG00002";
     private static final String KEY_3 = "BG00003";
@@ -262,6 +263,29 @@ class HamburgHeatingMixSourceTest {
         assertThat(result.anomalies()).containsExactly(new SourceAnomaly(KEY_1, SUM_FIELD, sum));
     }
 
+    @ParameterizedTest(name = "tolerance {0}: {1} + 21 + 0 + {2} + 1")
+    @CsvSource({"1.0, 0, 77", "1.0, 0, 79", "1.0, 0, 78", "1.5, 0, 79", "2.0, 0, 76", "2.0, 0, 80"})
+    void given_a_sum_within_the_tolerance_when_read_then_the_shares_are_kept_unchanged_and_nothing_is_reported(
+            double tolerance, int heatNetwork, int fossil) {
+        BuildingCheckReading result = readWithTolerance(
+                tolerance, member(KEY_1, String.valueOf(heatNetwork), "21", "0", String.valueOf(fossil), "1"));
+
+        assertThat(result.areas())
+                .extracting(ImportedBuildingCheckArea::area)
+                .containsExactly(area(KEY_1, heatNetwork, 21, 0, fossil, 1));
+        assertThat(result.anomalies()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "tolerance {0}: fossil {1}, sum {2}")
+    @CsvSource({"0.0, 77, 99", "0.9, 77, 99", "1.0, 76, 98", "1.0, 80, 102", "1.9, 80, 102"})
+    void given_a_sum_outside_the_tolerance_when_read_then_the_area_has_no_information_and_the_sum_is_reported(
+            double tolerance, String fossil, String sum) {
+        BuildingCheckReading result = readWithTolerance(tolerance, member(KEY_1, "0", "21", "0", fossil, "1"));
+
+        assertHasNoInformation(result, KEY_1);
+        assertThat(result.anomalies()).containsExactly(new SourceAnomaly(KEY_1, SUM_FIELD, sum));
+    }
+
     // --- only some shares present ---
 
     /** The present shares add up to 100, 0 or something else; an empty column is an absent element. */
@@ -404,14 +428,21 @@ class HamburgHeatingMixSourceTest {
 
     @Test
     void given_a_null_client_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new HamburgHeatingMixSource(null, parser()));
+        assertThatNullPointerException().isThrownBy(() -> new HamburgHeatingMixSource(null, parser(), EXACT));
     }
 
     @Test
     void given_a_null_parser_when_created_then_it_fails() {
         HamburgWfsClient client = new HamburgWfsClient(HamburgWfsSettings.defaults(), WfsStubServer.httpClient());
 
-        assertThatNullPointerException().isThrownBy(() -> new HamburgHeatingMixSource(client, null));
+        assertThatNullPointerException().isThrownBy(() -> new HamburgHeatingMixSource(client, null, EXACT));
+    }
+
+    @Test
+    void given_a_null_tolerance_when_created_then_it_fails() {
+        HamburgWfsClient client = new HamburgWfsClient(HamburgWfsSettings.defaults(), WfsStubServer.httpClient());
+
+        assertThatNullPointerException().isThrownBy(() -> new HamburgHeatingMixSource(client, parser(), null));
     }
 
     // --- stub service and test data ---
@@ -420,19 +451,28 @@ class HamburgHeatingMixSourceTest {
         return BuildingCheckReading.of(sourceServing(List.of(members)));
     }
 
+    private BuildingCheckReading readWithTolerance(double tolerance, String... members) {
+        return BuildingCheckReading.of(sourceAnswering(serving(List.of(members)), new ShareSumTolerance(tolerance)));
+    }
+
     private HamburgHeatingMixSource sourceServing(List<String> members) {
         return sourceAnswering(serving(members));
     }
 
-    /** Wired from the constants of the source, like the import application does. */
     private HamburgHeatingMixSource sourceAnswering(Function<StubRequest, StubResponse> responder) {
+        return sourceAnswering(responder, EXACT);
+    }
+
+    /** Wired from the constants of the source, like the import application does. */
+    private HamburgHeatingMixSource sourceAnswering(
+            Function<StubRequest, StubResponse> responder, ShareSumTolerance tolerance) {
         stub = WfsStubServer.start(responder);
         HamburgWfsClient client = new HamburgWfsClient(
                 new HamburgWfsSettings(stub.baseUrl(), Duration.ofSeconds(5), downloadDirectory),
                 WfsStubServer.httpClient(),
                 HamburgHeatingMixSource.TYPE_NAME,
                 HamburgHeatingMixSource.PROPERTY_NAMES);
-        return new HamburgHeatingMixSource(client, parser());
+        return new HamburgHeatingMixSource(client, parser(), tolerance);
     }
 
     private static WfsFeatureParser parser() {
