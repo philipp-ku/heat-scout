@@ -1,7 +1,13 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the source is the one the API returns for DS-HH-03.
-import type { BuildingCheckLookupResponse, FactSource, HeatPumpPotential } from '../api/types.ts'
+// made up; the sources are the ones the API returns for DS-HH-03 and DS-BER-01.
+import type {
+  BuildingAge,
+  BuildingCheckLookupResponse,
+  BuildingType,
+  FactSource,
+  HeatPumpPotential,
+} from '../api/types.ts'
 
 export const HAMBURG_ATTRIBUTION =
   'Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft'
@@ -44,8 +50,47 @@ export const nearestPotentialsResponse = hamburgPotentials(
   potentialOf(100, { relation: 'NEAREST' }),
 )
 
-export const berlinBuildingCheckResponse: BuildingCheckLookupResponse = {
-  city: 'BERLIN',
-  buildingType: { status: 'NO_INFORMATION' },
-  buildingAge: { status: 'NO_INFORMATION' },
+export const BERLIN_ATTRIBUTION =
+  'Abwasserwärme: Berliner Wasserbetriebe / Abwasserwärmepotenzial aus dem Kanalnetz, restliche Daten: Geoportal / Wärmeplanung'
+
+export const buildingSource: FactSource = {
+  sourceId: 'DS-BER-01',
+  attributionText: BERLIN_ATTRIBUTION,
+  licenseName: 'Creative Commons Namensnennung 4.0 International Public License',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/legalcode.de',
+  dataDate: '2026-12-25',
+  dataDateKind: 'IMPORT_DATE',
 }
+
+export type BuildingCategory = NonNullable<BuildingType['category']>
+export type AgeClass = NonNullable<BuildingAge['ageClass']>
+
+export const noBuildingType: BuildingType = { status: 'NO_INFORMATION' }
+
+export const noBuildingAge: BuildingAge = { status: 'NO_INFORMATION' }
+
+/** A building type with a value, by default of the block that contains the address. */
+export function buildingTypeOf(
+  category: BuildingCategory,
+  fields: Pick<BuildingType, 'relation' | 'source'> = {},
+): BuildingType {
+  return { status: 'AVAILABLE', category, relation: 'CONTAINS', source: buildingSource, ...fields }
+}
+
+/** A building age with a value, by default of the block that contains the address. */
+export function buildingAgeOf(
+  ageClass: AgeClass,
+  fields: Pick<BuildingAge, 'relation' | 'source'> = {},
+): BuildingAge {
+  return { status: 'AVAILABLE', ageClass, relation: 'CONTAINS', source: buildingSource, ...fields }
+}
+
+/** The answer for a Berlin address. */
+export function berlinBuildings(buildingType: BuildingType, buildingAge: BuildingAge): BuildingCheckLookupResponse {
+  return { city: 'BERLIN', buildingType, buildingAge }
+}
+
+export const berlinBuildingCheckResponse = berlinBuildings(
+  buildingTypeOf('LARGE_APARTMENT_BUILDING'),
+  buildingAgeOf('FROM_1949_TO_1978'),
+)

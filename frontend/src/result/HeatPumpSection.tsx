@@ -1,7 +1,8 @@
 import { Trans, useTranslation } from 'react-i18next'
-import type { BuildingCheckLookupResponse, FactSource, FoundAddress, HeatPumpPotential } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, FoundAddress, HeatPumpPotential } from '../api/types.ts'
+import { Fact } from './Fact.tsx'
 import { LookupSection } from './LookupSection.tsx'
-import { SourceNote } from './SourceNote.tsx'
+import { SourceNotes } from './SourceNotes.tsx'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 
 interface HeatPumpSectionProps {
@@ -32,10 +33,8 @@ function HeatPumpAnswer({ response }: { readonly response: BuildingCheckLookupRe
       )}
       <HeatPumpType type="GROUND_SOURCE" potential={heatPumpGroundSource} />
       <HeatPumpType type="AIR_SOURCE" potential={heatPumpAirSource} />
-      {shown.length > 0 && <p className="heat-pump__note">{t('heatPump.note')}</p>}
-      {distinctSources(shown).map((source) => (
-        <SourceNote key={sourceKey(source)} source={source} />
-      ))}
+      {shown.length > 0 && <p className="result-panel__note">{t('heatPump.note')}</p>}
+      <SourceNotes sources={shown.flatMap(({ source }) => source ?? [])} />
     </>
   )
 }
@@ -50,30 +49,18 @@ function HeatPumpType({ type, potential }: HeatPumpTypeProps) {
   const percent = potential?.buildingSharePercent
 
   return (
-    <>
-      <h3 className="heat-pump__type">{t(`heatPump.type.${type}`)}</h3>
-      <p className="heat-pump__value">
-        {percent === undefined ? (
-          t('heatPump.noInformation')
-        ) : (
-          <Trans i18nKey="heatPump.value" values={{ percent }} components={{ strong: <strong /> }} />
-        )}
-        {/* Without this context, 100 % looks like a special quality of the address. */}
-        {type === 'AIR_SOURCE' && percent === 100 && ` ${t('heatPump.usualInHamburg')}`}
-      </p>
-    </>
+    <Fact title={t(`heatPump.type.${type}`)}>
+      {percent === undefined ? (
+        t('heatPump.noInformation')
+      ) : (
+        <Trans i18nKey="heatPump.value" values={{ percent }} components={{ strong: <strong /> }} />
+      )}
+      {/* Without this context, 100 % looks like a special quality of the address. */}
+      {type === 'AIR_SOURCE' && percent === 100 && ` ${t('heatPump.usualInHamburg')}`}
+    </Fact>
   )
 }
 
 function hasValue(potential: HeatPumpPotential | undefined): potential is HeatPumpPotential {
   return potential?.buildingSharePercent !== undefined
-}
-
-function distinctSources(potentials: readonly HeatPumpPotential[]): FactSource[] {
-  const sources = potentials.flatMap(({ source }) => source ?? [])
-  return [...new Map(sources.map((source) => [sourceKey(source), source])).values()]
-}
-
-function sourceKey({ sourceId, dataDate }: FactSource): string {
-  return `${sourceId} ${dataDate}`
 }

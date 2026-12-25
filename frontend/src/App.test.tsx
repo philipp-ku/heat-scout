@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import type { FoundAddress } from './api/types.ts'
+import type { BuildingCheckLookupRequest, FoundAddress } from './api/types.ts'
 import App from './App.tsx'
 import { i18n } from './i18n/i18n.ts'
 import { HEAT_SUPPLY_SOURCE_ID } from './map/heatSupplyLayers.ts'
@@ -17,7 +17,13 @@ import {
   torstrasse1,
   torstrasse11,
 } from './test/addressFixtures.ts'
-import { bothPotentialsResponse, HAMBURG_ATTRIBUTION } from './test/buildingCheckFixtures.ts'
+import {
+  BERLIN_ATTRIBUTION,
+  berlinBuildingCheckResponse,
+  bothPotentialsResponse,
+  buildingSource,
+  HAMBURG_ATTRIBUTION,
+} from './test/buildingCheckFixtures.ts'
 import { deferred } from './test/deferred.ts'
 import { type FakeMap, fakeMaps, type FakePoint, resetFakeMaps } from './test/fakeMaplibre.ts'
 import { type AreaProperties, areaFills, berlinTileArea, hamburgTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
@@ -28,9 +34,16 @@ import { advanceTime, flushPromises, passDebounce } from './test/timers.ts'
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
 const BUILDING_CHECK_URL = '/api/v1/building-check/lookup'
 const HEAT_PUMPS = 'Heat pumps in the area of your address'
+const BUILDINGS = 'Buildings in your block'
 const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
+
+/** The answer of the building check, which depends on the city of the address. */
+function buildingCheckAnswer(request: unknown) {
+  const { city } = request as BuildingCheckLookupRequest
+  return city === 'HAMBURG' ? bothPotentialsResponse : berlinBuildingCheckResponse
+}
 
 /** Neither the search field nor the map nor the results show an address. */
 function expectNoAddress(): void {
@@ -38,6 +51,7 @@ function expectNoAddress(): void {
   expect(fakeMaps[0].markers).toEqual([])
   expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: BUILDINGS })).not.toBeInTheDocument()
 }
 
 describe('App', () => {
@@ -156,7 +170,7 @@ describe('App with the result panel', () => {
       return json(query.includes('Jungfernstieg') ? matchResponse : candidatesResponse)
     }
     if (url === BUILDING_CHECK_URL) {
-      return json(bothPotentialsResponse)
+      return json(buildingCheckAnswer(body))
     }
     const { location } = body as { location: typeof jungfernstieg1.location }
     const inHamburg = JSON.stringify(location) === JSON.stringify(jungfernstieg1.location)
@@ -165,6 +179,19 @@ describe('App with the result panel', () => {
 
   function lookupCalls() {
     return fetchMock.mock.calls.filter(([url]) => url === LOOKUP_URL)
+  }
+
+  function buildingCheckRequests(): unknown[] {
+    return fetchMock.mock.calls
+      .filter(([url]) => url === BUILDING_CHECK_URL)
+      .map(([, init]) => JSON.parse(String(init?.body)))
+  }
+
+  async function selectJungfernstieg1(input: HTMLElement): Promise<void> {
+    await user.type(input, 'Jungfernstieg 1')
+    await passDebounce()
+    await user.keyboard('{Enter}')
+    await flushPromises()
   }
 
   async function selectTorstrasse11(input: HTMLElement): Promise<void> {
@@ -321,6 +348,7 @@ describe('App with the result panel', () => {
       await user.click(screen.getByRole('radio', { name: '2030' }))
       await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
       expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: BUILDINGS })).toBeInTheDocument()
       expect(fakeMaps[0].markers).toHaveLength(1)
 
       await user.selectOptions(planSelector(), 'Hamburg')
@@ -543,13 +571,10 @@ describe('App with the result panel', () => {
     ])
   })
 
-  it('#105 AC5: given a Hamburg address with its heat pump section, when a Berlin address is selected, then the section disappears without another request', async () => {
+  it('#105 AC5: given a Hamburg address with its heat pump section, when a Berlin address is selected, then the building section replaces it after one request for Berlin', async () => {
     render(<App />)
     const input = screen.getByRole('combobox', { name: 'Address' })
-    await user.type(input, 'Jungfernstieg 1')
-    await passDebounce()
-    await user.keyboard('{Enter}')
-    await flushPromises()
+    await selectJungfernstieg1(input)
     expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
 
     await user.clear(input)
@@ -557,7 +582,53 @@ describe('App with the result panel', () => {
 
     expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
-    expect(fetchMock.mock.calls.filter(([url]) => url === BUILDING_CHECK_URL)).toHaveLength(1)
+    expect(screen.getByRole('region', { name: BUILDINGS })).toBeInTheDocument()
+    expect(buildingCheckRequests()).toEqual([
+      { location: jungfernstieg1.location, city: 'HAMBURG' },
+      { location: torstrasse11.location, city: 'BERLIN' },
+    ])
+  })
+
+  it('#106 AC5: given a Berlin address with its building section, when a Hamburg address is selected, then the heat pump section replaces it', async () => {
+    render(<App />)
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await selectTorstrasse11(input)
+    expect(
+      within(screen.getByRole('region', { name: BUILDINGS })).getByText('Mostly large apartment buildings'),
+    ).toBeInTheDocument()
+
+    await user.clear(input)
+    await selectJungfernstieg1(input)
+
+    expect(screen.queryByRole('region', { name: BUILDINGS })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+  })
+
+  it('#106 AC6: given German as language, when a Berlin address is selected, then the complete building section is German', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('de')
+    })
+    render(<App />)
+
+    await selectTorstrasse11(screen.getByRole('combobox', { name: 'Adresse' }))
+
+    const section = screen.getByRole('region', { name: 'Gebäude in Ihrem Baublock' })
+    const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
+      element.textContent?.replace(/\s+/g, ' ').trim(),
+    )
+    expect(texts.slice(0, -1)).toEqual([
+      'Gebäude in Ihrem Baublock',
+      'Gebäudetyp',
+      'Überwiegend große Mehrfamilienhäuser',
+      'Baujahr der Wohngebäude',
+      'Überwiegend 1949 bis 1978',
+      'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. ' +
+        'Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
+    ])
+    const source = texts.at(-1)
+    expect(source).toContain(`Quelle: ${BERLIN_ATTRIBUTION}, `)
+    expect(source).toContain('Daten abgerufen am 25.12.2026.')
+    expect(section.querySelector(`a[href="${buildingSource.licenseUrl}"]`)).toBeInTheDocument()
   })
 })
 
@@ -589,7 +660,7 @@ describe('App with a click on the map', () => {
       return json(location.coordinates[0] < 11 ? hamburgInsideResponse : berlinInsideResponse)
     }
     if (url === BUILDING_CHECK_URL) {
-      return json(bothPotentialsResponse)
+      return json(buildingCheckAnswer(body))
     }
     const { query } = body as { query: string }
     return json(query.includes('Jungfernstieg') ? matchResponse : candidatesResponse)
@@ -815,6 +886,18 @@ describe('App with a click on the map', () => {
     const section = screen.getByRole('region', { name: HEAT_PUMPS })
     expect(within(section).getByText('64 % of the buildings')).toBeInTheDocument()
     expect(requestsTo(BUILDING_CHECK_URL)).toEqual([{ location: address.location, city: 'HAMBURG' }])
+  })
+
+  it('#106: given a clicked address in Berlin, when it is selected, then its building section is shown like for a searched one', async () => {
+    const map = renderAtStreetLevel()
+    const address = addressAt(map, FREE_POINT)
+
+    await selectByClick(map, address)
+
+    const section = screen.getByRole('region', { name: BUILDINGS })
+    expect(within(section).getByText('Mostly large apartment buildings')).toBeInTheDocument()
+    expect(within(section).getByText('Mostly 1949 to 1978')).toBeInTheDocument()
+    expect(requestsTo(BUILDING_CHECK_URL)).toEqual([{ location: address.location, city: 'BERLIN' }])
   })
 
   it('given Berlin and 2030, when the user clicks an address in Berlin, then the year stays', async () => {

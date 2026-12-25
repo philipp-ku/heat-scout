@@ -4,7 +4,7 @@ import { lookUpBuildingCheck } from '../api/lookUpBuildingCheck.ts'
 import { type LookupOutcome, lookUpHeatSupplyArea } from '../api/lookUpHeatSupplyArea.ts'
 import type { HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { jungfernstieg1, torstrasse1 } from '../test/addressFixtures.ts'
-import { bothPotentialsResponse } from '../test/buildingCheckFixtures.ts'
+import { berlinBuildingCheckResponse, bothPotentialsResponse } from '../test/buildingCheckFixtures.ts'
 import { deferred } from '../test/deferred.ts'
 import {
   berlinAreaWithUncoveredYear,
@@ -27,6 +27,7 @@ const buildingCheckMock = vi.mocked(lookUpBuildingCheck)
 
 const PANEL_NAME = 'Heat supply at this address'
 const HEAT_PUMP_NAME = 'Heat pumps in the area of your address'
+const BUILDINGS_NAME = 'Buildings in your block'
 const LABEL_CONTAINS = 'Area of your address'
 const LABEL_NEAREST = 'Nearest area'
 const LABEL_NEARBY = 'Adjacent area'
@@ -274,11 +275,13 @@ describe('ResultPanel', () => {
       expect(panel()).not.toContainElement(heatPumpSection())
     })
 
-    it('given a Berlin address (AC5), when the panel is shown, then there is no heat pump section and no building check request', async () => {
+    it('given a Berlin address (AC5), when the panel is shown, then there is no heat pump section, and the building check is requested for Berlin', async () => {
       await renderAreas(berlinInsideResponse)
 
       expect(screen.queryByRole('region', { name: HEAT_PUMP_NAME })).not.toBeInTheDocument()
-      expect(buildingCheckMock).not.toHaveBeenCalled()
+      expect(buildingCheckMock).toHaveBeenCalledTimes(1)
+      const [{ location, city }] = buildingCheckMock.mock.calls[0]
+      expect({ location, city }).toEqual({ location: torstrasse1.location, city: 'BERLIN' })
     })
 
     it('given a failed building check (AC6), when the panel is shown, then the heat supply result stays and only the heat pump section shows an error', async () => {
@@ -329,6 +332,83 @@ describe('ResultPanel', () => {
       buildingCheckMock.mockResolvedValue({ kind: 'failed' })
       renderPanel(jungfernstieg1)
       await screen.findByText(HEAT_PUMP_FAILED)
+
+      for (const spy of spies.all) {
+        expect(spy).not.toHaveBeenCalled()
+      }
+      expect(window.localStorage).toHaveLength(0)
+      expect(window.sessionStorage).toHaveLength(0)
+    })
+  })
+
+  // The criteria numbers below are those of #106.
+  describe('#106: building section', () => {
+    const BUILDING_TYPE = 'Mostly large apartment buildings'
+    const BUILDING_AGE = 'Mostly 1949 to 1978'
+    const BUILDINGS_FAILED = 'The information on the buildings is currently unavailable. Please try again later.'
+
+    function buildingSection(): HTMLElement {
+      return screen.getByRole('region', { name: BUILDINGS_NAME })
+    }
+
+    beforeEach(() => {
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: berlinBuildingCheckResponse })
+    })
+
+    it('given a Berlin address (AC1), when the panel is shown, then the building section follows the heat supply result', async () => {
+      answerWith(berlinInsideResponse)
+
+      renderPanel()
+
+      expect(await within(panel()).findByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(await within(buildingSection()).findByText(BUILDING_TYPE)).toBeInTheDocument()
+      expect(within(buildingSection()).getByText(BUILDING_AGE)).toBeInTheDocument()
+      expect(precedes(panel(), buildingSection())).toBe(true)
+      expect(panel()).not.toContainElement(buildingSection())
+    })
+
+    it('given a Hamburg address (AC5), when the panel is shown, then there is no building section', async () => {
+      answerWith(hamburgInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: bothPotentialsResponse })
+
+      renderPanel(jungfernstieg1)
+
+      expect(await screen.findByText('64 % of the buildings')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: BUILDINGS_NAME })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('region')).toHaveLength(2)
+    })
+
+    it('given a failed building check, when the panel is shown, then the heat supply result stays and only the building section shows an error', async () => {
+      answerWith(berlinInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'failed' })
+
+      renderPanel()
+
+      expect(await screen.findByText(BUILDINGS_FAILED)).toBeInTheDocument()
+      expect(buildingSection()).toContainElement(screen.getByText(BUILDINGS_FAILED))
+      expect(await within(panel()).findByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(screen.queryByText(FAILED_TEXT)).not.toBeInTheDocument()
+    })
+
+    it('given a failed heat supply lookup, when the panel is shown, then the building values are still shown', async () => {
+      lookUpMock.mockResolvedValue({ kind: 'failed' })
+
+      renderPanel()
+
+      expect(await within(panel()).findByText(FAILED_TEXT)).toBeInTheDocument()
+      expect(await within(buildingSection()).findByText(BUILDING_TYPE)).toBeInTheDocument()
+      expect(screen.queryByText(BUILDINGS_FAILED)).not.toBeInTheDocument()
+    })
+
+    it('given a Berlin address with an answer and then a failure, when the panel is shown, then nothing is written to the console or to web storage', async () => {
+      const spies = spyOnConsoleAndStorage()
+      answerWith(berlinInsideResponse)
+      const { unmount } = renderPanel()
+      await screen.findByText(BUILDING_TYPE)
+      unmount()
+      buildingCheckMock.mockResolvedValue({ kind: 'failed' })
+      renderPanel()
+      await screen.findByText(BUILDINGS_FAILED)
 
       for (const spy of spies.all) {
         expect(spy).not.toHaveBeenCalled()

@@ -61,6 +61,36 @@ export const de: Translation = {
       'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für Ihr Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. Ob sie zu Ihrem Gebäude passt, klärt ein Fachbetrieb.',
     failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
+  building: {
+    title: 'Gebäude in Ihrem Baublock',
+    typeTitle: 'Gebäudetyp',
+    type: {
+      DETACHED_HOUSE: 'Überwiegend Einfamilienhäuser',
+      TERRACED_HOUSE: 'Überwiegend Reihenhäuser',
+      APARTMENT_BUILDING: 'Überwiegend Mehrfamilienhäuser',
+      LARGE_APARTMENT_BUILDING: 'Überwiegend große Mehrfamilienhäuser',
+      NON_RESIDENTIAL_BUILDING: 'Überwiegend Gebäude, die nicht zum Wohnen dienen',
+      UNKNOWN: 'In den Daten ist der Gebäudetyp als unbekannt angegeben.',
+    },
+    ageTitle: 'Baujahr der Wohngebäude',
+    age: {
+      BEFORE_1919: 'Überwiegend vor 1919',
+      FROM_1919_TO_1948: 'Überwiegend 1919 bis 1948',
+      FROM_1949_TO_1978: 'Überwiegend 1949 bis 1978',
+      FROM_1979_TO_1990: 'Überwiegend 1979 bis 1990',
+      FROM_1991_TO_2000: 'Überwiegend 1991 bis 2000',
+      FROM_2001_TO_2010: 'Überwiegend 2001 bis 2010',
+      FROM_2011_TO_2019: 'Überwiegend 2011 bis 2019',
+      SINCE_2020: 'Überwiegend 2020 oder später',
+      MIXED: 'Verschiedene Baujahre, kein Zeitraum überwiegt',
+      NO_RESIDENTIAL_BUILDINGS: 'Die Daten nennen hier keine Wohngebäude.',
+    },
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    nearestHint: 'Ihre Adresse liegt in keinem Block dieser Daten. Der Wert gilt für den nächstgelegenen Block.',
+    note:
+      'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
+    failed: 'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+  },
   source: {
     label: 'Quelle:',
     date: {
