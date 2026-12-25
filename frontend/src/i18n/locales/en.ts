@@ -92,6 +92,26 @@ export const en = {
       'The information describes the whole block, not your building. Your building may be of a different type or age.',
     failed: 'The information on the buildings is currently unavailable. Please try again later.',
   },
+  // Geothermal use at a Berlin address (US-305). No text may say that a permit exists.
+  geothermal: {
+    title: 'Geothermal energy at your address',
+    permission: {
+      NOT_PERMITTED:
+        "<strong>According to the city's data, geothermal use is not permitted here.</strong> The address is in a water protection area, so a ground-source heat pump is not an option. Air-source heat pumps are not affected by this.",
+      NO_FURTHER_MEASURES:
+        '<strong>Geothermal use can be permitted here in principle.</strong> The data name no special requirements for this place.',
+      FIRST_BOREHOLE_SUPERVISED:
+        '<strong>Geothermal use can be permitted here in principle.</strong> At least the first borehole must be supervised by a geologist.',
+      ALL_BOREHOLES_SUPERVISED_AND_MONITORED:
+        '<strong>Geothermal use can be permitted here in principle.</strong> All boreholes must be supervised by a geologist. Their sealing must be monitored automatically and documented.',
+      WATER: 'The data list this place as water. No information about geothermal use is available.',
+    },
+    noInformation: 'No information is available.',
+    nearestHint: 'Your address is not in any area of these data. The nearest area is shown.',
+    note: 'This information is for orientation and is not a permit. The water authority decides every case.',
+    permitLink: 'Information from the city about the permit',
+    failed: 'The information on geothermal use is currently unavailable. Please try again later.',
+  },
   // Source of a shown value; its other parts are the texts of map.attribution.
   source: {
     label: 'Source:',

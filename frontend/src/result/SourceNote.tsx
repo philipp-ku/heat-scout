@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FactSource } from '../api/types.ts'
 import { formatDate } from '../i18n/formatDate.ts'
-import { CC_BY_4_0, datasetUrlOf, DL_DE_BY_2_0 } from '../sources.ts'
+import { CC_BY_4_0, datasetUrlOf, DL_DE_BY_2_0, DL_DE_ZERO_2_0 } from '../sources.ts'
+import { ExternalLink } from './ExternalLink.tsx'
 
-// Licenses that are shown with their short label, as in the credits of the map.
-const LABELLED_LICENSES = [DL_DE_BY_2_0, CC_BY_4_0]
+// Licenses that are shown with their short label.
+const LABELLED_LICENSES = [DL_DE_BY_2_0, DL_DE_ZERO_2_0, CC_BY_4_0]
 
 interface SourceNoteProps {
   readonly source: FactSource
@@ -29,13 +29,5 @@ export function SourceNote({ source }: SourceNoteProps) {
       )}
       , {t('map.attribution.modified')}. {t(`source.date.${dataDateKind}`, { date: formatDate(dataDate, i18n.language) })}
     </p>
-  )
-}
-
-function ExternalLink({ url, children }: { readonly url: string; readonly children: ReactNode }) {
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   )
 }

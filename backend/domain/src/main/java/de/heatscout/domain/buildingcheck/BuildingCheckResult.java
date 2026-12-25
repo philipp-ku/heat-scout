@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Result of a building check lookup (US-301, US-302, US-303).
+ * Result of a building check lookup (US-301, US-302, US-303, US-305).
  *
  * @param city city whose facts were looked up
  * @param facts the facts with a value, at most one per kind of the city; a missing kind means no information

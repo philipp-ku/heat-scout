@@ -2,12 +2,21 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FactSource } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
-import { BERLIN_ATTRIBUTION, buildingSource, HAMBURG_ATTRIBUTION, heatPumpSource } from '../test/buildingCheckFixtures.ts'
+import {
+  BERLIN_ATTRIBUTION,
+  buildingSource,
+  GEOTHERMAL_ATTRIBUTION,
+  geothermalSource,
+  HAMBURG_ATTRIBUTION,
+  heatPumpSource,
+} from '../test/buildingCheckFixtures.ts'
 import { datasetUrlOf } from '../sources.ts'
 import { SourceNote } from './SourceNote.tsx'
 
 const LICENSE_URL = 'https://www.govdata.de/dl-de/by-2-0'
 const DATASET_URL = 'https://metaver.de/trefferanzeige?docuuid=d4a3dd14-92ef-43ed-8f0d-7ffd2a807cae'
+const GEOTHERMAL_DATASET_URL =
+  'https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/d4edbb04-512a-4079-9b14-bf6388b23fb9'
 
 const withoutAttribution: FactSource = { ...heatPumpSource, attributionText: undefined }
 const unknownSource: FactSource = { ...heatPumpSource, sourceId: 'DS-XX-99' }
@@ -37,6 +46,14 @@ describe('SourceNote', () => {
     )
     expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', buildingSource.licenseUrl)
     expect(screen.getByRole('link', { name: 'Dataset' })).toHaveAttribute('href', datasetUrlOf('DS-BER-01'))
+  })
+
+  it('#114 AC4: given the source of the geothermal permission, when it is shown, then credit, short license name, dataset and data date are named and linked', () => {
+    expect(noteText(geothermalSource)).toBe(
+      `Source: ${GEOTHERMAL_ATTRIBUTION}, dl-de/zero-2-0, Dataset, data modified. Data retrieved on 25 December 2026.`,
+    )
+    expect(screen.getByRole('link', { name: 'dl-de/zero-2-0' })).toHaveAttribute('href', geothermalSource.licenseUrl)
+    expect(screen.getByRole('link', { name: 'Dataset' })).toHaveAttribute('href', GEOTHERMAL_DATASET_URL)
   })
 
   it('given a revision date, when the source is shown, then the data date is "as of"', () => {
@@ -85,8 +102,8 @@ describe('SourceNote', () => {
   })
 
   it('given another license, when the source is shown, then the link has the name and the address of the API response', () => {
-    const licenseName = 'Datenlizenz Deutschland – Zero – Version 2.0'
-    const licenseUrl = 'https://www.govdata.de/dl-de/zero-2-0'
+    const licenseName = 'Creative Commons Zero 1.0 Universal'
+    const licenseUrl = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
     render(<SourceNote source={{ ...heatPumpSource, licenseName, licenseUrl }} />)
 

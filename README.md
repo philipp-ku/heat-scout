@@ -42,10 +42,9 @@ Run all steps from the repository root.
    The script builds the images and imports all sources. The address
    search needs `berlin-addresses` and `hamburg-addresses`, the results need
    `berlin` and `hamburg`. `berlin-buildings` and
-   `hamburg-heat-pump-potential` provide the building check.
-   `berlin-geothermal-permission` is imported for it as well, but the app does
-   not show it yet. Run the script again whenever you want to refresh the
-   data.
+   `hamburg-heat-pump-potential` provide the building check, and
+   `berlin-geothermal-permission` the information on geothermal use in Berlin.
+   Run the script again whenever you want to refresh the data.
 
 2. Create the tile file of the base map, about 200 MB (see
    [docs/basemap.md](docs/basemap.md)). Without it the map stays empty, but the
