@@ -16,6 +16,12 @@ export type AreaProperties = Readonly<Record<string, string | number>>
 
 export type AreaFill = { readonly color: string; readonly opacity: number } | { readonly pattern: string }
 
+export interface OutlineStyle {
+  readonly color: string
+  readonly opacity: number
+  readonly width: number
+}
+
 const POLYGON = 3
 const STREET_LEVEL_ZOOM = 15
 
@@ -86,6 +92,31 @@ export function isOutlined(
   zoom: number = STREET_LEVEL_ZOOM,
 ): boolean {
   return matchingLayers(layers, 'line', area, zoom).length > 0
+}
+
+/** The style of every visible outline of an area or building at a zoom level. */
+export function outlineStyles(
+  layers: readonly LayerSpecification[],
+  properties: AreaProperties,
+  zoom: number,
+): OutlineStyle[] {
+  return matchingLayers(layers, 'line', properties, zoom)
+    .map((layer) => {
+      const color = evaluate(layer, 'paint', 'line-color', properties, zoom) as Color
+      const [red, green, blue, alpha] = color.rgb
+      return {
+        color: String(new Color(red, green, blue, 1)),
+        // The transparency may be part of the colour or a property of its own.
+        opacity: alpha * Number(evaluate(layer, 'paint', 'line-opacity', properties, zoom)),
+        width: Number(evaluate(layer, 'paint', 'line-width', properties, zoom)),
+      }
+    })
+    .filter(({ opacity, width }) => opacity > 0 && width > 0)
+}
+
+/** The lines around buildings of the base map; its labels of house numbers use the same data. */
+export function isBuildingOutline(layer: LayerSpecification): boolean {
+  return layer.type === 'line' && layer['source-layer'] === 'buildings'
 }
 
 function matchingLayers(

@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
 import { attributionHtml } from './attributions.ts'
+import { BUILDING_OUTLINES_LAYER_ID } from './baseMapStyle.ts'
 import type { BaseYear, City } from './heatPlans.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
 import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
@@ -185,7 +186,19 @@ function showHeatSupplyLayers(map: Map, layers: LayerSpecification[]): void {
   layers.filter(({ id }) => map.getLayer(id)).forEach(({ id }) => map.removeLayer(id))
   const firstLabel = map.getStyle().layers.find(({ type }) => type === 'symbol')?.id
   for (const layer of layers) {
-    // The areas lie below the labels of the base map, their own texts above everything.
-    map.addLayer(layer, layer.type === 'symbol' ? undefined : firstLabel)
+    map.addLayer(layer, layerAbove(layer, firstLabel))
+  }
+}
+
+/** The layer of the base map that a heat supply layer lies directly below; undefined puts it on top. */
+function layerAbove({ type }: LayerSpecification, firstLabel: string | undefined): string | undefined {
+  switch (type) {
+    case 'fill':
+      // The areas would cover the building outlines.
+      return BUILDING_OUTLINES_LAYER_ID
+    case 'symbol':
+      return undefined
+    default:
+      return firstLabel
   }
 }
