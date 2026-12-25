@@ -106,7 +106,7 @@ function channels(pixel: number): Rgb {
 export function coveredCorners(marker: Locator): Promise<{ x: number; y: number }[]> {
   return marker.evaluate((element) => {
     const { left, right, top, bottom } = element.getBoundingClientRect()
-    const covers = [...document.querySelectorAll('.app-card, section, .maplibregl-ctrl-attrib')].map((cover) =>
+    const covers = [...document.querySelectorAll('.app-card, .map-panel, .maplibregl-ctrl-attrib')].map((cover) =>
       cover.getBoundingClientRect(),
     )
     const corners = [left, right].flatMap((x) => [top, bottom].map((y) => ({ x, y })))

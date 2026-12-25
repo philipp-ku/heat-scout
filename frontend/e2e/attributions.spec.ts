@@ -1,6 +1,6 @@
 // US-205 AC4, NFR-006, #76 criterion 3: all credits are visible without interaction.
 import { expect, type Locator, type Page } from '@playwright/test'
-import { torstrasse11 } from '../src/test/addressFixtures.ts'
+import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
 import { berlinBoundaryResponse } from '../src/test/lookupFixtures.ts'
 import { waitForDrawnMap } from './support/map.ts'
 import { test } from './support/test.ts'
@@ -122,6 +122,17 @@ test('given a long result, when the legend is open as well, then all credits sta
     await page.getByText('Legend', { exact: true }).click()
   }
   await expect(legend).toHaveAttribute('open')
+
+  expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
+})
+
+test('given a Hamburg result with heat pump values, when it is shown, then all credits stay visible', async ({ page }) => {
+  await page.goto('/')
+  await waitForDrawnMap(page)
+
+  await page.getByRole('combobox', { name: 'Address' }).fill('Jungfernstieg 1')
+  await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
+  await expect(page.getByText('64 % of the buildings')).toBeAttached()
 
   expect(await hiddenTexts(page.locator('.maplibregl-ctrl-attrib'))).toEqual([])
 })

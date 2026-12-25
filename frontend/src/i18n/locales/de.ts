@@ -46,6 +46,28 @@ export const de: Translation = {
       NEARBY: 'Angrenzendes Gebiet',
     },
   },
+  heatPump: {
+    title: 'Wärmepumpen im Gebiet Ihrer Adresse',
+    type: {
+      GROUND_SOURCE: 'Erdwärmepumpe',
+      AIR_SOURCE: 'Luftwärmepumpe',
+    },
+    value: '<strong>{{percent}}\u00a0% der Gebäude</strong> in diesem Gebiet könnten theoretisch damit beheizt werden.',
+    usualInHamburg: 'Das ist in den meisten Gebieten Hamburgs so.',
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    nearestHint:
+      'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
+    note:
+      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für Ihr Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. Ob sie zu Ihrem Gebäude passt, klärt ein Fachbetrieb.',
+    failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+  },
+  source: {
+    label: 'Quelle:',
+    date: {
+      IMPORT_DATE: 'Daten abgerufen am {{date}}.',
+      REVISION_DATE: 'Datenstand: {{date}}.',
+    },
+  },
   summary: {
     asOf: 'Stand {{year}}:',
     since: 'Ab {{year}}:',

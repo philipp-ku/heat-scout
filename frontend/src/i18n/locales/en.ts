@@ -44,6 +44,30 @@ export const en = {
       NEARBY: 'Adjacent area',
     },
   },
+  // Potential of heat pumps in the area of a Hamburg address (US-301).
+  heatPump: {
+    title: 'Heat pumps in the area of your address',
+    type: {
+      GROUND_SOURCE: 'Ground-source heat pump',
+      AIR_SOURCE: 'Air-source heat pump',
+    },
+    value: '<strong>{{percent}}\u00a0% of the buildings</strong> in this area could theoretically be heated with it.',
+    // Only for 100 % of the air-source heat pumps: 83 % of the areas had it on 2026-12-24.
+    usualInHamburg: 'This is the case in most areas of Hamburg.',
+    noInformation: 'No information is available.',
+    nearestHint: 'Your address is not in any area of these data. The values of the nearest area are shown.',
+    note:
+      'The values are a theoretical estimate for the whole area, not for your building. A heat pump may be possible even if the value is low. A specialist can tell you whether it suits your building.',
+    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+  },
+  // Source of a shown value; its other parts are the texts of map.attribution.
+  source: {
+    label: 'Source:',
+    date: {
+      IMPORT_DATE: 'Data retrieved on {{date}}.',
+      REVISION_DATE: 'Data as of {{date}}.',
+    },
+  },
   // Summary of an area at the address: full sentences for the latest state, year labels and notes.
   summary: {
     asOf: 'As of {{year}}:',

@@ -1,23 +1,23 @@
 import type { TFunction } from 'i18next'
+import { datasetUrlOf, DL_DE_BY_2_0, type LinkedSourceId } from '../sources.ts'
 
 interface LicensedSource {
   /** Official name of the data provider, never translated. */
   provider: string
-  /** Id of the metadata record in MetaVer. */
-  recordId: string
+  sourceId: LinkedSourceId
 }
 
 // Sources under dl-de/by-2-0 with the attribution texts of docs/data-sources.md.
 const HAMBURG_SOURCES: readonly LicensedSource[] = [
-  // DS-HH-04, heat supply areas
+  // Heat supply areas
   {
     provider: 'Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft',
-    recordId: 'a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0',
+    sourceId: 'DS-HH-04',
   },
-  // DS-HH-05, addresses
+  // Addresses
   {
     provider: 'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung',
-    recordId: '965FE8FF-6A47-403D-B252-C545DCC2A7E0',
+    sourceId: 'DS-HH-05',
   },
 ]
 
@@ -27,12 +27,9 @@ export function attributionHtml(t: TFunction): string[] {
   return [openStreetMap, ...HAMBURG_SOURCES.map((source) => licensedSourceHtml(source, t))]
 }
 
-function licensedSourceHtml({ provider, recordId }: LicensedSource, t: TFunction): string {
-  const license = link('https://www.govdata.de/dl-de/by-2-0', 'dl-de/by-2-0')
-  const dataset = link(
-    `https://metaver.de/trefferanzeige?docuuid=${recordId}`,
-    t('map.attribution.dataset'),
-  )
+function licensedSourceHtml({ provider, sourceId }: LicensedSource, t: TFunction): string {
+  const license = link(DL_DE_BY_2_0.url, DL_DE_BY_2_0.label)
+  const dataset = link(datasetUrlOf(sourceId), t('map.attribution.dataset'))
   return `${provider}, ${license}, ${dataset}, ${t('map.attribution.modified')}`
 }
 

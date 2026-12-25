@@ -6,6 +6,12 @@
   overflow-y: auto;
 }
 
+.result-panel > section + section {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d0d0d0;
+}
+
 .result-panel__title {
   margin: 0 0 0.5rem;
   font-size: 1.125rem;
@@ -38,4 +44,25 @@
 .area-summary__notes {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;
+}
+
+.heat-pump__type {
+  margin: 0.75rem 0 0;
+  font-size: 1rem;
+}
+
+.heat-pump__value {
+  margin: 0.25rem 0 0;
+}
+
+.heat-pump__note {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.source-note {
+  margin: 0.5rem 0 0;
+  color: #444;
+  font-size: 0.75rem;
+  overflow-wrap: break-word;
 }
