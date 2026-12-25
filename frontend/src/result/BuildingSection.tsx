@@ -52,7 +52,7 @@ interface BlockFactProps {
   readonly relation: (BuildingType | BuildingAge)['relation']
 }
 
-/** Type and age come from different blocks of the source, so each value has its own hint. */
+/** The two layers of the source cover different blocks, so each value has its own hint. */
 function BlockFact({ title, value, relation }: BlockFactProps) {
   const { t } = useTranslation()
 
