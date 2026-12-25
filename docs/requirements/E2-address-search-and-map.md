@@ -199,9 +199,10 @@ areas on a map so that I understand the situation in my neighbourhood.
    **Then** only the base years of this plan can be selected, and the selected
    year stays if the plan has it, otherwise it changes to 2040.
 8. **Given** any map position
-   **When** I select a heat plan
+   **When** I select another heat plan
    **Then** the map moves to the area of this plan at a zoom level that shows
-   heat supply areas, and a selected address stays selected.
+   heat supply areas, and a selected address is removed together with its marker
+   and result.
 9. **Given** a selected heat plan
    **When** I select an address in the other city
    **Then** the heat plan of the address is selected and the map moves to the
@@ -225,6 +226,8 @@ ADR-0006: MapLibre GL JS, a self-hosted Protomaps PMTiles base map
 (DS-MAP-01) and heat layers served with PostGIS `ST_AsMVT`.
 Ticket #135 (AC12, requested by the developer on 2026-12-25) draws the
 building outlines from the base map, from zoom 15.
+Ticket #140 changed AC8 (decided by the developer on 2026-12-25): before, a
+selected address stayed selected when another heat plan was selected.
 
 ### US-206: Select an address on the map
 

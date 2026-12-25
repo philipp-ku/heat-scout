@@ -440,6 +440,50 @@ describe('AddressSearch', () => {
 
       expect(onEdit).toHaveBeenCalledTimes(1)
     })
+
+    it('#140 AC1: given an address from the map, when it is removed from outside, then the field is empty without a search or a report', async () => {
+      const { input, setAddress } = renderWithAddress()
+      setAddress(torstrasse1)
+
+      setAddress(undefined)
+      await passDebounce()
+
+      expect(input).toHaveValue('')
+      expectListClosed(input)
+      expect(searchAddressMock).not.toHaveBeenCalled()
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(onEdit).not.toHaveBeenCalled()
+    })
+
+    it('#140 AC1: given an address selected in the list, when it is removed from outside, then the field is empty without another search or report', async () => {
+      const { input, setAddress } = renderWithAddress()
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+      await user.click(screen.getByRole('option', { name: torstrasse1.formatted }))
+      setAddress(torstrasse1)
+
+      setAddress(undefined)
+      await passDebounce()
+
+      expect(input).toHaveValue('')
+      expectListClosed(input)
+      expect(searchAddressMock).toHaveBeenCalledTimes(1)
+      expect(onSelect).toHaveBeenCalledTimes(1)
+      expect(onEdit).not.toHaveBeenCalled()
+    })
+
+    it('#140: given an address removed from outside, when the user types, then a normal search starts and onEdit is not called', async () => {
+      const { input, setAddress } = renderWithAddress()
+      setAddress(jungfernstieg1)
+      setAddress(undefined)
+
+      await typeAndWaitForAnswer(input, 'Torstr 1')
+
+      expect(onEdit).not.toHaveBeenCalled()
+      expect(input).toHaveValue('Torstr 1')
+      expect(searchAddressMock).toHaveBeenCalledTimes(1)
+      expect(searchAddressMock).toHaveBeenCalledWith('Torstr 1', expect.any(AbortSignal))
+      expect(optionTexts()).toEqual([torstrasse1.formatted, torstrasse11.formatted])
+    })
   })
 
   describe('accessibility', () => {
