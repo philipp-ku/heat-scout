@@ -13,7 +13,6 @@ import java.util.TreeSet;
 import javax.sql.DataSource;
 import liquibase.Scope;
 import liquibase.command.CommandScope;
-import liquibase.command.core.UpdateCommandStep;
 import liquibase.command.core.UpdateCountCommandStep;
 import liquibase.command.core.helpers.DatabaseChangelogCommandStep;
 import liquibase.command.core.helpers.DbUrlConnectionArgumentsCommandStep;
@@ -31,7 +30,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Migration of existing data versions to the data set of #119 (criterion 1, ADR-0010, ADR-0015): a database migrated
- * up to changeset 0007 is updated to the current changelog. Every version gets the data set of its import and keeps
+ * up to changeset 0007 is updated to changeset 0008. Every version gets the data set of its import and keeps
  * everything else; a version of an unknown source makes the migration fail without changing anything. Runs Liquibase
  * directly without Spring, so the API does not migrate the database to the latest changeset at startup.
  */
@@ -81,7 +80,7 @@ class DataVersionDataSetMigrationTest {
         List<String> before = jdbc.queryForList(ORIGINAL_COLUMNS, String.class);
         assertThat(before).hasSize(DATA_SET_BY_SOURCE.size() * STATUSES.size());
 
-        update(dataSource);
+        updateToDataSet(dataSource);
 
         assertThat(jdbc.queryForList(ORIGINAL_COLUMNS, String.class)).isEqualTo(before);
         DATA_SET_BY_SOURCE.forEach((sourceId, dataSet) -> assertThat(jdbc.queryForList(
@@ -100,7 +99,7 @@ class DataVersionDataSetMigrationTest {
         insertDataVersion(jdbc, SOURCE_WITHOUT_DATA_SET, "ACTIVE", FIRST_CREATED_AT);
         List<String> before = jdbc.queryForList(ORIGINAL_COLUMNS, String.class);
 
-        Throwable failure = catchThrowable(() -> update(dataSource));
+        Throwable failure = catchThrowable(() -> updateToDataSet(dataSource));
 
         assertThat(failure).as("failure of the migration").isNotNull();
         assertThat(NestedExceptionUtils.getMostSpecificCause(failure))
@@ -159,8 +158,12 @@ class DataVersionDataSetMigrationTest {
                 """, sourceId, status, createdAt, wasActivated ? createdAt.plusMinutes(10) : null);
     }
 
-    private static void update(DataSource dataSource) throws Exception {
-        runLiquibase(dataSource, new CommandScope(UpdateCommandStep.COMMAND_NAME));
+    /** Applies only changeset 0008, because later changesets may change the versions as well (#130). */
+    private static void updateToDataSet(DataSource dataSource) throws Exception {
+        runLiquibase(
+                dataSource,
+                new CommandScope(UpdateCountCommandStep.COMMAND_NAME)
+                        .addArgumentValue(UpdateCountCommandStep.COUNT_ARG, 1));
     }
 
     private static void runLiquibase(DataSource dataSource, CommandScope command) throws Exception {

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { datasetUrlOf, DL_DE_BY_2_0, type LinkedSourceId } from '../sources.ts'
+import type { City } from './heatPlans.ts'
 
 interface LicensedSource {
   /** Official name of the data provider, never translated. */
@@ -22,7 +23,8 @@ const HAMBURG_SOURCES: readonly LicensedSource[] = [
 ]
 
 /** The credits of all shown data sources as HTML, OpenStreetMap first (US-205 AC4, NFR-006). */
-export function attributionHtml(t: TFunction): string[] {
+// STUB (#130): the parameter exists only so that the tests compile; the implementation uses it.
+export function attributionHtml(t: TFunction, _cities: readonly City[]): string[] {
   const openStreetMap = `© ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap')}`
   return [openStreetMap, ...HAMBURG_SOURCES.map((source) => licensedSourceHtml(source, t))]
 }

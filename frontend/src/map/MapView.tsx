@@ -22,6 +22,8 @@ interface MapViewProps {
   readonly target: MapTarget
   /** The selected address; its result covers a part of the map. */
   readonly location?: GeoJsonPoint
+  /** STUB (#130): the city of the selected address; not used yet, so that the tests compile. */
+  readonly addressCity?: City
   /** Called when the user selects an address with a click on the map. */
   readonly onAddressSelect: (address: FoundAddress) => void
 }

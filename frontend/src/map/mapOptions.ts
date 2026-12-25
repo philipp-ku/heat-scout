@@ -14,7 +14,7 @@ const MIN_ZOOM = 5.5
 
 /** The base map with its credits; `useMap` sets the start view. */
 export function mapOptions(language: Language, t: TFunction): Omit<MapOptions, 'container'> {
-  const [openStreetMap, ...otherCredits] = attributionHtml(t)
+  const [openStreetMap, ...otherCredits] = attributionHtml(t, [])
   const style = baseMapStyle(window.location.origin, language)
   // Replaces the credit in the metadata of the tile file, which would be shown a second time.
   style.sources.protomaps.attribution = openStreetMap

@@ -87,6 +87,12 @@ class ImportApplicationTest {
     private static final String LIQUIBASE_CHANGELOG_TABLE = "databasechangelog";
 
     private static final String BERLIN_SOURCE_ID = "DS-BER-01";
+
+    /** The credit that docs/data-sources.md requires for DS-BER-01 (#130). */
+    private static final String BERLIN_HEAT_PLAN_ATTRIBUTION =
+            "Abwasserwärme: Berliner Wasserbetriebe / Abwasserwärmepotenzial aus dem Kanalnetz,"
+                    + " restliche Daten: Geoportal / Wärmeplanung";
+
     private static final String HAMBURG_SOURCE_ID = "DS-HH-04";
     private static final String SOURCE_BERLIN = "--source=berlin";
     private static final String SOURCE_HAMBURG = "--source=hamburg";
@@ -212,7 +218,7 @@ class ImportApplicationTest {
 
     @Test
     void
-            givenReachableWfs_whenImportProcessRuns_thenTheActiveVersionHoldsTheBerlinLicenseNoAttributionAndTodayAsImportDate()
+            givenReachableWfs_whenImportProcessRuns_thenTheActiveVersionHoldsTheBerlinLicenseAttributionAndTodayAsImportDate()
                     throws SQLException {
         LocalDate before = LocalDate.now(BERLIN_ZONE);
 
@@ -233,7 +239,7 @@ class ImportApplicationTest {
                 assertThat(result.getString("license_name")).isEqualTo(berlinLicense.name());
                 assertThat(result.getString("license_url"))
                         .isEqualTo(berlinLicense.url().toString());
-                assertThat(result.getString("attribution_text")).isNull();
+                assertThat(result.getString("attribution_text")).isEqualTo(BERLIN_HEAT_PLAN_ATTRIBUTION);
                 // Between the dates before and after the run, so the test also passes across midnight.
                 assertThat(result.getObject("data_date", LocalDate.class)).isBetween(before, after);
                 assertThat(result.getString("data_date_kind")).isEqualTo("IMPORT_DATE");
@@ -1198,7 +1204,7 @@ class ImportApplicationTest {
     }
 
     @Test
-    void givenSourceBerlinBuildings_whenImportRuns_thenTheVersionHoldsDataSetLicenseNoAttributionAndImportDate()
+    void givenSourceBerlinBuildings_whenImportRuns_thenTheVersionHoldsDataSetLicenseAttributionAndImportDate()
             throws SQLException {
         LocalDate before = LocalDate.now(BERLIN_ZONE);
 
@@ -1211,8 +1217,9 @@ class ImportApplicationTest {
                         "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
                                 + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
                         versionId))
-                .isEqualTo("BUILDINGS|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
-                        + "|https://www.govdata.de/dl-de/zero-2-0|-|IMPORT_DATE");
+                .isEqualTo("BUILDINGS|cc-by/4.0|Creative Commons Namensnennung 4.0 International Public License"
+                        + "|https://creativecommons.org/licenses/by/4.0/legalcode.de|" + BERLIN_HEAT_PLAN_ATTRIBUTION
+                        + "|IMPORT_DATE");
         assertThat(dataDateOf(versionId)).isBetween(before, after);
     }
 

@@ -2,6 +2,9 @@
 
 export const DL_DE_BY_2_0 = { label: 'dl-de/by-2-0', url: 'https://www.govdata.de/dl-de/by-2-0' } as const
 
+// STUB (#130): only so that the tests compile; the implementation sets label and address.
+export const CC_BY_4_0 = { label: '', url: '' }
+
 /** Ids of the metadata records in MetaVer by source ID. */
 const DATASET_RECORDS = {
   'DS-HH-03': 'd4a3dd14-92ef-43ed-8f0d-7ffd2a807cae',
