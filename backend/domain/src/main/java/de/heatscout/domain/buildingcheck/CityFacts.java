@@ -19,7 +19,11 @@ public final class CityFacts {
                 switch (city) {
                     case HAMBURG ->
                         EnumSet.of(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE);
-                    case BERLIN -> EnumSet.of(BuildingCheckKind.BUILDING_TYPE, BuildingCheckKind.BUILDING_AGE);
+                    case BERLIN ->
+                        EnumSet.of(
+                                BuildingCheckKind.BUILDING_TYPE,
+                                BuildingCheckKind.BUILDING_AGE,
+                                BuildingCheckKind.GEOTHERMAL_PERMISSION);
                 });
     }
 }

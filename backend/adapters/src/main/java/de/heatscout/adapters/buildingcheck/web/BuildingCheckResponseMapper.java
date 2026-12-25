@@ -6,6 +6,7 @@ import de.heatscout.domain.buildingcheck.LookedUpFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 
 /** Maps the domain result of a building check lookup to the response DTOs. */
@@ -17,6 +18,8 @@ public final class BuildingCheckResponseMapper {
             new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final BuildingAgeResponse NO_AGE =
             new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null);
+    private static final GeothermalPermissionResponse NO_PERMISSION =
+            new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
 
     /** Returns the response for the given result; a fact of the city without a value has only its status. */
     public BuildingCheckLookupResponse toResponse(BuildingCheckResult result) {
@@ -37,7 +40,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         buildingTypeOf(result),
                         buildingAgeOf(result),
-                        null, // STUB (#114): the implementation maps the geothermal permission
+                        geothermalPermissionOf(result),
                         heatPumpHintOf(result));
         };
     }
@@ -58,6 +61,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(BuildingCheckKind.BUILDING_AGE)
                 .map(lookedUp -> toBuildingAge((BuildingAge) lookedUp.fact(), lookedUp))
                 .orElse(NO_AGE);
+    }
+
+    private static GeothermalPermissionResponse geothermalPermissionOf(BuildingCheckResult result) {
+        return result.factOf(BuildingCheckKind.GEOTHERMAL_PERMISSION)
+                .map(lookedUp -> toGeothermalPermission((GeothermalPermission) lookedUp.fact(), lookedUp))
+                .orElse(NO_PERMISSION);
     }
 
     private static HeatPumpHintResponse heatPumpHintOf(BuildingCheckResult result) {
@@ -82,6 +91,15 @@ public final class BuildingCheckResponseMapper {
     private static BuildingAgeResponse toBuildingAge(BuildingAge age, LookedUpFact lookedUp) {
         return new BuildingAgeResponse(
                 FactStatus.AVAILABLE, age.ageClass().orElseThrow(), lookedUp.relation(), toSource(lookedUp.source()));
+    }
+
+    private static GeothermalPermissionResponse toGeothermalPermission(
+            GeothermalPermission permission, LookedUpFact lookedUp) {
+        return new GeothermalPermissionResponse(
+                FactStatus.AVAILABLE,
+                permission.type().orElseThrow(),
+                lookedUp.relation(),
+                toSource(lookedUp.source()));
     }
 
     private static FactSourceResponse toSource(FactSource source) {

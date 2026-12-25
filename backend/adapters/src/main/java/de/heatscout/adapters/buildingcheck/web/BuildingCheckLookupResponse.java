@@ -13,6 +13,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param heatPumpAirSource potential of air-source heat pumps, or {@code null} outside Hamburg
  * @param buildingType predominant building type, or {@code null} outside Berlin
  * @param buildingAge predominant building age, or {@code null} outside Berlin
+ * @param geothermalPermission what the source says about the permission of geothermal use (US-305), or {@code null}
+ *     outside Berlin
  * @param heatPumpHint heat pump hint derived from type and age (US-303), or {@code null} outside Berlin
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -35,8 +37,10 @@ public record BuildingCheckLookupResponse(
         @Schema(description = "Predominant building age; only for BERLIN.")
         BuildingAgeResponse buildingAge,
 
-        // STUB (#114): hidden from the API contract until the implementation documents and fills it.
-        @Schema(hidden = true) GeothermalPermissionResponse geothermalPermission,
+        @Schema(
+                description = "Whether geothermal use can be permitted, for orientation only and not a permit; only for"
+                        + " BERLIN.")
+        GeothermalPermissionResponse geothermalPermission,
 
         @Schema(
                 description =
