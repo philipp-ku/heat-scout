@@ -168,8 +168,8 @@ Local stack (in the repository root, `docker-compose.yml`):
   8080; health at `http://localhost:8080/actuator/health`
 - `docker compose --profile import run --rm import --source=berlin`: one
   import run of one source (`berlin`, `berlin-addresses`,
-  `berlin-buildings`, `hamburg`, `hamburg-addresses` or
-  `hamburg-heat-pump-potential`); runs of different sources may run in
+  `berlin-buildings`, `berlin-geothermal-permission`, `hamburg`,
+  `hamburg-addresses` or `hamburg-heat-pump-potential`); runs of different sources may run in
   parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;
   builds the api and import images, starts db and api, runs one import
