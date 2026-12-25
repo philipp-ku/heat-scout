@@ -126,7 +126,7 @@ in code. CRS and layer names below were taken from each service's
 | URL | `https://gdi.berlin.de/services/wfs/ua_solarpotenzial_solarrechner` |
 | Service type | OGC WFS 2.0.0 / 1.1.0 / 1.0.0 |
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities and the metadata record) |
-| Attribution text | Not required by the license. Voluntary credit, decided by the developer on 2026-12-25 (recorded in [Q-008](open-questions.md) with #113): "Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)" |
+| Attribution text | Not required by the license. Voluntary credit, decided by the developer on 2026-12-25: "Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)" |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
 | Layers used | None yet. Planned for US-306: `ua_solarpotenzial_solarrechner:c_gebaeude` (one feature per building, 529,946 on 2026-12-25), attributes `id` (key), `geeignete_flaeche`, `anzahl_standardmodule`, `potenzielle_leistung`, `ist_denkmal`, `solarrechner_link`, `geom` (GML `MultiSurface`); names and types from `DescribeFeatureType`, values from the complete layer |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=d721672d-e309-4fcf-8159-92e405637d1a> |
