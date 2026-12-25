@@ -91,6 +91,37 @@ export const de: Translation = {
       'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
     failed: 'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
+  heatPumpHint: {
+    title: 'Einschätzung für eine Wärmepumpe',
+    level: {
+      GOOD_CONDITIONS: 'Gute Voraussetzungen',
+      POSSIBLE: 'Möglich, genauere Prüfung nötig',
+      MORE_COMPLEX: 'Möglich, aber meist aufwendiger',
+    },
+    noLevel: 'Keine Einschätzung möglich',
+    reason: {
+      HOUSES_FROM_1979:
+        'Überwiegend Einfamilien- oder Reihenhäuser, ab 1979 gebaut: Eine Wärmepumpe ist hier meist eine realistische Möglichkeit.',
+      HOUSES_OLDER_OR_MIXED_AGE:
+        'Überwiegend Einfamilien- oder Reihenhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist hier meist eine realistische Möglichkeit. Lassen Sie zuerst Heizkörper und Vorlauftemperatur prüfen.',
+      APARTMENTS_FROM_1979:
+        'Überwiegend Mehrfamilienhäuser, ab 1979 gebaut: Eine Wärmepumpe ist möglich, das Gebäude muss aber genauer geprüft werden.',
+      APARTMENTS_OLDER_OR_MIXED_AGE:
+        'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist möglich, braucht aber meist mehr Planung. Lassen Sie den Einzelfall prüfen.',
+      NON_RESIDENTIAL_BUILDINGS:
+        'Hier stehen überwiegend Gebäude, die nicht zum Wohnen dienen. Für sie lässt sich aus diesen Daten keine Einschätzung ableiten.',
+      BUILDING_TYPE_UNKNOWN: 'Der Gebäudetyp ist nicht bekannt. Ohne ihn ist keine Einschätzung möglich.',
+      BUILDING_AGE_UNKNOWN:
+        'Das Baujahr der Wohngebäude ist nicht bekannt. Ohne diese Angabe ist keine Einschätzung möglich.',
+    },
+    notUnsuitable: 'Das heißt nicht, dass eine Wärmepumpe ungeeignet ist.',
+    heatNetwork: {
+      existing: 'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
+      planned: 'Auch ein Anschluss an das geplante Wärmenetz kann eine Alternative sein.',
+    },
+    orientation:
+      'Diese Einschätzung dient der Orientierung und ist keine Beratung. HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
+  },
   geothermal: {
     title: 'Erdwärme an Ihrer Adresse',
     permission: {

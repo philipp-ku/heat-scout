@@ -92,6 +92,38 @@ export const en = {
       'The information describes the whole block, not your building. Your building may be of a different type or age.',
     failed: 'The information on the buildings is currently unavailable. Please try again later.',
   },
+  // Heat pump hint at a Berlin address (US-303). Levels and reasons follow the rules of R-013.
+  heatPumpHint: {
+    title: 'Assessment for a heat pump',
+    level: {
+      GOOD_CONDITIONS: 'Good conditions',
+      POSSIBLE: 'Possible, needs a closer look',
+      MORE_COMPLEX: 'Possible, but usually more complex',
+    },
+    noLevel: 'No assessment possible',
+    reason: {
+      HOUSES_FROM_1979:
+        'Mostly single-family or terraced houses, built from 1979 on: a heat pump is usually a realistic option here.',
+      HOUSES_OLDER_OR_MIXED_AGE:
+        'Mostly single-family or terraced houses, built before 1979 or in various years: a heat pump is usually a realistic option here. Have the radiators and the flow temperature checked first.',
+      APARTMENTS_FROM_1979:
+        'Mostly apartment buildings, built from 1979 on: a heat pump is possible, but the building needs a closer look.',
+      APARTMENTS_OLDER_OR_MIXED_AGE:
+        'Mostly apartment buildings, built before 1979 or in various years: a heat pump is possible, but usually needs more planning. Have the individual case checked.',
+      NON_RESIDENTIAL_BUILDINGS:
+        'Most buildings here are non-residential. These data do not support an assessment for them.',
+      BUILDING_TYPE_UNKNOWN: 'The building type is not known. No assessment is possible without it.',
+      BUILDING_AGE_UNKNOWN:
+        'The construction period of the residential buildings is not known. No assessment is possible without it.',
+    },
+    notUnsuitable: 'This does not mean that a heat pump is unsuitable.',
+    heatNetwork: {
+      existing: 'A connection to the existing heat network may also be an alternative.',
+      planned: 'A connection to the planned heat network may also be an alternative.',
+    },
+    orientation:
+      'This assessment is for orientation and is not advice. HeatScout derives it from building type and construction period with its own rules.',
+  },
   // Geothermal use at a Berlin address (US-305). No text may say that a permit exists.
   geothermal: {
     title: 'Geothermal energy at your address',

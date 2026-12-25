@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import type { FoundAddress, GeoJsonPoint, HeatSupplyAreaLookupResponse } from '../api/types.ts'
+import type { FoundAddress, HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { AreaResult } from './AreaResult.tsx'
 import { BuildingSection } from './BuildingSection.tsx'
 import { GeothermalSection } from './GeothermalSection.tsx'
+import { heatNetworkOptionOf } from './heatNetworkOption.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
+import type { Lookup } from './useLookup.ts'
 
 interface ResultPanelProps {
   readonly address: FoundAddress
@@ -15,15 +17,15 @@ interface ResultPanelProps {
 
 /** Results for an address: the heat supply, then the facts of the building check for its city. */
 export function ResultPanel({ address }: ResultPanelProps) {
+  const heatSupply = useHeatSupplyLookup(address.location)
   const buildingCheck = useBuildingCheckLookup(address)
 
   return (
     <div className="result-panel">
-      <HeatSupplySection location={address.location} />
+      <HeatSupplySection lookup={heatSupply} />
       {address.city === 'BERLIN' && (
         <>
-          {/* STUB for the tests of #109: the heat network is not passed yet. */}
-          <BuildingSection lookup={buildingCheck} heatNetwork={undefined} />
+          <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
           <GeothermalSection lookup={buildingCheck} />
         </>
       )}
@@ -32,10 +34,9 @@ export function ResultPanel({ address }: ResultPanelProps) {
   )
 }
 
-/** Heat supply result for a location: hints, the areas with their summaries, or a state text. */
-function HeatSupplySection({ location }: { readonly location: GeoJsonPoint }) {
+/** Heat supply result for an address: hints, the areas with their summaries, or a state text. */
+function HeatSupplySection({ lookup }: { readonly lookup: Lookup<HeatSupplyAreaLookupResponse> }) {
   const { t } = useTranslation()
-  const lookup = useHeatSupplyLookup(location)
 
   return (
     <LookupSection title={t('result.title')} failedText={t('result.failed')} lookup={lookup}>
