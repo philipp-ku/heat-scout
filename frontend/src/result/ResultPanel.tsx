@@ -22,7 +22,8 @@ export function ResultPanel({ address }: ResultPanelProps) {
       <HeatSupplySection location={address.location} />
       {address.city === 'BERLIN' && (
         <>
-          <BuildingSection lookup={buildingCheck} />
+          {/* STUB for the tests of #109: the heat network is not passed yet. */}
+          <BuildingSection lookup={buildingCheck} heatNetwork={undefined} />
           <GeothermalSection lookup={buildingCheck} />
         </>
       )}

@@ -1,12 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import type { BuildingAge, BuildingCheckLookupResponse, BuildingType } from '../api/types.ts'
 import { Fact } from './Fact.tsx'
+import type { HeatNetworkOption } from './heatNetworkOption.ts'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNotes } from './SourceNotes.tsx'
 import type { Lookup } from './useLookup.ts'
 
 interface BuildingSectionProps {
   readonly lookup: Lookup<BuildingCheckLookupResponse>
+  /** STUB for the tests of #109: not used yet. */
+  readonly heatNetwork: HeatNetworkOption | undefined
 }
 
 /** Predominant type and age of the buildings in the block of a Berlin address. */
