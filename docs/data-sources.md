@@ -120,14 +120,13 @@ in code. CRS and layer names below were taken from each service's
 | Field | Value |
 |---|---|
 | ID | DS-BER-04 |
-| Status | Planned for US-306, not used yet |
 | Owner | Senatsverwaltung für Wirtschaft, Energie und Betriebe Berlin (contact of the dataset); service operated by Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin |
 | URL | `https://gdi.berlin.de/services/wfs/ua_solarpotenzial_solarrechner` |
 | Service type | OGC WFS 2.0.0 / 1.1.0 / 1.0.0 |
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities and the metadata record) |
 | Attribution text | Not required by the license. Voluntary credit, decided by the developer on 2026-12-25: "Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)" |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
-| Layers used | None yet. Planned for US-306: `ua_solarpotenzial_solarrechner:c_gebaeude` (one feature per building, 529,946 on 2026-12-25), attributes `id` (key), `geeignete_flaeche`, `anzahl_standardmodule`, `potenzielle_leistung`, `ist_denkmal`, `solarrechner_link`, `geom` (GML `MultiSurface`); names and types from `DescribeFeatureType`, values from the complete layer |
+| Layers used | `ua_solarpotenzial_solarrechner:c_gebaeude` (solar potential, used by the import since #146 for US-306; one feature per building, 529,946 on 2026-12-25), attributes `id` (key), `geeignete_flaeche`, `anzahl_standardmodule`, `potenzielle_leistung`, `ist_denkmal`, `solarrechner_link`, `geom` (GML `MultiSurface`); names and types from `DescribeFeatureType`, values from the complete layer |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=d721672d-e309-4fcf-8159-92e405637d1a> |
 | Update frequency | As needed (ISO metadata `asNeeded`); creation 2025-09-17, publication 2026-02-17. The date of the calculation is not stated. |
 | Notes | Title of the dataset: "Solarpotenzial - Solarrechner (Umweltatlas)". Calculated by the city from the cadastre (ALKIS) and 3D building models (LoD2); the provider states that the data do not replace an expert assessment of the building. The service states no unit for the power and the area; unit, unusable values and the assignment of addresses: [R-039](open-questions.md#r-039-q-039-solar-potential-of-berlin-buildings). The layer `d_photovoltaik_potenzial` with single roof sides (1,482,626 features) is not planned. Content and format descriptions: <https://gdi.berlin.de/data/ua_solarpotenzial_solarrechner/docs/inhaltliche_beschreibung_solarpotenzial_solarrechner.pdf> and <https://gdi.berlin.de/data/ua_solarpotenzial_solarrechner/docs/Datenformatbeschreibung_solarpotenzial_solarrechner.pdf> |

@@ -1,15 +1,12 @@
 package de.heatscout.usecases.importing;
 
-import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
-import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.ToIntFunction;
-import java.util.stream.Collectors;
 
 /**
  * Summary of a successful building check import run.
@@ -44,19 +41,19 @@ public record BuildingCheckImportSummary(
         missingValueCounts = Collections.unmodifiableSortedMap(new TreeMap<>(missingValueCounts));
     }
 
-    /**
-     * Summarises the result of reading a source that was stored as the given data version, together with the
-     * outcome of deleting the old data versions of the data set.
-     */
+    /** Summarises a run from its outcome, the counts of all its batches and the anomalies of the source. */
     public static BuildingCheckImportSummary of(
-            long versionId, BuildingCheckReadResult result, int deletedVersionCount, Optional<String> cleanupFailure) {
+            DataVersionOutcome outcome,
+            Map<BuildingCheckKind, Integer> areaCounts,
+            Map<BuildingCheckKind, Integer> missingValueCounts,
+            List<SourceAnomaly> anomalies) {
         return new BuildingCheckImportSummary(
-                versionId,
-                sumByKind(result, fact -> 1),
-                sumByKind(result, fact -> fact.hasValue() ? 0 : 1),
-                AnomalyStatistics.of(result.anomalies()),
-                deletedVersionCount,
-                cleanupFailure);
+                outcome.versionId(),
+                areaCounts,
+                missingValueCounts,
+                AnomalyStatistics.of(anomalies),
+                outcome.deletedVersionCount(),
+                outcome.cleanupFailure());
     }
 
     /**
@@ -71,13 +68,5 @@ public record BuildingCheckImportSummary(
                 + cleanupFailure
                         .map(failure -> ", cleanup of old data versions failed: " + failure)
                         .orElse("");
-    }
-
-    private static Map<BuildingCheckKind, Integer> sumByKind(
-            BuildingCheckReadResult result, ToIntFunction<BuildingCheckFact> count) {
-        return result.areas().stream()
-                .map(ImportedBuildingCheckArea::area)
-                .map(BuildingCheckArea::fact)
-                .collect(Collectors.groupingBy(BuildingCheckFact::kind, Collectors.summingInt(count)));
     }
 }

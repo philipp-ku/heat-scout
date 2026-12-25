@@ -16,6 +16,6 @@ public interface BuildingCheckStore extends DataVersionStore {
      */
     OptionalInt countActiveAreas(DataSetKey dataSetKey);
 
-    /** Stores all areas with their facts in the given data version; all or nothing. */
+    /** Stores one batch of areas with their facts in the given data version; all or nothing per batch. */
     void storeAreas(long versionId, List<ImportedBuildingCheckArea> areas);
 }

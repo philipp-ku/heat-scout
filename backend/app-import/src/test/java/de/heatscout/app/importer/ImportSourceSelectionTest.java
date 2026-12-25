@@ -75,6 +75,18 @@ class ImportSourceSelectionTest {
         assertThat(withAddresses.sourceNames()).containsExactly("berlin", "berlin-addresses", "hamburg");
     }
 
+    @Test
+    void given_the_solar_potential_import_next_to_other_imports_when_selecting_it_then_that_run_is_returned() {
+        ImportRun solarImport = () -> {
+            throw new UnsupportedOperationException("selection must not run an import");
+        };
+        ImportSourceSelection withSolar = new ImportSourceSelection(
+                Map.of("hamburg", hamburgImport, "berlin-solar-potential", solarImport, "berlin", berlinImport));
+
+        assertThat(withSolar.select("berlin-solar-potential")).isSameAs(solarImport);
+        assertThat(withSolar.sourceNames()).containsExactly("berlin", "berlin-solar-potential", "hamburg");
+    }
+
     // --- sourceNames ---
 
     @Test

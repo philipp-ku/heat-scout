@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ua_solarpotenzial_solarrechner="ua_solarpotenzial_solarrechner" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="3" numberReturned="3" timeStamp="2026-12-25T17:42:19.587+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd ua_solarpotenzial_solarrechner https://gdi.berlin.de/services/wfs/ua_solarpotenzial_solarrechner?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=ua_solarpotenzial_solarrechner%3Ac_gebaeude http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>396762.17 5807543.529</gml:lowerCorner>
+      <gml:upperCorner>409847.01 5818080.401</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <ua_solarpotenzial_solarrechner:c_gebaeude gml:id="c_gebaeude.1">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>405777.453 5818061.004</gml:lowerCorner>
+          <gml:upperCorner>405792.703 5818080.401</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_solarpotenzial_solarrechner:solarrechner_link>https://solarrechner.berlin.de/solarrechner?g=52.50461641553436, 13.611919809608327</ua_solarpotenzial_solarrechner:solarrechner_link>
+      <ua_solarpotenzial_solarrechner:geeignete_flaeche>252.0</ua_solarpotenzial_solarrechner:geeignete_flaeche>
+      <ua_solarpotenzial_solarrechner:anzahl_standardmodule>100</ua_solarpotenzial_solarrechner:anzahl_standardmodule>
+      <ua_solarpotenzial_solarrechner:potenzielle_leistung>40.0</ua_solarpotenzial_solarrechner:potenzielle_leistung>
+      <ua_solarpotenzial_solarrechner:ist_denkmal>false</ua_solarpotenzial_solarrechner:ist_denkmal>
+      <ua_solarpotenzial_solarrechner:id>1</ua_solarpotenzial_solarrechner:id>
+      <ua_solarpotenzial_solarrechner:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="c_gebaeude.1.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="c_gebaeude.1.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>405791.966 5818070.466 405791.17 5818061.004 405777.453 5818062.172 405778.244 5818071.635 405778.976 5818080.401 405792.703 5818079.232 405791.966 5818070.466</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_solarpotenzial_solarrechner:geom>
+    </ua_solarpotenzial_solarrechner:c_gebaeude>
+  </wfs:member>
+  <wfs:member>
+    <ua_solarpotenzial_solarrechner:c_gebaeude gml:id="c_gebaeude.187">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>388494.298 5824266.877</gml:lowerCorner>
+          <gml:upperCorner>388497.831 5824270.444</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_solarpotenzial_solarrechner:solarrechner_link>https://solarrechner.berlin.de/solarrechner?g=52.5570496280007, 13.35522321683048</ua_solarpotenzial_solarrechner:solarrechner_link>
+      <ua_solarpotenzial_solarrechner:geeignete_flaeche>6.0</ua_solarpotenzial_solarrechner:geeignete_flaeche>
+      <ua_solarpotenzial_solarrechner:anzahl_standardmodule>0</ua_solarpotenzial_solarrechner:anzahl_standardmodule>
+      <ua_solarpotenzial_solarrechner:potenzielle_leistung>0.0</ua_solarpotenzial_solarrechner:potenzielle_leistung>
+      <ua_solarpotenzial_solarrechner:ist_denkmal>false</ua_solarpotenzial_solarrechner:ist_denkmal>
+      <ua_solarpotenzial_solarrechner:id>187</ua_solarpotenzial_solarrechner:id>
+      <ua_solarpotenzial_solarrechner:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="c_gebaeude.187.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="c_gebaeude.187.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>388497.831 5824269.039 388495.757 5824266.877 388494.298 5824268.263 388496.373 5824270.444 388497.831 5824269.039</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_solarpotenzial_solarrechner:geom>
+    </ua_solarpotenzial_solarrechner:c_gebaeude>
+  </wfs:member>
+  <wfs:member>
+    <ua_solarpotenzial_solarrechner:c_gebaeude gml:id="c_gebaeude.16271">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>391201.263 5821047.231</gml:lowerCorner>
+          <gml:upperCorner>391206.876 5821051.341</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_solarpotenzial_solarrechner:solarrechner_link>https://solarrechner.berlin.de/solarrechner?g=52.52866097816394, 13.39621742708402</ua_solarpotenzial_solarrechner:solarrechner_link>
+      <ua_solarpotenzial_solarrechner:geeignete_flaeche>2.8</ua_solarpotenzial_solarrechner:geeignete_flaeche>
+      <ua_solarpotenzial_solarrechner:anzahl_standardmodule>-1</ua_solarpotenzial_solarrechner:anzahl_standardmodule>
+      <ua_solarpotenzial_solarrechner:potenzielle_leistung>-0.4</ua_solarpotenzial_solarrechner:potenzielle_leistung>
+      <ua_solarpotenzial_solarrechner:ist_denkmal>true</ua_solarpotenzial_solarrechner:ist_denkmal>
+      <ua_solarpotenzial_solarrechner:id>16271</ua_solarpotenzial_solarrechner:id>
+      <ua_solarpotenzial_solarrechner:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="c_gebaeude.16271.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="c_gebaeude.16271.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>391205.787 5821047.231 391201.263 5821049.642 391201.508 5821049.744 391205.429 5821051.341 391206.876 5821047.656 391205.787 5821047.231</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </ua_solarpotenzial_solarrechner:geom>
+    </ua_solarpotenzial_solarrechner:c_gebaeude>
+  </wfs:member>
+</wfs:FeatureCollection>

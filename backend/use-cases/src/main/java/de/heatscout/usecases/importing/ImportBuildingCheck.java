@@ -1,6 +1,11 @@
 package de.heatscout.usecases.importing;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import java.time.Clock;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 
@@ -9,7 +14,8 @@ import java.util.OptionalInt;
  * only after everything has been stored (ADR-0008, ADR-0015). A run that reads implausibly few areas, counted over
  * all kinds, compared to the active version is stored as a failed version and not activated (#59). After an
  * activation the old data versions of the data set are deleted (#58). The flow is the one of {@link
- * DataVersionImport}; the source is read completely before a data version is created.
+ * DataVersionImport}. The source hands the areas over batch by batch, and every batch is stored at once into the one new
+ * data version of the run, so memory stays bounded.
  */
 public final class ImportBuildingCheck implements ImportRun {
 
@@ -46,27 +52,27 @@ public final class ImportBuildingCheck implements ImportRun {
      *
      * @return the summary of the run
      * @throws ImportFailedException if another import of the data set is running, the data set cannot be locked
-     *     or read, returns no areas or implausibly few areas, or the areas cannot be stored
+     *     or read completely, returns no areas or implausibly few areas, or the areas cannot be stored
      */
     @Override
     public BuildingCheckImportSummary run() {
         AreaContent content = new AreaContent();
         DataVersionOutcome outcome = flow.run(content);
         return BuildingCheckImportSummary.of(
-                outcome.versionId(), content.result, outcome.deletedVersionCount(), outcome.cleanupFailure());
+                outcome, content.areaCounts, content.missingValueCounts, content.anomalies);
     }
 
-    /** The areas of one run: read completely in {@link #prepare()}, stored in one call. */
+    /** The areas of one run: read, stored and counted batch by batch in {@link #store(long)}. */
     private final class AreaContent implements DataVersionContent {
 
-        private BuildingCheckReadResult result;
+        private final Map<BuildingCheckKind, Integer> areaCounts = new EnumMap<>(BuildingCheckKind.class);
+        private final Map<BuildingCheckKind, Integer> missingValueCounts = new EnumMap<>(BuildingCheckKind.class);
+        private List<SourceAnomaly> anomalies = List.of();
+        private int storedCount;
 
         @Override
         public void prepare() {
-            result = readSource();
-            if (result.areas().isEmpty()) {
-                throw new ImportFailedException("Source " + description.dataSetKey() + " returned no " + RECORD_NAME);
-            }
+            // Nothing to prepare: the source is streamed into the data version in store(long).
         }
 
         @Override
@@ -76,16 +82,19 @@ public final class ImportBuildingCheck implements ImportRun {
 
         @Override
         public int store(long versionId) {
-            store.storeAreas(versionId, result.areas());
-            return result.areas().size();
+            anomalies = source.read(batch -> storeBatch(versionId, batch));
+            return storedCount;
         }
 
-        private BuildingCheckReadResult readSource() {
-            try {
-                return source.read();
-            } catch (RuntimeException e) {
-                throw new ImportFailedException("Reading source " + description.dataSetKey() + " failed", e);
-            }
+        private void storeBatch(long versionId, List<ImportedBuildingCheckArea> batch) {
+            store.storeAreas(versionId, batch);
+            storedCount += batch.size();
+            batch.forEach(imported -> count(imported.area().fact()));
+        }
+
+        private void count(BuildingCheckFact fact) {
+            areaCounts.merge(fact.kind(), 1, Integer::sum);
+            missingValueCounts.merge(fact.kind(), fact.hasValue() ? 0 : 1, Integer::sum);
         }
     }
 }

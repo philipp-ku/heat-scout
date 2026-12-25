@@ -8,15 +8,16 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -73,8 +74,8 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
     }
 
     /**
-     * Reads both layers completely: the areas of the building type layer, then those of the building age layer, each
-     * sorted by block key. An absent value stays missing; a value that is not listed is treated as missing and
+     * Reads both layers completely and then hands over one batch per layer: the areas of the building type layer, then
+     * those of the building age layer, each sorted by block key. An absent value stays missing; a value that is not listed is treated as missing and
      * reported as anomaly, like an invalid geometry. A block that occurs in only one layer is normal in the source
      * and no anomaly.
      *
@@ -82,16 +83,14 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
      *     it or a block has no geometry
      */
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector buildingTypes = read(buildingTypeLayer);
         BuildingCheckLayerCollector buildingAges = read(buildingAgeLayer);
-        return new BuildingCheckReadResult(
-                Stream.of(buildingTypes.areas(), buildingAges.areas())
-                        .flatMap(List::stream)
-                        .toList(),
-                Stream.of(buildingTypes.anomalies(), buildingAges.anomalies())
-                        .flatMap(List::stream)
-                        .toList());
+        batchConsumer.accept(buildingTypes.areas());
+        batchConsumer.accept(buildingAges.areas());
+        return Stream.of(buildingTypes, buildingAges)
+                .flatMap(layer -> layer.anomalies().stream())
+                .toList();
     }
 
     private BuildingCheckLayerCollector read(Layer<?> layer) {
