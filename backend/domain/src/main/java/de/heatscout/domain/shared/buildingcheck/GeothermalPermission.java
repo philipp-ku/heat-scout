@@ -1,17 +1,27 @@
 package de.heatscout.domain.shared.buildingcheck;
 
+import java.util.Objects;
 import java.util.Optional;
 
-/** STUB of #113 so that the tests compile; the implementation is missing. */
+/**
+ * What the water authority says about geothermal use in an area.
+ *
+ * @param type the permission type; empty if the source gives no usable value, which is not the same as {@link
+ *     GeothermalPermissionType#WATER}
+ */
 public record GeothermalPermission(Optional<GeothermalPermissionType> type) implements BuildingCheckFact {
+
+    public GeothermalPermission {
+        Objects.requireNonNull(type, "type must not be null");
+    }
 
     @Override
     public BuildingCheckKind kind() {
-        throw new UnsupportedOperationException("stub of #113");
+        return BuildingCheckKind.GEOTHERMAL_PERMISSION;
     }
 
     @Override
     public boolean hasValue() {
-        throw new UnsupportedOperationException("stub of #113");
+        return type.isPresent();
     }
 }

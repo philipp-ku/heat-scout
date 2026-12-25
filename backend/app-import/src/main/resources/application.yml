@@ -17,6 +17,7 @@ heatscout:
       berlin: 20
       berlin-addresses: 20
       berlin-buildings: 20
+      berlin-geothermal-permission: 20
       hamburg: 20
       hamburg-addresses: 20
       hamburg-heat-pump-potential: 20
@@ -37,6 +38,12 @@ heatscout:
         # Building type and building age layer of the heat planning WFS
         # (DS-BER-01, #103).
         base-url: https://gdi.berlin.de/services/wfs/waermeplanung
+        page-size: 5000
+        timeout: 60s
+    berlin-geothermal-permission:
+      wfs:
+        # Areas of the geothermal permission (DS-BER-03, #113).
+        base-url: https://gdi.berlin.de/services/wfs/geologie_rupelton
         page-size: 5000
         timeout: 60s
     hamburg:

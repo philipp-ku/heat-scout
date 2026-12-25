@@ -38,6 +38,9 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
 
     private static final String INSERT_BUILDING_AGE = "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)";
 
+    private static final String INSERT_GEOTHERMAL_PERMISSION =
+            "INSERT INTO geothermal_permission (area_id, permission_type) VALUES (?, ?)";
+
     /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_AREAS = """
             SELECT count(a.id)::int
@@ -129,6 +132,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows potentials = new DetailRows(INSERT_HEAT_PUMP_POTENTIAL, Types.SMALLINT);
         DetailRows buildingTypes = new DetailRows(INSERT_BUILDING_TYPE, Types.VARCHAR);
         DetailRows buildingAges = new DetailRows(INSERT_BUILDING_AGE, Types.VARCHAR);
+        DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
@@ -136,13 +140,14 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                     potentials.add(areaId, valueOrNull(potential.buildingSharePercent()));
                 case BuildingType type -> buildingTypes.add(areaId, nameOrNull(type.category()));
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
-                // STUB of #113 so that the switch is exhaustive; the implementation is missing.
-                case GeothermalPermission _ -> throw new UnsupportedOperationException("stub of #113");
+                case GeothermalPermission permission ->
+                    geothermalPermissions.add(areaId, nameOrNull(permission.type()));
             }
         }
         potentials.insert();
         buildingTypes.insert();
         buildingAges.insert();
+        geothermalPermissions.insert();
     }
 
     private static Integer valueOrNull(OptionalInt value) {

@@ -4,6 +4,13 @@ import java.net.URI;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** STUB of #113 so that the tests compile; no configuration registers it and application.yml has no values yet. */
+/**
+ * Connection settings for the Berlin geothermal permission WFS (DS-BER-03); the defaults live in {@code
+ * application.yml}.
+ *
+ * @param baseUrl service endpoint
+ * @param pageSize number of areas requested per page
+ * @param timeout timeout of each single request
+ */
 @ConfigurationProperties("heatscout.import.berlin-geothermal-permission.wfs")
 public record BerlinGeothermalPermissionWfsProperties(URI baseUrl, int pageSize, Duration timeout) {}
