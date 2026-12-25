@@ -40,9 +40,9 @@ const LICENSED_SOURCES: readonly LicensedSource[] = [
   },
 ]
 
-/** The credits of the base map and of the data of the shown cities as HTML (US-205 AC4, NFR-006). */
-export function attributionHtml(t: TFunction, cities: readonly City[]): string[] {
-  const shownSources = LICENSED_SOURCES.filter(({ city }) => cities.includes(city))
+/** The credits of the base map and of the data of the city as HTML (US-205 AC4, NFR-006). */
+export function attributionHtml(t: TFunction, city: City): string[] {
+  const shownSources = LICENSED_SOURCES.filter((source) => source.city === city)
   return [OPEN_STREET_MAP_CREDIT, ...shownSources.map((source) => licensedSourceHtml(source, t))]
 }
 

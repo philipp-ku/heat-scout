@@ -23,8 +23,6 @@ interface MapViewProps {
   readonly target: MapTarget
   /** The selected address; its result covers a part of the map. */
   readonly location?: GeoJsonPoint
-  /** The city of the selected address; its data are credited as well as those of the heat plan. */
-  readonly addressCity?: City
   /** Called when the user selects an address with a click on the map. */
   readonly onAddressSelect: (address: FoundAddress) => void
 }
@@ -47,7 +45,6 @@ function MapInOneLanguage({
   baseYear,
   target,
   location,
-  addressCity,
   onAddressSelect,
 }: MapInOneLanguageProps) {
   const { i18n } = useTranslation()
@@ -57,7 +54,7 @@ function MapInOneLanguage({
   const hasResult = location !== undefined
   const map = useMap(containerRef, language, target, hasResult)
   const hasFailed = useHeatSupplyAreas(map, city, baseYear, t)
-  useCredits(map, city, addressCity, t)
+  useCredits(map, city, t)
   const isBelowHeatSupplyZoom = useIsBelowHeatSupplyZoom(map)
   useMapTarget(map, target, hasResult)
   useAddressMarker(map, location, t)

@@ -116,14 +116,6 @@ for (const { project, width, height } of VIEWPORTS) {
       await expectOnlyCredits(page, HAMBURG_CREDITS)
       await expectCreditsInFreeSpace(page)
     })
-
-    test('when the Berlin plan is selected after a Hamburg address, then both cities are credited, completely visible', async ({ page }) => {
-      await selectHamburgAddress(page)
-      await selectPlan(page, 'Berlin')
-
-      await expectOnlyCredits(page, [...BERLIN_CREDITS, ...HAMBURG_CREDITS])
-      await expectCreditsInFreeSpace(page)
-    })
   })
 }
 

@@ -48,8 +48,8 @@ function requiredText(source: string): string {
   return text
 }
 
-function credits(language: 'de' | 'en', cities: readonly City[]): HTMLElement[] {
-  return attributionHtml(i18n.getFixedT(language), cities).map((html) => {
+function credits(language: 'de' | 'en', city: City): HTMLElement[] {
+  return attributionHtml(i18n.getFixedT(language), city).map((html) => {
     const element = document.createElement('div')
     element.innerHTML = html
     return element
@@ -62,8 +62,8 @@ function linkTargets(credit: HTMLElement | undefined): Record<string, string | n
 }
 
 /** The start of each credit, which names the provider. */
-function providers(cities: readonly City[]): (string | undefined)[] {
-  return credits('en', cities).map((credit) => credit.textContent?.split(', ').slice(0, 2).join(', '))
+function providers(city: City): (string | undefined)[] {
+  return credits('en', city).map((credit) => credit.textContent?.split(', ').slice(0, 2).join(', '))
 }
 
 describe('attributionHtml', () => {
@@ -75,19 +75,15 @@ describe('attributionHtml', () => {
     'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung',
   ]
 
-  it.each<{ name: string; cities: readonly City[]; expected: readonly string[] }>([
-    { name: 'no city', cities: [], expected: [] },
-    { name: 'Berlin', cities: ['BERLIN'], expected: BERLIN_CREDITS },
-    { name: 'Hamburg', cities: ['HAMBURG'], expected: HAMBURG_CREDITS },
-    { name: 'both cities', cities: ['BERLIN', 'HAMBURG'], expected: [...BERLIN_CREDITS, ...HAMBURG_CREDITS] },
-    { name: 'both cities in another order', cities: ['HAMBURG', 'BERLIN'], expected: [...BERLIN_CREDITS, ...HAMBURG_CREDITS] },
-    { name: 'the same city twice', cities: ['HAMBURG', 'HAMBURG'], expected: HAMBURG_CREDITS },
-  ])('given $name, when the credits are built, then OpenStreetMap comes first and only the shown cities follow', ({ cities, expected }) => {
-    expect(providers(cities)).toEqual([OPEN_STREET_MAP, ...expected])
+  it.each([
+    { city: 'BERLIN', expected: BERLIN_CREDITS },
+    { city: 'HAMBURG', expected: HAMBURG_CREDITS },
+  ] as const)('given $city, when the credits are built, then OpenStreetMap comes first and only this city follows', ({ city, expected }) => {
+    expect(providers(city)).toEqual([OPEN_STREET_MAP, ...expected])
   })
 
   it('given OpenStreetMap, when its credit is built, then it reads "© OpenStreetMap" and links the copyright page', () => {
-    const [openStreetMap] = credits('en', ['BERLIN'])
+    const [openStreetMap] = credits('en', 'BERLIN')
 
     expect(openStreetMap?.textContent).toBe(OPEN_STREET_MAP)
     expect(linkTargets(openStreetMap)).toEqual({ OpenStreetMap: 'https://www.openstreetmap.org/copyright' })
@@ -100,7 +96,7 @@ describe('attributionHtml', () => {
     ] as const)(
       'when its credit is built in "$language", then it has provider, license, dataset and change note',
       ({ language, dataset, modified }) => {
-        const credit = credits(language, [city])[position]
+        const credit = credits(language, city)[position]
 
         expect(credit?.textContent).toBe(`${requiredText(source)}, ${license.label}, ${dataset}, ${modified}`)
         expect(linkTargets(credit)).toEqual({ [license.label]: license.url, [dataset]: page })
@@ -114,9 +110,9 @@ describe('attributionHtml', () => {
   })
 
   it('given the credits, when a link is followed, then it opens in a new tab without access to the app', () => {
-    const links = credits('en', ['BERLIN', 'HAMBURG']).flatMap((credit) => [...credit.querySelectorAll('a')])
+    const links = [...credits('en', 'BERLIN'), ...credits('en', 'HAMBURG')].flatMap((credit) => [...credit.querySelectorAll('a')])
 
-    expect(links).toHaveLength(7)
+    expect(links).toHaveLength(8)
     for (const link of links) {
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toHaveAttribute('rel', 'noopener noreferrer')

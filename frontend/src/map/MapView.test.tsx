@@ -1,6 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
 import type { LayerSpecification, MapOptions, StyleSpecification } from 'maplibre-gl'
-import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n/i18n.ts'
 import { jungfernstieg1, torstrasse1 } from '../test/addressFixtures.ts'
@@ -140,7 +139,6 @@ describe('MapView with the credits', () => {
   }
   const BERLIN_CREDITS = ['Berlin heat plan', 'OpenStreetMap']
   const HAMBURG_CREDITS = ['Hamburg addresses', 'Hamburg heat plan', 'OpenStreetMap']
-  const ALL_CREDITS = ['Berlin heat plan', ...HAMBURG_CREDITS]
 
   beforeEach(() => {
     resetFakeMaps()
@@ -159,8 +157,8 @@ describe('MapView with the credits', () => {
       .toSorted()
   }
 
-  function renderLoadedMap(props: Partial<ComponentProps<typeof MapView>> = {}) {
-    const view = render(<MapView {...BERLIN} {...props} />)
+  function renderLoadedMap() {
+    const view = render(<MapView {...BERLIN} />)
     finishLoading(fakeMaps[0])
     return { ...view, map: fakeMaps[0] }
   }
@@ -190,34 +188,6 @@ describe('MapView with the credits', () => {
     rerender(<MapView {...BERLIN} />)
     expect(creditedSources(map)).toEqual(BERLIN_CREDITS)
     expect(fakeMaps).toEqual([map])
-  })
-
-  it.each([
-    { city: 'BERLIN', addressCity: 'HAMBURG' },
-    { city: 'HAMBURG', addressCity: 'BERLIN' },
-  ] as const)('given the plan of $city, when an address in $addressCity is selected, then both cities are credited once', ({ city, addressCity }) => {
-    const { map, rerender } = renderLoadedMap({ city })
-
-    rerender(<MapView {...BERLIN} city={city} addressCity={addressCity} />)
-
-    expect(creditedSources(map)).toEqual(ALL_CREDITS)
-  })
-
-  it.each([
-    { city: 'BERLIN', expected: BERLIN_CREDITS },
-    { city: 'HAMBURG', expected: HAMBURG_CREDITS },
-  ] as const)('given plan and address in $city, when they are shown, then the city is credited once', ({ city, expected }) => {
-    const { map } = renderLoadedMap({ city, addressCity: city })
-
-    expect(creditedSources(map)).toEqual(expected)
-  })
-
-  it('given the credits of both cities, when the address is no longer selected, then only the plan is credited', () => {
-    const { map, rerender } = renderLoadedMap({ addressCity: 'HAMBURG' })
-
-    rerender(<MapView {...BERLIN} />)
-
-    expect(creditedSources(map)).toEqual(BERLIN_CREDITS)
   })
 
   it('given a map that is still loading, when the plan changes, then the loaded map credits the new plan', () => {

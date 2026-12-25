@@ -104,19 +104,17 @@ export function useHeatSupplyAreas(
   return hasFailed
 }
 
-/** Always shows the credits of the base map and of the cities of the heat plan and the selected address. */
+/** Shows the credits of the base map and of the city's heat plan. */
 export function useCredits(
   map: Map | undefined,
   city: City,
-  addressCity: City | undefined,
   t: TFunction,
 ): void {
   useEffect(() => {
     if (!map) {
       return
     }
-    const cities = addressCity ? [city, addressCity] : [city]
-    const control = new AttributionControl({ compact: false, customAttribution: attributionHtml(t, cities) })
+    const control = new AttributionControl({ compact: false, customAttribution: attributionHtml(t, city) })
     map.addControl(control)
     return () => {
       // When the component unmounts, `useMap` has already removed the map with its controls.
@@ -124,7 +122,7 @@ export function useCredits(
         map.removeControl(control)
       }
     }
-  }, [map, city, addressCity, t])
+  }, [map, city, t])
 }
 
 /** Whether the zoom level is too low to show heat supply areas; false until the map has loaded. */

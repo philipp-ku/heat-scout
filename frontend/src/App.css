@@ -21,11 +21,6 @@
   pointer-events: none;
 }
 
-/* The credits of both cities need more lines. map/mapPadding.ts leaves this rare case out. */
-.app--both-cities {
-  --credits-height: 5rem;
-}
-
 .app-card,
 .map-panel {
   z-index: 1;
@@ -67,11 +62,6 @@
       'message' auto
       'panel' minmax(0, 1fr)
       / minmax(0, 1fr);
-  }
-
-  /* Enough for a width of 20rem. */
-  .app--both-cities {
-    --credits-height: 12.5rem;
   }
 
   .app-card {

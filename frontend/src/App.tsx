@@ -14,8 +14,6 @@ export default function App() {
   const [baseYear, setBaseYear] = useState<BaseYear>(HEAT_PLANS[DEFAULT_CITY].defaultYear)
   const [mapTarget, setMapTarget] = useState<MapTarget>({ kind: 'plan', city: DEFAULT_CITY })
 
-  const showsBothCities = selectedAddress !== undefined && selectedAddress.city !== city
-
   function selectPlan(nextCity: City, target: MapTarget): void {
     setCity(nextCity)
     setBaseYear(yearInPlan(nextCity, baseYear))
@@ -28,13 +26,12 @@ export default function App() {
   }
 
   return (
-    <div className={showsBothCities ? 'app app--both-cities' : 'app'}>
+    <div className="app">
       <MapView
         city={city}
         baseYear={baseYear}
         target={mapTarget}
         location={selectedAddress?.location}
-        addressCity={selectedAddress?.city}
         onAddressSelect={(address) => selectAddress(address, 'clickedAddress')}
       />
       <div className="app-card">
