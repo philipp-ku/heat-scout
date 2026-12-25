@@ -91,6 +91,25 @@ export const de: Translation = {
       'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
     failed: 'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
+  geothermal: {
+    title: 'Erdwärme an Ihrer Adresse',
+    permission: {
+      NOT_PERMITTED:
+        '<strong>Nach den Daten der Stadt ist Erdwärme hier nicht zulässig.</strong> Die Adresse liegt in einem Wasserschutzgebiet. Eine Erdwärmepumpe kommt deshalb nicht infrage. Luftwärmepumpen sind davon nicht betroffen.',
+      NO_FURTHER_MEASURES:
+        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Die Daten nennen keine besonderen Auflagen für diesen Ort.',
+      FIRST_BOREHOLE_SUPERVISED:
+        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Mindestens die erste Bohrung muss geologisch begleitet werden.',
+      ALL_BOREHOLES_SUPERVISED_AND_MONITORED:
+        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Alle Bohrungen müssen geologisch begleitet werden. Ihre Abdichtung muss automatisch überwacht und dokumentiert werden.',
+      WATER: 'Die Daten führen diesen Ort als Gewässer. Zur Erdwärme liegen keine Informationen vor.',
+    },
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    nearestHint: 'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt wird das nächstgelegene Gebiet.',
+    note: 'Die Angabe dient der Orientierung und ist keine Erlaubnis. Über jeden Fall entscheidet die Wasserbehörde.',
+    permitLink: 'Informationen der Stadt zur Erlaubnis',
+    failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+  },
   source: {
     label: 'Quelle:',
     date: {

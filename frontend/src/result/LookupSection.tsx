@@ -10,7 +10,7 @@ interface LookupSectionProps<Answer> {
   readonly children: (response: Answer) => ReactNode
 }
 
-/** A section of the result panel with its own lookup, so it loads and fails on its own. */
+/** A section of the result panel that shows the state of its lookup; sections may share one lookup. */
 export function LookupSection<Answer>({ title, failedText, lookup, children }: LookupSectionProps<Answer>) {
   const { t } = useTranslation()
   const headingId = useId()

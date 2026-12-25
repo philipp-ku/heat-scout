@@ -1,18 +1,17 @@
 import { Trans, useTranslation } from 'react-i18next'
-import type { BuildingCheckLookupResponse, FoundAddress, HeatPumpPotential } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, HeatPumpPotential } from '../api/types.ts'
 import { Fact } from './Fact.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNotes } from './SourceNotes.tsx'
-import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
+import type { Lookup } from './useLookup.ts'
 
 interface HeatPumpSectionProps {
-  readonly address: FoundAddress
+  readonly lookup: Lookup<BuildingCheckLookupResponse>
 }
 
 /** Share of the buildings in the area of an address that heat pumps could theoretically heat. */
-export function HeatPumpSection({ address }: HeatPumpSectionProps) {
+export function HeatPumpSection({ lookup }: HeatPumpSectionProps) {
   const { t } = useTranslation()
-  const lookup = useBuildingCheckLookup(address)
 
   return (
     <LookupSection title={t('heatPump.title')} failedText={t('heatPump.failed')} lookup={lookup}>

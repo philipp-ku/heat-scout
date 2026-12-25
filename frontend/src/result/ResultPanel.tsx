@@ -2,22 +2,31 @@ import { useTranslation } from 'react-i18next'
 import type { FoundAddress, GeoJsonPoint, HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { AreaResult } from './AreaResult.tsx'
 import { BuildingSection } from './BuildingSection.tsx'
+import { GeothermalSection } from './GeothermalSection.tsx'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
+import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
 
 interface ResultPanelProps {
   readonly address: FoundAddress
 }
 
-/** Results for an address: the heat supply, then the buildings (Berlin) or the potential of heat pumps (Hamburg). */
+/** Results for an address: the heat supply, then the facts of the building check for its city. */
 export function ResultPanel({ address }: ResultPanelProps) {
+  const buildingCheck = useBuildingCheckLookup(address)
+
   return (
     <div className="result-panel">
       <HeatSupplySection location={address.location} />
-      {address.city === 'BERLIN' && <BuildingSection address={address} />}
-      {address.city === 'HAMBURG' && <HeatPumpSection address={address} />}
+      {address.city === 'BERLIN' && (
+        <>
+          <BuildingSection lookup={buildingCheck} />
+          <GeothermalSection lookup={buildingCheck} />
+        </>
+      )}
+      {address.city === 'HAMBURG' && <HeatPumpSection lookup={buildingCheck} />}
     </div>
   )
 }

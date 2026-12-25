@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the building check facts at a location
-         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age and a heat pump suitability hint derived from them for Berlin. The hint is always present for BERLIN and never for HAMBURG; it is orientation, not advice. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
+         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age, the geothermal permission and a heat pump suitability hint for Berlin. The hint is derived from type and age only, the geothermal permission does not change it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
          */
         post: operations["lookUpBuildingCheck"];
         delete?: never;
@@ -183,6 +183,8 @@ export interface components {
              * @enum {string}
              */
             city: "BERLIN" | "HAMBURG";
+            /** @description Whether geothermal use can be permitted, for orientation only and not a permit; only for BERLIN. */
+            geothermalPermission?: components["schemas"]["GeothermalPermissionResponse"];
             /** @description Potential of air-source heat pumps; only for HAMBURG. */
             heatPumpAirSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Potential of ground-source heat pumps; only for HAMBURG. */
@@ -265,6 +267,26 @@ export interface components {
              * @enum {string}
              */
             type: "Point";
+        };
+        /** @description Whether geothermal use can be permitted in the area at the location, and with which measures. No value is a permit: the information is orientation, and the water authority decides every case. */
+        GeothermalPermissionResponse: {
+            /**
+             * @description Permission type as stated by the source; no value is a permit. NO_FURTHER_MEASURES: geothermal use can be permitted in principle, the source names no further measures. FIRST_BOREHOLE_SUPERVISED: it can be permitted in principle, at least the first borehole must be supervised by a geologist. ALL_BOREHOLES_SUPERVISED_AND_MONITORED: it can be permitted in principle, all boreholes must be supervised by a geologist and their sealing must be monitored automatically and documented. NOT_PERMITTED: geothermal use is not permitted, the place is in a water protection area. WATER: the source lists the place as water and gives no information about the permission.
+             * @enum {string}
+             */
+            permission?: "NO_FURTHER_MEASURES" | "FIRST_BOREHOLE_SUPERVISED" | "ALL_BOREHOLES_SUPERVISED_AND_MONITORED" | "NOT_PERMITTED" | "WATER";
+            /**
+             * @description CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.
+             * @enum {string}
+             */
+            relation?: "CONTAINS" | "NEAREST";
+            /** @description Source of the value. */
+            source?: components["schemas"]["FactSourceResponse"];
+            /**
+             * @description AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.
+             * @enum {string}
+             */
+            status: "AVAILABLE" | "NO_INFORMATION";
         };
         /** @description Hint on how suitable the area at the location is for heat pumps, derived by HeatScout from buildingType and buildingAge of the same response. It is orientation, not advice, and describes the area, not the single building. */
         HeatPumpHintResponse: {
@@ -557,7 +579,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Every fact of the city with its status, and for BERLIN the heat pump hint; fields of the other city are omitted. */
+            /** @description Every fact of the city with its status, for BERLIN also the geothermal permission and the heat pump hint; fields of the other city are omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;
