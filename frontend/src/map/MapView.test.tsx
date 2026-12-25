@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n/i18n.ts'
 import { jungfernstieg1, torstrasse1 } from '../test/addressFixtures.ts'
 import { type FakeMap, fakeMaps, resetFakeMaps } from '../test/fakeMaplibre.ts'
-import { areaFills, areaTexts, berlinTileArea, hamburgTileArea, solid } from '../test/heatSupplyMap.ts'
+import {
+  areaFills,
+  areaTexts,
+  berlinTileArea,
+  hamburgTileArea,
+  isBuildingOutline,
+  outlineStyles,
+  solid,
+} from '../test/heatSupplyMap.ts'
 import { attributionHtml } from './attributions.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
 import { HATCH_IMAGE_ID, HEAT_SUPPLY_MIN_ZOOM, HEAT_SUPPLY_SOURCE_ID, heatSupplySource } from './heatSupplyLayers.ts'
@@ -222,6 +230,64 @@ describe('MapView with the heat supply areas', () => {
     expect(areaTexts(heatLayers, hamburgTileArea).map(({ text }) => text)).toEqual(['until 2030'])
     expect(areaFills(heatLayers, berlinTileArea)).toEqual([])
     expect(areaTexts(heatLayers, berlinTileArea)).toEqual([])
+  })
+})
+
+describe('MapView with building outlines', () => {
+  const STACK = ['base map', 'area fills', 'building outlines', 'area borders', 'labels', 'expected periods']
+
+  beforeEach(() => {
+    resetFakeMaps()
+  })
+
+  function kindOf(layer: LayerSpecification): string {
+    if (isHeatLayer(layer)) {
+      return { fill: 'area fills', line: 'area borders', symbol: 'expected periods' }[layer.type as string] ?? layer.type
+    }
+    if (isBuildingOutline(layer)) {
+      return 'building outlines'
+    }
+    return layer.type === 'symbol' ? 'labels' : 'base map'
+  }
+
+  /** The kinds of layers from bottom to top; neighbours of the same kind count as one. */
+  function stack(map: FakeMap): string[] {
+    return map.layers.map(kindOf).filter((kind, index, kinds) => kind !== kinds[index - 1])
+  }
+
+  function renderLoadedMap() {
+    const view = render(<MapView {...BERLIN} />)
+    finishLoading(fakeMaps[0])
+    return { ...view, map: fakeMaps[0] }
+  }
+
+  it('given a loaded map, when its layers are read, then the building outlines lie above all area fills and below area borders and labels', () => {
+    const { map } = renderLoadedMap()
+
+    expect(stack(map)).toEqual(STACK)
+    expect(map.layers.filter(isBuildingOutline)).toHaveLength(1)
+  })
+
+  it.each([
+    { change: 'year', props: { baseYear: 2045 } },
+    { change: 'heat plan', props: { city: 'HAMBURG' } },
+  ] as const)('given building outlines, when the $change changes, then the order stays the same with one outline layer', ({ props }) => {
+    const { map, rerender } = renderLoadedMap()
+
+    rerender(<MapView {...BERLIN} {...props} />)
+
+    expect(fakeMaps).toEqual([map])
+    expect(stack(map)).toEqual(STACK)
+    expect(map.layers.filter(isBuildingOutline)).toHaveLength(1)
+  })
+
+  it('given heat supply tiles that cannot be loaded, when the error occurs, then buildings still have outlines at street level', () => {
+    const { map } = renderLoadedMap()
+
+    act(() => map.fire('error', { sourceId: HEAT_SUPPLY_SOURCE_ID, error: new Error('Failed to fetch') }))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(outlineStyles(map.layers.filter(isBuildingOutline), { kind: 'building' }, 15)).toHaveLength(1)
   })
 })
 

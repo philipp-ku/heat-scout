@@ -1,7 +1,9 @@
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import { namedFlavor } from '@protomaps/basemaps'
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { SUPPORTED_LANGUAGES } from '../i18n/languages.ts'
+import { isBuildingOutline, outlineStyles } from '../test/heatSupplyMap.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
 
 const ORIGIN = 'https://heatscout.example'
@@ -127,4 +129,54 @@ describe('baseMapStyle', () => {
       expect(expected.filter((path) => !committedGlyphs.includes(path))).toEqual([])
     },
   )
+})
+
+describe('baseMapStyle with building outlines', () => {
+  const BLACK = 'rgba(0,0,0,1)'
+
+  function outlinesOf(kind: string, zoom: number) {
+    return outlineStyles(baseMapStyle(ORIGIN, 'en').layers.filter(isBuildingOutline), { kind }, zoom)
+  }
+
+  it.each([
+    { zoom: 15, width: 0.6 },
+    { zoom: 18, width: 1.5 },
+  ])('given a building, when the map is at zoom $zoom, then it has one black outline of $width px with 55 % opacity', ({ zoom, width }) => {
+    expect(outlinesOf('building', zoom)).toEqual([
+      { color: BLACK, opacity: expect.closeTo(0.55), width: expect.closeTo(width) },
+    ])
+  })
+
+  it('given a building, when the map is zoomed from 14.9 to 15, then the outline only appears at 15', () => {
+    expect(outlinesOf('building', 14.9)).toEqual([])
+    expect(outlinesOf('building', 15)).toHaveLength(1)
+  })
+
+  it.each(['building_part', 'address'])(
+    'given a feature of kind %s, when buildings have outlines, then it has none',
+    (kind) => {
+      for (const zoom of [15, 18]) {
+        expect(outlinesOf('building', zoom)).toHaveLength(1)
+        expect(outlinesOf(kind, zoom)).toEqual([])
+      }
+    },
+  )
+
+  it.each(SUPPORTED_LANGUAGES)(
+    'given language %s, when the layers are read, then the outlines lie directly below the first label',
+    (language) => {
+      const { layers } = baseMapStyle(ORIGIN, language)
+      const firstLabel = layers.findIndex(({ type }) => type === 'symbol')
+
+      expect(layers.filter(isBuildingOutline)).toHaveLength(1)
+      expect(layers.findIndex(isBuildingOutline)).toBe(firstLabel - 1)
+    },
+  )
+
+  it('given the style with outlines, when it is validated, then it follows the MapLibre style specification', () => {
+    const style = baseMapStyle(ORIGIN, 'en')
+
+    expect(style.layers.filter(isBuildingOutline)).toHaveLength(1)
+    expect(validateStyleMin(style)).toEqual([])
+  })
 })
