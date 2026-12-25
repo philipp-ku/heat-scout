@@ -12,7 +12,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-005 | What exactly is the granularity of the Berlin areas (block segment?) and what do we show for addresses on area boundaries? | DS-BER-01; affects US-202. | developer | answered | Facts: one feature per ISU5 block segment (`schl5`, 16 digits, 26,397 features in each of the five layers). Coverage is not gap-free; overlaps were not observed. Decision (2026-12-13): options 1, 3 and 4 combined. Use the area that contains the address point; if a neighbouring area with a different category lies within a tolerance, show both with a boundary hint; if no area contains the point, use the nearest area within the tolerance with a hint; otherwise report that no information is available. Option 2 (building footprint) must stay easy to add later. Details: [R-005](#r-005-q-005-berlin-granularity-and-boundaries). |
 | Q-006 | What are the legal requirements for forwarding leads to installers (consent, contract)? | US-401, US-402, NFR-001. | developer | open | |
 | Q-007 | How do we map the different area categories of Berlin and Hamburg to a common model? | US-103. Decided in [ADR-0004](adr/0004-unified-heat-supply-area-model.md). | developer | answered | Outlook statements: each area has one or more statements with a domain category, an optional qualifier and an optional expected period. Berlin yields one statement per base year, Hamburg one target statement (2040). Mapping tables per source are in [ADR-0004](adr/0004-unified-heat-supply-area-model.md). |
-| Q-008 | Do we credit sources under dl-de/zero-2-0 in the UI voluntarily, and with which text? | dl-de/zero-2-0 does not require attribution. Affected sources: DS-BER-02, DS-BER-03, DS-HH-01, DS-HH-02. DS-BER-01 is no longer one of them: it is under CC BY 4.0, which requires attribution (#130). Affects US-502 and the README. | developer | answered | Yes, for sources whose values are shown (decided by the developer on 2026-12-25, #113), because otherwise the note under a result names only the license. Text: "Geoportal Berlin / (title of the dataset)", stored with the data version. First source: DS-BER-03. Sources whose values are not shown, such as the address points (DS-BER-02), get no credit. The text for Hamburg sources is decided when one of them is shown. |
+| Q-008 | Do we credit sources under dl-de/zero-2-0 in the UI voluntarily, and with which text? | dl-de/zero-2-0 does not require attribution. Affected sources: DS-BER-02, DS-BER-03, DS-BER-05, DS-HH-01, DS-HH-02. DS-BER-01 is no longer one of them: it is under CC BY 4.0, which requires attribution (#130). Affects US-502 and the README. | developer | answered | Yes, for sources whose values are shown (decided by the developer on 2026-12-25, #113), because otherwise the note under a result names only the license. Text: "Geoportal Berlin / (title of the dataset)", stored with the data version. First source: DS-BER-03. Sources whose values are not shown, such as the address points (DS-BER-02), get no credit. The text for Hamburg sources is decided when one of them is shown. |
 | Q-009 | Which attributes and which spatial granularity does the Hamburg layer `aktuelle_waermeversorgung_kwp` have? | DS-HH-01. Only GetCapabilities was checked; DescribeFeatureType and sample features still need to be analysed. Needed for US-102 and US-103. | developer | answered | 23 attributes per area unit (`gebietseinheit`, IDs `BG#####`, 26,150 features): five building shares by heat supply type, heat network operator and contact, result of the suitability check, links and styling fields. Geometry MultiPolygon. Details: [R-009](#r-009-q-009-attributes-of-ds-hh-01). |
 | Q-010 | Do we use DS-HH-02 (deep and medium-deep geothermal potential) in the prototype, and for which story? | The layer describes deep geothermal potential, which is relevant for heat networks rather than for single buildings. No story uses it yet. | developer | open | |
 | Q-011 | Which Hamburg heat pump potential layers do we show: ground-source, air-source or both? | DS-HH-03 offers `erdwaermepumpenpotenzial` and `luftwaermepumpenpotenzial`. US-301. | developer | answered | Both, decided by the developer on 2026-12-23 (#100). The air-source share is 100 % in most area units, so it hardly tells locations apart on its own. Details: [R-011](#r-011-q-011-and-q-013-building-check-data). |
@@ -44,6 +44,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-037 | Who designs the logo, and which symbol does it use? | US-702. Options: drafts by Claude as SVG, a designer, or both in turn. Proposal by Claude: start with three drafts as SVG and decide then whether a designer refines one; ideas for the symbol are a map pin with warmth, a compass and a heat pipe as a route. | developer | open | |
 | Q-038 | Which brand colours and typeface does HeatScout use, may the colours of the map categories change, and is there a dark mode? | US-703. Today the controls are blue, the typeface is the system font and the map categories have their own colours (#77). Proposal by Claude: keep the map colours, choose a brand colour that differs from them, use an openly licensed typeface hosted by HeatScout, and leave out dark mode for the prototype. | developer | open | |
 | Q-039 | In which unit does DS-BER-04 give the solar power, and how does an address find its building? | US-306, #141. Neither the schema nor the descriptions state a unit. An address point is not always inside a building. | developer | partly answered | Unit: kWp, inferred and not stated by the provider. Building: only if the address point is inside exactly one building, decided by the developer on 2026-12-25 in [ADR-0016](adr/0016-facts-of-a-single-building.md). See [R-039](#r-039-q-039-solar-potential-of-berlin-buildings). |
+| Q-040 | What does the restriction for areas with artesian groundwater in DS-BER-05 (`restrikt_gespanntes`) mean for a permit? | US-307, #142. The schema describes the attribute as a restriction of geothermal use in areas with artesian (confined) groundwater. No measure of DS-BER-03 corresponds to it, and the consequence for a permit is not documented. | developer | open | Not shown until it is answered. See [R-040](#r-040-q-040-ground-source-yield-in-berlin). |
 
 ## Research notes
 
@@ -513,3 +514,34 @@ footprint in m², the values have the expected size (see below).
 **Hamburg.** In ten squares of 1 km², 4,454 of 4,660 addresses of DS-HH-05
 (95.6 %) are inside exactly one building of the Hamburg solar data, 200 in
 none and 6 in two.
+
+### R-040: Q-040 Ground-source yield in Berlin
+
+Checked on 2026-12-25 with the complete layers of DS-BER-05 and a random
+sample of 20,000 of the 404,378 address points of DS-BER-02 in EPSG:25833.
+
+**Values** of `entzug` in `lb_geopot_2400100_fl` (2,400 operating hours per
+year, 100 m), in W/m, with the share of the sampled addresses outside water
+protection areas:
+
+| Value | Areas | Addresses |
+|---|---|---|
+| `≤ 25` | 20 | 0.02 % |
+| `> 25 - 30` | 158 | 4.0 % |
+| `> 30 - 35` | 182 | 69.0 % |
+| `> 35 - 40` | 309 | 26.8 % |
+| `Gewässer` | 1 | about 0.2 % together with the next row and addresses in no area |
+| no value | 21 | see above |
+
+- The classes `> 40 - 45` and `> 45` occur only in the layers for 1,800
+  operating hours. There the value is always one or two classes higher in the
+  sample, so a second value would not tell addresses apart better.
+- 2.2 % of the sampled addresses have more than one class within 10 m.
+- About 17 % of the addresses are in a water protection area, where geothermal
+  use is not permitted (DS-BER-03). The layer has values there as well.
+
+**Restrictions.** The attributes for the deeper aquifers (`restrikt_gwl2`,
+`restrikt_gwl34`) match the strictest measure of DS-BER-03 for practically all
+sampled addresses. The areas with artesian groundwater match none: 342 of the
+20,000 addresses are in one, and for 110 of them DS-BER-03 names no further
+measures.

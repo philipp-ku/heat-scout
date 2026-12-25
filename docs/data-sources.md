@@ -131,6 +131,22 @@ in code. CRS and layer names below were taken from each service's
 | Update frequency | As needed (ISO metadata `asNeeded`); creation 2025-09-17, publication 2026-02-17. The date of the calculation is not stated. |
 | Notes | Title of the dataset: "Solarpotenzial - Solarrechner (Umweltatlas)". Calculated by the city from the cadastre (ALKIS) and 3D building models (LoD2); the provider states that the data do not replace an expert assessment of the building. The service states no unit for the power and the area; unit, unusable values and the assignment of addresses: [R-039](open-questions.md#r-039-q-039-solar-potential-of-berlin-buildings). The layer `d_photovoltaik_potenzial` with single roof sides (1,482,626 features) is not planned. Content and format descriptions: <https://gdi.berlin.de/data/ua_solarpotenzial_solarrechner/docs/inhaltliche_beschreibung_solarpotenzial_solarrechner.pdf> and <https://gdi.berlin.de/data/ua_solarpotenzial_solarrechner/docs/Datenformatbeschreibung_solarpotenzial_solarrechner.pdf> |
 
+## DS-BER-05: Berlin geothermal potential WFS
+
+| Field | Value |
+|---|---|
+| ID | DS-BER-05 |
+| Owner | Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin (contact of the dataset); service operated by Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin |
+| URL | `https://gdi.berlin.de/services/wfs/ua_geothermisches_potenzial` |
+| Service type | OGC WFS 2.0.0 / 1.1.0 / 1.0.0 |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities and the metadata record) |
+| Attribution text | **Voluntary:** "Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)" (not required by the license; portal and title of the dataset, as decided in [Q-008](open-questions.md)) |
+| CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
+| Layers used | `ua_geothermisches_potenzial:lb_geopot_2400100_fl` (specific heat extraction in W/m for boreholes of 100 m and 2,400 operating hours per year, 691 areas on 2026-12-25), used by the import of the ground-source yield since #144 (US-307); attributes `id`, `entzug`, `geom` (GML `MultiSurface`) |
+| Metadata | Dataset page <https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519>; ISO record <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519> |
+| Update frequency | No update planned (ISO metadata `notPlanned`); publication 2018-10-01, revision 2026-04-15. The borehole data are from 2018. |
+| Notes | Title of the dataset: "Geothermisches Potenzial (Umweltatlas)". 2,400 hours per year stand for heating with hot water; the layers for 1,800 hours (heating only) and for depths of 40, 60 and 80 m are not used. The city calculated the values for a detached house with two boreholes of 100 m each and calls the maps an orientation aid that must not be used for concrete planning ([map description](https://www.berlin.de/umweltatlas/wasser/geothermisches-potenzial/fortlaufend-aktualisiert/kartenbeschreibung/)). Values and measurements: [R-040](open-questions.md#r-040-q-040-ground-source-yield-in-berlin). The layer also has values inside water protection areas, so a value says nothing about the permission (DS-BER-03). The restriction attributes `restrikt_wsg`, `restrikt_gespanntes`, `restrikt_gwl2` and `restrikt_gwl34` are not imported, see [Q-040](open-questions.md). Read completely on 2026-12-25: every area has a geometry and a unique `id`; 21 areas have no value; the areas do not overlap; nine geometries are invalid (`id` 362, 364, 375, 377, 382, 389, 404, 410 and 713), because they contain a ring with only two different points. All but 389 and 713 consist only of such a ring, so their stored geometry is empty. |
+
 ## DS-HH-05: Hamburg house coordinates WFS (central address service)
 
 | Field | Value |

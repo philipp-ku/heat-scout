@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ua_geothermisches_potenzial="ua_geothermisches_potenzial" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="1" numberReturned="1" timeStamp="2026-12-25T19:39:28.588+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd ua_geothermisches_potenzial https://gdi.berlin.de/services/wfs/ua_geothermisches_potenzial?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=ua_geothermisches_potenzial%3Alb_geopot_2400100_fl http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>370001.21650417 5799520.66368881</gml:lowerCorner>
+      <gml:upperCorner>414197.51609955 5835637.46992831</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <ua_geothermisches_potenzial:lb_geopot_2400100_fl gml:id="lb_geopot_2400100_fl.711">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>370001.21650417 5799520.66368881</gml:lowerCorner>
+          <gml:upperCorner>414197.51609955 5835637.46992831</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <ua_geothermisches_potenzial:id>711</ua_geothermisches_potenzial:id>
+      <ua_geothermisches_potenzial:entzug>Gewässer</ua_geothermisches_potenzial:entzug>
+    </ua_geothermisches_potenzial:lb_geopot_2400100_fl>
+  </wfs:member>
+</wfs:FeatureCollection>

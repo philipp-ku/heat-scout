@@ -14,7 +14,8 @@ class SourceArgumentTest {
 
     private static final String DATASOURCE_URL = "--spring.datasource.url=jdbc:postgresql://localhost/heatscout";
     private static final String KNOWN_SOURCES =
-            "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission, berlin-solar-potential,"
+            "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission,"
+                    + " berlin-ground-source-yield, berlin-solar-potential,"
                     + " hamburg";
 
     // --- parse: exactly one known source ---

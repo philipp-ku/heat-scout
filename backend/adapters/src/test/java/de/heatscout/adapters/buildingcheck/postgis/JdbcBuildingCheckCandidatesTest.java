@@ -3,8 +3,10 @@ package de.heatscout.adapters.buildingcheck.postgis;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_YIELD_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
@@ -31,6 +33,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -49,6 +53,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -82,6 +87,9 @@ class JdbcBuildingCheckCandidatesTest {
             new GeothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED));
     private static final BuildingCheckFact NO_FURTHER_MEASURES =
             new GeothermalPermission(Optional.of(GeothermalPermissionType.NO_FURTHER_MEASURES));
+    private static final BuildingCheckFact FROM_30_TO_35 =
+            new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), 100, 2400);
+    private static final BuildingCheckFact NO_YIELD_CLASS = new GroundSourceYield(Optional.empty(), 100, 2400);
     private static final BuildingCheckFact GROUND_64 =
             new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64));
     private static final BuildingCheckFact AIR_81 = new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81));
@@ -268,6 +276,73 @@ class JdbcBuildingCheckCandidatesTest {
         List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
 
         assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_SOLAR_SOURCE));
+    }
+
+    // --- ground-source yield, #144 ---
+
+    /** Every class and none; the last one has another depth and other hours, so both are read from the row. */
+    static Stream<BuildingCheckFact> yieldFacts() {
+        return Stream.concat(
+                Stream.of(GroundSourceYieldClass.values())
+                        .map(yieldClass -> new GroundSourceYield(Optional.of(yieldClass), 100, 2400)),
+                Stream.of(
+                        NO_YIELD_CLASS,
+                        new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_40_TO_45), 40, 1800)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("yieldFacts")
+    void given_a_yield_when_querying_inside_its_area_then_it_is_returned_with_its_source(BuildingCheckFact fact) {
+        insertBerlin(insertYieldVersion(), KEY_1, fact, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_YIELD_SOURCE));
+    }
+
+    @ParameterizedTest(name = "{0} m outside: {1} candidates")
+    @CsvSource({"9.5, 1", "10.5, 0"})
+    void given_a_yield_area_nearby_when_querying_outside_then_it_is_returned_only_within_ten_metres(
+            double distanceMetres, int expectedCandidates) {
+        insertBerlin(insertYieldVersion(), KEY_1, FROM_30_TO_35, BERLIN_SQUARE);
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(EAST_EDGE_X + distanceMetres, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(result).hasSize(expectedCandidates).allSatisfy(candidate -> {
+            assertThat(candidate.fact()).isEqualTo(FROM_30_TO_35);
+            assertThat(candidate.containsLocation()).isFalse();
+            assertThat(candidate.distanceMetres()).isCloseTo(distanceMetres, within(DISTANCE_TOLERANCE_METRES));
+        });
+    }
+
+    /** The containing area stays without a class; the one of the neighbour belongs only to the neighbour. */
+    @Test
+    void
+            given_an_area_without_a_class_when_querying_near_a_neighbour_then_it_does_not_get_the_class_of_the_neighbour() {
+        long versionId = insertYieldVersion();
+        insertBerlin(versionId, KEY_1, FROM_30_TO_35, squareWithHole());
+        insertBerlin(versionId, KEY_2, NO_YIELD_CLASS, square(MIN_X + 500, MIN_Y + 500, 1000));
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(MIN_X + 505, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .extracting(FactCandidate::areaKey, FactCandidate::fact, FactCandidate::containsLocation)
+                .containsExactlyInAnyOrder(tuple(KEY_1, FROM_30_TO_35, false), tuple(KEY_2, NO_YIELD_CLASS, true));
+    }
+
+    @Test
+    void given_a_yield_next_to_a_permission_when_querying_then_each_has_the_source_of_its_own_version() {
+        insertBerlin(insertGeothermalVersion(), KEY_1, NOT_PERMITTED, BERLIN_SQUARE);
+        insertBerlin(insertYieldVersion(), KEY_1, FROM_30_TO_35, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .containsExactlyInAnyOrder(
+                        new FactCandidate(NOT_PERMITTED, KEY_1, true, 0.0, BERLIN_GEOTHERMAL_SOURCE),
+                        new FactCandidate(FROM_30_TO_35, KEY_1, true, 0.0, BERLIN_YIELD_SOURCE));
     }
 
     // --- metadata of the data version ---
@@ -461,6 +536,10 @@ class JdbcBuildingCheckCandidatesTest {
 
     private long insertGeothermalVersion() {
         return fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, "ACTIVE");
+    }
+
+    private long insertYieldVersion() {
+        return fixtures.insertVersion(BERLIN_YIELD_SOURCE, GROUND_SOURCE_YIELD, "ACTIVE");
     }
 
     private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
