@@ -13,6 +13,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -60,7 +62,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    potential.building_share_percent, type.category, age.age_class,
                    permission.permission_type,
                    solar.suitable_area_m2, solar.module_count, solar.peak_power_kw, solar.monument,
-                   solar.calculator_url
+                   solar.calculator_url,
+                   ground.yield_class, ground.borehole_depth_metres, ground.operating_hours_per_year
             FROM building_check_area a
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
             CROSS JOIN location l
@@ -69,6 +72,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             LEFT JOIN building_age age ON age.area_id = a.id
             LEFT JOIN geothermal_permission permission ON permission.area_id = a.id
             LEFT JOIN solar_potential solar ON solar.area_id = a.id
+            LEFT JOIN ground_source_yield ground ON ground.area_id = a.id
             WHERE a.city = :city
               AND (ST_Intersects(a.geom, l.geom)
                    OR (ST_DWithin(a.geom, l.geom, :toleranceDegrees)
@@ -118,6 +122,11 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                         solarCapacity(row),
                         Optional.ofNullable(row.getObject("monument", Boolean.class)),
                         Optional.ofNullable(row.getString("calculator_url")).map(URI::create));
+            case GROUND_SOURCE_YIELD ->
+                new GroundSourceYield(
+                        Optional.ofNullable(row.getString("yield_class")).map(GroundSourceYieldClass::valueOf),
+                        row.getInt("borehole_depth_metres"),
+                        row.getInt("operating_hours_per_year"));
         };
     }
 

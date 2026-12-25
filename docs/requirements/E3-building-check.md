@@ -216,3 +216,39 @@ whether my own electricity could supply part of a heat pump.
 (#147), which is added to the data sources there. The assignment of a building
 needs ADR-0016. Unit, values and measurements see R-039. The solar potential
 does not change the hint level of US-303.
+
+### US-307: Show how much heat the ground gives at Berlin addresses
+
+- **Epic:** E3 Building check
+- **Priority:** Could
+- **Effort:** M
+- **Depends on:** US-201, US-104, US-105, US-305
+- **Data source:** DS-BER-05
+
+As a homeowner in Berlin I want to see how much heat the ground at my address
+can give so that I can judge how much drilling a ground-source heat pump would
+need.
+
+**Acceptance criteria**
+
+1. **Given** a Berlin address where geothermal use can be permitted in
+   principle
+   **When** the result is shown
+   **Then** I see the yield class of the ground in watts per metre of borehole
+   and what it means.
+2. **Given** a Berlin address where geothermal use is not permitted
+   **When** the result is shown
+   **Then** I see no yield, only that geothermal use is not permitted.
+3. **Given** the yield
+   **When** it is shown
+   **Then** I see that it was calculated for a detached house with two
+   boreholes of 100 metres each, that it does not replace planning by a
+   specialist company, and the source and its data date.
+4. **Given** a Berlin address without these data
+   **When** the result is shown
+   **Then** I see that no information is available.
+
+**Notes:** One value is shown, for 2,400 operating hours per year (heating and
+hot water) and 100 m, decided by the developer on 2026-12-25. The yield does
+not change the hint level of US-303. Values and measurements see R-040, areas
+with artesian groundwater see Q-040.

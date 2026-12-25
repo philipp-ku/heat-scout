@@ -8,16 +8,21 @@ import { i18n } from '../i18n/i18n.ts'
 import { jungfernstieg1, torstrasse1, torstrasse11 } from '../test/addressFixtures.ts'
 import {
   berlinBuildingCheckResponse,
+  berlinBuildings,
   berlinGeothermal,
   berlinSolar,
   bothPotentialsResponse,
+  buildingAgeOf,
+  buildingTypeOf,
   geothermalPermissionOf,
+  noGeothermalPermission,
   noSuitableRoof,
 } from '../test/buildingCheckFixtures.ts'
 import { deferred } from '../test/deferred.ts'
 import {
   berlinAreaWithUncoveredYear,
   berlinBoundaryResponse,
+  berlinDecentralisedNearbyArea,
   berlinInsideResponse,
   berlinNearestBoundaryResponse,
   berlinNearestResponse,
@@ -581,6 +586,154 @@ describe('ResultPanel', () => {
           await i18n.changeLanguage('en')
         })
       }
+    })
+  })
+
+  // The criteria numbers below are those of #109.
+  describe('#109: heat pump hint', () => {
+    const HINT_TITLE = 'Assessment for a heat pump'
+    const HINT = [
+      HINT_TITLE,
+      'Possible, but usually more complex',
+      'Mostly apartment buildings, built before 1979 or in various years: a heat pump is possible, but usually ' +
+        'needs more planning. Have the individual case checked.',
+    ]
+    const EXISTING_NETWORK = 'A connection to the existing heat network may also be an alternative.'
+    const PLANNED_NETWORK = 'A connection to the planned heat network may also be an alternative.'
+    const ORIENTATION =
+      'This assessment is for orientation and is not advice. ' +
+      'HeatScout derives it from building type and construction period with its own rules.'
+    const BLOCK_NOTE =
+      'The information describes the whole block, not your building. Your building may be of a different type or age.'
+    const PLANNED_LEAD = 'A new heat network is planned. Connection expected between 2030 and 2035.'
+    const ANY_HINT_TEXT = /assessment|heat network may also be an alternative/i
+
+    const decentralisedResponse: HeatSupplyAreaLookupResponse = {
+      result: 'INSIDE',
+      boundary: false,
+      areas: [{ ...berlinDecentralisedNearbyArea, relation: 'CONTAINS' }],
+    }
+    const newHousesResponse = berlinBuildings(
+      buildingTypeOf('DETACHED_HOUSE'),
+      buildingAgeOf('SINCE_2020'),
+      noGeothermalPermission,
+      { level: 'GOOD_CONDITIONS', reason: 'HOUSES_FROM_1979' },
+    )
+
+    /** All texts of the hint, from its heading to the note about the block. */
+    function hintTexts(): (string | undefined)[] {
+      const texts = [
+        ...screen.getByRole('region', { name: BUILDINGS_NAME }).querySelectorAll('h3, p'),
+      ].map((element) => element.textContent?.replace(/\s+/g, ' ').trim())
+      return texts.slice(texts.indexOf(HINT_TITLE), texts.indexOf(BLOCK_NOTE))
+    }
+
+    async function findHint(): Promise<void> {
+      await screen.findByRole('heading', { level: 3, name: HINT_TITLE })
+    }
+
+    beforeEach(() => {
+      answerWith(berlinInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: berlinBuildingCheckResponse })
+    })
+
+    it.each<{ name: string; response: HeatSupplyAreaLookupResponse; lead: string; sentences: string[] }>([
+      { name: 'an existing network', response: berlinInsideResponse, lead: BERLIN_EXISTING, sentences: [EXISTING_NETWORK] },
+      { name: 'a planned network', response: berlinPlannedResponse, lead: PLANNED_LEAD, sentences: [PLANNED_NETWORK] },
+      { name: 'no network', response: decentralisedResponse, lead: DECENTRALISED, sentences: [] },
+      { name: 'no information', response: noInformationResponse, lead: NO_INFORMATION_TEXT, sentences: [] },
+    ])('given a heat plan with $name (AC7), when the panel is shown, then the level is the same and only the sentence about the network differs', async ({ response, lead, sentences }) => {
+      answerWith(response)
+
+      renderPanel()
+
+      expect(await within(panel()).findByText(lead)).toBeInTheDocument()
+      await findHint()
+      expect(hintTexts()).toEqual([...HINT, ...sentences, ORIENTATION])
+    })
+
+    it('given a pending heat supply lookup (AC7), when its answer arrives, then the sentence about the network is added to the hint', async () => {
+      const answer = deferred<LookupOutcome>()
+      lookUpMock.mockReturnValue(answer.promise)
+      renderPanel()
+      await findHint()
+      expect(within(panel()).getByText(LOADING_TEXT)).toBeInTheDocument()
+      expect(hintTexts()).toEqual([...HINT, ORIENTATION])
+
+      answer.resolve({ kind: 'answer', response: berlinInsideResponse })
+
+      expect(await screen.findByText(EXISTING_NETWORK)).toBeInTheDocument()
+      expect(hintTexts()).toEqual([...HINT, EXISTING_NETWORK, ORIENTATION])
+    })
+
+    it('given a failed heat supply lookup (AC7), when the panel is shown, then the hint is shown without a sentence about the network', async () => {
+      lookUpMock.mockResolvedValue({ kind: 'failed' })
+
+      renderPanel()
+
+      expect(await within(panel()).findByText(FAILED_TEXT)).toBeInTheDocument()
+      await findHint()
+      expect(hintTexts()).toEqual([...HINT, ORIENTATION])
+    })
+
+    it('given a failed building check, when the panel is shown, then there is no hint and the heat supply result stays', async () => {
+      buildingCheckMock.mockResolvedValue({ kind: 'failed' })
+
+      renderPanel()
+
+      await screen.findByText('The information on the buildings is currently unavailable. Please try again later.')
+      expect(await within(panel()).findByText(BERLIN_EXISTING)).toBeInTheDocument()
+      expect(screen.queryByText(ANY_HINT_TEXT)).not.toBeInTheDocument()
+    })
+
+    it('given two addresses one after the other, when the hint is shown for each, then each address sends one request per lookup', async () => {
+      const { rerender } = renderPanel(torstrasse1)
+      expect(await screen.findByText(EXISTING_NETWORK)).toBeInTheDocument()
+      expect(lookUpMock).toHaveBeenCalledTimes(1)
+      expect(buildingCheckMock).toHaveBeenCalledTimes(1)
+
+      rerender(<ResultPanel address={torstrasse11} />)
+
+      expect(await screen.findByText(EXISTING_NETWORK)).toBeInTheDocument()
+      expect(lookUpMock.mock.calls.map(([location]) => location)).toEqual([torstrasse1.location, torstrasse11.location])
+      expect(buildingCheckMock.mock.calls.map(([address]) => address)).toEqual([torstrasse1, torstrasse11])
+    })
+
+    it('given a shown hint, when another address is chosen, then the old hint and the old network disappear at once and only new answers are shown', async () => {
+      const { rerender } = renderPanel(torstrasse1)
+      expect(await screen.findByText(EXISTING_NETWORK)).toBeInTheDocument()
+      const heatSupply = deferred<LookupOutcome>()
+      const buildings = deferred<PostOutcome<BuildingCheckLookupResponse>>()
+      lookUpMock.mockReturnValue(heatSupply.promise)
+      buildingCheckMock.mockReturnValue(buildings.promise)
+
+      rerender(<ResultPanel address={torstrasse11} />)
+
+      expect(screen.queryByText(ANY_HINT_TEXT)).not.toBeInTheDocument()
+      const newHint = [
+        HINT_TITLE,
+        'Good conditions',
+        'Mostly single-family or terraced houses, built from 1979 on: a heat pump is usually a realistic option here.',
+      ]
+      buildings.resolve({ kind: 'answer', response: newHousesResponse })
+      await findHint()
+      expect(hintTexts()).toEqual([...newHint, ORIENTATION])
+      heatSupply.resolve({ kind: 'answer', response: berlinPlannedResponse })
+      expect(await screen.findByText(PLANNED_NETWORK)).toBeInTheDocument()
+      expect(hintTexts()).toEqual([...newHint, PLANNED_NETWORK, ORIENTATION])
+    })
+
+    it('given a shown hint, when a Hamburg address with a heat network is chosen (AC8), then no hint is shown', async () => {
+      const { rerender } = renderPanel(torstrasse1)
+      await findHint()
+      answerWith(hamburgInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: bothPotentialsResponse })
+
+      rerender(<ResultPanel address={jungfernstieg1} />)
+
+      expect(await screen.findByText('64 % of the buildings')).toBeInTheDocument()
+      expect(await within(panel()).findByText(HAMBURG_EXISTING)).toBeInTheDocument()
+      expect(screen.queryByText(ANY_HINT_TEXT)).not.toBeInTheDocument()
     })
   })
 

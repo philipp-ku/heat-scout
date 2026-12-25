@@ -3,6 +3,7 @@ package de.heatscout.adapters.importing.postgis;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
@@ -48,6 +49,11 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
             INSERT INTO solar_potential
                 (area_id, suitable_area_m2, module_count, peak_power_kw, monument, calculator_url)
             VALUES (?, ?, ?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_GROUND_SOURCE_YIELD = """
+            INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
+            VALUES (?, ?, ?, ?)
             """;
 
     /** Has no row if the data set has no active version. */
@@ -144,6 +150,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
         DetailRows solarPotentials = new DetailRows(
                 INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.INTEGER, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
+        DetailRows groundSourceYields =
+                new DetailRows(INSERT_GROUND_SOURCE_YIELD, Types.VARCHAR, Types.INTEGER, Types.INTEGER);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
@@ -154,6 +162,12 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 case GeothermalPermission permission ->
                     geothermalPermissions.add(areaId, nameOrNull(permission.type()));
                 case SolarPotential solar -> addSolarPotential(solarPotentials, areaId, solar);
+                case GroundSourceYield groundSourceYield ->
+                    groundSourceYields.add(
+                            areaId,
+                            nameOrNull(groundSourceYield.yieldClass()),
+                            groundSourceYield.boreholeDepthMetres(),
+                            groundSourceYield.operatingHoursPerYear());
             }
         }
         potentials.insert();
@@ -161,6 +175,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         buildingAges.insert();
         geothermalPermissions.insert();
         solarPotentials.insert();
+        groundSourceYields.insert();
     }
 
     private static void addSolarPotential(DetailRows rows, long areaId, SolarPotential solar) {

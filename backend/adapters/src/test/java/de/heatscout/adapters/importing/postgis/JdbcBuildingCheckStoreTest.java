@@ -19,6 +19,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -68,7 +70,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * invalid geometries (ADR-0005), storing all or nothing, the version switch, the count of the areas of the active
  * version of the data set and the deletion of old data versions with their areas and values. Building type and
  * building age (#103, US-302) are stored with their value or NULL, transformed from EPSG:25833, and also all or
- * nothing. The geothermal permission (#113, US-305) is stored in the same way. The schema is applied without Liquibase through {@link PostgisSchema}.
+ * nothing. The geothermal permission (#113, US-305) and the ground-source yield (#144, US-307), which also has a
+ * borehole depth and operating hours, are stored in the same way. The schema is applied without Liquibase through
+ * {@link PostgisSchema}.
  */
 @Testcontainers
 class JdbcBuildingCheckStoreTest {
@@ -90,6 +94,8 @@ class JdbcBuildingCheckStoreTest {
     private static final SolarPotential NORMAL_ROOF = new SolarPotential(
             Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), Optional.of(CALCULATOR));
 
+    private static final DataSetKey YIELD = new DataSetKey("DS-BER-05", DataSet.GROUND_SOURCE_YIELD);
+
     private static final int SOURCE_SRID = 25832;
     private static final int BERLIN_SOURCE_SRID = 25833;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
@@ -99,6 +105,7 @@ class JdbcBuildingCheckStoreTest {
     private static final String BUILDING_TYPE_KIND = "BUILDING_TYPE";
     private static final String BUILDING_AGE_KIND = "BUILDING_AGE";
     private static final String GEOTHERMAL_KIND = "GEOTHERMAL_PERMISSION";
+    private static final String YIELD_KIND = "GROUND_SOURCE_YIELD";
     private static final String ATTRIBUTION =
             "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft";
     private static final LocalDate IMPORT_DATE = LocalDate.of(2026, 12, 24);
@@ -608,6 +615,124 @@ class JdbcBuildingCheckStoreTest {
         assertThat((Double) vertex.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
     }
 
+    // --- storeAreas: ground-source yield, #144 AC2 ---
+
+    @Test
+    void given_areas_with_every_yield_class_and_none_when_stored_then_each_has_class_depth_and_hours_in_one_row() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        yieldArea("93", yieldOf(GroundSourceYieldClass.UP_TO_25)),
+                        yieldArea("128", yieldOf(GroundSourceYieldClass.FROM_25_TO_30)),
+                        yieldArea("5", yieldOf(GroundSourceYieldClass.FROM_30_TO_35)),
+                        yieldArea("27", yieldOf(GroundSourceYieldClass.FROM_35_TO_40)),
+                        yieldArea("801", yieldOf(GroundSourceYieldClass.FROM_40_TO_45)),
+                        yieldArea("802", new GroundSourceYield(Optional.of(GroundSourceYieldClass.ABOVE_45), 40, 1800)),
+                        yieldArea("689", new GroundSourceYield(Optional.empty(), 100, 2400))));
+
+        assertThat(storedYieldsOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("BERLIN", YIELD_KIND, "93", "UP_TO_25", 100, 2400),
+                        tuple("BERLIN", YIELD_KIND, "128", "FROM_25_TO_30", 100, 2400),
+                        tuple("BERLIN", YIELD_KIND, "5", "FROM_30_TO_35", 100, 2400),
+                        tuple("BERLIN", YIELD_KIND, "27", "FROM_35_TO_40", 100, 2400),
+                        tuple("BERLIN", YIELD_KIND, "801", "FROM_40_TO_45", 100, 2400),
+                        tuple("BERLIN", YIELD_KIND, "802", "ABOVE_45", 40, 1800),
+                        tuple("BERLIN", YIELD_KIND, "689", null, 100, 2400));
+        assertThat(countRows("building_check_area")).isEqualTo(7);
+        assertThat(countRows("geothermal_permission")).isZero();
+    }
+
+    @Test
+    void given_a_yield_area_in_epsg_25833_when_stored_then_its_first_vertex_matches_the_proj_reference() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+
+        store.storeAreas(versionId, List.of(yieldArea("5", yieldOf(GroundSourceYieldClass.FROM_30_TO_35))));
+
+        Map<String, Object> stored = jdbc.sql("""
+                        SELECT ST_X(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lon,
+                               ST_Y(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lat,
+                               ST_SRID(geom) AS srid
+                        FROM building_check_area
+                        """).query().singleRow();
+        assertThat(stored).containsEntry("srid", 4326);
+        assertThat((Double) stored.get("lon")).isCloseTo(BERLIN_REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+        assertThat((Double) stored.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+    }
+
+    /**
+     * Real area 375 of DS-BER-05, one of seven whose only ring has just two distinct points. Nothing is left of it
+     * after the repair, so the area is stored with its class and an empty multipolygon.
+     */
+    @Test
+    void given_an_area_that_is_only_a_collapsed_ring_when_stored_then_it_is_kept_as_a_valid_empty_multipolygon() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+
+        store.storeAreas(versionId, List.of(yieldArea("375", collapsedRing())));
+
+        assertThat(storedShapes()).containsExactly(tuple("375", true, "MULTIPOLYGON", 4326, 0));
+        assertThat(storedYieldsOf(versionId))
+                .containsExactly(tuple("BERLIN", YIELD_KIND, "375", "FROM_30_TO_35", 100, 2400));
+    }
+
+    /** Shape of the real areas 389 and 713 of DS-BER-05: collapsed rings next to polygons. */
+    @Test
+    void given_a_collapsed_ring_next_to_a_polygon_when_stored_then_only_the_polygon_is_kept() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+
+        store.storeAreas(versionId, List.of(yieldArea("389", berlinSquare(), collapsedRing())));
+
+        assertThat(storedShapes()).containsExactly(tuple("389", true, "MULTIPOLYGON", 4326, 1));
+    }
+
+    /**
+     * Real polygon of area 713 of DS-BER-05, a sliver of 13 m by 0.2 m. It is valid in EPSG:25833, but its ring
+     * crosses itself after the transformation, so a repair before the transformation is not enough.
+     */
+    @Test
+    void given_a_sliver_that_becomes_invalid_by_the_transformation_when_stored_then_it_is_a_valid_multipolygon() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+        Polygon sliver = geometryFactory.createPolygon(new Coordinate[] {
+            new Coordinate(410571.41318545, 5805665.43134565),
+            new Coordinate(410565.3888998, 5805665.54580021),
+            new Coordinate(410558.33069992, 5805665.67990017),
+            new Coordinate(410571.41319067, 5805665.43134657),
+            new Coordinate(410571.41318545, 5805665.43134565)
+        });
+        assertThat(sliver.isValid()).as("source geometry is valid").isTrue();
+
+        store.storeAreas(versionId, List.of(yieldArea("713", sliver)));
+
+        assertThat(jdbc.sql("SELECT ST_IsValid(geom), GeometryType(geom), ST_SRID(geom), ST_IsEmpty(geom)"
+                                + " FROM building_check_area")
+                        .query((rs, rowNum) -> tuple(rs.getBoolean(1), rs.getString(2), rs.getInt(3), rs.getBoolean(4)))
+                        .list())
+                .containsExactly(tuple(true, "MULTIPOLYGON", 4326, false));
+    }
+
+    @Test
+    void given_a_yield_class_that_cannot_be_stored_when_stored_then_it_fails_and_no_row_remains() {
+        long versionId = store.beginVersion(berlinMetadata(YIELD));
+        List<ImportedBuildingCheckArea> areas = List.of(
+                yieldArea("5", yieldOf(GroundSourceYieldClass.FROM_30_TO_35)),
+                yieldArea("93", yieldOf(GroundSourceYieldClass.UP_TO_25)));
+        jdbc.sql("ALTER TABLE ground_source_yield ADD CONSTRAINT reject_value CHECK (yield_class <> 'UP_TO_25')")
+                .update();
+        try {
+            assertThatExceptionOfType(DataAccessException.class)
+                    .isThrownBy(() -> store.storeAreas(versionId, areas))
+                    .withStackTraceContaining("reject_value");
+        } finally {
+            jdbc.sql("ALTER TABLE ground_source_yield DROP CONSTRAINT reject_value")
+                    .update();
+        }
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("ground_source_yield")).isZero();
+    }
+
     // --- activate and markFailed, AC4 ---
 
     @Test
@@ -821,13 +946,25 @@ class JdbcBuildingCheckStoreTest {
         return berlinArea(GEOTHERMAL, areaKey, new GeothermalPermission(type), berlinSquare());
     }
 
+    private static GroundSourceYield yieldOf(GroundSourceYieldClass yieldClass) {
+        return new GroundSourceYield(Optional.of(yieldClass), 100, 2400);
+    }
+
+    private ImportedBuildingCheckArea yieldArea(String areaKey, GroundSourceYield fact) {
+        return berlinArea(YIELD, areaKey, fact, berlinSquare());
+    }
+
+    private ImportedBuildingCheckArea yieldArea(String areaKey, Polygon... polygons) {
+        return berlinArea(YIELD, areaKey, yieldOf(GroundSourceYieldClass.FROM_30_TO_35), polygons);
+    }
+
     private ImportedBuildingCheckArea berlinArea(String areaKey, BuildingCheckFact fact) {
         return berlinArea(BUILDINGS, areaKey, fact, berlinSquare());
     }
 
     private ImportedBuildingCheckArea berlinArea(
-            DataSetKey key, String areaKey, BuildingCheckFact fact, Polygon polygon) {
-        MultiPolygon geometry = geometryFactory.createMultiPolygon(new Polygon[] {polygon});
+            DataSetKey key, String areaKey, BuildingCheckFact fact, Polygon... polygons) {
+        MultiPolygon geometry = geometryFactory.createMultiPolygon(polygons);
         return new ImportedBuildingCheckArea(
                 new BuildingCheckArea(City.BERLIN, new SourceReference(key.sourceId(), areaKey), fact),
                 new AreaGeometry(new WKBWriter(2).write(geometry), BERLIN_SOURCE_SRID));
@@ -836,6 +973,19 @@ class JdbcBuildingCheckStoreTest {
     /** A 100 m square in EPSG:25833 whose first vertex is the Berlin reference point. */
     private Polygon berlinSquare() {
         return geometryFactory.createPolygon(squareRing(BERLIN_REFERENCE_EASTING, BERLIN_REFERENCE_NORTHING, 100));
+    }
+
+    /** The only ring of area 375 of DS-BER-05: five points in EPSG:25833, but only two distinct ones. */
+    private Polygon collapsedRing() {
+        Polygon collapsed = geometryFactory.createPolygon(new Coordinate[] {
+            new Coordinate(411406.84707064, 5806206.78187089),
+            new Coordinate(411406.84707064, 5806206.78187089),
+            new Coordinate(411404.22867829, 5806204.17284174),
+            new Coordinate(411404.22867829, 5806204.17284174),
+            new Coordinate(411406.84707064, 5806206.78187089)
+        });
+        assertThat(collapsed.isValid()).as("collapsed ring is invalid").isFalse();
+        return collapsed;
     }
 
     private ImportedBuildingCheckArea groundSource(String areaKey, OptionalInt share) {
@@ -879,6 +1029,31 @@ class JdbcBuildingCheckStoreTest {
 
     private static List<Tuple> storedPermissionsOf(long versionId) {
         return storedTextValuesOf(versionId, "geothermal_permission", "permission_type");
+    }
+
+    /** City, kind, key, class, depth and hours of every area of the version that has a row in the detail table. */
+    private static List<Tuple> storedYieldsOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT a.city, a.kind, a.area_key, y.yield_class, y.borehole_depth_metres,
+                               y.operating_hours_per_year
+                        FROM building_check_area a JOIN ground_source_yield y ON y.area_id = a.id
+                        WHERE a.data_version_id = ?
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(
+                        rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5), rs.getInt(6)))
+                .list();
+    }
+
+    /** Key, validity, type, SRID and number of polygons of every stored area. */
+    private static List<Tuple> storedShapes() {
+        return jdbc.sql("""
+                        SELECT area_key, ST_IsValid(geom), GeometryType(geom), ST_SRID(geom), ST_NumGeometries(geom)
+                        FROM building_check_area
+                        """)
+                .query((rs, rowNum) ->
+                        tuple(rs.getString(1), rs.getBoolean(2), rs.getString(3), rs.getInt(4), rs.getInt(5)))
+                .list();
     }
 
     /** City, kind, key and value of every area of the version that has a row in the detail table. */

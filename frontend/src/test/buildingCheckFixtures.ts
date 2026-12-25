@@ -7,6 +7,7 @@ import type {
   BuildingType,
   FactSource,
   GeothermalPermission,
+  HeatPumpHint,
   HeatPumpPotential,
   SolarPotential,
 } from '../api/types.ts'
@@ -153,22 +154,43 @@ export const noSuitableRoof: SolarPotential = {
   source: solarSource,
 }
 
-/** The answer for a Berlin address, by default without a geothermal permission and a solar potential. */
+export type HeatPumpHintLevel = NonNullable<HeatPumpHint['level']>
+export type HeatPumpHintReason = HeatPumpHint['reason']
+
+/** The hint of the API for apartment buildings built before 1979 or in various years. */
+export const olderApartmentsHint: HeatPumpHint = { level: 'MORE_COMPLEX', reason: 'APARTMENTS_OLDER_OR_MIXED_AGE' }
+
+/** The hint of the API for a building type that is unknown or missing. */
+export const unknownTypeHint: HeatPumpHint = { reason: 'BUILDING_TYPE_UNKNOWN' }
+
+/**
+ * The answer for a Berlin address, by default without a geothermal permission and a solar potential. The hint is not
+ * derived from the values, so a test that shows one passes the hint that the API gives for them.
+ */
 export function berlinBuildings(
   buildingType: BuildingType,
   buildingAge: BuildingAge,
   geothermalPermission: GeothermalPermission = noGeothermalPermission,
+  heatPumpHint?: HeatPumpHint,
   solarPotential: SolarPotential = noSolarPotential,
 ): BuildingCheckLookupResponse {
-  return { city: 'BERLIN', buildingType, buildingAge, geothermalPermission, solarPotential }
+  return {
+    city: 'BERLIN',
+    buildingType,
+    buildingAge,
+    geothermalPermission,
+    solarPotential,
+    ...(heatPumpHint && { heatPumpHint }),
+  }
 }
 
-/** The answer for a Berlin address with the given permission; type and age always have a value. */
+/** The answer for a Berlin address with the given permission; type, age and hint always have a value. */
 export function berlinGeothermal(geothermalPermission: GeothermalPermission): BuildingCheckLookupResponse {
   return berlinBuildings(
     buildingTypeOf('LARGE_APARTMENT_BUILDING'),
     buildingAgeOf('FROM_1949_TO_1978'),
     geothermalPermission,
+    olderApartmentsHint,
   )
 }
 
@@ -178,6 +200,7 @@ export function berlinSolar(solarPotential: SolarPotential): BuildingCheckLookup
     buildingTypeOf('LARGE_APARTMENT_BUILDING'),
     buildingAgeOf('FROM_1949_TO_1978'),
     geothermalPermissionOf('FIRST_BOREHOLE_SUPERVISED'),
+    olderApartmentsHint,
     solarPotential,
   )
 }

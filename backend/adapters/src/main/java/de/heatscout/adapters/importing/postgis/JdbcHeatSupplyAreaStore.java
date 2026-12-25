@@ -24,10 +24,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Stores imported heat supply areas in PostGIS through JDBC; invalid geometries are repaired with {@code
  * ST_MakeValid} in the source CRS, then all geometries are transformed to EPSG:4326 with {@code ST_Transform}
- * (ADR-0005), versions are switched after success and old versions deleted afterwards (ADR-0008, #58), and the
- * areas of the active version are counted for the plausibility check (#59). Import runs of the same data set are
- * kept apart by a PostgreSQL session advisory lock per data set. Locks and data versions are delegated to {@link
- * JdbcDataVersions}; areas and statements of deleted versions go with them through {@code ON DELETE CASCADE}.
+ * (ADR-0005) and repaired again if the transformation made them invalid, versions are switched after success and old
+ * versions deleted afterwards (ADR-0008, #58), and the areas of the active version are counted for the plausibility
+ * check (#59). Import runs of the same data set are kept apart by a PostgreSQL session advisory lock per data set.
+ * Locks and data versions are delegated to {@link JdbcDataVersions}; areas and statements of deleted versions go with
+ * them through {@code ON DELETE CASCADE}.
  */
 public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
 
@@ -36,11 +37,16 @@ public final class JdbcHeatSupplyAreaStore implements HeatSupplyAreaStore {
     /**
      * Last column and FROM clause of the SELECT that inserts an area, shared by the area stores; its parameters are
      * the WKB and the SRID. Repairs an invalid geometry and keeps only its polygons; valid geometries stay unchanged.
+     * The check is repeated after the transformation, because it can make the ring of a very narrow polygon cross
+     * itself (area 713 of DS-BER-05). {@code OFFSET 0} keeps PostgreSQL from merging the subqueries, which would
+     * transform and check each geometry several times.
      */
     static final String REPAIRED_WGS84_GEOMETRY_FROM_WKB = """
-            ST_Multi(ST_Transform(
-                CASE WHEN ST_IsValid(g) THEN g ELSE ST_CollectionExtract(ST_MakeValid(g), 3) END, 4326))
-            FROM (SELECT ST_GeomFromWKB(?, ?) AS g) AS source_geometry
+            ST_Multi(CASE WHEN ST_IsValid(t) THEN t ELSE ST_CollectionExtract(ST_MakeValid(t), 3) END)
+            FROM (SELECT ST_Transform(
+                      CASE WHEN ST_IsValid(g) THEN g ELSE ST_CollectionExtract(ST_MakeValid(g), 3) END, 4326) AS t
+                  FROM (SELECT ST_GeomFromWKB(?, ?) AS g OFFSET 0) AS source_geometry
+                  OFFSET 0) AS transformed_geometry
             """;
 
     private static final String INSERT_AREA = """
