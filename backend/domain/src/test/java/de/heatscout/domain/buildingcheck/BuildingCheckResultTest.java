@@ -2,6 +2,7 @@ package de.heatscout.domain.buildingcheck;
 
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
@@ -10,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -28,6 +30,8 @@ class BuildingCheckResultTest {
             new LookedUpFact(airSource(81), FactRelation.NEAREST, HAMBURG_SOURCE);
     private static final LookedUpFact BUILDING_TYPE =
             new LookedUpFact(type(BuildingTypeCategory.DETACHED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE);
+    private static final LookedUpFact BUILDING_AGE =
+            new LookedUpFact(age(BuildingAgeClass.SINCE_2020), FactRelation.CONTAINS, BERLIN_SOURCE);
 
     @Test
     void given_both_facts_of_the_city_when_created_then_each_is_found_by_its_kind() {
@@ -88,5 +92,61 @@ class BuildingCheckResultTest {
     @Test
     void given_null_facts_when_created_then_it_fails() {
         assertThatNullPointerException().isThrownBy(() -> new BuildingCheckResult(City.BERLIN, null));
+    }
+
+    // --- heat pump hint (#108) ---
+
+    /** #108 AC1. */
+    @Test
+    void given_Berlin_with_type_and_age_when_asking_for_the_hint_then_it_is_the_reason_of_the_matching_rule() {
+        BuildingCheckResult result = new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, BUILDING_AGE));
+
+        assertThat(result.heatPumpHint()).contains(HeatPumpHintReason.HOUSES_FROM_1979);
+    }
+
+    /** #108 AC2. */
+    @Test
+    void given_Berlin_with_only_the_type_when_asking_for_the_hint_then_the_age_is_unknown() {
+        BuildingCheckResult result = new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE));
+
+        assertThat(result.heatPumpHint()).contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
+    }
+
+    /** #108 AC2. */
+    @Test
+    void given_Berlin_with_only_the_age_when_asking_for_the_hint_then_the_type_is_unknown() {
+        BuildingCheckResult result = new BuildingCheckResult(City.BERLIN, List.of(BUILDING_AGE));
+
+        assertThat(result.heatPumpHint()).contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    /** #108 AC2, decision 4: Berlin always has a hint. */
+    @Test
+    void given_Berlin_without_facts_when_asking_for_the_hint_then_the_type_is_unknown() {
+        BuildingCheckResult result = new BuildingCheckResult(City.BERLIN, List.of());
+
+        assertThat(result.heatPumpHint()).contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    /** #108 decision 5. */
+    @Test
+    void given_Berlin_with_values_of_the_nearest_area_when_asking_for_the_hint_then_they_count_like_contained_ones() {
+        BuildingCheckResult result = new BuildingCheckResult(
+                City.BERLIN,
+                List.of(
+                        new LookedUpFact(
+                                type(BuildingTypeCategory.APARTMENT_BUILDING), FactRelation.NEAREST, BERLIN_SOURCE),
+                        new LookedUpFact(age(BuildingAgeClass.MIXED), FactRelation.NEAREST, BERLIN_SOURCE)));
+
+        assertThat(result.heatPumpHint()).contains(HeatPumpHintReason.APARTMENTS_OLDER_OR_MIXED_AGE);
+    }
+
+    /** #108 AC6. */
+    @Test
+    void given_Hamburg_with_and_without_facts_when_asking_for_the_hint_then_there_is_none() {
+        assertThat(new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, AIR_SOURCE)).heatPumpHint())
+                .isEmpty();
+        assertThat(new BuildingCheckResult(City.HAMBURG, List.of()).heatPumpHint())
+                .isEmpty();
     }
 }

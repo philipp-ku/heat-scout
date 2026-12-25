@@ -191,9 +191,27 @@ class BuildingCheckLookupControllerTest {
                   },
                   "buildingAge": {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "NEAREST", "source": %s
-                  }
+                  },
+                  "heatPumpHint": { "level": "GOOD_CONDITIONS", "reason": "HOUSES_OLDER_OR_MIXED_AGE" }
                 }
                 """.formatted(source, source)));
+    }
+
+    /** #108 AC2: without a level, the field is omitted and not {@code null}. */
+    @Test
+    void given_Berlin_without_a_level_when_posting_then_the_hint_in_the_json_has_only_the_reason() throws Exception {
+        candidates.result = List.of(new FactCandidate(
+                new BuildingType(Optional.of(BuildingTypeCategory.NON_RESIDENTIAL_BUILDING)),
+                "1001",
+                true,
+                0.0,
+                BERLIN_SOURCE));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("heatPumpHint"))
+                .isEqualTo(json.readTree("{ \"reason\": \"NON_RESIDENTIAL_BUILDINGS\" }"));
     }
 
     @ParameterizedTest(name = "city {0}")
