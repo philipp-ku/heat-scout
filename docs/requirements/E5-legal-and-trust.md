@@ -54,7 +54,7 @@ licenses so that the app complies with the license terms.
 
 **Acceptance criteria**
 
-1. **Given** data from a source with attribution obligation (e.g. DS-HH-03, DS-HH-04)
+1. **Given** data from a source with attribution obligation (e.g. DS-BER-01, DS-HH-03, DS-HH-04)
    **When** it is shown
    **Then** its attribution text from data-sources.md is visible.
 2. **Given** the app

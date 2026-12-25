@@ -49,10 +49,11 @@ public final class BerlinHeatSupplyAreaSource implements HeatSupplyAreaSource {
             SOURCE_ID,
             DataSet.HEAT_SUPPLY_AREAS,
             new License(
-                    "dl-de/zero-2-0",
-                    "Datenlizenz Deutschland – Zero – Version 2.0",
-                    URI.create("https://www.govdata.de/dl-de/zero-2-0")),
-            Optional.empty());
+                    "cc-by/4.0",
+                    "Creative Commons Namensnennung 4.0 International Public License",
+                    URI.create("https://creativecommons.org/licenses/by/4.0/legalcode.de")),
+            Optional.of("Abwasserwärme: Berliner Wasserbetriebe / Abwasserwärmepotenzial aus dem Kanalnetz,"
+                    + " restliche Daten: Geoportal / Wärmeplanung"));
 
     /** Namespace of the feature elements of the source. */
     public static final String SOURCE_NAMESPACE = "waermeplanung";
