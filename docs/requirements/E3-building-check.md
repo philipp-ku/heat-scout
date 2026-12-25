@@ -4,7 +4,8 @@
 
 Give homeowners additional orientation about their building: heat pump
 potential in Hamburg, building age and type and the permission for geothermal
-use in Berlin, and later a simple heat pump suitability hint in Berlin.
+use in Berlin, the solar potential of the building, and later a simple heat
+pump suitability hint in Berlin.
 
 ## Scope
 
@@ -12,6 +13,8 @@ use in Berlin, and later a simple heat pump suitability hint in Berlin.
 - Building age and building type for Berlin addresses
 - Whether geothermal use can be permitted at Berlin addresses
 - A simple, rule-based heat pump suitability hint for Berlin addresses (Could)
+- The solar potential of the building, first for Berlin, then for Hamburg
+  addresses
 - The current heating mix of Hamburg area units from DS-HH-01 (Could)
 
 ## Out of scope
@@ -177,3 +180,39 @@ all.
 
 **Notes:** The information does not change the hint level of US-303 (decided by
 the developer on 2026-12-23). Values see R-011. Hamburg see Q-029.
+
+### US-306: Show the solar potential of the building
+
+- **Epic:** E3 Building check
+- **Priority:** Should
+- **Effort:** L
+- **Depends on:** US-201, US-104, US-105
+- **Data source:** DS-BER-04
+
+As a homeowner I want to see the solar potential of my roof so that I can judge
+whether my own electricity could supply part of a heat pump.
+
+**Acceptance criteria**
+
+1. **Given** an address inside exactly one building with a suitable roof area
+   **When** the result is shown
+   **Then** I see the possible power in kWp, the suitable roof area in m², that
+   both describe the whole building, and a link to the city's solar calculator.
+2. **Given** an address inside exactly one building without a suitable roof
+   area
+   **When** the result is shown
+   **Then** I see that the data show no suitable roof area.
+3. **Given** an address to which no building can be assigned with certainty
+   **When** the result is shown
+   **Then** I see that no information is available, and no value of a
+   neighbouring building.
+4. **Given** the solar potential
+   **When** it is shown
+   **Then** it is marked as a calculated estimate that does not replace advice,
+   source and data date are visible, and a building marked as a monument has a
+   note about the monument authority.
+
+**Notes:** Berlin comes first (#141). Hamburg follows with its own source
+(#147), which is added to the data sources there. The assignment of a building
+needs ADR-0016. Unit, values and measurements see R-039. The solar potential
+does not change the hint level of US-303.

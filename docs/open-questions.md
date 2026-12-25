@@ -43,6 +43,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-036 | What does HeatScout promise, what is its claim, and which character does the brand have? | US-701. Proposal by Claude: a neutral, calm and approachable guide that makes heat plans easy to understand; it must not look like a city authority or like a seller of heating systems. | developer | open | |
 | Q-037 | Who designs the logo, and which symbol does it use? | US-702. Options: drafts by Claude as SVG, a designer, or both in turn. Proposal by Claude: start with three drafts as SVG and decide then whether a designer refines one; ideas for the symbol are a map pin with warmth, a compass and a heat pipe as a route. | developer | open | |
 | Q-038 | Which brand colours and typeface does HeatScout use, may the colours of the map categories change, and is there a dark mode? | US-703. Today the controls are blue, the typeface is the system font and the map categories have their own colours (#77). Proposal by Claude: keep the map colours, choose a brand colour that differs from them, use an openly licensed typeface hosted by HeatScout, and leave out dark mode for the prototype. | developer | open | |
+| Q-039 | In which unit does DS-BER-04 give the solar power, and how does an address find its building? | US-306, #141. Neither the schema nor the descriptions state a unit. An address point is not always inside a building. | developer | partly answered | Unit: kWp, inferred and not stated by the provider. Building: only if the address point is inside exactly one building, decided by the developer on 2026-12-25 in [ADR-0016](adr/0016-facts-of-a-single-building.md). See [R-039](#r-039-q-039-solar-potential-of-berlin-buildings). |
 
 ## Research notes
 
@@ -462,3 +463,53 @@ Checked on 2026-12-23.
   a heat network as areas with at least one connected building (section
   1.15). An area with a network does not mean that a certain building is
   connected.
+
+### R-039: Q-039 Solar potential of Berlin buildings
+
+Checked on 2026-12-25. All 529,946 buildings of the layer `c_gebaeude`
+(DS-BER-04) were compared with all 404,378 address points of DS-BER-02 in
+EPSG:25833.
+
+**Unit.** The service states none. kWp is an inference from two facts:
+`potenzielle_leistung` is exactly 0.4 per module for every building with
+modules, and the program code of the
+[city's calculator](https://solarrechner.berlin.de/) uses the same field name
+and shows power in kWp. Hamburg states kWp for its own data in the
+[metadata](https://metaver.de/trefferanzeige?docuuid=57A1D605-A216-4E42-8F2D-BBCF8BF3ADA9).
+The unit m² of `geeignete_flaeche` is an inference as well: compared with the
+footprint in m², the values have the expected size (see below).
+
+**Assignment of addresses**
+
+| Address point | Addresses | Share |
+|---|---|---|
+| inside exactly one building | 361,897 | 89.5 % |
+| inside two buildings | 29 | 0.01 % |
+| in no building | 42,452 | 10.5 % |
+
+- 19,705 of the addresses in no building have one within 10 m. For 4,894 of
+  them (25 %) this building carries another address, for 5,098 it carries no
+  house number.
+- The address text (`strasse_schluessel` and the numbers in `lage`) would
+  assign a building within 100 m to 13,495 further addresses (3.3 % of all).
+- Of the addresses inside exactly one building, 330,808 have the same address
+  text as the building, 28,771 are in a building without a house number and
+  2,318 (0.6 %) are in a building with another address text.
+- 31,790 buildings contain more than one address point.
+
+**Values**
+
+- 40,761 buildings have 0 modules and a power of 0; 17,362 of them have an
+  area above 0. 2,380 of the assigned addresses are in such a building.
+- 164 buildings have -1 module and a power of -0.4, which is no usable value
+  (16 assigned addresses).
+- No potential field is missing, every `id` is unique, and every geometry is
+  a valid multipolygon.
+- For half of the buildings `geeignete_flaeche` is at least 94 % of the
+  footprint, so the value is generous. The texts must not promise it.
+- 46,256 of the assigned addresses (12.8 %) are in a building with
+  `ist_denkmal` = true.
+
+**Hamburg.** In ten squares of 1 km², 4,454 of 4,660 addresses of DS-HH-05
+(95.6 %) are inside exactly one building of the Hamburg solar data, 200 in
+none and 6 in two.
