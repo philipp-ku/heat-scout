@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param heatPumpAirSource potential of air-source heat pumps, or {@code null} outside Hamburg
  * @param buildingType predominant building type, or {@code null} outside Berlin
  * @param buildingAge predominant building age, or {@code null} outside Berlin
+ * @param heatPumpHint STUB of the test phase of #108: heat pump hint, or {@code null} outside Berlin
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(
@@ -31,4 +32,6 @@ public record BuildingCheckLookupResponse(
         BuildingTypeResponse buildingType,
 
         @Schema(description = "Predominant building age; only for BERLIN.")
-        BuildingAgeResponse buildingAge) {}
+        BuildingAgeResponse buildingAge,
+
+        HeatPumpHintResponse heatPumpHint) {}

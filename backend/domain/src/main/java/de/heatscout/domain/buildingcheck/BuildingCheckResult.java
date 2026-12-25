@@ -28,6 +28,11 @@ public record BuildingCheckResult(City city, List<LookedUpFact> facts) {
         return facts.stream().filter(lookedUp -> lookedUp.fact().kind() == kind).findFirst();
     }
 
+    /** STUB of the test phase of #108: replaced by the implementation. */
+    public Optional<HeatPumpHintReason> heatPumpHint() {
+        throw new UnsupportedOperationException("stub of #108: heatPumpHint() is not implemented yet");
+    }
+
     private static void requireDistinctKindsOfCity(City city, List<LookedUpFact> facts) {
         Set<BuildingCheckKind> kindsOfCity = CityFacts.kindsOf(city);
         Set<BuildingCheckKind> seenKinds = EnumSet.noneOf(BuildingCheckKind.class);

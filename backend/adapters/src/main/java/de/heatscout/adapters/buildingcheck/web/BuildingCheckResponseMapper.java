@@ -27,10 +27,12 @@ public final class BuildingCheckResponseMapper {
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE),
                         null,
+                        null,
                         null);
             case BERLIN ->
+                // STUB of the test phase of #108: the hint is not mapped yet.
                 new BuildingCheckLookupResponse(
-                        result.city(), null, null, buildingTypeOf(result), buildingAgeOf(result));
+                        result.city(), null, null, buildingTypeOf(result), buildingAgeOf(result), null);
         };
     }
 
