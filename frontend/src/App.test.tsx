@@ -17,6 +17,7 @@ import {
   torstrasse1,
   torstrasse11,
 } from './test/addressFixtures.ts'
+import { bothPotentialsResponse, HAMBURG_ATTRIBUTION } from './test/buildingCheckFixtures.ts'
 import { deferred } from './test/deferred.ts'
 import { type FakeMap, fakeMaps, type FakePoint, resetFakeMaps } from './test/fakeMaplibre.ts'
 import { type AreaProperties, areaFills, berlinTileArea, hamburgTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
@@ -25,6 +26,8 @@ import { spyOnConsoleAndStorage } from './test/privacySpies.ts'
 import { advanceTime, flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
+const BUILDING_CHECK_URL = '/api/v1/building-check/lookup'
+const HEAT_PUMPS = 'Heat pumps in the area of your address'
 const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
@@ -143,6 +146,9 @@ describe('App with the result panel', () => {
     if (url === SEARCH_URL) {
       const { query } = body as { query: string }
       return json(query.includes('Jungfernstieg') ? matchResponse : candidatesResponse)
+    }
+    if (url === BUILDING_CHECK_URL) {
+      return json(bothPotentialsResponse)
     }
     const { location } = body as { location: typeof jungfernstieg1.location }
     const inHamburg = JSON.stringify(location) === JSON.stringify(jungfernstieg1.location)
@@ -416,6 +422,51 @@ describe('App with the result panel', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('#105 AC7: given German as language, when a Hamburg address is selected, then the complete heat pump section is German', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('de')
+    })
+    render(<App />)
+    await user.type(screen.getByRole('combobox', { name: 'Adresse' }), 'Jungfernstieg 1')
+    await passDebounce()
+    await user.keyboard('{Enter}')
+    await flushPromises()
+
+    const section = screen.getByRole('region', { name: 'Wärmepumpen im Gebiet Ihrer Adresse' })
+    const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
+      element.textContent?.replace(/\s+/g, ' ').trim(),
+    )
+    expect(texts).toEqual([
+      'Wärmepumpen im Gebiet Ihrer Adresse',
+      'Erdwärmepumpe',
+      '64 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden.',
+      'Luftwärmepumpe',
+      '100 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden. ' +
+        'Das ist in den meisten Gebieten Hamburgs so.',
+      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für Ihr Gebäude. ' +
+        'Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
+        'Ob sie zu Ihrem Gebäude passt, klärt ein Fachbetrieb.',
+      `Quelle: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
+    ])
+  })
+
+  it('#105 AC5: given a Hamburg address with its heat pump section, when a Berlin address is selected, then the section disappears without another request', async () => {
+    render(<App />)
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await user.type(input, 'Jungfernstieg 1')
+    await passDebounce()
+    await user.keyboard('{Enter}')
+    await flushPromises()
+    expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+
+    await user.clear(input)
+    await selectTorstrasse11(input)
+
+    expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([url]) => url === BUILDING_CHECK_URL)).toHaveLength(1)
+  })
 })
 
 // Clicks on the map (US-206) are tested through the app at the network boundary. Details of the
@@ -444,6 +495,9 @@ describe('App with a click on the map', () => {
     if (url === LOOKUP_URL) {
       const { location } = body as Pick<FoundAddress, 'location'>
       return json(location.coordinates[0] < 11 ? hamburgInsideResponse : berlinInsideResponse)
+    }
+    if (url === BUILDING_CHECK_URL) {
+      return json(bothPotentialsResponse)
     }
     const { query } = body as { query: string }
     return json(query.includes('Jungfernstieg') ? matchResponse : candidatesResponse)
@@ -658,6 +712,17 @@ describe('App with a click on the map', () => {
     expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
     expect(map.markers.map((marker) => marker.coordinates)).toEqual([address.location.coordinates])
     expect(map.cameraMoves).toEqual([])
+  })
+
+  it('#105: given a clicked address in Hamburg, when it is selected, then its heat pump section is shown like for a searched one', async () => {
+    const map = renderAtStreetLevel(jungfernstieg1)
+    const address = addressAt(map, FREE_POINT, jungfernstieg1)
+
+    await selectByClick(map, address)
+
+    const section = screen.getByRole('region', { name: HEAT_PUMPS })
+    expect(within(section).getByText('64 % of the buildings')).toBeInTheDocument()
+    expect(requestsTo(BUILDING_CHECK_URL)).toEqual([{ location: address.location, city: 'HAMBURG' }])
   })
 
   it('given Berlin and 2030, when the user clicks an address in Berlin, then the year stays', async () => {
