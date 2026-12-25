@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
 import { HAMBURG_ATTRIBUTION } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
+import { overlaps } from './support/overlaps.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -19,25 +20,6 @@ async function selectHamburgAddress(page: Page): Promise<void> {
   await page.getByRole('combobox', { name: 'Address' }).fill('Jungfernstieg 1')
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
   await expect(heatPumpSection(page).getByText('64 % of the buildings')).toBeAttached()
-}
-
-/** The names of the parts of the page that lie on each other. */
-async function overlaps(parts: Readonly<Record<string, Locator>>): Promise<string[]> {
-  const boxes = await Promise.all(
-    Object.entries(parts).map(async ([name, part]) => {
-      const box = await part.boundingBox()
-      if (box === null) {
-        throw new Error(`${name} is not visible`)
-      }
-      return { name, ...box }
-    }),
-  )
-  return boxes.flatMap((a, index) =>
-    boxes
-      .slice(index + 1)
-      .filter((b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
-      .map((b) => `${a.name} and ${b.name}`),
-  )
 }
 
 test('given a Hamburg address, when the user scrolls the result, then the heat pump section can be read to its source', async ({ page }) => {
