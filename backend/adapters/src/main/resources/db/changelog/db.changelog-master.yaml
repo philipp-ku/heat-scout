@@ -30,5 +30,8 @@ databaseChangeLog:
       file: 0009-building-check-area.sql
       relativeToChangelogFile: true
   - include:
-      file: 0010-address-geography-index.sql
+      file: 0010-building-age-and-type.sql
+      relativeToChangelogFile: true
+  - include:
+      file: 0012-address-geography-index.sql
       relativeToChangelogFile: true

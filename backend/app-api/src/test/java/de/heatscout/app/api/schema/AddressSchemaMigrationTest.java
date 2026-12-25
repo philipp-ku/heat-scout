@@ -34,7 +34,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * column, a trigram GIN index for type-ahead search, the unique key per data version and the index for the
  * postcodes of a version (Q-023); the point geometry is stored in EPSG:4326. Rolling the changeset back drops the
  * table and keeps the heat supply schema; updating again restores it. Changeset
- * {@code 0010-address-geography-index.sql} adds the spatial index for the nearest address (#123); its rollback drops
+ * {@code 0012-address-geography-index.sql} adds the spatial index for the nearest address (#123); its rollback drops
  * only the index.
  */
 @Testcontainers
@@ -49,7 +49,7 @@ class AddressSchemaMigrationTest {
     private static final String LAST_CHANGE_SET_BEFORE_ADDRESS = "0005-data-version-source-metadata";
 
     /** Changeset that precedes the geography index of the addresses (#123). */
-    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0009-building-check-area";
+    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0010-building-age-and-type";
 
     private static final String GEOGRAPHY_INDEX = "address_geog_idx";
 
