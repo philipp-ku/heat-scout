@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
 class SourceArgumentTest {
 
     private static final String DATASOURCE_URL = "--spring.datasource.url=jdbc:postgresql://localhost/heatscout";
-    private static final String KNOWN_SOURCES = "berlin, berlin-addresses, berlin-buildings, hamburg";
+    private static final String KNOWN_SOURCES =
+            "berlin, berlin-addresses, berlin-buildings, berlin-solar-potential, hamburg";
 
     // --- parse: exactly one known source ---
 
@@ -30,6 +31,11 @@ class SourceArgumentTest {
     @Test
     void given_source_berlin_addresses_when_parsing_then_the_source_name_berlin_addresses_is_returned() {
         assertThat(SourceArgument.parse("--source=berlin-addresses")).isEqualTo("berlin-addresses");
+    }
+
+    @Test
+    void given_source_berlin_solar_potential_when_parsing_then_the_source_name_berlin_solar_potential_is_returned() {
+        assertThat(SourceArgument.parse("--source=berlin-solar-potential")).isEqualTo("berlin-solar-potential");
     }
 
     @Test

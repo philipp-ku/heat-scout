@@ -50,23 +50,17 @@ public final class ImportBuildingCheck implements ImportRun {
      */
     @Override
     public BuildingCheckImportSummary run() {
-        AreaContent content = new AreaContent();
-        DataVersionOutcome outcome = flow.run(content);
-        return BuildingCheckImportSummary.of(
-                outcome.versionId(), content.result, outcome.deletedVersionCount(), outcome.cleanupFailure());
+        // STUB for #146: the summary of the run belongs to the implementation.
+        flow.run(new AreaContent());
+        throw new UnsupportedOperationException("stub for #146");
     }
 
-    /** The areas of one run: read completely in {@link #prepare()}, stored in one call. */
+    /** STUB for #146: reading and storing the areas batch by batch belongs to the implementation. */
     private final class AreaContent implements DataVersionContent {
-
-        private BuildingCheckReadResult result;
 
         @Override
         public void prepare() {
-            result = readSource();
-            if (result.areas().isEmpty()) {
-                throw new ImportFailedException("Source " + description.dataSetKey() + " returned no " + RECORD_NAME);
-            }
+            // Nothing to prepare: the source is streamed into the data version in store(long).
         }
 
         @Override
@@ -76,16 +70,7 @@ public final class ImportBuildingCheck implements ImportRun {
 
         @Override
         public int store(long versionId) {
-            store.storeAreas(versionId, result.areas());
-            return result.areas().size();
-        }
-
-        private BuildingCheckReadResult readSource() {
-            try {
-                return source.read();
-            } catch (RuntimeException e) {
-                throw new ImportFailedException("Reading source " + description.dataSetKey() + " failed", e);
-            }
+            throw new UnsupportedOperationException("stub for #146: " + source);
         }
     }
 }

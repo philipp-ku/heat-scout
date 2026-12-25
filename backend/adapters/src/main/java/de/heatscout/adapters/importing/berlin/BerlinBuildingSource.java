@@ -8,17 +8,17 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 /**
  * Reads the predominant building type and building age of Berlin from the heat planning WFS (DS-BER-01): one layer
@@ -82,16 +82,11 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
      *     it or a block has no geometry
      */
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector buildingTypes = read(buildingTypeLayer);
         BuildingCheckLayerCollector buildingAges = read(buildingAgeLayer);
-        return new BuildingCheckReadResult(
-                Stream.of(buildingTypes.areas(), buildingAges.areas())
-                        .flatMap(List::stream)
-                        .toList(),
-                Stream.of(buildingTypes.anomalies(), buildingAges.anomalies())
-                        .flatMap(List::stream)
-                        .toList());
+        // STUB for #146: handing the areas over in batches and returning the anomalies belongs to the implementation.
+        throw new UnsupportedOperationException("stub for #146: " + buildingTypes + buildingAges);
     }
 
     private BuildingCheckLayerCollector read(Layer<?> layer) {

@@ -3,6 +3,7 @@ package de.heatscout.adapters.importing.postgis;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
 import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
@@ -135,6 +136,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                     potentials.add(areaId, valueOrNull(potential.buildingSharePercent()));
                 case BuildingType type -> buildingTypes.add(areaId, nameOrNull(type.category()));
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
+                case SolarPotential solar -> throw new UnsupportedOperationException("stub for #146: " + solar);
             }
         }
         potentials.insert();

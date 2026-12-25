@@ -8,10 +8,10 @@ import de.heatscout.domain.shared.License;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.net.URI;
@@ -22,8 +22,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * Reads the heat pump potential of Hamburg (DS-HH-03): one layer for ground-source and one for air-source heat
@@ -109,19 +109,12 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
      *     from the announced count, an area key occurs twice in it or an area has no geometry
      */
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector groundSource = read(groundSourceLayer);
         BuildingCheckLayerCollector airSource = read(airSourceLayer);
-        return new BuildingCheckReadResult(
-                Stream.of(groundSource.areas(), airSource.areas())
-                        .flatMap(List::stream)
-                        .toList(),
-                Stream.of(
-                                groundSource.anomalies(),
-                                airSource.anomalies(),
-                                keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()))
-                        .flatMap(List::stream)
-                        .toList());
+        // STUB for #146: handing the areas over in batches and returning the anomalies belongs to the implementation.
+        throw new UnsupportedOperationException(
+                "stub for #146: " + keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()));
     }
 
     private BuildingCheckLayerCollector read(Layer layer) {

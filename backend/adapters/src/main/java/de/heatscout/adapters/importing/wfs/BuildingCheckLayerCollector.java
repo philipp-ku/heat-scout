@@ -113,5 +113,16 @@ public final class BuildingCheckLayerCollector {
             Objects.requireNonNull(fact, "fact must not be null");
             Objects.requireNonNull(anomaly, "anomaly must not be null");
         }
+
+        /** STUB for #146: a reading with several anomalies, one for each unusable attribute of the feature. */
+        public FactReading(BuildingCheckFact fact, List<SourceAnomaly> anomalies) {
+            this(fact, Optional.empty());
+            throw new UnsupportedOperationException("stub for #146: " + anomalies);
+        }
+
+        /** STUB for #146: all anomalies of the feature, in the order they were given. */
+        public List<SourceAnomaly> anomalies() {
+            throw new UnsupportedOperationException("stub for #146");
+        }
     }
 }

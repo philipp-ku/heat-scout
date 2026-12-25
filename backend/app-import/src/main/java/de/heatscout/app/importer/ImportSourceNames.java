@@ -14,6 +14,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin building type and age source (#103). */
     static final String BERLIN_BUILDINGS = "berlin-buildings";
 
+    /** STUB for #146: name of the Berlin solar potential source, not in {@link #ALL} yet. */
+    static final String BERLIN_SOLAR_POTENTIAL = "berlin-solar-potential";
+
     /** Name of the Hamburg source. */
     static final String HAMBURG = "hamburg";
 
