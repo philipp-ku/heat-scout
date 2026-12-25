@@ -10,6 +10,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.net.URI;
 import java.sql.Connection;
@@ -41,6 +43,9 @@ public final class BuildingCheckFixtures {
     /** Data set of the Hamburg heat pump potential. */
     public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
 
+    /** Data set of the Berlin solar potential. */
+    public static final String SOLAR_POTENTIAL = "SOLAR_POTENTIAL";
+
     /** Berlin source with a license that requires no attribution. */
     public static final FactSource BERLIN_SOURCE = new FactSource(
             "DS-BER-01",
@@ -57,6 +62,16 @@ public final class BuildingCheckFixtures {
             BERLIN_SOURCE.license(),
             Optional.of("Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie"
                     + " und Informationen zum wasserbehördlichen Vollzug"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+
+    /** Berlin source of the solar potential with a voluntary credit. */
+    public static final FactSource BERLIN_SOLAR_SOURCE = new FactSource(
+            "DS-BER-04",
+            new License(
+                    "dl-de/zero-2-0",
+                    "Datenlizenz Deutschland – Zero – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/zero-2-0")),
+            Optional.of("Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)"),
             new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
 
     /** Berlin source of the ground-source yield, also with a voluntary attribution. */
@@ -87,6 +102,11 @@ public final class BuildingCheckFixtures {
             INSERT INTO building_check_area (data_version_id, city, area_key, kind, geom)
             VALUES (?, ?, ?, ?, ST_Multi(ST_Transform(ST_GeomFromText(?, ?), 4326)))
             RETURNING id
+            """;
+
+    private static final String INSERT_SOLAR_POTENTIAL = """
+            INSERT INTO solar_potential (area_id, suitable_area_m2, module_count, peak_power_kw, monument, calculator_url)
+            VALUES (?, ?, ?, ?, ?, ?)
             """;
 
     private static final String INSERT_YIELD = """
@@ -187,6 +207,7 @@ public final class BuildingCheckFixtures {
                         areaId,
                         permission.type().map(Enum::name).orElse(null),
                         Types.VARCHAR);
+            case SolarPotential solar -> insertSolarPotential(connection, areaId, solar);
             case GroundSourceYield groundSourceYield -> insertYield(connection, areaId, groundSourceYield);
         }
     }
@@ -208,6 +229,26 @@ public final class BuildingCheckFixtures {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, areaId);
             statement.setObject(2, valueOrNull, sqlType);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void insertSolarPotential(Connection connection, long areaId, SolarPotential solar)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_SOLAR_POTENTIAL)) {
+            statement.setLong(1, areaId);
+            statement.setObject(
+                    2,
+                    solar.capacity()
+                            .map(SolarCapacity::suitableAreaSquareMetres)
+                            .orElse(null),
+                    Types.DOUBLE);
+            statement.setObject(
+                    3, solar.capacity().map(SolarCapacity::moduleCount).orElse(null), Types.INTEGER);
+            statement.setObject(
+                    4, solar.capacity().map(SolarCapacity::peakPowerKilowatts).orElse(null), Types.DOUBLE);
+            statement.setObject(5, solar.monument().orElse(null), Types.BOOLEAN);
+            statement.setString(6, solar.calculatorUrl().map(URI::toString).orElse(null));
             statement.executeUpdate();
         }
     }

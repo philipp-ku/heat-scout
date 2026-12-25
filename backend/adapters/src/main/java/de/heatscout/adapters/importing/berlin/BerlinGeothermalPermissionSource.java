@@ -7,15 +7,16 @@ import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Reads from the WFS {@code geologie_rupelton} (DS-BER-03) where the Berlin water authority permits geothermal use and
@@ -73,7 +74,7 @@ public final class BerlinGeothermalPermissionSource implements BuildingCheckSour
     }
 
     /**
-     * Reads the layer completely, sorted by area key. Every area of the source has a value, so an absent one is
+     * Reads the layer completely, sorted by area key, and hands its areas over as one batch. Every area of the source has a value, so an absent one is
      * reported as anomaly, like a value that is not listed and an invalid geometry; the area is then stored without
      * a value.
      *
@@ -81,7 +82,7 @@ public final class BerlinGeothermalPermissionSource implements BuildingCheckSour
      *     or an area has no geometry
      */
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector collector =
                 new BuildingCheckLayerCollector(LAYER, City.BERLIN, SOURCE_ID, SOURCE_SRID, this::readFact);
         client.fetchPages(
@@ -89,7 +90,8 @@ public final class BerlinGeothermalPermissionSource implements BuildingCheckSour
                 List.of(AREA_KEY, PERMISSION_TYPE, GEOMETRY),
                 page -> parser.parse(page).forEach(collector::add));
         collector.requireNotEmpty();
-        return new BuildingCheckReadResult(collector.areas(), collector.anomalies());
+        batchConsumer.accept(collector.areas());
+        return collector.anomalies();
     }
 
     private FactReading readFact(WfsFeature feature) {

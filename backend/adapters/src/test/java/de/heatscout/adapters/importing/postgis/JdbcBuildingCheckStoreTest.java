@@ -23,6 +23,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.usecases.importing.AreaGeometry;
@@ -84,6 +86,13 @@ class JdbcBuildingCheckStoreTest {
     private static final DataSetKey BUILDINGS = new DataSetKey("DS-BER-01", DataSet.BUILDINGS);
 
     private static final DataSetKey GEOTHERMAL = new DataSetKey("DS-BER-03", DataSet.GEOTHERMAL_PERMISSION);
+
+    private static final DataSetKey SOLAR = new DataSetKey("DS-BER-04", DataSet.SOLAR_POTENTIAL);
+    private static final String SOLAR_KIND = "SOLAR_POTENTIAL";
+    private static final URI CALCULATOR =
+            URI.create("https://solarrechner.berlin.de/solarrechner?g=52.50461641553436,%2013.611919809608327");
+    private static final SolarPotential NORMAL_ROOF = new SolarPotential(
+            Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), Optional.of(CALCULATOR));
 
     private static final DataSetKey YIELD = new DataSetKey("DS-BER-05", DataSet.GROUND_SOURCE_YIELD);
 
@@ -532,6 +541,80 @@ class JdbcBuildingCheckStoreTest {
         assertThat(countRows("geothermal_permission")).isZero();
     }
 
+    // --- storeAreas: several batches in one version (#146) ---
+
+    @Test
+    void given_two_batches_when_stored_into_one_version_then_the_areas_of_both_are_in_it_and_counted() {
+        long versionId = store.beginVersion(solarMetadata());
+
+        store.storeAreas(versionId, List.of(solar("1", NORMAL_ROOF), solar("2", NORMAL_ROOF)));
+        store.storeAreas(versionId, List.of(solar("3", NORMAL_ROOF)));
+        store.activate(versionId);
+
+        assertThat(storedSolarPotentialsOf(versionId))
+                .extracting(row -> row.toArray()[2])
+                .containsExactlyInAnyOrder("1", "2", "3");
+        assertThat(store.countActiveAreas(SOLAR)).isEqualTo(OptionalInt.of(3));
+    }
+
+    @Test
+    void given_a_second_batch_with_a_stored_key_when_stored_then_it_fails_as_a_whole_and_the_first_batch_remains() {
+        long versionId = store.beginVersion(solarMetadata());
+        store.storeAreas(versionId, List.of(solar("1", NORMAL_ROOF)));
+
+        assertThatExceptionOfType(DataAccessException.class)
+                .isThrownBy(
+                        () -> store.storeAreas(versionId, List.of(solar("2", NORMAL_ROOF), solar("1", NORMAL_ROOF))));
+
+        assertThat(storedSolarPotentialsOf(versionId))
+                .extracting(row -> row.toArray()[2])
+                .containsExactly("1");
+        assertThat(countRows("building_check_area")).isEqualTo(1);
+    }
+
+    // --- storeAreas: solar potential, #146 criteria 1 and 2 ---
+
+    @Test
+    void given_solar_potentials_with_values_zero_and_no_values_when_stored_then_zero_and_missing_are_kept_apart() {
+        long versionId = store.beginVersion(solarMetadata());
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        solar("1", NORMAL_ROOF),
+                        solar(
+                                "2",
+                                new SolarPotential(
+                                        Optional.of(new SolarCapacity(6.0, 0, 0.0)),
+                                        Optional.of(false),
+                                        Optional.empty())),
+                        solar("3", new SolarPotential(Optional.empty(), Optional.of(true), Optional.of(CALCULATOR))),
+                        solar("4", new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty()))));
+
+        assertThat(storedSolarPotentialsOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("BERLIN", SOLAR_KIND, "1", 252.5, 100, 40.0, true, CALCULATOR.toString()),
+                        tuple("BERLIN", SOLAR_KIND, "2", 6.0, 0, 0.0, false, null),
+                        tuple("BERLIN", SOLAR_KIND, "3", null, null, null, true, CALCULATOR.toString()),
+                        tuple("BERLIN", SOLAR_KIND, "4", null, null, null, null, null));
+    }
+
+    @Test
+    void given_a_solar_potential_in_epsg_25833_when_stored_then_its_first_vertex_matches_the_proj_reference() {
+        long versionId = store.beginVersion(solarMetadata());
+
+        store.storeAreas(versionId, List.of(solar("1", NORMAL_ROOF)));
+
+        Map<String, Object> vertex = jdbc.sql("""
+                        SELECT ST_X(p) AS lon, ST_Y(p) AS lat, ST_SRID(p) AS srid
+                        FROM (SELECT ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1) AS p
+                              FROM building_check_area) AS first_vertex
+                        """).query().singleRow();
+        assertThat((Integer) vertex.get("srid")).isEqualTo(4326);
+        assertThat((Double) vertex.get("lon")).isCloseTo(BERLIN_REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+        assertThat((Double) vertex.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+    }
+
     // --- storeAreas: ground-source yield, #144 AC2 ---
 
     @Test
@@ -818,6 +901,37 @@ class JdbcBuildingCheckStoreTest {
         return new DataVersionMetadata(
                 new SourceDescription(key.sourceId(), key.dataSet(), ZERO_LICENSE, Optional.empty()),
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
+    }
+
+    private static DataVersionMetadata solarMetadata() {
+        return new DataVersionMetadata(
+                new SourceDescription(SOLAR.sourceId(), SOLAR.dataSet(), ZERO_LICENSE, Optional.empty()),
+                new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
+    }
+
+    private ImportedBuildingCheckArea solar(String areaKey, SolarPotential potential) {
+        return berlinArea(areaKey, potential);
+    }
+
+    /** City, kind, key and all values of every area of the version that has a row in the detail table. */
+    private static List<Tuple> storedSolarPotentialsOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT a.city, a.kind, a.area_key, s.suitable_area_m2, s.module_count, s.peak_power_kw,
+                               s.monument, s.calculator_url
+                        FROM building_check_area a JOIN solar_potential s ON s.area_id = a.id
+                        WHERE a.data_version_id = ?
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(
+                        rs.getString(1),
+                        rs.getString(2),
+                        rs.getString(3),
+                        rs.getObject(4, Double.class),
+                        rs.getObject(5, Integer.class),
+                        rs.getObject(6, Double.class),
+                        rs.getObject(7, Boolean.class),
+                        rs.getString(8)))
+                .list();
     }
 
     private ImportedBuildingCheckArea buildingType(String areaKey, Optional<BuildingTypeCategory> category) {

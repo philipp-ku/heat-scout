@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.adapters.importing.BuildingCheckReading;
 import de.heatscout.adapters.importing.DataSourcesDocument;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
@@ -30,7 +31,6 @@ import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
@@ -108,8 +108,8 @@ class BerlinGeothermalPermissionSourceTest {
     /** All five values occur; water is a value of the source and no anomaly. */
     @Test
     void given_the_recorded_response_when_read_then_each_area_becomes_a_berlin_area_with_its_permission_type() {
-        BuildingCheckReadResult result =
-                sourceAnswering(request -> StubResponse.ok(recordedResponse())).read();
+        BuildingCheckReading result =
+                BuildingCheckReading.of(sourceAnswering(request -> StubResponse.ok(recordedResponse())));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -125,8 +125,7 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_an_area_with_a_hole_when_read_then_it_is_kept_as_2d_wkb_in_25833() throws ParseException {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(recordedMember("1314"))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(recordedMember("1314"))));
 
         assertThat(result.areas()).hasSize(1);
         ImportedBuildingCheckArea imported = result.areas().getFirst();
@@ -142,9 +141,8 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_an_unsorted_layer_when_read_then_the_areas_are_sorted_by_key() {
-        BuildingCheckReadResult result = sourceServing(
-                        List.of(member("103", WATER), member("101", NOT_PERMITTED), member("102", NO_FURTHER_MEASURES)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(member("103", WATER), member("101", NOT_PERMITTED), member("102", NO_FURTHER_MEASURES))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -158,7 +156,7 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_the_layer_when_read_then_only_key_value_and_geometry_are_requested_sorted_by_the_key() {
-        sourceServing(twoAreas()).read();
+        sourceServing(twoAreas()).read(batch -> {});
 
         assertThat(stub.requests()).singleElement().satisfies(request -> {
             assertThat(request.parameter("TYPENAMES")).isEqualTo(TYPE_NAME);
@@ -169,13 +167,12 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_a_layer_with_several_pages_when_read_then_the_areas_of_all_pages_are_contained_once() {
-        BuildingCheckReadResult result = sourceServing(List.of(
-                        member("101", NO_FURTHER_MEASURES),
-                        member("102", FIRST_BOREHOLE_SUPERVISED),
-                        member("103", ALL_BOREHOLES_SUPERVISED_AND_MONITORED),
-                        member("104", NOT_PERMITTED),
-                        member("105", WATER)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(
+                member("101", NO_FURTHER_MEASURES),
+                member("102", FIRST_BOREHOLE_SUPERVISED),
+                member("103", ALL_BOREHOLES_SUPERVISED_AND_MONITORED),
+                member("104", NOT_PERMITTED),
+                member("105", WATER))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -192,9 +189,8 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_an_unlisted_value_when_read_then_it_is_missing_and_reported_with_the_raw_value() {
-        BuildingCheckReadResult result = sourceServing(
-                        List.of(member("101", "Erdwärmenutzung nicht zulässig"), member("102", NOT_PERMITTED)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(
+                sourceServing(List.of(member("101", "Erdwärmenutzung nicht zulässig"), member("102", NOT_PERMITTED))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -206,8 +202,7 @@ class BerlinGeothermalPermissionSourceTest {
     /** Every area of the service has a value, so an absent one is reported, unlike in the building layers. */
     @Test
     void given_an_absent_value_when_read_then_it_is_missing_and_reported_as_missing() {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(memberWithoutValue("101"))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(memberWithoutValue("101"))));
 
         assertThat(result.areas()).extracting(ImportedBuildingCheckArea::area).containsExactly(areaWithoutValue("101"));
         assertThat(result.anomalies()).containsExactly(new SourceAnomaly("101", VALUE, SourceAnomaly.MISSING));
@@ -216,8 +211,7 @@ class BerlinGeothermalPermissionSourceTest {
     @ParameterizedTest(name = "value \"{0}\"")
     @ValueSource(strings = {"", "  "})
     void given_a_blank_value_when_read_then_it_is_missing_and_reported_as_missing(String blank) {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(member("101", blank))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(member("101", blank))));
 
         assertThat(result.areas()).extracting(ImportedBuildingCheckArea::area).containsExactly(areaWithoutValue("101"));
         assertThat(result.anomalies()).containsExactly(new SourceAnomaly("101", VALUE, SourceAnomaly.MISSING));
@@ -228,9 +222,8 @@ class BerlinGeothermalPermissionSourceTest {
     @Test
     void given_an_invalid_geometry_when_read_then_the_area_keeps_its_value_and_geometry_and_is_reported()
             throws ParseException {
-        BuildingCheckReadResult result = sourceServing(
-                        List.of(withGeometry(member("820", NOT_PERMITTED), INVALID_GEOMETRY)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(
+                sourceServing(List.of(withGeometry(member("820", NOT_PERMITTED), INVALID_GEOMETRY))));
 
         assertThat(result.areas()).hasSize(1);
         ImportedBuildingCheckArea invalid = result.areas().getFirst();
@@ -242,11 +235,10 @@ class BerlinGeothermalPermissionSourceTest {
 
     @Test
     void given_anomalies_of_every_kind_when_read_then_they_are_ordered_by_key_and_value_before_geometry() {
-        BuildingCheckReadResult result = sourceServing(List.of(
-                        member("103", "abc"),
-                        withGeometry(memberWithoutValue("102"), INVALID_GEOMETRY),
-                        withGeometry(member("101", WATER), INVALID_GEOMETRY)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(
+                member("103", "abc"),
+                withGeometry(memberWithoutValue("102"), INVALID_GEOMETRY),
+                withGeometry(member("101", WATER), INVALID_GEOMETRY))));
 
         assertThat(result.anomalies())
                 .containsExactly(
@@ -332,7 +324,7 @@ class BerlinGeothermalPermissionSourceTest {
 
     private static void assertReadingFailsWith(BerlinGeothermalPermissionSource source, String... messageParts) {
         assertThatExceptionOfType(HeatSupplySourceException.class)
-                .isThrownBy(source::read)
+                .isThrownBy(() -> source.read(batch -> {}))
                 .satisfies(exception -> assertThat(exception).hasMessageContainingAll(messageParts));
     }
 

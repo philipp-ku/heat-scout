@@ -8,10 +8,10 @@ import de.heatscout.domain.shared.License;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.net.URI;
@@ -22,6 +22,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -100,8 +101,8 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
     }
 
     /**
-     * Reads both layers completely: the areas of the ground source layer, then those of the air source layer, each
-     * sorted by area key. An absent value is expected in the source and stays missing; a value that is no integer
+     * Reads both layers completely and then hands over one batch per layer: the areas of the ground source layer, then
+     * those of the air source layer, each sorted by area key. An absent value is expected in the source and stays missing; a value that is no integer
      * from 0 to 100 is treated as missing and reported as anomaly, like an invalid geometry and an area key that
      * occurs in only one of the layers.
      *
@@ -109,19 +110,17 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
      *     from the announced count, an area key occurs twice in it or an area has no geometry
      */
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector groundSource = read(groundSourceLayer);
         BuildingCheckLayerCollector airSource = read(airSourceLayer);
-        return new BuildingCheckReadResult(
-                Stream.of(groundSource.areas(), airSource.areas())
-                        .flatMap(List::stream)
-                        .toList(),
-                Stream.of(
-                                groundSource.anomalies(),
-                                airSource.anomalies(),
-                                keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()))
-                        .flatMap(List::stream)
-                        .toList());
+        batchConsumer.accept(groundSource.areas());
+        batchConsumer.accept(airSource.areas());
+        return Stream.of(
+                        groundSource.anomalies(),
+                        airSource.anomalies(),
+                        keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()))
+                .flatMap(List::stream)
+                .toList();
     }
 
     private BuildingCheckLayerCollector read(Layer layer) {

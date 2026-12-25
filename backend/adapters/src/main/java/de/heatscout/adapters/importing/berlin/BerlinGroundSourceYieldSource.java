@@ -1,9 +1,12 @@
 package de.heatscout.adapters.importing.berlin;
 
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.BuildingCheckSource;
+import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
+import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
+import java.util.List;
+import java.util.function.Consumer;
 
 /** STUB (#144): empty constants and no behaviour, so that the tests compile. */
 public final class BerlinGroundSourceYieldSource implements BuildingCheckSource {
@@ -20,7 +23,7 @@ public final class BerlinGroundSourceYieldSource implements BuildingCheckSource 
             BerlinWfsClient client, WfsFeatureParser parser, BerlinGroundSourceYieldValueMapper mapper) {}
 
     @Override
-    public BuildingCheckReadResult read() {
+    public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         throw new UnsupportedOperationException("STUB (#144)");
     }
 }

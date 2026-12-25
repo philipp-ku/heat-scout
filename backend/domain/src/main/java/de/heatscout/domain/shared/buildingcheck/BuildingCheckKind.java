@@ -7,5 +7,6 @@ public enum BuildingCheckKind {
     BUILDING_TYPE,
     BUILDING_AGE,
     GEOTHERMAL_PERMISSION,
+    SOLAR_POTENTIAL,
     GROUND_SOURCE_YIELD
 }

@@ -15,6 +15,7 @@ import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -130,6 +131,37 @@ class BuildingCheckLayerCollectorTest {
                         new SourceAnomaly("1003", VALUE, UNUSABLE));
     }
 
+    /** #146: a solar building can have several unusable attributes. */
+    @Test
+    void given_a_reading_with_several_anomalies_when_added_then_all_are_reported_in_order_before_the_geometry() {
+        SourceAnomaly modules = new SourceAnomaly("1001", "modules", "-1");
+        SourceAnomaly power = new SourceAnomaly("1001", "power", "-0.4");
+        BuildingCheckLayerCollector severalAnomalies = new BuildingCheckLayerCollector(
+                LAYER,
+                City.BERLIN,
+                SOURCE_ID,
+                SRID,
+                feature -> new FactReading(fact(OptionalInt.empty()), List.of(modules, power)));
+
+        severalAnomalies.add(feature("1001", "57", BOW_TIE));
+
+        assertThat(severalAnomalies.anomalies())
+                .containsExactly(
+                        modules, power, new SourceAnomaly("1001", SourceAnomaly.GEOMETRY_FIELD, SELF_INTERSECTION));
+    }
+
+    @Test
+    void given_a_fact_reading_when_asked_for_its_anomalies_then_they_are_those_it_was_created_with() {
+        SourceAnomaly anomaly = new SourceAnomaly("1001", VALUE, UNUSABLE);
+
+        assertThat(new FactReading(fact(OptionalInt.of(57)), Optional.empty()).anomalies())
+                .isEmpty();
+        assertThat(new FactReading(fact(OptionalInt.empty()), Optional.of(anomaly)).anomalies())
+                .containsExactly(anomaly);
+        assertThat(new FactReading(fact(OptionalInt.empty()), List.of(anomaly, anomaly)).anomalies())
+                .containsExactly(anomaly, anomaly);
+    }
+
     // --- failures ---
 
     @Test
@@ -203,7 +235,14 @@ class BuildingCheckLayerCollectorTest {
 
     @Test
     void given_a_fact_reading_with_a_null_anomaly_when_created_then_it_fails() {
-        assertThatNullPointerException().isThrownBy(() -> new FactReading(fact(OptionalInt.empty()), null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new FactReading(fact(OptionalInt.empty()), (Optional<SourceAnomaly>) null));
+    }
+
+    @Test
+    void given_a_fact_reading_with_a_null_list_of_anomalies_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new FactReading(fact(OptionalInt.empty()), (List<SourceAnomaly>) null));
     }
 
     // --- test data ---

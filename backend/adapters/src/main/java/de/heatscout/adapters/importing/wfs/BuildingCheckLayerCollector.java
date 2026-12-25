@@ -65,8 +65,7 @@ public final class BuildingCheckLayerCollector {
         }
         anomaliesByKey.put(
                 areaKey,
-                Stream.of(reading.anomaly(), geometry.anomaly())
-                        .flatMap(Optional::stream)
+                Stream.concat(reading.anomalies().stream(), geometry.anomaly().stream())
                         .toList());
     }
 
@@ -85,7 +84,7 @@ public final class BuildingCheckLayerCollector {
         return List.copyOf(areasByKey.values());
     }
 
-    /** Returns the anomalies, sorted by area key; the one of the value comes before the one of the geometry. */
+    /** Returns the anomalies, sorted by area key; those of the values come before the one of the geometry. */
     public List<SourceAnomaly> anomalies() {
         return anomaliesByKey.values().stream().flatMap(List::stream).toList();
     }
@@ -105,13 +104,18 @@ public final class BuildingCheckLayerCollector {
      * The fact read from a feature.
      *
      * @param fact the fact, without a value if the source gives no usable one
-     * @param anomaly the source value if it is unusable
+     * @param anomalies one anomaly for each unusable source value, in the order they are reported
      */
-    public record FactReading(BuildingCheckFact fact, Optional<SourceAnomaly> anomaly) {
+    public record FactReading(BuildingCheckFact fact, List<SourceAnomaly> anomalies) {
 
         public FactReading {
             Objects.requireNonNull(fact, "fact must not be null");
-            Objects.requireNonNull(anomaly, "anomaly must not be null");
+            anomalies = List.copyOf(anomalies);
+        }
+
+        /** Creates the reading of a feature with a single value, which is reported if it is unusable. */
+        public FactReading(BuildingCheckFact fact, Optional<SourceAnomaly> anomaly) {
+            this(fact, anomaly.stream().toList());
         }
     }
 }

@@ -22,6 +22,7 @@ import de.heatscout.adapters.importing.berlin.BerlinBuildingWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinGeothermalPermissionWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinGroundSourceYieldWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
+import de.heatscout.adapters.importing.berlin.BerlinSolarPotentialWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
@@ -70,7 +71,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #144): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146, #144): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -111,10 +112,13 @@ class ImportApplicationTest {
     private static final int BUILDINGS_PAGE_SIZE = 2;
     private static final String SOURCE_BERLIN_GEOTHERMAL_PERMISSION = "--source=berlin-geothermal-permission";
     private static final String GEOTHERMAL_SOURCE_ID = "DS-BER-03";
-    private static final int GEOTHERMAL_PAGE_SIZE = 2;
     private static final String SOURCE_BERLIN_GROUND_SOURCE_YIELD = "--source=berlin-ground-source-yield";
     private static final String YIELD_SOURCE_ID = "DS-BER-05";
     private static final int YIELD_PAGE_SIZE = 2;
+    private static final int GEOTHERMAL_PAGE_SIZE = 2;
+    private static final String SOURCE_BERLIN_SOLAR_POTENTIAL = "--source=berlin-solar-potential";
+    private static final String BERLIN_SOLAR_SOURCE_ID = "DS-BER-04";
+    private static final int SOLAR_PAGE_SIZE = 2;
     /**
      * Street names and districts of the recorded Hamburg addresses in the spellings the import produces (source value
      * and normalised search text), the raw suffixes and the source keys, which contain the house number and suffix;
@@ -141,7 +145,8 @@ class ImportApplicationTest {
     /** The known source names as listed in usage errors (#57). */
     private static final String KNOWN_SOURCES =
             "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission,"
-                    + " berlin-ground-source-yield, hamburg, hamburg-addresses, hamburg-heat-pump-potential";
+                    + " berlin-ground-source-yield, berlin-solar-potential,"
+                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -649,7 +654,7 @@ class ImportApplicationTest {
     // --- #60: --list-sources prints the sources the refresh script starts ---
 
     @Test
-    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheEightSourcesExitsZeroAndStartsNoContext(
+    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheNineSourcesExitsZeroAndStartsNoContext(
             CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
@@ -661,6 +666,7 @@ class ImportApplicationTest {
                         "berlin-buildings",
                         "berlin-geothermal-permission",
                         "berlin-ground-source-yield",
+                        "berlin-solar-potential",
                         "hamburg",
                         "hamburg-addresses",
                         "hamburg-heat-pump-potential")
@@ -1146,8 +1152,11 @@ class ImportApplicationTest {
         assertThat(output).contains("Import failed").contains(HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID);
         assertThat(activeVersionId(HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID)).isEqualTo(previous);
         assertThat(versionCount(HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID))
-                .as("data versions after the failed run (the source is read before anything is written)")
-                .isEqualTo(1);
+                .as("data versions after the failed run (the active one and the failed one, #146)")
+                .isEqualTo(2);
+        assertThat(heatPumpAreasOf(failedVersionId(HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID)))
+                .as("areas in the failed version, as nothing is handed over if a layer fails")
+                .isEmpty();
         assertThat(heatPumpAreasOf(previous)).isEqualTo(HeatPumpPotentialResponses.EXPECTED_AREAS);
     }
 
@@ -1281,8 +1290,11 @@ class ImportApplicationTest {
         assertThat(output).contains("Import failed").contains(BERLIN_SOURCE_ID + " (" + BUILDINGS + ")");
         assertThat(activeVersionId(BERLIN_SOURCE_ID, BUILDINGS)).isEqualTo(previous);
         assertThat(versionCount(BERLIN_SOURCE_ID))
-                .as("data versions after the failed run (the source is read before anything is written)")
-                .isEqualTo(1);
+                .as("data versions after the failed run (the active one and the failed one, #146)")
+                .isEqualTo(2);
+        assertThat(buildingAreasOf(failedVersionId(BERLIN_SOURCE_ID)))
+                .as("areas in the failed version, as nothing is handed over if a layer fails")
+                .isEmpty();
         assertThat(buildingAreasOf(previous)).isEqualTo(BuildingResponses.EXPECTED_AREAS);
     }
 
@@ -1398,8 +1410,9 @@ class ImportApplicationTest {
         assertThat(output).contains("Import failed").contains(GEOTHERMAL_SOURCE_ID);
         assertThat(activeVersionId(GEOTHERMAL_SOURCE_ID)).isEqualTo(previous);
         assertThat(versionCount(GEOTHERMAL_SOURCE_ID))
-                .as("data versions after the failed run (the source is read before anything is written)")
-                .isEqualTo(1);
+                .as("data versions after the failed run (the active one and the failed one without areas)")
+                .isEqualTo(2);
+        assertThat(geothermalAreasOf(failedVersionId(GEOTHERMAL_SOURCE_ID))).isEmpty();
         assertThat(geothermalAreasOf(previous)).isEqualTo(GeothermalPermissionResponses.EXPECTED_AREAS);
     }
 
@@ -1436,6 +1449,130 @@ class ImportApplicationTest {
             assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
             assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
                     .containsEntry("berlin-geothermal-permission", 20);
+        }
+    }
+
+    // --- #146 / US-306: the Berlin solar potential is its own source berlin-solar-potential ---
+
+    @Test
+    void givenReachableSolarWfs_whenImportRunsWithSourceBerlinSolarPotential_thenAllBuildingsAreInTheActiveVersion(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+
+        int exitCode = runSolarImport(berlin, wfsAnswering(SolarPotentialResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(BERLIN_SOLAR_SOURCE_ID);
+        assertThat(solarAreasOf(versionId)).isEqualTo(SolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 13.0 AND 13.8"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 52.3 AND 52.7",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Berlin")
+                .isEqualTo("5");
+        assertThat(output)
+                .contains("areas {SOLAR_POTENTIAL=5}")
+                .contains("missing values {SOLAR_POTENTIAL=1}")
+                .contains("anomalies {anzahl_standardmodule=1, ist_denkmal=1, potenzielle_leistung=1,"
+                        + " solarrechner_link=1}");
+        assertThat(berlin.requests())
+                .as("requests to the Berlin heat supply WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceBerlinSolarPotential_whenImportRuns_thenThePagesAreRequestedInIdOrderWithTheConfiguredPageSize() {
+        WfsStubServer solar = wfsAnswering(SolarPotentialResponses.responder());
+
+        int exitCode = runSolarImport(berlinWfs(), solar);
+
+        assertThat(exitCode).isZero();
+        assertThat(solar.requests()).extracting(StubRequest::startIndex).containsExactly(0, 2, 4);
+        assertThat(solar.requests()).allSatisfy(request -> {
+            assertThat(request.parameter("TYPENAMES")).isEqualTo(BerlinSolarPotentialWfsFixtures.TYPE_NAME);
+            assertThat(request.parameter("SORTBY")).isEqualTo("id ASC");
+            assertThat(request.parameter("COUNT")).isEqualTo(String.valueOf(SOLAR_PAGE_SIZE));
+        });
+    }
+
+    @Test
+    void givenSourceBerlinSolarPotential_whenImportRuns_thenTheVersionHoldsDataSetLicenseCreditAndImportDate()
+            throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runSolarImport(berlinWfs(), wfsAnswering(SolarPotentialResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(BERLIN_SOLAR_SOURCE_ID);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
+                                + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("SOLAR_POTENTIAL|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/zero-2-0"
+                        + "|Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveSolarVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runSolarImport(berlinWfs(), wfsAnswering(SolarPotentialResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(BERLIN_SOLAR_SOURCE_ID);
+
+        int exitCode = runSolarImport(berlinWfs(), wfsAnswering(SolarPotentialResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_SOLAR_SOURCE_ID)).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+    }
+
+    @Test
+    void givenAnActiveSolarVersion_whenALaterPageAnswersHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+            CapturedOutput output) throws SQLException {
+        assertFailingSolarRunKeepsTheActiveVersion(SolarPotentialResponses.responderFailingAfterTheFirstPage(), 2);
+        assertThat(output).contains("Import failed").contains(BERLIN_SOLAR_SOURCE_ID + " (SOLAR_POTENTIAL)");
+    }
+
+    @Test
+    void givenAnActiveSolarVersion_whenOnlyThreeOfFiveBuildingsAreRead_thenExitCodeIsOneAndThePreviousVersionStays(
+            CapturedOutput output) throws SQLException {
+        assertFailingSolarRunKeepsTheActiveVersion(SolarPotentialResponses.responderWithThreeBuildings(), 3);
+        assertThat(output).contains("returned 3 areas, fewer than 80 % of the 5 areas of the active version");
+    }
+
+    /** The buildings stored before the failure stay in the failed version. */
+    private void assertFailingSolarRunKeepsTheActiveVersion(
+            Function<StubRequest, StubResponse> failing, int buildingsInFailedVersion) throws SQLException {
+        assertThat(runSolarImport(berlinWfs(), wfsAnswering(SolarPotentialResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(BERLIN_SOLAR_SOURCE_ID);
+
+        int exitCode = runSolarImport(berlinWfs(), wfsAnswering(failing));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(BERLIN_SOLAR_SOURCE_ID)).isEqualTo(previous);
+        assertThat(versionCount(BERLIN_SOLAR_SOURCE_ID)).isEqualTo(2);
+        assertThat(solarAreasOf(previous)).isEqualTo(SolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(solarAreasOf(failedVersionId(BERLIN_SOLAR_SOURCE_ID))).hasSize(buildingsInFailedVersion);
+    }
+
+    @Test
+    void givenNoSolarProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            BerlinSolarPotentialWfsProperties properties = context.getBean(BerlinSolarPotentialWfsProperties.class);
+
+            assertThat(properties.baseUrl())
+                    .isEqualTo(URI.create("https://gdi.berlin.de/services/wfs/ua_solarpotenzial_solarrechner"));
+            assertThat(properties.pageSize()).isEqualTo(5000);
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("berlin-solar-potential", 20);
         }
     }
 
@@ -1541,8 +1678,9 @@ class ImportApplicationTest {
         assertThat(output).contains("Import failed").contains(YIELD_SOURCE_ID);
         assertThat(activeVersionId(YIELD_SOURCE_ID)).isEqualTo(previous);
         assertThat(versionCount(YIELD_SOURCE_ID))
-                .as("data versions after the failed run (the source is read before anything is written)")
-                .isEqualTo(1);
+                .as("data versions after the failed run (the active one and the failed one without areas)")
+                .isEqualTo(2);
+        assertThat(yieldAreasOf(failedVersionId(YIELD_SOURCE_ID))).isEmpty();
         assertThat(yieldAreasOf(previous)).isEqualTo(GroundSourceYieldResponses.EXPECTED_AREAS);
     }
 
@@ -1607,6 +1745,7 @@ class ImportApplicationTest {
                             "berlin-buildings",
                             "berlin-geothermal-permission",
                             "berlin-ground-source-yield",
+                            "berlin-solar-potential",
                             "hamburg",
                             "hamburg-addresses",
                             "hamburg-heat-pump-potential");
@@ -1774,6 +1913,16 @@ class ImportApplicationTest {
                 "--heatscout.import.berlin-geothermal-permission.wfs.base-url=" + geothermal.baseUrl(),
                 "--heatscout.import.berlin-geothermal-permission.wfs.page-size=" + GEOTHERMAL_PAGE_SIZE,
                 SOURCE_BERLIN_GEOTHERMAL_PERMISSION);
+    }
+
+    /** Runs the import of the Berlin solar potential against the given stub with two buildings per page. */
+    private int runSolarImport(WfsStubServer berlin, WfsStubServer solar) {
+        return runImport(
+                berlin,
+                hamburgWfs(),
+                "--heatscout.import.berlin-solar-potential.wfs.base-url=" + solar.baseUrl(),
+                "--heatscout.import.berlin-solar-potential.wfs.page-size=" + SOLAR_PAGE_SIZE,
+                SOURCE_BERLIN_SOLAR_POTENTIAL);
     }
 
     /** Runs the import of the Berlin ground-source yield against the given stub with two areas per page. */
@@ -1944,6 +2093,20 @@ class ImportApplicationTest {
                 versionId);
     }
 
+    /**
+     * Every solar area of the version as {@code city|key|kind|area|modules|power|monument|link}, sorted; a missing
+     * value is {@code -}.
+     */
+    private static List<String> solarAreasOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(s.suitable_area_m2::text, '-'),"
+                        + " coalesce(s.module_count::text, '-'), coalesce(s.peak_power_kw::text, '-'),"
+                        + " coalesce(s.monument::text, '-'), coalesce(s.calculator_url, '-'))"
+                        + " FROM building_check_area a JOIN solar_potential s ON s.area_id = a.id"
+                        + " WHERE a.data_version_id = ? ORDER BY a.area_key",
+                versionId);
+    }
+
     /** Every yield area as {@code city|key|kind|class|depth|hours}, sorted; a missing class is {@code -}. */
     private static List<String> yieldAreasOf(long versionId) throws SQLException {
         return stringRows(
@@ -2017,6 +2180,10 @@ class ImportApplicationTest {
                 "SELECT id FROM data_version WHERE source_id = ? AND data_set = ? AND status = 'ACTIVE'",
                 sourceId,
                 dataSet);
+    }
+
+    private static long failedVersionId(String sourceId) throws SQLException {
+        return singleLong("SELECT id FROM data_version WHERE source_id = ? AND status = 'FAILED'", sourceId);
     }
 
     private static long activeVersionCount(String sourceId) throws SQLException {

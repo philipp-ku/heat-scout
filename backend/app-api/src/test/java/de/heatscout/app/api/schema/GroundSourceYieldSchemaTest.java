@@ -57,7 +57,7 @@ class GroundSourceYieldSchemaTest {
 
     private static final String MASTER_CHANGELOG = "db/changelog/db.changelog-master.yaml";
     private static final String YIELD_CHANGE_SET = "0016-ground-source-yield";
-    private static final String LAST_CHANGE_SET_BEFORE_YIELD = "0014-geothermal-permission";
+    private static final String LAST_CHANGE_SET_BEFORE_YIELD = "0015-solar-potential";
     private static final String DETAIL_TABLE = "ground_source_yield";
 
     private static final String NOT_NULL_VIOLATION = "23502";
@@ -131,6 +131,7 @@ class GroundSourceYieldSchemaTest {
                 "HEAT_PUMP_POTENTIAL",
                 "BUILDINGS",
                 "GEOTHERMAL_PERMISSION",
+                "SOLAR_POTENTIAL",
                 "GROUND_SOURCE_YIELD"
             })
     void givenANewOrEarlierDataSet_whenInsertingAVersion_thenItIsAccepted(String dataSet) {
@@ -145,6 +146,7 @@ class GroundSourceYieldSchemaTest {
                 "BUILDING_TYPE",
                 "BUILDING_AGE",
                 "GEOTHERMAL_PERMISSION",
+                "SOLAR_POTENTIAL",
                 "GROUND_SOURCE_YIELD"
             })
     void givenANewOrEarlierKind_whenInsertingAnArea_thenItIsAccepted(String kind) {
@@ -261,14 +263,20 @@ class GroundSourceYieldSchemaTest {
                 .containsExactly(buildingAreaId);
         assertThat(schema.allowedValues("data_version", "data_set"))
                 .containsExactlyInAnyOrder(
-                        "HEAT_SUPPLY_AREAS", "ADDRESSES", "HEAT_PUMP_POTENTIAL", "BUILDINGS", "GEOTHERMAL_PERMISSION");
+                        "HEAT_SUPPLY_AREAS",
+                        "ADDRESSES",
+                        "HEAT_PUMP_POTENTIAL",
+                        "BUILDINGS",
+                        "GEOTHERMAL_PERMISSION",
+                        "SOLAR_POTENTIAL");
         assertThat(schema.allowedValues("building_check_area", "kind"))
                 .containsExactlyInAnyOrder(
                         "HEAT_PUMP_GROUND_SOURCE",
                         "HEAT_PUMP_AIR_SOURCE",
                         "BUILDING_TYPE",
                         "BUILDING_AGE",
-                        "GEOTHERMAL_PERMISSION");
+                        "GEOTHERMAL_PERMISSION",
+                        "SOLAR_POTENTIAL");
 
         update();
 

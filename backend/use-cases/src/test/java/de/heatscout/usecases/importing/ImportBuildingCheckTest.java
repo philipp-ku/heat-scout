@@ -1,15 +1,28 @@
 package de.heatscout.usecases.importing;
 
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_AGE;
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_TYPE;
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_AIR_SOURCE;
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE;
+import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.SOLAR_POTENTIAL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.entry;
 
 import de.heatscout.domain.shared.DataDate;
 import de.heatscout.domain.shared.DataDateKind;
 import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
 import java.net.URI;
@@ -25,7 +38,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of the building check import with hand-written fakes (#102, ADR-0008, ADR-0015). The details of the
+ * Unit test of the building check import with hand-written fakes (#102, #146, ADR-0008, ADR-0015). The details of the
  * data version flow are covered by {@link DataVersionImportTest}.
  */
 class ImportBuildingCheckTest {
@@ -46,40 +59,51 @@ class ImportBuildingCheckTest {
     /** A run must read at least 80 % of the areas of the active version. */
     private static final MaxAreaDrop MAX_AREA_DROP = new MaxAreaDrop(20);
 
-    private static final BuildingCheckReadResult RESULT = new BuildingCheckReadResult(
-            List.of(
-                    area("1001", HeatPumpType.GROUND_SOURCE, OptionalInt.of(57)),
-                    area("1001", HeatPumpType.AIR_SOURCE, OptionalInt.empty())),
-            List.of(new SourceAnomaly("1001", "potenzial_luftwaermepumpen", "abc")));
+    private static final List<ImportedBuildingCheckArea> FIRST_BATCH = List.of(
+            area("1001", HeatPumpType.GROUND_SOURCE, OptionalInt.of(57)),
+            area("1002", HeatPumpType.GROUND_SOURCE, OptionalInt.empty()));
+    private static final List<ImportedBuildingCheckArea> SECOND_BATCH =
+            List.of(area("1001", HeatPumpType.AIR_SOURCE, OptionalInt.of(0)));
+    private static final List<SourceAnomaly> ANOMALIES =
+            List.of(new SourceAnomaly("1002", "potenzial_erdwaermepumpen", "abc"));
+
+    /** Hands over two batches and reports one anomaly. */
+    private static final BuildingCheckSource SOURCE = sourceServing(List.of(FIRST_BATCH, SECOND_BATCH), ANOMALIES);
 
     private final RecordingStore store = new RecordingStore();
 
     // --- store as a new version and activate after success ---
 
+    /** #146 criterion 4: a batch is stored before the source reads the next one, so memory stays bounded. */
     @Test
-    void given_the_source_returns_areas_when_run_then_they_are_stored_and_activated_under_the_lock_of_the_data_set() {
-        importing(() -> {
-                    store.events.add("read");
-                    return RESULT;
+    void given_two_batches_when_run_then_each_is_stored_at_once_into_one_version_which_is_then_activated() {
+        importing(consumer -> {
+                    store.events.add("read first batch");
+                    consumer.accept(FIRST_BATCH);
+                    store.events.add("read second batch");
+                    consumer.accept(SECOND_BATCH);
+                    return ANOMALIES;
                 })
                 .run();
 
         assertThat(store.events)
                 .containsExactly(
                         "tryLock " + KEY,
-                        "read",
                         "countActiveAreas " + KEY,
                         "beginVersion " + KEY,
+                        "read first batch",
+                        "storeAreas 42",
+                        "read second batch",
                         "storeAreas 42",
                         "activate 42",
                         "deleteOldVersions " + KEY,
                         "unlock");
-        assertThat(store.storedAreas).isEqualTo(RESULT.areas());
+        assertThat(store.storedBatches).containsExactly(FIRST_BATCH, SECOND_BATCH);
     }
 
     @Test
     void given_the_source_returns_areas_when_run_then_the_version_has_the_description_and_the_import_date() {
-        importing(() -> RESULT).run();
+        importing(SOURCE).run();
 
         assertThat(store.beganMetadata)
                 .isEqualTo(new DataVersionMetadata(
@@ -91,18 +115,86 @@ class ImportBuildingCheckTest {
     void given_the_source_returns_areas_when_run_then_the_summary_describes_the_stored_version() {
         store.deletedVersionCount = 4;
 
-        BuildingCheckImportSummary summary = importing(() -> RESULT).run();
+        BuildingCheckImportSummary summary = importing(SOURCE).run();
 
-        assertThat(summary).isEqualTo(BuildingCheckImportSummary.of(VERSION_ID, RESULT, 4, Optional.empty()));
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.deletedVersionCount()).isEqualTo(4);
+        assertThat(summary.cleanupFailure()).isEmpty();
+        assertThat(summary.anomalies()).isEqualTo(AnomalyStatistics.of(ANOMALIES));
+    }
+
+    // --- counts per kind, summed over all batches ---
+
+    @Test
+    void given_one_kind_in_several_batches_when_run_then_its_areas_and_missing_values_are_summed() {
+        BuildingCheckImportSummary summary = importing(sourceServing(
+                        List.of(
+                                FIRST_BATCH,
+                                SECOND_BATCH,
+                                List.of(
+                                        area("1003", HeatPumpType.GROUND_SOURCE, OptionalInt.empty()),
+                                        area("1002", HeatPumpType.AIR_SOURCE, OptionalInt.of(100)))),
+                        List.of()))
+                .run();
+
+        assertThat(summary.areaCounts())
+                .containsExactly(entry(HEAT_PUMP_GROUND_SOURCE, 3), entry(HEAT_PUMP_AIR_SOURCE, 2));
+        assertThat(summary.missingValueCounts())
+                .containsExactly(entry(HEAT_PUMP_GROUND_SOURCE, 2), entry(HEAT_PUMP_AIR_SOURCE, 0));
+    }
+
+    @Test
+    void given_areas_of_one_kind_when_run_then_only_this_kind_is_counted_and_a_value_of_0_is_not_missing() {
+        BuildingCheckImportSummary summary =
+                importing(sourceServing(List.of(SECOND_BATCH), List.of())).run();
+
+        assertThat(summary.areaCounts()).containsExactly(entry(HEAT_PUMP_AIR_SOURCE, 1));
+        assertThat(summary.missingValueCounts()).containsExactly(entry(HEAT_PUMP_AIR_SOURCE, 0));
+    }
+
+    @Test
+    void given_building_types_and_ages_when_run_then_only_absent_values_count_as_missing() {
+        BuildingCheckImportSummary summary = importing(sourceServing(
+                        List.of(
+                                List.of(
+                                        berlinArea("001001", new BuildingType(Optional.empty())),
+                                        berlinArea(
+                                                "001002", new BuildingType(Optional.of(BuildingTypeCategory.UNKNOWN)))),
+                                List.of(
+                                        berlinArea("001001", new BuildingAge(Optional.empty())),
+                                        berlinArea("001002", new BuildingAge(Optional.of(BuildingAgeClass.MIXED))),
+                                        berlinArea(
+                                                "001003",
+                                                new BuildingAge(
+                                                        Optional.of(BuildingAgeClass.NO_RESIDENTIAL_BUILDINGS))))),
+                        List.of()))
+                .run();
+
+        assertThat(summary.areaCounts()).containsExactly(entry(BUILDING_TYPE, 2), entry(BUILDING_AGE, 3));
+        assertThat(summary.missingValueCounts()).containsExactly(entry(BUILDING_TYPE, 1), entry(BUILDING_AGE, 1));
+    }
+
+    /** #146 criterion 2: a building with 0 modules has a value; only the one without a capacity is missing. */
+    @Test
+    void given_solar_potentials_when_run_then_0_modules_are_not_missing() {
+        BuildingCheckImportSummary summary = importing(sourceServing(
+                        List.of(
+                                List.of(berlinArea("1", solar(Optional.of(new SolarCapacity(252.0, 100, 40.0))))),
+                                List.of(
+                                        berlinArea("2", solar(Optional.of(new SolarCapacity(6.0, 0, 0.0)))),
+                                        berlinArea("3", solar(Optional.empty())))),
+                        List.of()))
+                .run();
+
+        assertThat(summary.areaCounts()).containsExactly(entry(SOLAR_POTENTIAL, 3));
+        assertThat(summary.missingValueCounts()).containsExactly(entry(SOLAR_POTENTIAL, 1));
     }
 
     @Test
     void given_deleting_old_versions_fails_when_run_then_the_run_succeeds_and_the_summary_reports_the_failure() {
         store.deleteOldVersionsFailure = new IllegalStateException("connection lost");
 
-        BuildingCheckImportSummary summary = importing(() -> RESULT).run();
+        BuildingCheckImportSummary summary = importing(SOURCE).run();
 
         assertThat(summary.cleanupFailure()).contains("connection lost");
         assertThat(summary.deletedVersionCount()).isZero();
@@ -112,35 +204,45 @@ class ImportBuildingCheckTest {
     // --- failures leave the active version untouched ---
 
     @Test
-    void given_the_source_fails_when_run_then_the_import_fails_with_that_cause_and_nothing_is_written() {
+    void given_the_source_fails_after_the_first_batch_when_run_then_the_version_is_marked_failed_with_that_cause() {
         HeatSupplySourceException failure = new HeatSupplySourceException("WFS answered HTTP 500");
-        ImportBuildingCheck useCase = importing(() -> {
+        ImportBuildingCheck useCase = importing(consumer -> {
+            consumer.accept(FIRST_BATCH);
             throw failure;
         });
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
-                .withMessage("Reading source " + KEY + " failed")
+                .withMessage("Storing data version 42 of source " + KEY + " failed")
                 .withCause(failure);
-        assertThat(store.events).containsExactly("tryLock " + KEY, "unlock");
+        assertThat(store.events)
+                .containsExactly(
+                        "tryLock " + KEY,
+                        "countActiveAreas " + KEY,
+                        "beginVersion " + KEY,
+                        "storeAreas 42",
+                        "markFailed 42",
+                        "unlock");
     }
 
     @Test
-    void given_the_source_returns_no_areas_when_run_then_the_import_fails_and_nothing_is_written() {
-        ImportBuildingCheck useCase = importing(() -> new BuildingCheckReadResult(List.of(), List.of()));
+    void given_the_source_returns_no_areas_when_run_then_the_version_is_marked_failed_and_not_activated() {
+        ImportBuildingCheck useCase = importing(sourceServing(List.of(), List.of()));
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
                 .withMessage("Source " + KEY + " returned no areas")
                 .withNoCause();
-        assertThat(store.events).containsExactly("tryLock " + KEY, "unlock");
+        assertThat(store.events)
+                .containsExactly(
+                        "tryLock " + KEY, "countActiveAreas " + KEY, "beginVersion " + KEY, "markFailed 42", "unlock");
     }
 
     @Test
     void given_storing_fails_when_run_then_the_version_is_marked_failed_and_not_activated() {
         IllegalStateException failure = new IllegalStateException("unique constraint violated");
         store.storeAreasFailure = failure;
-        ImportBuildingCheck useCase = importing(() -> RESULT);
+        ImportBuildingCheck useCase = importing(SOURCE);
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
@@ -154,14 +256,14 @@ class ImportBuildingCheckTest {
     @Test
     void given_fewer_than_80_percent_of_the_active_areas_when_run_then_the_version_is_marked_failed_not_activated() {
         store.activeAreaCount = OptionalInt.of(10);
-        ImportBuildingCheck useCase = importing(() -> resultWithAreas(7));
+        ImportBuildingCheck useCase = importing(sourceServing(List.of(areas(0, 4), areas(4, 7)), List.of()));
 
         assertThatExceptionOfType(ImportFailedException.class)
                 .isThrownBy(useCase::run)
                 .withMessage(
                         "Source " + KEY + " returned 7 areas, fewer than 80 % of the 10 areas of the active version");
         assertThat(store.events)
-                .endsWith("beginVersion " + KEY, "storeAreas 42", "markFailed 42", "unlock")
+                .endsWith("beginVersion " + KEY, "storeAreas 42", "storeAreas 42", "markFailed 42", "unlock")
                 .doesNotContain("activate 42", "deleteOldVersions " + KEY);
     }
 
@@ -169,7 +271,7 @@ class ImportBuildingCheckTest {
     void given_exactly_80_percent_of_the_active_areas_when_run_then_the_version_is_activated() {
         store.activeAreaCount = OptionalInt.of(10);
 
-        importing(() -> resultWithAreas(8)).run();
+        importing(sourceServing(List.of(areas(0, 5), areas(5, 8)), List.of())).run();
 
         assertThat(store.events).contains("activate 42").doesNotContain("markFailed 42");
     }
@@ -177,7 +279,7 @@ class ImportBuildingCheckTest {
     @Test
     void given_another_import_of_the_data_set_is_running_when_run_then_it_fails_without_reading_or_writing() {
         store.lockBusy = true;
-        ImportBuildingCheck useCase = importing(() -> {
+        ImportBuildingCheck useCase = importing(consumer -> {
             throw new AssertionError("the source must not be read");
         });
 
@@ -199,25 +301,25 @@ class ImportBuildingCheckTest {
     @Test
     void given_a_null_store_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportBuildingCheck(() -> RESULT, null, DESCRIPTION, CLOCK, MAX_AREA_DROP));
+                .isThrownBy(() -> new ImportBuildingCheck(SOURCE, null, DESCRIPTION, CLOCK, MAX_AREA_DROP));
     }
 
     @Test
     void given_a_null_source_description_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportBuildingCheck(() -> RESULT, store, null, CLOCK, MAX_AREA_DROP));
+                .isThrownBy(() -> new ImportBuildingCheck(SOURCE, store, null, CLOCK, MAX_AREA_DROP));
     }
 
     @Test
     void given_a_null_clock_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportBuildingCheck(() -> RESULT, store, DESCRIPTION, null, MAX_AREA_DROP));
+                .isThrownBy(() -> new ImportBuildingCheck(SOURCE, store, DESCRIPTION, null, MAX_AREA_DROP));
     }
 
     @Test
     void given_a_null_max_area_drop_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new ImportBuildingCheck(() -> RESULT, store, DESCRIPTION, CLOCK, null));
+                .isThrownBy(() -> new ImportBuildingCheck(SOURCE, store, DESCRIPTION, CLOCK, null));
     }
 
     // --- fakes and test data ---
@@ -226,13 +328,31 @@ class ImportBuildingCheckTest {
         return new ImportBuildingCheck(source, store, DESCRIPTION, CLOCK, MAX_AREA_DROP);
     }
 
-    private static BuildingCheckReadResult resultWithAreas(int count) {
-        return new BuildingCheckReadResult(
-                IntStream.range(0, count)
-                        .mapToObj(index ->
-                                area(String.valueOf(1000 + index), HeatPumpType.GROUND_SOURCE, OptionalInt.of(index)))
-                        .toList(),
-                List.of());
+    /** A source that hands over the given batches in order and returns the given anomalies. */
+    private static BuildingCheckSource sourceServing(
+            List<List<ImportedBuildingCheckArea>> batches, List<SourceAnomaly> anomalies) {
+        return consumer -> {
+            batches.forEach(consumer);
+            return anomalies;
+        };
+    }
+
+    /** Ground source areas with the keys 1000 + {@code from} to 1000 + {@code to}, exclusive. */
+    private static List<ImportedBuildingCheckArea> areas(int from, int to) {
+        return IntStream.range(from, to)
+                .mapToObj(
+                        index -> area(String.valueOf(1000 + index), HeatPumpType.GROUND_SOURCE, OptionalInt.of(index)))
+                .toList();
+    }
+
+    private static SolarPotential solar(Optional<SolarCapacity> capacity) {
+        return new SolarPotential(capacity, Optional.of(false), Optional.empty());
+    }
+
+    private static ImportedBuildingCheckArea berlinArea(String areaKey, BuildingCheckFact fact) {
+        return new ImportedBuildingCheckArea(
+                new BuildingCheckArea(City.BERLIN, new SourceReference("DS-BER-TEST", areaKey), fact),
+                new AreaGeometry(new byte[] {1, 2, 3}, 25833));
     }
 
     private static ImportedBuildingCheckArea area(String areaKey, HeatPumpType type, OptionalInt share) {
@@ -249,7 +369,7 @@ class ImportBuildingCheckTest {
         private boolean lockBusy;
         private OptionalInt activeAreaCount = OptionalInt.empty();
         private DataVersionMetadata beganMetadata;
-        private List<ImportedBuildingCheckArea> storedAreas = List.of();
+        private final List<List<ImportedBuildingCheckArea>> storedBatches = new ArrayList<>();
         private RuntimeException storeAreasFailure;
         private int deletedVersionCount;
         private RuntimeException deleteOldVersionsFailure;
@@ -277,7 +397,7 @@ class ImportBuildingCheckTest {
         public void storeAreas(long versionId, List<ImportedBuildingCheckArea> areas) {
             events.add("storeAreas " + versionId);
             failIfSet(storeAreasFailure);
-            storedAreas = List.copyOf(areas);
+            storedBatches.add(List.copyOf(areas));
         }
 
         @Override

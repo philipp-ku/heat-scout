@@ -1,7 +1,5 @@
 package de.heatscout.usecases.importing;
 
-import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_AGE;
-import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.BUILDING_TYPE;
 import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_AIR_SOURCE;
 import static de.heatscout.domain.shared.buildingcheck.BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,22 +8,11 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.entry;
 
-import de.heatscout.domain.shared.buildingcheck.BuildingAge;
-import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
-import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
-import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
-import de.heatscout.domain.shared.buildingcheck.BuildingType;
-import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
-import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
-import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
-import de.heatscout.domain.shared.heatsupply.City;
-import de.heatscout.domain.shared.heatsupply.SourceReference;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
 /** Summary of a building check import: areas and missing values per kind, anomalies and cleanup (#102). */
@@ -38,65 +25,28 @@ class BuildingCheckImportSummaryTest {
             new SourceAnomaly("1001", "potenzial_erdwaermepumpen", "abc"),
             new SourceAnomaly("1001", SourceAnomaly.GEOMETRY_FIELD, "Self-intersection"));
 
-    /** Two areas per kind; one ground source value is missing, one air source value is 0. */
-    private static final BuildingCheckReadResult RESULT = new BuildingCheckReadResult(
-            List.of(
-                    area("1001", HeatPumpType.GROUND_SOURCE, OptionalInt.empty()),
-                    area("1002", HeatPumpType.GROUND_SOURCE, OptionalInt.of(57)),
-                    area("1001", HeatPumpType.AIR_SOURCE, OptionalInt.of(0)),
-                    area("1002", HeatPumpType.AIR_SOURCE, OptionalInt.of(100))),
-            ANOMALIES);
+    /** Two areas per kind; one ground source value is missing, no air source value. */
+    private static final Map<BuildingCheckKind, Integer> AREA_COUNTS = airSourceFirst(2, 2);
 
-    // --- of ---
+    private static final Map<BuildingCheckKind, Integer> MISSING_VALUE_COUNTS = airSourceFirst(0, 1);
+
+    // --- of; the counting itself is tested in ImportBuildingCheckTest ---
 
     @Test
-    void given_areas_of_both_kinds_when_summarised_then_the_areas_are_counted_per_kind_in_enum_order() {
-        BuildingCheckReadResult airSourceFirst = new BuildingCheckReadResult(
-                List.of(
-                        area("1001", HeatPumpType.AIR_SOURCE, OptionalInt.of(1)),
-                        area("1001", HeatPumpType.GROUND_SOURCE, OptionalInt.of(2)),
-                        area("1002", HeatPumpType.GROUND_SOURCE, OptionalInt.of(3))),
-                List.of());
-
+    void given_counts_of_both_kinds_when_summarised_then_they_are_kept_in_enum_order() {
         BuildingCheckImportSummary summary =
-                BuildingCheckImportSummary.of(VERSION_ID, airSourceFirst, 0, Optional.empty());
+                BuildingCheckImportSummary.of(outcome(0), airSourceFirst(1, 2), airSourceFirst(0, 1), List.of());
 
         assertThat(summary.areaCounts())
                 .containsExactly(entry(HEAT_PUMP_GROUND_SOURCE, 2), entry(HEAT_PUMP_AIR_SOURCE, 1));
-    }
-
-    @Test
-    void given_a_missing_and_a_zero_value_when_summarised_then_only_the_missing_one_is_counted_and_0_is_shown() {
-        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, RESULT, 0, Optional.empty());
-
         assertThat(summary.missingValueCounts())
                 .containsExactly(entry(HEAT_PUMP_GROUND_SOURCE, 1), entry(HEAT_PUMP_AIR_SOURCE, 0));
     }
 
     @Test
-    void given_areas_of_one_kind_when_summarised_then_only_this_kind_is_contained() {
-        BuildingCheckReadResult airSourceOnly = new BuildingCheckReadResult(
-                List.of(area("1001", HeatPumpType.AIR_SOURCE, OptionalInt.empty())), List.of());
-
-        BuildingCheckImportSummary summary =
-                BuildingCheckImportSummary.of(VERSION_ID, airSourceOnly, 0, Optional.empty());
-
-        assertThat(summary.areaCounts()).containsExactly(entry(HEAT_PUMP_AIR_SOURCE, 1));
-        assertThat(summary.missingValueCounts()).containsExactly(entry(HEAT_PUMP_AIR_SOURCE, 1));
-    }
-
-    @Test
-    void given_an_empty_result_when_summarised_then_the_counts_are_empty() {
-        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(
-                VERSION_ID, new BuildingCheckReadResult(List.of(), List.of()), 0, Optional.empty());
-
-        assertThat(summary.areaCounts()).isEmpty();
-        assertThat(summary.missingValueCounts()).isEmpty();
-    }
-
-    @Test
     void given_anomalies_when_summarised_then_the_summary_carries_their_statistics() {
-        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, RESULT, 0, Optional.empty());
+        BuildingCheckImportSummary summary =
+                BuildingCheckImportSummary.of(outcome(0), AREA_COUNTS, MISSING_VALUE_COUNTS, ANOMALIES);
 
         assertThat(summary.anomalies()).isEqualTo(AnomalyStatistics.of(ANOMALIES));
         assertThat(summary.anomalies().unknownSourceValues()).containsExactly("abc");
@@ -105,46 +55,14 @@ class BuildingCheckImportSummaryTest {
 
     @Test
     void given_version_deleted_count_and_cleanup_failure_when_summarised_then_all_are_kept() {
+        DataVersionOutcome outcome = new DataVersionOutcome(VERSION_ID, 4, 3, Optional.of(CLEANUP_FAILURE));
+
         BuildingCheckImportSummary summary =
-                BuildingCheckImportSummary.of(VERSION_ID, RESULT, 3, Optional.of(CLEANUP_FAILURE));
+                BuildingCheckImportSummary.of(outcome, AREA_COUNTS, MISSING_VALUE_COUNTS, ANOMALIES);
 
         assertThat(summary.versionId()).isEqualTo(VERSION_ID);
         assertThat(summary.deletedVersionCount()).isEqualTo(3);
         assertThat(summary.cleanupFailure()).contains(CLEANUP_FAILURE);
-    }
-
-    // --- of: building type and building age (#103) ---
-
-    @Test
-    void given_building_types_and_ages_when_summarised_then_areas_and_missing_values_are_counted_per_kind() {
-        BuildingCheckReadResult buildings = new BuildingCheckReadResult(
-                List.of(
-                        berlinBlock("001001", new BuildingAge(Optional.empty())),
-                        berlinBlock("001002", new BuildingAge(Optional.empty())),
-                        berlinBlock("001003", new BuildingAge(Optional.of(BuildingAgeClass.BEFORE_1919))),
-                        berlinBlock("001001", new BuildingType(Optional.empty())),
-                        berlinBlock("001002", new BuildingType(Optional.of(BuildingTypeCategory.DETACHED_HOUSE)))),
-                List.of());
-
-        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, buildings, 0, Optional.empty());
-
-        assertThat(summary.areaCounts()).containsExactly(entry(BUILDING_TYPE, 2), entry(BUILDING_AGE, 3));
-        assertThat(summary.missingValueCounts()).containsExactly(entry(BUILDING_TYPE, 1), entry(BUILDING_AGE, 2));
-    }
-
-    @Test
-    void given_unknown_mixed_and_no_residential_buildings_when_summarised_then_they_do_not_count_as_missing() {
-        BuildingCheckReadResult buildings = new BuildingCheckReadResult(
-                List.of(
-                        berlinBlock("001001", new BuildingType(Optional.of(BuildingTypeCategory.UNKNOWN))),
-                        berlinBlock("001001", new BuildingAge(Optional.of(BuildingAgeClass.MIXED))),
-                        berlinBlock("001002", new BuildingAge(Optional.of(BuildingAgeClass.NO_RESIDENTIAL_BUILDINGS)))),
-                List.of());
-
-        BuildingCheckImportSummary summary = BuildingCheckImportSummary.of(VERSION_ID, buildings, 0, Optional.empty());
-
-        assertThat(summary.areaCounts()).containsExactly(entry(BUILDING_TYPE, 1), entry(BUILDING_AGE, 2));
-        assertThat(summary.missingValueCounts()).containsExactly(entry(BUILDING_TYPE, 0), entry(BUILDING_AGE, 0));
     }
 
     // --- compact constructor ---
@@ -221,7 +139,7 @@ class BuildingCheckImportSummaryTest {
 
     @Test
     void given_a_filled_summary_when_rendered_as_log_text_then_it_is_one_line_with_all_counts_and_anomalies() {
-        ImportReport report = BuildingCheckImportSummary.of(VERSION_ID, RESULT, 1, Optional.empty());
+        ImportReport report = BuildingCheckImportSummary.of(outcome(1), AREA_COUNTS, MISSING_VALUE_COUNTS, ANOMALIES);
 
         assertThat(report.toLogText())
                 .isEqualTo("Imported data version 7: areas {HEAT_PUMP_GROUND_SOURCE=2, HEAT_PUMP_AIR_SOURCE=2}, "
@@ -257,16 +175,7 @@ class BuildingCheckImportSummaryTest {
         return counts;
     }
 
-    private static ImportedBuildingCheckArea berlinBlock(String blockKey, BuildingCheckFact fact) {
-        return new ImportedBuildingCheckArea(
-                new BuildingCheckArea(City.BERLIN, new SourceReference("DS-BER-01", blockKey), fact),
-                new AreaGeometry(new byte[] {1, 2, 3}, 25833));
-    }
-
-    private static ImportedBuildingCheckArea area(String areaKey, HeatPumpType type, OptionalInt share) {
-        return new ImportedBuildingCheckArea(
-                new BuildingCheckArea(
-                        City.HAMBURG, new SourceReference("DS-HH-03", areaKey), new HeatPumpPotential(type, share)),
-                new AreaGeometry(new byte[] {1, 2, 3}, 25832));
+    private static DataVersionOutcome outcome(int deletedVersionCount) {
+        return new DataVersionOutcome(VERSION_ID, 4, deletedVersionCount, Optional.empty());
     }
 }

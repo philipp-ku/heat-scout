@@ -15,6 +15,8 @@ import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
 import de.heatscout.usecases.shared.BoundaryTolerance;
@@ -56,7 +58,9 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    v.source_id, v.license_id, v.license_name, v.license_url, v.attribution_text,
                    v.data_date, v.data_date_kind,
                    potential.building_share_percent, type.category, age.age_class,
-                   permission.permission_type
+                   permission.permission_type,
+                   solar.suitable_area_m2, solar.module_count, solar.peak_power_kw, solar.monument,
+                   solar.calculator_url
             FROM building_check_area a
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
             CROSS JOIN location l
@@ -64,6 +68,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             LEFT JOIN building_type type ON type.area_id = a.id
             LEFT JOIN building_age age ON age.area_id = a.id
             LEFT JOIN geothermal_permission permission ON permission.area_id = a.id
+            LEFT JOIN solar_potential solar ON solar.area_id = a.id
             WHERE a.city = :city
               AND (ST_Intersects(a.geom, l.geom)
                    OR (ST_DWithin(a.geom, l.geom, :toleranceDegrees)
@@ -108,6 +113,11 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             case GEOTHERMAL_PERMISSION ->
                 new GeothermalPermission(
                         Optional.ofNullable(row.getString("permission_type")).map(GeothermalPermissionType::valueOf));
+            case SOLAR_POTENTIAL ->
+                new SolarPotential(
+                        solarCapacity(row),
+                        Optional.ofNullable(row.getObject("monument", Boolean.class)),
+                        Optional.ofNullable(row.getString("calculator_url")).map(URI::create));
             case GROUND_SOURCE_YIELD -> throw new UnsupportedOperationException("STUB (#144)");
         };
     }
@@ -115,6 +125,15 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
     private static OptionalInt buildingShare(ResultSet row) throws SQLException {
         int share = row.getInt("building_share_percent");
         return row.wasNull() ? OptionalInt.empty() : OptionalInt.of(share);
+    }
+
+    /** The three numbers are either all present or all missing. */
+    private static Optional<SolarCapacity> solarCapacity(ResultSet row) throws SQLException {
+        int moduleCount = row.getInt("module_count");
+        return row.wasNull()
+                ? Optional.empty()
+                : Optional.of(new SolarCapacity(
+                        row.getDouble("suitable_area_m2"), moduleCount, row.getDouble("peak_power_kw")));
     }
 
     private static FactSource toSource(ResultSet row) throws SQLException {

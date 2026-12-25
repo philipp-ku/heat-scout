@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.adapters.importing.BuildingCheckReading;
 import de.heatscout.adapters.importing.DataSourcesDocument;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
@@ -34,7 +35,6 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
-import de.heatscout.usecases.importing.BuildingCheckReadResult;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
@@ -111,8 +111,8 @@ class BerlinGroundSourceYieldSourceTest {
     /** Every class that occurs in the layer, the real area without a value and a real invalid geometry. */
     @Test
     void given_the_recorded_response_when_read_then_each_area_becomes_a_berlin_area_and_only_real_gaps_are_reported() {
-        BuildingCheckReadResult result =
-                sourceAnswering(request -> StubResponse.ok(recordedResponse())).read();
+        BuildingCheckReading result =
+                BuildingCheckReading.of(sourceAnswering(request -> StubResponse.ok(recordedResponse())));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -131,8 +131,8 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_the_classes_that_occur_only_in_other_layers_when_read_then_they_are_known_as_well() {
-        BuildingCheckReadResult result = sourceServing(List.of(member("101", FROM_40_TO_45), member("102", ABOVE_45)))
-                .read();
+        BuildingCheckReading result =
+                BuildingCheckReading.of(sourceServing(List.of(member("101", FROM_40_TO_45), member("102", ABOVE_45))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -144,8 +144,7 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_an_area_with_a_hole_when_read_then_it_is_kept_as_2d_wkb_in_25833() throws ParseException {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(recordedMember("128"))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(recordedMember("128"))));
 
         assertThat(result.areas()).hasSize(1);
         ImportedBuildingCheckArea imported = result.areas().getFirst();
@@ -161,9 +160,8 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_an_unsorted_layer_when_read_then_the_areas_are_sorted_by_key() {
-        BuildingCheckReadResult result = sourceServing(
-                        List.of(member("103", UP_TO_25), member("101", FROM_25_TO_30), member("102", FROM_35_TO_40)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(member("103", UP_TO_25), member("101", FROM_25_TO_30), member("102", FROM_35_TO_40))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -177,7 +175,7 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_the_layer_when_read_then_only_key_value_and_geometry_are_requested_sorted_by_the_key() {
-        sourceServing(twoAreas()).read();
+        sourceServing(twoAreas()).read(batch -> {});
 
         assertThat(stub.requests()).singleElement().satisfies(request -> {
             assertThat(request.parameter("TYPENAMES")).isEqualTo(TYPE_NAME);
@@ -188,13 +186,12 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_a_layer_with_several_pages_when_read_then_the_areas_of_all_pages_are_contained_once() {
-        BuildingCheckReadResult result = sourceServing(List.of(
-                        member("101", UP_TO_25),
-                        member("102", FROM_25_TO_30),
-                        member("103", FROM_30_TO_35),
-                        member("104", FROM_35_TO_40),
-                        member("105", UP_TO_25)))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(
+                member("101", UP_TO_25),
+                member("102", FROM_25_TO_30),
+                member("103", FROM_30_TO_35),
+                member("104", FROM_35_TO_40),
+                member("105", UP_TO_25))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -211,7 +208,7 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_water_when_read_then_the_area_has_no_class_and_nothing_is_reported() {
-        BuildingCheckReadResult result = sourceServing(List.of(waterMember())).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(waterMember())));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -223,8 +220,8 @@ class BerlinGroundSourceYieldSourceTest {
     @ParameterizedTest(name = "value \"{0}\"")
     @ValueSource(strings = {">= 30 - 35", ">30-35", "> 50", "gewässer"})
     void given_an_unlisted_value_when_read_then_the_area_has_no_class_and_the_raw_value_is_reported(String unlisted) {
-        BuildingCheckReadResult result = sourceServing(List.of(member("101", unlisted), member("102", FROM_30_TO_35)))
-                .read();
+        BuildingCheckReading result =
+                BuildingCheckReading.of(sourceServing(List.of(member("101", unlisted), member("102", FROM_30_TO_35))));
 
         assertThat(result.areas())
                 .extracting(ImportedBuildingCheckArea::area)
@@ -234,8 +231,7 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_an_absent_value_when_read_then_the_area_has_no_class_and_is_reported_as_missing() {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(memberWithoutValue("101"))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(memberWithoutValue("101"))));
 
         assertThat(result.areas()).extracting(ImportedBuildingCheckArea::area).containsExactly(areaWithoutClass("101"));
         assertThat(result.anomalies()).containsExactly(new SourceAnomaly("101", VALUE, SourceAnomaly.MISSING));
@@ -244,8 +240,7 @@ class BerlinGroundSourceYieldSourceTest {
     @ParameterizedTest(name = "value \"{0}\"")
     @ValueSource(strings = {"", "  "})
     void given_a_blank_value_when_read_then_the_area_has_no_class_and_is_reported_as_missing(String blank) {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(member("101", blank))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(member("101", blank))));
 
         assertThat(result.areas()).extracting(ImportedBuildingCheckArea::area).containsExactly(areaWithoutClass("101"));
         assertThat(result.anomalies()).containsExactly(new SourceAnomaly("101", VALUE, SourceAnomaly.MISSING));
@@ -257,8 +252,7 @@ class BerlinGroundSourceYieldSourceTest {
     @Test
     void given_a_real_collapsed_ring_when_read_then_the_area_keeps_its_class_and_geometry_and_is_reported()
             throws ParseException {
-        BuildingCheckReadResult result =
-                sourceServing(List.of(recordedMember(COLLAPSED_AREA))).read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(recordedMember(COLLAPSED_AREA))));
 
         assertThat(result.areas()).hasSize(1);
         ImportedBuildingCheckArea collapsed = result.areas().getFirst();
@@ -271,11 +265,10 @@ class BerlinGroundSourceYieldSourceTest {
 
     @Test
     void given_anomalies_of_every_kind_when_read_then_they_are_ordered_by_key_and_value_before_geometry() {
-        BuildingCheckReadResult result = sourceServing(List.of(
-                        member("103", "abc"),
-                        withCollapsedGeometry(memberWithoutValue("102")),
-                        withCollapsedGeometry(member("101", WATER))))
-                .read();
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(List.of(
+                member("103", "abc"),
+                withCollapsedGeometry(memberWithoutValue("102")),
+                withCollapsedGeometry(member("101", WATER)))));
 
         assertThat(result.anomalies())
                 .containsExactly(
@@ -363,7 +356,7 @@ class BerlinGroundSourceYieldSourceTest {
 
     private static void assertReadingFailsWith(BerlinGroundSourceYieldSource source, String... messageParts) {
         assertThatExceptionOfType(HeatSupplySourceException.class)
-                .isThrownBy(source::read)
+                .isThrownBy(() -> source.read(batch -> {}))
                 .satisfies(exception -> assertThat(exception).hasMessageContainingAll(messageParts));
     }
 

@@ -17,6 +17,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin geothermal permission source (#113). */
     static final String BERLIN_GEOTHERMAL_PERMISSION = "berlin-geothermal-permission";
 
+    /** Name of the Berlin solar potential source (#146). */
+    static final String BERLIN_SOLAR_POTENTIAL = "berlin-solar-potential";
+
     /** STUB (#144): empty and not in {@link #ALL}, so that the tests compile. */
     static final String BERLIN_GROUND_SOURCE_YIELD = "";
 
@@ -35,6 +38,7 @@ public final class ImportSourceNames {
             BERLIN_ADDRESSES,
             BERLIN_BUILDINGS,
             BERLIN_GEOTHERMAL_PERMISSION,
+            BERLIN_SOLAR_POTENTIAL,
             HAMBURG,
             HAMBURG_ADDRESSES,
             HAMBURG_HEAT_PUMP_POTENTIAL);

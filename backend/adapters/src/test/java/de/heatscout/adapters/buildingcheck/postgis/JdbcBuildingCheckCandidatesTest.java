@@ -1,6 +1,7 @@
 package de.heatscout.adapters.buildingcheck.postgis;
 
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_YIELD_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
@@ -8,6 +9,7 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.HAMBURG_SRID;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.WGS84_SRID;
@@ -35,9 +37,12 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.shared.BoundaryTolerance;
 import de.heatscout.usecases.shared.LookupLocation;
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -249,6 +254,28 @@ class JdbcBuildingCheckCandidatesTest {
                 .containsExactlyInAnyOrder(
                         new FactCandidate(DETACHED, KEY_1, true, 0.0, BERLIN_SOURCE),
                         new FactCandidate(NOT_PERMITTED, KEY_1, true, 0.0, BERLIN_GEOTHERMAL_SOURCE));
+    }
+
+    static Stream<BuildingCheckFact> solarFacts() {
+        Optional<URI> link = Optional.of(URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6"));
+        return Stream.of(
+                new SolarPotential(Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), link),
+                new SolarPotential(Optional.of(new SolarCapacity(6.0, 0, 0.0)), Optional.of(false), link),
+                new SolarPotential(Optional.empty(), Optional.of(false), link),
+                new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty()));
+    }
+
+    /** #146: 0 modules, a missing capacity and a missing monument flag are kept apart. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("solarFacts")
+    void given_a_solar_potential_when_querying_inside_its_building_then_it_is_returned_with_its_source(
+            BuildingCheckFact fact) {
+        long versionId = fixtures.insertVersion(BERLIN_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE");
+        insertBerlin(versionId, KEY_1, fact, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_SOLAR_SOURCE));
     }
 
     // --- ground-source yield, #144 ---
