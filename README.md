@@ -44,9 +44,9 @@ Run all steps from the repository root.
    `berlin` and `hamburg`. `berlin-buildings` and
    `hamburg-heat-pump-potential` provide the building check, and
    `berlin-geothermal-permission` the information on geothermal use in Berlin.
-   `berlin-ground-source-yield` and `berlin-solar-potential` are imported
-   already, but the app does not show them yet. Run the script again whenever
-   you want to refresh the data.
+   `berlin-solar-potential` provides the solar potential of the buildings in
+   Berlin. `berlin-ground-source-yield` is imported already, but the app does
+   not show it yet. Run the script again whenever you want to refresh the data.
 
 2. Create the tile file of the base map, about 200 MB (see
    [docs/basemap.md](docs/basemap.md)). Without it the map stays empty, but the

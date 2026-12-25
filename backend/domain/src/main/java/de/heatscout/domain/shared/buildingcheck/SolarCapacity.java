@@ -15,9 +15,9 @@ public record SolarCapacity(double suitableAreaSquareMetres, int moduleCount, do
         requireFiniteAndNotNegative(peakPowerKilowatts, "peakPowerKilowatts");
     }
 
-    /** Returns whether the roof has a suitable area, which means at least one module. STUB for #141. */
+    /** Returns whether the roof has a suitable area, which means at least one module. */
     public boolean hasSuitableRoofArea() {
-        throw new UnsupportedOperationException("STUB for #141");
+        return moduleCount > 0;
     }
 
     private static void requireFiniteAndNotNegative(double value, String name) {

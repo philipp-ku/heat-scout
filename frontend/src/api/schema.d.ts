@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the building check facts at a location
-         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age, the geothermal permission and a heat pump suitability hint for Berlin. The hint is derived from type and age only, the geothermal permission does not change it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. Every value describes an area, not a single building: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
+         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age, the geothermal permission, the solar potential and a heat pump suitability hint for Berlin. The hint is derived from type and age only, no other fact changes it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. The solar potential describes the single building that contains the location; if none or more than one contains it, there is no information. Every other value describes an area: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
          */
         post: operations["lookUpBuildingCheck"];
         delete?: never;
@@ -191,7 +191,7 @@ export interface components {
             heatPumpGroundSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Heat pump suitability hint derived from buildingType and buildingAge; only for BERLIN and always present there. */
             heatPumpHint?: components["schemas"]["HeatPumpHintResponse"];
-            /** @description Solar potential of the building; only for BERLIN. */
+            /** @description Solar potential of the building that contains the location, not of an area; only for BERLIN. */
             solarPotential?: components["schemas"]["SolarPotentialResponse"];
         };
         /** @description Predominant building type of the area at the location. */
@@ -384,16 +384,30 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        /** @description Solar potential of the roof of the building that contains the location. It has no relation, because the value always belongs to this building and never to one nearby. It is for the whole building, even if the building has several addresses, and it is a calculated estimate, not advice. */
         SolarPotentialResponse: {
+            /** @description Page of the building in the solar calculator of the city; omitted if the source gives no usable link. */
             calculatorUrl?: string;
+            /** @description Whether the data mark the building as a monument; omitted if the source gives no usable value. */
             monument?: boolean;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Possible peak power of the whole building in kWp. The source states no unit; kWp is inferred from its data. Omitted if suitableRoof is false.
+             */
             peakPowerKilowatts?: number;
+            /** @description Source of the value. */
             source?: components["schemas"]["FactSourceResponse"];
-            /** @enum {string} */
+            /**
+             * @description AVAILABLE: the fact has a value. NO_INFORMATION: the location is not inside exactly one building, or the source gives no usable value for it; all other fields are omitted.
+             * @enum {string}
+             */
             status: "AVAILABLE" | "NO_INFORMATION";
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Suitable roof area of the whole building in m². The source states no unit; m² is inferred from its data. Omitted if suitableRoof is false.
+             */
             suitableAreaSquareMetres?: number;
+            /** @description Whether the data show a suitable roof area, which means that at least one solar module fits on the roof. */
             suitableRoof?: boolean;
         };
         /** @description Outlook statement of a heat plan about an area in a reference year. */
@@ -593,7 +607,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Every fact of the city with its status, for BERLIN also the geothermal permission and the heat pump hint; fields of the other city are omitted. */
+            /** @description Every fact of the city with its status, for BERLIN also the heat pump hint; fields of the other city are omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;

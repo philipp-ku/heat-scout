@@ -141,6 +141,21 @@ export const de: Translation = {
     permitLink: 'Informationen der Stadt zur Erlaubnis',
     failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
+  solar: {
+    title: 'Solarstrom vom Dach',
+    power: '<strong>Bis zu {{power}}\u00a0kWp möglich</strong>',
+    area: 'Geeignete Dachfläche laut Stadt: rund {{area}}\u00a0m². kWp (Kilowatt-Peak) ist die höchste Leistung der Anlage bei voller Sonne.',
+    building:
+      'Der Wert gilt für das ganze Gebäude, auch wenn es mehrere Hausnummern hat. Garagen und Nebengebäude sind nicht enthalten.',
+    noSuitableRoof: 'Die Daten nennen für dieses Gebäude keine geeignete Dachfläche.',
+    noInformation:
+      'Zu Ihrer Adresse liegen keine Informationen vor, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt.',
+    monument:
+      'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Klären Sie eine Solaranlage vorab mit der Denkmalbehörde.',
+    estimate: 'Das ist eine berechnete Schätzung. Sie ersetzt keine Beratung und keine Prüfung des Dachs.',
+    calculatorLink: 'Im Solarrechner der Stadt Berlin weiterrechnen',
+    failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+  },
   source: {
     label: 'Quelle:',
     date: {

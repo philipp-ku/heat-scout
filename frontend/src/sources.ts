@@ -16,6 +16,7 @@ export const GEOTHERMAL_PERMIT_URL = 'https://service.berlin.de/dienstleistung/3
 const DATASET_PAGES = {
   'DS-BER-01': berlinGeoportalPage('84450c5b-5e02-4b26-8478-5afbf34ecf89'),
   'DS-BER-03': berlinGeoportalPage('d4edbb04-512a-4079-9b14-bf6388b23fb9'),
+  'DS-BER-04': berlinGeoportalPage('d721672d-e309-4fcf-8159-92e405637d1a'),
   'DS-HH-03': metaVerPage('d4a3dd14-92ef-43ed-8f0d-7ffd2a807cae'),
   'DS-HH-04': metaVerPage('a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0'),
   'DS-HH-05': metaVerPage('965FE8FF-6A47-403D-B252-C545DCC2A7E0'),

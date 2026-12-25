@@ -144,6 +144,22 @@ export const en = {
     permitLink: 'Information from the city about the permit',
     failed: 'The information on geothermal use is currently unavailable. Please try again later.',
   },
+  // Solar potential of the building at a Berlin address (US-306). The city calculated it; the unit kWp is inferred (R-039).
+  solar: {
+    title: 'Solar power from the roof',
+    power: '<strong>Up to {{power}}\u00a0kWp possible</strong>',
+    area: 'Suitable roof area according to the city: about {{area}}\u00a0m². kWp (kilowatt peak) is the maximum output of the system in full sun.',
+    building:
+      'The value is for the whole building, even if it has several house numbers. Garages and outbuildings are not included.',
+    noSuitableRoof: 'The data show no suitable roof area for this building.',
+    noInformation:
+      'No information is available for your address, for example because no building can be assigned to it with certainty.',
+    monument:
+      'The data mark the building as a monument. Check a solar installation with the monument authority first.',
+    estimate: 'This is a calculated estimate. It does not replace advice or an inspection of the roof.',
+    calculatorLink: 'Continue in the solar calculator of the city of Berlin',
+    failed: 'The information on the solar potential is currently unavailable. Please try again later.',
+  },
   // Source of a shown value; its other parts are the texts of map.attribution.
   source: {
     label: 'Source:',

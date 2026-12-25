@@ -15,7 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param buildingAge predominant building age, or {@code null} outside Berlin
  * @param geothermalPermission what the source says about the permission of geothermal use (US-305), or {@code null}
  *     outside Berlin
- * @param solarPotential solar potential of the building (US-306), or {@code null} outside Berlin
+ * @param solarPotential solar potential of the building that contains the location (US-306), or {@code null} outside
+ *     Berlin
  * @param heatPumpHint heat pump hint derived from type and age (US-303), or {@code null} outside Berlin
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -43,8 +44,9 @@ public record BuildingCheckLookupResponse(
                         + " BERLIN.")
         GeothermalPermissionResponse geothermalPermission,
 
-        // STUB for #141: still without the final description.
-        @Schema(description = "Solar potential of the building; only for BERLIN.")
+        @Schema(
+                description = "Solar potential of the building that contains the location, not of an area; only for"
+                        + " BERLIN.")
         SolarPotentialResponse solarPotential,
 
         @Schema(
