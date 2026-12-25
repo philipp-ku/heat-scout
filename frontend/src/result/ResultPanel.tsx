@@ -1,41 +1,38 @@
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { GeoJsonPoint, HeatSupplyAreaLookupResponse } from '../api/types.ts'
+import type { FoundAddress, GeoJsonPoint, HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { AreaResult } from './AreaResult.tsx'
+import { HeatPumpSection } from './HeatPumpSection.tsx'
+import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
-import { type HeatSupplyLookup, useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
+import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
 
 interface ResultPanelProps {
-  readonly location: GeoJsonPoint
+  readonly address: FoundAddress
 }
 
-/** Heat supply result for a location: hints, the areas with their summaries, or a state text. */
-export function ResultPanel({ location }: ResultPanelProps) {
-  const { t } = useTranslation()
-  const headingId = useId()
-  const lookup = useHeatSupplyLookup(location)
-
+/** Results for an address: the heat supply and, only in Hamburg, the potential of heat pumps. */
+export function ResultPanel({ address }: ResultPanelProps) {
   return (
-    <section className="result-panel" aria-labelledby={headingId}>
-      <h2 id={headingId} className="result-panel__title">
-        {t('result.title')}
-      </h2>
-      <div aria-live="polite">
-        <ResultContent lookup={lookup} />
-      </div>
-    </section>
+    <div className="result-panel">
+      <HeatSupplySection location={address.location} />
+      {address.city === 'HAMBURG' && <HeatPumpSection address={address} />}
+    </div>
   )
 }
 
-function ResultContent({ lookup }: { readonly lookup: HeatSupplyLookup }) {
+/** Heat supply result for a location: hints, the areas with their summaries, or a state text. */
+function HeatSupplySection({ location }: { readonly location: GeoJsonPoint }) {
   const { t } = useTranslation()
-  if (lookup.status === 'answer' && lookup.response) {
-    return <LookupAnswer response={lookup.response} />
-  }
-  return <p className="result-panel__text">{t(lookup.status === 'failed' ? 'result.failed' : 'result.loading')}</p>
+  const lookup = useHeatSupplyLookup(location)
+
+  return (
+    <LookupSection title={t('result.title')} failedText={t('result.failed')} lookup={lookup}>
+      {(response) => <HeatSupplyAnswer response={response} />}
+    </LookupSection>
+  )
 }
 
-function LookupAnswer({ response }: { readonly response: HeatSupplyAreaLookupResponse }) {
+function HeatSupplyAnswer({ response }: { readonly response: HeatSupplyAreaLookupResponse }) {
   const { t } = useTranslation()
   if (response.result === 'NO_INFORMATION') {
     return <p className="result-panel__text">{t('result.noInformation')}</p>

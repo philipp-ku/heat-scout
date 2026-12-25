@@ -40,7 +40,7 @@ export default function App() {
           onSelect={(address) => selectAddress(address, 'address')}
           onEdit={() => setSelectedAddress(undefined)}
         />
-        {selectedAddress && <ResultPanel location={selectedAddress.location} />}
+        {selectedAddress && <ResultPanel address={selectedAddress} />}
       </div>
       <MapPanel
         city={city}

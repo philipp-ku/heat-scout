@@ -1,0 +1,32 @@
+import { type ReactNode, useId } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Lookup } from './useLookup.ts'
+
+interface LookupSectionProps<Answer> {
+  readonly title: string
+  readonly failedText: string
+  readonly lookup: Lookup<Answer>
+  /** Renders the answer; until then the section shows its state as text. */
+  readonly children: (response: Answer) => ReactNode
+}
+
+/** A section of the result panel with its own lookup, so it loads and fails on its own. */
+export function LookupSection<Answer>({ title, failedText, lookup, children }: LookupSectionProps<Answer>) {
+  const { t } = useTranslation()
+  const headingId = useId()
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="result-panel__title">
+        {title}
+      </h2>
+      <div aria-live="polite">
+        {lookup.response === undefined ? (
+          <p className="result-panel__text">{lookup.status === 'failed' ? failedText : t('result.loading')}</p>
+        ) : (
+          children(lookup.response)
+        )}
+      </div>
+    </section>
+  )
+}
