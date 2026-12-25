@@ -16,6 +16,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -51,6 +53,11 @@ class BuildingCheckResponseMapperTest {
                     URI.create("https://www.govdata.de/dl-de/zero-2-0")),
             Optional.empty(),
             new DataDate(LocalDate.of(2026, 7, 31), DataDateKind.REVISION_DATE));
+    private static final FactSource BERLIN_GEOTHERMAL_SOURCE = new FactSource(
+            "DS-BER-03",
+            BERLIN_SOURCE.license(),
+            Optional.of("Geoportal Berlin"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
     private static final FactSourceResponse HAMBURG_SOURCE_RESPONSE = new FactSourceResponse(
             "DS-HH-03",
             "Freie und Hansestadt Hamburg",
@@ -65,6 +72,15 @@ class BuildingCheckResponseMapperTest {
             "https://www.govdata.de/dl-de/zero-2-0",
             LocalDate.of(2026, 7, 31),
             DataDateKind.REVISION_DATE);
+    private static final FactSourceResponse BERLIN_GEOTHERMAL_SOURCE_RESPONSE = new FactSourceResponse(
+            "DS-BER-03",
+            "Geoportal Berlin",
+            "Datenlizenz Deutschland – Zero – Version 2.0",
+            "https://www.govdata.de/dl-de/zero-2-0",
+            LocalDate.of(2026, 12, 25),
+            DataDateKind.IMPORT_DATE);
+    private static final GeothermalPermissionResponse NO_PERMISSION =
+            new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final HeatPumpPotentialResponse NO_POTENTIAL =
             new HeatPumpPotentialResponse(FactStatus.NO_INFORMATION, null, null, null);
 
@@ -83,6 +99,7 @@ class BuildingCheckResponseMapperTest {
                                 FactStatus.AVAILABLE, 64, FactRelation.CONTAINS, HAMBURG_SOURCE_RESPONSE),
                         new HeatPumpPotentialResponse(
                                 FactStatus.AVAILABLE, 81, FactRelation.NEAREST, HAMBURG_SOURCE_RESPONSE),
+                        null,
                         null,
                         null,
                         null));
@@ -109,6 +126,7 @@ class BuildingCheckResponseMapperTest {
                                 BuildingAgeClass.FROM_1919_TO_1948,
                                 FactRelation.CONTAINS,
                                 BERLIN_SOURCE_RESPONSE),
+                        NO_PERMISSION,
                         new HeatPumpHintResponse(
                                 HeatPumpHintLevel.MORE_COMPLEX, HeatPumpHintReason.APARTMENTS_OLDER_OR_MIXED_AGE)));
     }
@@ -125,11 +143,12 @@ class BuildingCheckResponseMapperTest {
     @Test
     void given_no_facts_in_Hamburg_when_mapping_then_both_heat_pump_types_are_no_information() {
         assertThat(mapper.toResponse(hamburg()))
-                .isEqualTo(new BuildingCheckLookupResponse(City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null));
+                .isEqualTo(new BuildingCheckLookupResponse(
+                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null, null));
     }
 
     @Test
-    void given_no_facts_in_Berlin_when_mapping_then_type_and_age_are_no_information() {
+    void given_no_facts_in_Berlin_when_mapping_then_every_fact_is_no_information() {
         assertThat(mapper.toResponse(berlin()))
                 .isEqualTo(new BuildingCheckLookupResponse(
                         City.BERLIN,
@@ -137,6 +156,7 @@ class BuildingCheckResponseMapperTest {
                         null,
                         new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null),
                         new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null),
+                        NO_PERMISSION,
                         new HeatPumpHintResponse(null, HeatPumpHintReason.BUILDING_TYPE_UNKNOWN)));
     }
 
@@ -202,6 +222,53 @@ class BuildingCheckResponseMapperTest {
         assertThat(response.ageClass()).isEqualTo(ageClass);
     }
 
+    /** #114 AC1, AC2, AC4 and AC8: also {@code WATER} is a value of the source. */
+    @ParameterizedTest
+    @EnumSource(GeothermalPermissionType.class)
+    void given_any_geothermal_permission_when_mapping_then_it_is_available_with_its_type_and_source(
+            GeothermalPermissionType type) {
+        BuildingCheckLookupResponse response = mapper.toResponse(berlin(permission(type, FactRelation.CONTAINS)));
+
+        assertThat(response.geothermalPermission())
+                .isEqualTo(new GeothermalPermissionResponse(
+                        FactStatus.AVAILABLE, type, FactRelation.CONTAINS, BERLIN_GEOTHERMAL_SOURCE_RESPONSE));
+    }
+
+    /** #114 AC1 and AC2. */
+    @Test
+    void given_a_geothermal_permission_of_the_nearest_area_when_mapping_then_the_relation_is_nearest() {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(berlin(permission(GeothermalPermissionType.NOT_PERMITTED, FactRelation.NEAREST)));
+
+        assertThat(response.geothermalPermission())
+                .isEqualTo(new GeothermalPermissionResponse(
+                        FactStatus.AVAILABLE,
+                        GeothermalPermissionType.NOT_PERMITTED,
+                        FactRelation.NEAREST,
+                        BERLIN_GEOTHERMAL_SOURCE_RESPONSE));
+    }
+
+    /** #114 AC5. */
+    @ParameterizedTest
+    @EnumSource(GeothermalPermissionType.class)
+    void given_any_geothermal_permission_when_mapping_then_the_other_fields_are_the_same_as_without_it(
+            GeothermalPermissionType type) {
+        LookedUpFact buildingType = type(BuildingTypeCategory.DETACHED_HOUSE, FactRelation.CONTAINS);
+        LookedUpFact buildingAge = age(BuildingAgeClass.SINCE_2020, FactRelation.CONTAINS);
+
+        BuildingCheckLookupResponse without = mapper.toResponse(berlin(buildingType, buildingAge));
+        BuildingCheckLookupResponse with =
+                mapper.toResponse(berlin(buildingType, buildingAge, permission(type, FactRelation.CONTAINS)));
+
+        assertThat(with.heatPumpHint())
+                .isEqualTo(new HeatPumpHintResponse(
+                        HeatPumpHintLevel.GOOD_CONDITIONS, HeatPumpHintReason.HOUSES_FROM_1979));
+        assertThat(with)
+                .usingRecursiveComparison()
+                .ignoringFields("geothermalPermission")
+                .isEqualTo(without);
+    }
+
     private static BuildingCheckResult hamburg(LookedUpFact... facts) {
         return new BuildingCheckResult(City.HAMBURG, List.of(facts));
     }
@@ -217,6 +284,10 @@ class BuildingCheckResponseMapperTest {
 
     private static LookedUpFact type(BuildingTypeCategory category, FactRelation relation) {
         return new LookedUpFact(new BuildingType(Optional.of(category)), relation, BERLIN_SOURCE);
+    }
+
+    private static LookedUpFact permission(GeothermalPermissionType type, FactRelation relation) {
+        return new LookedUpFact(new GeothermalPermission(Optional.of(type)), relation, BERLIN_GEOTHERMAL_SOURCE);
     }
 
     private static LookedUpFact age(BuildingAgeClass ageClass, FactRelation relation) {

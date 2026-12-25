@@ -1,10 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { lookUpBuildingCheck } from '../api/lookUpBuildingCheck.ts'
-import type { PostOutcome } from '../api/postJson.ts'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { BuildingCheckLookupResponse, FactSource } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
-import { torstrasse1 } from '../test/addressFixtures.ts'
 import {
   type AgeClass,
   BERLIN_ATTRIBUTION,
@@ -17,12 +14,7 @@ import {
   noBuildingAge,
   noBuildingType,
 } from '../test/buildingCheckFixtures.ts'
-import { deferred } from '../test/deferred.ts'
 import { BuildingSection } from './BuildingSection.tsx'
-
-vi.mock('../api/lookUpBuildingCheck.ts', () => ({ lookUpBuildingCheck: vi.fn() }))
-
-const lookUpMock = vi.mocked(lookUpBuildingCheck)
 
 interface Texts {
   readonly en: string
@@ -110,16 +102,11 @@ function sourceNotes(): string[] {
 }
 
 async function renderAnswer(response: BuildingCheckLookupResponse): Promise<void> {
-  lookUpMock.mockResolvedValue({ kind: 'answer', response })
-  render(<BuildingSection address={torstrasse1} />)
+  render(<BuildingSection lookup={{ status: 'answer', response }} />)
   await screen.findAllByRole('heading', { level: 3 })
 }
 
 describe('BuildingSection', () => {
-  beforeEach(() => {
-    lookUpMock.mockReset()
-  })
-
   afterEach(async () => {
     await act(async () => {
       await i18n.changeLanguage('en')
@@ -253,22 +240,18 @@ describe('BuildingSection', () => {
 
   describe('states', () => {
     it('given a pending lookup, when the section is shown, then it says "Loading…" in a live region until the answer arrives', async () => {
-      const answer = deferred<PostOutcome<BuildingCheckLookupResponse>>()
-      lookUpMock.mockReturnValue(answer.promise)
-      render(<BuildingSection address={torstrasse1} />)
+      const { rerender } = render(<BuildingSection lookup={{ status: 'loading' }} />)
 
       const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
       expect(live).toHaveTextContent(LOADING)
 
-      answer.resolve({ kind: 'answer', response: berlinBuildingCheckResponse })
+      rerender(<BuildingSection lookup={{ status: 'answer', response: berlinBuildingCheckResponse }} />)
       expect(await within(live!).findByRole('heading', { level: 3, name: TYPE })).toBeInTheDocument()
       expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
     })
 
     it('given a failed lookup, when the section is shown, then it only says that the information is unavailable', async () => {
-      lookUpMock.mockResolvedValue({ kind: 'failed' })
-
-      render(<BuildingSection address={torstrasse1} />)
+      render(<BuildingSection lookup={{ status: 'failed' }} />)
 
       await screen.findByText(FAILED)
       expect(shownTexts()).toEqual([FAILED])
@@ -315,9 +298,7 @@ describe('BuildingSection', () => {
     })
 
     it('given a failed lookup, when the section is shown, then the error is German', async () => {
-      lookUpMock.mockResolvedValue({ kind: 'failed' })
-
-      render(<BuildingSection address={torstrasse1} />)
+      render(<BuildingSection lookup={{ status: 'failed' }} />)
 
       expect(
         await screen.findByText(

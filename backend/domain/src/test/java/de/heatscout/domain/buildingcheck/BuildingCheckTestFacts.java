@@ -8,6 +8,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import java.net.URI;
@@ -25,6 +27,7 @@ final class BuildingCheckTestFacts {
     static final DataDate DATA_DATE = new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE);
     static final FactSource HAMBURG_SOURCE = source("DS-HH-03");
     static final FactSource BERLIN_SOURCE = source("DS-BER-01");
+    static final FactSource BERLIN_GEOTHERMAL_SOURCE = source("DS-BER-03");
 
     private BuildingCheckTestFacts() {}
 
@@ -50,6 +53,10 @@ final class BuildingCheckTestFacts {
 
     static BuildingCheckFact age(BuildingAgeClass ageClass) {
         return new BuildingAge(Optional.of(ageClass));
+    }
+
+    static BuildingCheckFact permission(GeothermalPermissionType type) {
+        return new GeothermalPermission(Optional.of(type));
     }
 
     static FactCandidate contained(BuildingCheckFact fact, String areaKey, FactSource source) {

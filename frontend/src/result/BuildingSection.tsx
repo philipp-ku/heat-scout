@@ -1,18 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import type { BuildingAge, BuildingCheckLookupResponse, BuildingType, FoundAddress } from '../api/types.ts'
+import type { BuildingAge, BuildingCheckLookupResponse, BuildingType } from '../api/types.ts'
 import { Fact } from './Fact.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNotes } from './SourceNotes.tsx'
-import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
+import type { Lookup } from './useLookup.ts'
 
 interface BuildingSectionProps {
-  readonly address: FoundAddress
+  readonly lookup: Lookup<BuildingCheckLookupResponse>
 }
 
 /** Predominant type and age of the buildings in the block of a Berlin address. */
-export function BuildingSection({ address }: BuildingSectionProps) {
+export function BuildingSection({ lookup }: BuildingSectionProps) {
   const { t } = useTranslation()
-  const lookup = useBuildingCheckLookup(address)
 
   return (
     <LookupSection title={t('building.title')} failedText={t('building.failed')} lookup={lookup}>

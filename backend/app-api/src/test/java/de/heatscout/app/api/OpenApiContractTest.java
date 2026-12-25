@@ -267,6 +267,7 @@ class OpenApiContractTest {
                         "heatPumpAirSource",
                         "buildingType",
                         "buildingAge",
+                        "geothermalPermission",
                         "heatPumpHint");
         assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "buildingSharePercent", "relation", "source");
@@ -274,6 +275,10 @@ class OpenApiContractTest {
                 .containsExactlyInAnyOrder("status", "category", "relation", "source");
         assertThat(schemas.path("BuildingAgeResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "ageClass", "relation", "source");
+        assertThat(schemas.path("GeothermalPermissionResponse")
+                        .path("properties")
+                        .propertyNames())
+                .containsExactlyInAnyOrder("status", "permission", "relation", "source");
         assertThat(schemas.path("FactSourceResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder(
                         "sourceId", "attributionText", "licenseName", "licenseUrl", "dataDate", "dataDateKind");
@@ -319,6 +324,27 @@ class OpenApiContractTest {
                                 "NON_RESIDENTIAL_BUILDINGS",
                                 "BUILDING_TYPE_UNKNOWN",
                                 "BUILDING_AGE_UNKNOWN"));
+    }
+
+    /** #114 AC6 and AC7: the permission is absent for Hamburg, and without a value there is only the status. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheGeothermalPermission_thenOnlyItsStatusIsRequired() {
+        JsonNode schemas = generated.path("components").path("schemas");
+
+        assertThat(requiredOf(schemas.path("BuildingCheckLookupResponse"))).doesNotContain("geothermalPermission");
+        assertThat(requiredOf(schemas.path("GeothermalPermissionResponse"))).containsExactly("status");
+    }
+
+    /** #114 AC8: the permission types are enum values; the names are the contract, so they are written out. */
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheGeothermalPermissionTypesAreListed() {
+        assertThat(enumerations(generated))
+                .contains(List.of(
+                        "NO_FURTHER_MEASURES",
+                        "FIRST_BOREHOLE_SUPERVISED",
+                        "ALL_BOREHOLES_SUPERVISED_AND_MONITORED",
+                        "NOT_PERMITTED",
+                        "WATER"));
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */

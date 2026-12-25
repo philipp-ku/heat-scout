@@ -38,7 +38,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidates {
 
-    /** {@code OR ST_Intersects} keeps a location exactly on an edge at tolerance 0. */
+    /**
+     * Fewer metres than one degree of longitude or latitude has in Germany, so a tolerance in metres divided by it is
+     * never too small in degrees.
+     */
+    private static final double MIN_METRES_PER_DEGREE = 50_000.0;
+
+    /**
+     * {@code OR ST_Intersects} keeps a location exactly on an edge at tolerance 0. The planar {@code ST_DWithin} only
+     * saves time: it excludes distant areas before the exact distance on the spheroid, which takes about 200 ms for the
+     * largest area of the geothermal permission (105,000 vertices).
+     */
     private static final String CANDIDATES = """
             WITH location AS (SELECT ST_GeomFromWKB(:wkb, 4326) AS geom)
             SELECT a.kind, a.area_key,
@@ -61,7 +71,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             LEFT JOIN solar_potential solar ON solar.area_id = a.id
             WHERE a.city = :city
               AND (ST_Intersects(a.geom, l.geom)
-                   OR ST_DWithin(a.geom::geography, l.geom::geography, :toleranceMetres))
+                   OR (ST_DWithin(a.geom, l.geom, :toleranceDegrees)
+                       AND ST_DWithin(a.geom::geography, l.geom::geography, :toleranceMetres)))
             """;
 
     private final JdbcClient jdbcClient;
@@ -77,6 +88,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 .param("wkb", location.wkb())
                 .param("city", city.name())
                 .param("toleranceMetres", tolerance.metres())
+                .param("toleranceDegrees", tolerance.metres() / MIN_METRES_PER_DEGREE)
                 .query((resultSet, rowNumber) -> toCandidate(resultSet))
                 .list();
     }

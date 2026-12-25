@@ -59,7 +59,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, ADR-0015, ADR-0013): the API
+ * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, ADR-0015, ADR-0013): the API
  * runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
  * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
  * sees request body logging (NFR-001, NFR-002).
@@ -182,6 +182,7 @@ class BuildingCheckLookupApiTest {
                   "buildingAge": {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "CONTAINS", "source": %1$s
                   },
+                  "geothermalPermission": { "status": "NO_INFORMATION" },
                   "heatPumpHint": { "level": "MORE_COMPLEX", "reason": "APARTMENTS_OLDER_OR_MIXED_AGE" }
                 }
                 """.formatted("""
@@ -195,24 +196,116 @@ class BuildingCheckLookupApiTest {
                 """)));
     }
 
-    /** #113 only imports the geothermal permission; the response gets it with #114. */
-    @Test
-    void givenAnActiveGeothermalPermission_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
-        long buildingsVersion = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
-        insertBerlin(buildingsVersion, KEY_1, type(BuildingTypeCategory.APARTMENT_BUILDING), BERLIN_SQUARE);
-        insertBerlin(buildingsVersion, KEY_1, age(BuildingAgeClass.MIXED), BERLIN_SQUARE);
-        JsonNode before = lookUpOk(insideBerlinSquare(), "BERLIN");
+    // --- geothermal permission (#114, US-305) ---
 
+    /** #114 AC1, AC4, AC5 and AC8: the permission has its own source and changes no other field. */
+    @Test
+    void givenLocationInAWaterProtectionArea_whenLookingUp_thenNotPermittedIsReturnedAndTheOtherFieldsStayTheSame()
+            throws Exception {
+        insertActiveTypeAndAge();
+        JsonNode before = lookUpOk(insideBerlinSquare(), "BERLIN");
         insertBerlin(
-                fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, "ACTIVE"),
+                insertGeothermalVersion("ACTIVE"),
                 KEY_1,
-                new GeothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                permission(GeothermalPermissionType.NOT_PERMITTED),
                 BERLIN_SQUARE);
+
         JsonNode after = lookUpOk(insideBerlinSquare(), "BERLIN");
 
-        assertThat(before.propertyNames())
-                .containsExactlyInAnyOrder("city", "buildingType", "buildingAge", "heatPumpHint");
-        assertThat(after).isEqualTo(before);
+        assertThat(after.path("geothermalPermission")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "permission": "NOT_PERMITTED",
+                  "relation": "CONTAINS",
+                  "source": {
+                    "sourceId": "DS-BER-03",
+                    "attributionText": "%s",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-25",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """.formatted(
+                        BERLIN_GEOTHERMAL_SOURCE.attributionText().orElseThrow())));
+        for (String field : List.of("city", "buildingType", "buildingAge", "heatPumpHint")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+        assertThat(after.path("heatPumpHint").path("level").asString()).isEqualTo("MORE_COMPLEX");
+    }
+
+    /** #114 AC2: the own area counts, not the water protection area 5 m away, although its key is smaller. */
+    @Test
+    void givenLocationOutsideButWithin10MetresOfAWaterProtectionArea_whenLookingUp_thenTheOwnAreaIsReturned()
+            throws Exception {
+        long versionId = insertGeothermalVersion("ACTIVE");
+        insertBerlin(versionId, KEY_1, permission(GeothermalPermissionType.NOT_PERMITTED), BERLIN_SQUARE);
+        insertBerlin(
+                versionId,
+                KEY_2,
+                permission(GeothermalPermissionType.FIRST_BOREHOLE_SUPERVISED),
+                square(EAST_EDGE_X, MIN_Y, SIDE));
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X + 5, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertPermission(body, "FIRST_BOREHOLE_SUPERVISED", "CONTAINS");
+    }
+
+    /** #114 AC1. */
+    @Test
+    void givenLocationInNoAreaButWithin10MetresOfAWaterProtectionArea_whenLookingUp_thenItIsReturnedAsNearest()
+            throws Exception {
+        insertBerlin(
+                insertGeothermalVersion("ACTIVE"),
+                KEY_1,
+                permission(GeothermalPermissionType.NOT_PERMITTED),
+                BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X + 6, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertPermission(body, "NOT_PERMITTED", "NEAREST");
+    }
+
+    /** #114 AC8: water is a value of the source, not a missing one. */
+    @Test
+    void givenLocationInAWaterArea_whenLookingUp_thenWaterIsReturnedAsAvailableValue() throws Exception {
+        insertBerlin(
+                insertGeothermalVersion("ACTIVE"), KEY_1, permission(GeothermalPermissionType.WATER), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertPermission(body, "WATER", "CONTAINS");
+    }
+
+    /** #114 AC6: a running first import is not visible, and the other data set is not affected. */
+    @Test
+    void givenNoActiveGeothermalVersion_whenLookingUp_thenOnlyThePermissionHasNoInformation() throws Exception {
+        insertActiveTypeAndAge();
+        insertBerlin(
+                insertGeothermalVersion("IMPORTING"),
+                KEY_1,
+                permission(GeothermalPermissionType.NOT_PERMITTED),
+                BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertNoInformation(body, "geothermalPermission");
+        assertThat(body.path("buildingType").path("category").asString()).isEqualTo("APARTMENT_BUILDING");
+        assertThat(body.path("buildingAge").path("ageClass").asString()).isEqualTo("MIXED");
+    }
+
+    /** #114 AC7: Hamburg never has the field, even at a location with a permission. */
+    @Test
+    void givenTheCityHamburg_whenLookingUpInAGeothermalArea_thenThereIsNoGeothermalPermission() throws Exception {
+        insertBerlin(
+                insertGeothermalVersion("ACTIVE"),
+                KEY_1,
+                permission(GeothermalPermissionType.NOT_PERMITTED),
+                BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
+
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
     }
 
     // --- missing values ---
@@ -242,20 +335,22 @@ class BuildingCheckLookupApiTest {
         assertNoInformation(body, "buildingAge");
     }
 
-    /** #104 AC3, US-301 AC3, US-302 AC3: no active version of the data sets. */
+    /** #104 AC3, US-301 AC3, US-302 AC3, US-305 AC4: no active version of the data sets. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "HAMBURG, heatPumpGroundSource, heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
-        "BERLIN, buildingType, buildingAge, city buildingType buildingAge heatPumpHint"
+        "HAMBURG, heatPumpGroundSource heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
+        "BERLIN, buildingType buildingAge geothermalPermission,"
+                + " city buildingType buildingAge geothermalPermission heatPumpHint"
     })
-    void givenNoDataAtAll_whenLookingUp_thenBothFactsOfTheCityHaveNoInformation(
-            String city, String firstFact, String secondFact, String fields) throws Exception {
+    void givenNoDataAtAll_whenLookingUp_thenEveryFactOfTheCityHasNoInformation(String city, String facts, String fields)
+            throws Exception {
         JsonNode body = lookUpOk(insideBerlinSquare(), city);
 
         assertThat(body.path("city").asString()).isEqualTo(city);
         assertThat(body.propertyNames()).containsExactlyInAnyOrder(fields.split(" "));
-        assertNoInformation(body, firstFact);
-        assertNoInformation(body, secondFact);
+        for (String fact : facts.split(" ")) {
+            assertNoInformation(body, fact);
+        }
     }
 
     /** #108 AC2: a level needs both values. */
@@ -523,6 +618,24 @@ class BuildingCheckLookupApiTest {
         assertThat(body.path(fact).path("status").asString()).isEqualTo("NO_INFORMATION");
     }
 
+    private static void assertPermission(JsonNode body, String permission, String relation) {
+        JsonNode fact = body.path("geothermalPermission");
+        assertThat(fact.path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(fact.path("permission").asString()).isEqualTo(permission);
+        assertThat(fact.path("relation").asString()).isEqualTo(relation);
+        assertThat(fact.path("source").path("sourceId").asString()).isEqualTo("DS-BER-03");
+    }
+
+    private void insertActiveTypeAndAge() {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_1, type(BuildingTypeCategory.APARTMENT_BUILDING), BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, age(BuildingAgeClass.MIXED), BERLIN_SQUARE);
+    }
+
+    private long insertGeothermalVersion(String status) {
+        return fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, status);
+    }
+
     private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
         insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), areaKey, fact, wkt);
     }
@@ -554,6 +667,10 @@ class BuildingCheckLookupApiTest {
 
     private static BuildingCheckFact type(BuildingTypeCategory category) {
         return new BuildingType(Optional.of(category));
+    }
+
+    private static BuildingCheckFact permission(GeothermalPermissionType type) {
+        return new GeothermalPermission(Optional.of(type));
     }
 
     private static BuildingCheckFact age(BuildingAgeClass ageClass) {
