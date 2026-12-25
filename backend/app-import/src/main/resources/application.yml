@@ -18,6 +18,7 @@ heatscout:
       berlin-addresses: 20
       berlin-buildings: 20
       berlin-geothermal-permission: 20
+      berlin-ground-source-yield: 20
       berlin-solar-potential: 20
       hamburg: 20
       hamburg-addresses: 20
@@ -45,6 +46,12 @@ heatscout:
       wfs:
         # Areas of the geothermal permission (DS-BER-03, #113).
         base-url: https://gdi.berlin.de/services/wfs/geologie_rupelton
+        page-size: 5000
+        timeout: 60s
+    berlin-ground-source-yield:
+      wfs:
+        # Areas of the ground-source yield (DS-BER-05, #144).
+        base-url: https://gdi.berlin.de/services/wfs/ua_geothermisches_potenzial
         page-size: 5000
         timeout: 60s
     berlin-solar-potential:

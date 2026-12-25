@@ -1,6 +1,9 @@
 package de.heatscout.domain.shared.buildingcheck;
 
-/** STUB (#144): only the names, so that the tests compile. */
+/**
+ * How much heat the ground gives in watts per metre of borehole (W/m); every class of the source (US-307). The lower
+ * bound is exclusive and the upper bound inclusive.
+ */
 public enum GroundSourceYieldClass {
     UP_TO_25,
     FROM_25_TO_30,

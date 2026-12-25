@@ -51,6 +51,11 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
+    private static final String INSERT_GROUND_SOURCE_YIELD = """
+            INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
+            VALUES (?, ?, ?, ?)
+            """;
+
     /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_AREAS = """
             SELECT count(a.id)::int
@@ -145,6 +150,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
         DetailRows solarPotentials = new DetailRows(
                 INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.INTEGER, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
+        DetailRows groundSourceYields =
+                new DetailRows(INSERT_GROUND_SOURCE_YIELD, Types.VARCHAR, Types.INTEGER, Types.INTEGER);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
@@ -155,7 +162,12 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 case GeothermalPermission permission ->
                     geothermalPermissions.add(areaId, nameOrNull(permission.type()));
                 case SolarPotential solar -> addSolarPotential(solarPotentials, areaId, solar);
-                case GroundSourceYield groundSourceYield -> throw new UnsupportedOperationException("STUB (#144)");
+                case GroundSourceYield groundSourceYield ->
+                    groundSourceYields.add(
+                            areaId,
+                            nameOrNull(groundSourceYield.yieldClass()),
+                            groundSourceYield.boreholeDepthMetres(),
+                            groundSourceYield.operatingHoursPerYear());
             }
         }
         potentials.insert();
@@ -163,6 +175,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         buildingAges.insert();
         geothermalPermissions.insert();
         solarPotentials.insert();
+        groundSourceYields.insert();
     }
 
     private static void addSolarPotential(DetailRows rows, long areaId, SolarPotential solar) {
