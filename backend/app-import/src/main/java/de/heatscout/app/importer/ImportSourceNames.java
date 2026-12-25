@@ -32,6 +32,9 @@ public final class ImportSourceNames {
     /** Name of the Hamburg heat pump potential source (#102). */
     static final String HAMBURG_HEAT_PUMP_POTENTIAL = "hamburg-heat-pump-potential";
 
+    /** STUB of #110: empty and not in {@link #ALL}, so that the tests compile. */
+    static final String HAMBURG_HEATING_MIX = "";
+
     /** All known source names in ascending order. */
     public static final List<String> ALL = List.of(
             BERLIN,

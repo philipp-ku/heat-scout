@@ -6,13 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6, #113 criterion 5, #146, #144 criterion 5); that they match the imports wired in the
+ * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6, #113 criterion 5, #146, #144 criterion 5, #110 criterion 5); that they match the imports wired in the
  * context is checked in {@link ImportApplicationTest}.
  */
 class ImportSourceNamesTest {
 
     @Test
-    void given_the_known_sources_then_they_are_the_nine_agreed_names_in_this_order() {
+    void given_the_known_sources_then_they_are_the_ten_agreed_names_in_this_order() {
         assertThat(ImportSourceNames.ALL)
                 .containsExactly(
                         "berlin",
@@ -23,7 +23,8 @@ class ImportSourceNamesTest {
                         "berlin-solar-potential",
                         "hamburg",
                         "hamburg-addresses",
-                        "hamburg-heat-pump-potential");
+                        "hamburg-heat-pump-potential",
+                        "hamburg-heating-mix");
     }
 
     @Test
@@ -59,6 +60,11 @@ class ImportSourceNamesTest {
     @Test
     void given_the_hamburg_heat_pump_potential_source_then_its_name_is_hamburg_heat_pump_potential() {
         assertThat(ImportSourceNames.HAMBURG_HEAT_PUMP_POTENTIAL).isEqualTo("hamburg-heat-pump-potential");
+    }
+
+    @Test
+    void given_the_hamburg_heating_mix_source_then_its_name_is_hamburg_heating_mix() {
+        assertThat(ImportSourceNames.HAMBURG_HEATING_MIX).isEqualTo("hamburg-heating-mix");
     }
 
     @Test

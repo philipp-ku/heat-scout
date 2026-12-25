@@ -1,5 +1,6 @@
 package de.heatscout.adapters.importing.hamburg;
 
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.wfs.WfsXml;
 import java.io.IOException;
 import java.io.InputStream;
@@ -73,6 +74,7 @@ public final class HamburgWfsFixtures {
 
     private static final Pattern AREA_KEY =
             Pattern.compile("<de\\.hh\\.up:gebietseinheit>([^<]*)</de\\.hh\\.up:gebietseinheit>");
+    private static final Pattern GEOMETRY = Pattern.compile("(?s) *<de\\.hh\\.up:geom>.*?</de\\.hh\\.up:geom>\n");
     private static final Pattern NUMBER_MATCHED = Pattern.compile("numberMatched=\"[^\"]*\"");
 
     private HamburgWfsFixtures() {}
@@ -131,5 +133,19 @@ public final class HamburgWfsFixtures {
     /** The recorded hits response without the {@code numberMatched} attribute. */
     public static String hitsWithoutNumberMatched() {
         return NUMBER_MATCHED.matcher(load(HITS)).replaceFirst("");
+    }
+
+    /** The first geometry element of a recorded GetFeature response, for the members of other layers. */
+    public static String geometry(String fileName) {
+        Matcher matcher = GEOMETRY.matcher(load(fileName));
+        if (!matcher.find()) {
+            throw new IllegalStateException("no geometry in " + fileName);
+        }
+        return matcher.group();
+    }
+
+    /** Whether the request asks only for the number of features. */
+    public static boolean isHits(StubRequest request) {
+        return "hits".equals(request.parameter("RESULTTYPE"));
     }
 }

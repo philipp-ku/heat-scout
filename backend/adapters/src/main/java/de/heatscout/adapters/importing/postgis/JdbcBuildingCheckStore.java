@@ -5,6 +5,7 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
@@ -168,6 +169,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                             nameOrNull(groundSourceYield.yieldClass()),
                             groundSourceYield.boreholeDepthMetres(),
                             groundSourceYield.operatingHoursPerYear());
+                case HeatingMix heatingMix -> throw new UnsupportedOperationException("STUB of #110");
             }
         }
         potentials.insert();

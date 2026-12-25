@@ -127,6 +127,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                         Optional.ofNullable(row.getString("yield_class")).map(GroundSourceYieldClass::valueOf),
                         row.getInt("borehole_depth_metres"),
                         row.getInt("operating_hours_per_year"));
+            case HEATING_MIX -> throw new UnsupportedOperationException("STUB of #110");
         };
     }
 
