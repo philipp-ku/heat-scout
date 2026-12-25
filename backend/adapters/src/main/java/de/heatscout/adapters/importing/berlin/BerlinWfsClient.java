@@ -17,7 +17,7 @@ import java.util.function.Consumer;
 /**
  * Fetches all features of a layer of a Berlin WFS 2.0 page by page with {@code COUNT} and {@code STARTINDEX}, sorted
  * by a key attribute so that paging is stable: {@code schl5} for the heat supply layers, {@code blocknr} for the
- * building layers, {@code adr_ident} for the address points.
+ * building layers, {@code id} for the geothermal permission, {@code adr_ident} for the address points.
  */
 public final class BerlinWfsClient {
 

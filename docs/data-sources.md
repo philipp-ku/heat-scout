@@ -104,17 +104,16 @@ in code. CRS and layer names below were taken from each service's
 | Field | Value |
 |---|---|
 | ID | DS-BER-03 |
-| Status | Planned for US-305, not used yet |
 | Owner | Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt Berlin; metadata also name the Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin |
 | URL | `https://gdi.berlin.de/services/wfs/geologie_rupelton` |
 | Service type | OGC WFS 2.0.0 |
 | License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
-| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| Attribution text | **Voluntary:** "Geoportal Berlin / Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug" (not required by the license; our own wording from the portal and the title of the dataset, see [Q-008](open-questions.md)) |
 | CRS | Default `EPSG:25833`; also offered: `EPSG:25832`, `EPSG:4326`, `EPSG:4258`, `EPSG:3857` |
-| Layers used | None yet. Planned for US-305: `geologie_rupelton:b_geologie_rupelton_fl` (information on enforcement by the water authority, 1,632 areas on 2026-12-23), attributes `id`, `typ`, `geom` (GML `MultiSurface`) |
+| Layers used | `geologie_rupelton:b_geologie_rupelton_fl` (information on enforcement by the water authority, 1,632 areas on 2026-12-25), used by the import of the geothermal permission since #113 (US-305); attributes `id`, `typ`, `geom` (GML `MultiSurface`) |
 | Metadata | <https://gdi.berlin.de/geonetwork/srv/ger/csw?service=CSW&request=GetRecordById&version=2.0.2&outputschema=http://www.isotc211.org/2005/gmd&elementsetname=full&id=d4edbb04-512a-4079-9b14-bf6388b23fb9> |
 | Update frequency | As needed (ISO metadata `asNeeded`); creation 2025-07-01, publication 2025-11-07 |
-| Notes | Title of the dataset: "Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug". Geothermal use is not permitted in water protection areas; elsewhere the layer names the measures the authority asks for. Values of `typ`: [R-011](open-questions.md#r-011-q-011-and-q-013-building-check-data). The areas have their own boundaries and no block key. The layer `cd_hinweise_geothermie` of DS-BER-01 answers a similar question, but per block segment and with data from 2011. Content description: <https://gdi.berlin.de/data/geologie_rupelton/docs/Inhaltliche_Beschreibung_Rupelton.pdf> |
+| Notes | Title of the dataset: "Bohrtiefen der oberflächennahen Geothermie und Informationen zum wasserbehördlichen Vollzug". Geothermal use is not permitted in water protection areas; elsewhere the layer names the measures the authority asks for. Values of `typ`: [R-011](open-questions.md#r-011-q-011-and-q-013-building-check-data). The areas have their own boundaries and no block key; their key is the technical `id`. Read completely on 2026-12-25: every area has a value, a geometry and a unique `id`, although the schema allows a missing value and a missing geometry; one geometry is invalid (`id` 820, self-intersection); the areas do not overlap. According to the metadata, the water protection areas in the layer are from 2009 and the map of the top of the Rupel clay from 2016; whether the protection areas have changed since then is not known. The layer `cd_hinweise_geothermie` of DS-BER-01 answers a similar question, but per block segment and with data from 2011. Content description: <https://gdi.berlin.de/data/geologie_rupelton/docs/Inhaltliche_Beschreibung_Rupelton.pdf> |
 
 ## DS-BER-04: Berlin solar potential WFS (solar calculator)
 

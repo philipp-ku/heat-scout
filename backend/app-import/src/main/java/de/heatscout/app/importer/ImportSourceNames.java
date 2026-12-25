@@ -14,6 +14,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin building type and age source (#103). */
     static final String BERLIN_BUILDINGS = "berlin-buildings";
 
+    /** Name of the Berlin geothermal permission source (#113). */
+    static final String BERLIN_GEOTHERMAL_PERMISSION = "berlin-geothermal-permission";
+
     /** Name of the Hamburg source. */
     static final String HAMBURG = "hamburg";
 
@@ -25,7 +28,13 @@ public final class ImportSourceNames {
 
     /** All known source names in ascending order. */
     public static final List<String> ALL = List.of(
-            BERLIN, BERLIN_ADDRESSES, BERLIN_BUILDINGS, HAMBURG, HAMBURG_ADDRESSES, HAMBURG_HEAT_PUMP_POTENTIAL);
+            BERLIN,
+            BERLIN_ADDRESSES,
+            BERLIN_BUILDINGS,
+            BERLIN_GEOTHERMAL_PERMISSION,
+            HAMBURG,
+            HAMBURG_ADDRESSES,
+            HAMBURG_HEAT_PUMP_POTENTIAL);
 
     private ImportSourceNames() {}
 }

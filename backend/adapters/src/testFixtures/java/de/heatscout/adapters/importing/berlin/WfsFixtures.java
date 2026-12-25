@@ -1,5 +1,6 @@
 package de.heatscout.adapters.importing.berlin;
 
+import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.wfs.WfsXml;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,14 +37,26 @@ public final class WfsFixtures {
     private WfsFixtures() {}
 
     public static String load(String fileName) {
-        try (InputStream in = WfsFixtures.class.getResourceAsStream("wfs/" + fileName)) {
+        return loadResource("wfs/" + fileName);
+    }
+
+    /** Loads a recorded response by its path relative to the resources of this package. */
+    static String loadResource(String path) {
+        try (InputStream in = WfsFixtures.class.getResourceAsStream(path)) {
             if (in == null) {
-                throw new IllegalStateException("missing test resource wfs/" + fileName);
+                throw new IllegalStateException("missing test resource " + path);
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** The members of the page that {@code STARTINDEX} and {@code COUNT} of the request ask for. */
+    static List<String> requestedMembers(StubRequest request, List<String> members) {
+        int start = Math.min(request.startIndex(), members.size());
+        int end = Math.min(start + Integer.parseInt(request.parameter("COUNT")), members.size());
+        return members.subList(start, end);
     }
 
     /** The {@code wfs:member} elements of a recorded feature collection, in document order. */

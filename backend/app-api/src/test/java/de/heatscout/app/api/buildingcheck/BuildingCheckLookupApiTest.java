@@ -1,7 +1,9 @@
 package de.heatscout.app.api.buildingcheck;
 
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
@@ -22,6 +24,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -189,6 +193,26 @@ class BuildingCheckLookupApiTest {
                   "dataDateKind": "IMPORT_DATE"
                 }
                 """)));
+    }
+
+    /** #113 only imports the geothermal permission; the response gets it with #114. */
+    @Test
+    void givenAnActiveGeothermalPermission_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
+        long buildingsVersion = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(buildingsVersion, KEY_1, type(BuildingTypeCategory.APARTMENT_BUILDING), BERLIN_SQUARE);
+        insertBerlin(buildingsVersion, KEY_1, age(BuildingAgeClass.MIXED), BERLIN_SQUARE);
+        JsonNode before = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        insertBerlin(
+                fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, "ACTIVE"),
+                KEY_1,
+                new GeothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                BERLIN_SQUARE);
+        JsonNode after = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(before.propertyNames())
+                .containsExactlyInAnyOrder("city", "buildingType", "buildingAge", "heatPumpHint");
+        assertThat(after).isEqualTo(before);
     }
 
     // --- missing values ---

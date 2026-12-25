@@ -16,7 +16,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import liquibase.Scope;
@@ -63,8 +62,6 @@ class BuildingAgeAndTypeSchemaTest {
     private static final List<String> DETAIL_TABLES = List.of("building_type", "building_age");
     private static final List<String> OLDER_BUILDING_CHECK_TABLES =
             List.of("building_check_area", "heat_pump_potential");
-    /** A text literal in a constraint definition as PostgreSQL prints it. */
-    private static final Pattern TEXT_LITERAL = Pattern.compile("'([^']*)'");
 
     private static final String UNIQUE_VIOLATION = "23505";
     private static final String FOREIGN_KEY_VIOLATION = "23503";
@@ -126,25 +123,25 @@ class BuildingAgeAndTypeSchemaTest {
 
     @Test
     void givenMigratedSchema_whenReadingTheCheckOfBuildingType_thenItAllowsExactlyTheNamesOfTheCategories() {
-        assertThat(allowedValues("building_type", "category"))
+        assertThat(schema.allowedValues("building_type", "category"))
                 .containsExactlyInAnyOrderElementsOf(namesOf(BuildingTypeCategory.values()));
     }
 
     @Test
     void givenMigratedSchema_whenReadingTheCheckOfBuildingAge_thenItAllowsExactlyTheNamesOfTheAgeClasses() {
-        assertThat(allowedValues("building_age", "age_class"))
+        assertThat(schema.allowedValues("building_age", "age_class"))
                 .containsExactlyInAnyOrderElementsOf(namesOf(BuildingAgeClass.values()));
     }
 
     @Test
     void givenMigratedSchema_whenReadingTheCheckOfTheKind_thenItAllowsExactlyTheNamesOfTheKinds() {
-        assertThat(allowedValues("building_check_area", "kind"))
+        assertThat(schema.allowedValues("building_check_area", "kind"))
                 .containsExactlyInAnyOrderElementsOf(namesOf(BuildingCheckKind.values()));
     }
 
     @Test
     void givenMigratedSchema_whenReadingTheCheckOfTheDataSet_thenItAllowsExactlyTheNamesOfTheDataSets() {
-        assertThat(allowedValues("data_version", "data_set"))
+        assertThat(schema.allowedValues("data_version", "data_set"))
                 .containsExactlyInAnyOrderElementsOf(namesOf(DataSet.values()));
     }
 
@@ -357,20 +354,6 @@ class BuildingAgeAndTypeSchemaTest {
 
     private int countRows(String table) {
         return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
-    }
-
-    /** The text literals of the single check constraint on the column. */
-    private List<String> allowedValues(String table, String column) {
-        String definition = jdbc.queryForObject("""
-                SELECT pg_get_constraintdef(c.oid)
-                FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum]
-                WHERE c.contype = 'c' AND c.conrelid = to_regclass(?) AND a.attname = ?
-                """, String.class, table, column);
-        return TEXT_LITERAL
-                .matcher(definition)
-                .results()
-                .map(literal -> literal.group(1))
-                .toList();
     }
 
     private static List<String> namesOf(Enum<?>[] values) {

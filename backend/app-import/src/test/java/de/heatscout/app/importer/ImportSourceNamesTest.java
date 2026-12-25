@@ -6,18 +6,19 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6); that they match the imports wired in the
+ * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6, #113 criterion 5); that they match the imports wired in the
  * context is checked in {@link ImportApplicationTest}.
  */
 class ImportSourceNamesTest {
 
     @Test
-    void given_the_known_sources_then_they_are_the_six_agreed_names_in_this_order() {
+    void given_the_known_sources_then_they_are_the_seven_agreed_names_in_this_order() {
         assertThat(ImportSourceNames.ALL)
                 .containsExactly(
                         "berlin",
                         "berlin-addresses",
                         "berlin-buildings",
+                        "berlin-geothermal-permission",
                         "hamburg",
                         "hamburg-addresses",
                         "hamburg-heat-pump-potential");
@@ -31,6 +32,11 @@ class ImportSourceNamesTest {
     @Test
     void given_the_berlin_building_source_then_its_name_is_berlin_buildings() {
         assertThat(ImportSourceNames.BERLIN_BUILDINGS).isEqualTo("berlin-buildings");
+    }
+
+    @Test
+    void given_the_berlin_geothermal_permission_source_then_its_name_is_berlin_geothermal_permission() {
+        assertThat(ImportSourceNames.BERLIN_GEOTHERMAL_PERMISSION).isEqualTo("berlin-geothermal-permission");
     }
 
     @Test

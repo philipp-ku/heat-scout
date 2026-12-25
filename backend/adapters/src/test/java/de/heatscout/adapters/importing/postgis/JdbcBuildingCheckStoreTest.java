@@ -17,6 +17,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -64,7 +66,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * invalid geometries (ADR-0005), storing all or nothing, the version switch, the count of the areas of the active
  * version of the data set and the deletion of old data versions with their areas and values. Building type and
  * building age (#103, US-302) are stored with their value or NULL, transformed from EPSG:25833, and also all or
- * nothing. The schema is applied without Liquibase through {@link PostgisSchema}.
+ * nothing. The geothermal permission (#113, US-305) is stored in the same way. The schema is applied without Liquibase through {@link PostgisSchema}.
  */
 @Testcontainers
 class JdbcBuildingCheckStoreTest {
@@ -77,6 +79,8 @@ class JdbcBuildingCheckStoreTest {
 
     private static final DataSetKey BUILDINGS = new DataSetKey("DS-BER-01", DataSet.BUILDINGS);
 
+    private static final DataSetKey GEOTHERMAL = new DataSetKey("DS-BER-03", DataSet.GEOTHERMAL_PERMISSION);
+
     private static final int SOURCE_SRID = 25832;
     private static final int BERLIN_SOURCE_SRID = 25833;
     private static final long UNKNOWN_VERSION_ID = 999_999L;
@@ -85,6 +89,7 @@ class JdbcBuildingCheckStoreTest {
     private static final String AIR_SOURCE_KIND = "HEAT_PUMP_AIR_SOURCE";
     private static final String BUILDING_TYPE_KIND = "BUILDING_TYPE";
     private static final String BUILDING_AGE_KIND = "BUILDING_AGE";
+    private static final String GEOTHERMAL_KIND = "GEOTHERMAL_PERMISSION";
     private static final String ATTRIBUTION =
             "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft";
     private static final LocalDate IMPORT_DATE = LocalDate.of(2026, 12, 24);
@@ -444,6 +449,82 @@ class JdbcBuildingCheckStoreTest {
         assertThat(countRows("building_age")).isZero();
     }
 
+    // --- storeAreas: geothermal permission, #113 AC2 ---
+
+    @Test
+    void given_areas_with_every_permission_type_and_none_when_stored_then_each_has_its_value_and_missing_is_null() {
+        long versionId = store.beginVersion(berlinMetadata(GEOTHERMAL));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        geothermal("7", Optional.of(GeothermalPermissionType.ALL_BOREHOLES_SUPERVISED_AND_MONITORED)),
+                        geothermal("416", Optional.of(GeothermalPermissionType.FIRST_BOREHOLE_SUPERVISED)),
+                        geothermal("604", Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                        geothermal("862", Optional.of(GeothermalPermissionType.WATER)),
+                        geothermal("1443", Optional.of(GeothermalPermissionType.NO_FURTHER_MEASURES)),
+                        geothermal("1444", Optional.empty())));
+
+        assertThat(storedPermissionsOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("BERLIN", GEOTHERMAL_KIND, "7", "ALL_BOREHOLES_SUPERVISED_AND_MONITORED"),
+                        tuple("BERLIN", GEOTHERMAL_KIND, "416", "FIRST_BOREHOLE_SUPERVISED"),
+                        tuple("BERLIN", GEOTHERMAL_KIND, "604", "NOT_PERMITTED"),
+                        tuple("BERLIN", GEOTHERMAL_KIND, "862", "WATER"),
+                        tuple("BERLIN", GEOTHERMAL_KIND, "1443", "NO_FURTHER_MEASURES"),
+                        tuple("BERLIN", GEOTHERMAL_KIND, "1444", null));
+        assertThat(countRows("building_check_area")).isEqualTo(6);
+        assertThat(countRows("building_type")).isZero();
+        assertThat(countRows("building_age")).isZero();
+    }
+
+    @Test
+    void given_a_permission_area_with_a_hole_in_epsg_25833_when_stored_then_it_is_in_4326_and_keeps_the_hole() {
+        long versionId = store.beginVersion(berlinMetadata(GEOTHERMAL));
+        Polygon withHole = geometryFactory.createPolygon(
+                squareRing(BERLIN_REFERENCE_EASTING, BERLIN_REFERENCE_NORTHING, 100),
+                new LinearRing[] {squareRing(BERLIN_REFERENCE_EASTING + 40, BERLIN_REFERENCE_NORTHING + 40, 20)});
+
+        store.storeAreas(
+                versionId,
+                List.of(berlinArea(
+                        GEOTHERMAL,
+                        "1314",
+                        new GeothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                        withHole)));
+
+        Map<String, Object> stored = jdbc.sql("""
+                        SELECT ST_X(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lon,
+                               ST_Y(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lat,
+                               ST_SRID(geom) AS srid, ST_NumInteriorRings(ST_GeometryN(geom, 1)) AS holes
+                        FROM building_check_area
+                        """).query().singleRow();
+        assertThat(stored).containsEntry("srid", 4326).containsEntry("holes", 1);
+        assertThat((Double) stored.get("lon")).isCloseTo(BERLIN_REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+        assertThat((Double) stored.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+    }
+
+    @Test
+    void given_a_permission_type_that_cannot_be_stored_when_stored_then_it_fails_and_no_row_remains() {
+        long versionId = store.beginVersion(berlinMetadata(GEOTHERMAL));
+        List<ImportedBuildingCheckArea> areas = List.of(
+                geothermal("604", Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                geothermal("862", Optional.of(GeothermalPermissionType.WATER)));
+        jdbc.sql("ALTER TABLE geothermal_permission ADD CONSTRAINT reject_value CHECK (permission_type <> 'WATER')")
+                .update();
+        try {
+            assertThatExceptionOfType(DataAccessException.class)
+                    .isThrownBy(() -> store.storeAreas(versionId, areas))
+                    .withStackTraceContaining("reject_value");
+        } finally {
+            jdbc.sql("ALTER TABLE geothermal_permission DROP CONSTRAINT reject_value")
+                    .update();
+        }
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("geothermal_permission")).isZero();
+    }
+
     // --- activate and markFailed, AC4 ---
 
     @Test
@@ -605,8 +686,12 @@ class JdbcBuildingCheckStoreTest {
     }
 
     private static DataVersionMetadata buildingsMetadata() {
+        return berlinMetadata(BUILDINGS);
+    }
+
+    private static DataVersionMetadata berlinMetadata(DataSetKey key) {
         return new DataVersionMetadata(
-                new SourceDescription(BUILDINGS.sourceId(), BUILDINGS.dataSet(), ZERO_LICENSE, Optional.empty()),
+                new SourceDescription(key.sourceId(), key.dataSet(), ZERO_LICENSE, Optional.empty()),
                 new DataDate(IMPORT_DATE, DataDateKind.IMPORT_DATE));
     }
 
@@ -618,14 +703,25 @@ class JdbcBuildingCheckStoreTest {
         return berlinArea(areaKey, new BuildingAge(ageClass));
     }
 
-    /** A 100 m square in EPSG:25833 whose first vertex is the Berlin reference point. */
+    private ImportedBuildingCheckArea geothermal(String areaKey, Optional<GeothermalPermissionType> type) {
+        return berlinArea(GEOTHERMAL, areaKey, new GeothermalPermission(type), berlinSquare());
+    }
+
     private ImportedBuildingCheckArea berlinArea(String areaKey, BuildingCheckFact fact) {
-        MultiPolygon square = geometryFactory.createMultiPolygon(new Polygon[] {
-            geometryFactory.createPolygon(squareRing(BERLIN_REFERENCE_EASTING, BERLIN_REFERENCE_NORTHING, 100))
-        });
+        return berlinArea(BUILDINGS, areaKey, fact, berlinSquare());
+    }
+
+    private ImportedBuildingCheckArea berlinArea(
+            DataSetKey key, String areaKey, BuildingCheckFact fact, Polygon polygon) {
+        MultiPolygon geometry = geometryFactory.createMultiPolygon(new Polygon[] {polygon});
         return new ImportedBuildingCheckArea(
-                new BuildingCheckArea(City.BERLIN, new SourceReference(BUILDINGS.sourceId(), areaKey), fact),
-                new AreaGeometry(new WKBWriter(2).write(square), BERLIN_SOURCE_SRID));
+                new BuildingCheckArea(City.BERLIN, new SourceReference(key.sourceId(), areaKey), fact),
+                new AreaGeometry(new WKBWriter(2).write(geometry), BERLIN_SOURCE_SRID));
+    }
+
+    /** A 100 m square in EPSG:25833 whose first vertex is the Berlin reference point. */
+    private Polygon berlinSquare() {
+        return geometryFactory.createPolygon(squareRing(BERLIN_REFERENCE_EASTING, BERLIN_REFERENCE_NORTHING, 100));
     }
 
     private ImportedBuildingCheckArea groundSource(String areaKey, OptionalInt share) {
@@ -665,6 +761,10 @@ class JdbcBuildingCheckStoreTest {
 
     private static List<Tuple> storedBuildingAgesOf(long versionId) {
         return storedTextValuesOf(versionId, "building_age", "age_class");
+    }
+
+    private static List<Tuple> storedPermissionsOf(long versionId) {
+        return storedTextValuesOf(versionId, "geothermal_permission", "permission_type");
     }
 
     /** City, kind, key and value of every area of the version that has a row in the detail table. */

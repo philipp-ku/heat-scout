@@ -1,7 +1,9 @@
 package de.heatscout.adapters.buildingcheck.postgis;
 
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
@@ -25,6 +27,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -69,6 +73,10 @@ class JdbcBuildingCheckCandidatesTest {
     private static final BuildingCheckFact APARTMENTS =
             new BuildingType(Optional.of(BuildingTypeCategory.APARTMENT_BUILDING));
     private static final BuildingCheckFact BEFORE_1919 = new BuildingAge(Optional.of(BuildingAgeClass.BEFORE_1919));
+    private static final BuildingCheckFact NOT_PERMITTED =
+            new GeothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED));
+    private static final BuildingCheckFact NO_FURTHER_MEASURES =
+            new GeothermalPermission(Optional.of(GeothermalPermissionType.NO_FURTHER_MEASURES));
     private static final BuildingCheckFact GROUND_64 =
             new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64));
     private static final BuildingCheckFact AIR_81 = new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81));
@@ -181,6 +189,58 @@ class JdbcBuildingCheckCandidatesTest {
         List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
 
         assertThat(result).extracting(FactCandidate::fact).containsExactlyInAnyOrder(GROUND_64, AIR_81);
+    }
+
+    // --- geothermal permission, #113 ---
+
+    static Stream<BuildingCheckFact> geothermalFacts() {
+        return Stream.concat(
+                        Stream.of(GeothermalPermissionType.values()).map(Optional::of),
+                        Stream.of(Optional.<GeothermalPermissionType>empty()))
+                .map(GeothermalPermission::new);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("geothermalFacts")
+    void given_a_geothermal_permission_when_querying_inside_its_area_then_it_is_returned_with_its_source(
+            BuildingCheckFact fact) {
+        insertBerlin(insertGeothermalVersion(), KEY_1, fact, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_GEOTHERMAL_SOURCE));
+    }
+
+    /** The two areas share the edge of the hole, as the areas of the source do. */
+    @Test
+    void given_an_area_in_the_hole_of_another_when_querying_near_the_edge_then_one_contains_and_one_is_near() {
+        long versionId = insertGeothermalVersion();
+        insertBerlin(versionId, KEY_1, NOT_PERMITTED, squareWithHole());
+        insertBerlin(versionId, KEY_2, NO_FURTHER_MEASURES, square(MIN_X + 500, MIN_Y + 500, 1000));
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(MIN_X + 505, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .extracting(FactCandidate::areaKey, FactCandidate::fact, FactCandidate::containsLocation)
+                .containsExactlyInAnyOrder(tuple(KEY_1, NOT_PERMITTED, false), tuple(KEY_2, NO_FURTHER_MEASURES, true));
+        assertThat(result)
+                .filteredOn(candidate -> !candidate.containsLocation())
+                .allSatisfy(candidate ->
+                        assertThat(candidate.distanceMetres()).isCloseTo(5.0, within(DISTANCE_TOLERANCE_METRES)));
+    }
+
+    @Test
+    void given_a_permission_next_to_the_building_facts_when_querying_then_each_has_the_source_of_its_own_version() {
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+        insertBerlin(insertGeothermalVersion(), KEY_1, NOT_PERMITTED, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .containsExactlyInAnyOrder(
+                        new FactCandidate(DETACHED, KEY_1, true, 0.0, BERLIN_SOURCE),
+                        new FactCandidate(NOT_PERMITTED, KEY_1, true, 0.0, BERLIN_GEOTHERMAL_SOURCE));
     }
 
     // --- metadata of the data version ---
@@ -371,6 +431,10 @@ class JdbcBuildingCheckCandidatesTest {
     }
 
     // --- helpers ---
+
+    private long insertGeothermalVersion() {
+        return fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, "ACTIVE");
+    }
 
     private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
         insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), areaKey, fact, wkt);
