@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?><wfs:FeatureCollection xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:waermeplanung="waermeplanung" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="3" numberReturned="3" timeStamp="2026-12-24T10:42:34.502+01:00" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd waermeplanung https://gdi.berlin.de/services/wfs/waermeplanung?service=WFS&amp;version=2.0.0&amp;request=DescribeFeatureType&amp;typeName=waermeplanung%3Abs_baualter http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd">
+  <wfs:boundedBy>
+    <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+      <gml:lowerCorner>370000.82499989 5799520.65999968</gml:lowerCorner>
+      <gml:upperCorner>415786.55299999 5837259.26999969</gml:upperCorner>
+    </gml:Envelope>
+  </wfs:boundedBy>
+  <wfs:member>
+    <waermeplanung:bs_baualter gml:id="bs_baualter.005643">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>389601.59639995 5818806.00899966</gml:lowerCorner>
+          <gml:upperCorner>389639.73429995 5818840.11489966</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>005643</waermeplanung:blocknr>
+      <waermeplanung:ueberwiegendes_bj>keine Wohngebäude</waermeplanung:ueberwiegendes_bj>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="bs_baualter.005643.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="bs_baualter.005643.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>389605.32999995 5818806.00899966 389639.73429995 5818830.69049966 389601.59639995 5818840.11489966 389605.32999995 5818806.00899966</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:bs_baualter>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:bs_baualter gml:id="bs_baualter.048039">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>383242.16299994 5816584.75149964</gml:lowerCorner>
+          <gml:upperCorner>383458.18369994 5816799.29709964</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>048039</waermeplanung:blocknr>
+      <waermeplanung:ueberwiegendes_bj>vor1919</waermeplanung:ueberwiegendes_bj>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="bs_baualter.048039.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="bs_baualter.048039.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>383458.18369994 5816584.75149964 383376.16859994 5816799.29709964 383242.16299994 5816677.65349964 383458.18369994 5816584.75149964</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:bs_baualter>
+  </wfs:member>
+  <wfs:member>
+    <waermeplanung:bs_baualter gml:id="bs_baualter.188630">
+      <gml:boundedBy>
+        <gml:Envelope srsName="urn:ogc:def:crs:EPSG::25833">
+          <gml:lowerCorner>402523.81889997 5817821.52689969</gml:lowerCorner>
+          <gml:upperCorner>402702.10539997 5817970.37339969</gml:upperCorner>
+        </gml:Envelope>
+      </gml:boundedBy>
+      <waermeplanung:blocknr>188630</waermeplanung:blocknr>
+      <waermeplanung:ueberwiegendes_bj>2001-2010</waermeplanung:ueberwiegendes_bj>
+      <waermeplanung:geom>
+        <gml:MultiSurface srsName="urn:ogc:def:crs:EPSG::25833" gml:id="bs_baualter.188630.geom">
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="bs_baualter.188630.geom.1">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>402557.60129997 5817821.52689969 402663.72729997 5817863.66859969 402665.36599997 5817867.46649969 402666.52749997 5817870.15859969 402636.45009997 5817945.87939968 402629.95899997 5817948.68059969 402523.81889997 5817906.53519968 402557.60129997 5817821.52689969</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+          <gml:surfaceMember>
+            <gml:Polygon gml:id="bs_baualter.188630.geom.2">
+              <gml:exterior>
+                <gml:LinearRing>
+                  <gml:posList>402677.31179997 5817864.67439969 402702.10539997 5817874.52069969 402663.93059997 5817970.37339969 402639.08559997 5817960.90869969 402677.31179997 5817864.67439969</gml:posList>
+                </gml:LinearRing>
+              </gml:exterior>
+            </gml:Polygon>
+          </gml:surfaceMember>
+        </gml:MultiSurface>
+      </waermeplanung:geom>
+    </waermeplanung:bs_baualter>
+  </wfs:member>
+</wfs:FeatureCollection>

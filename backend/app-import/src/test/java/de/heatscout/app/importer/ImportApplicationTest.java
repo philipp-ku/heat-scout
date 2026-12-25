@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.heatscout.adapters.importing.berlin.BerlinAddressSource;
 import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
+import de.heatscout.adapters.importing.berlin.BerlinBuildingWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
@@ -67,7 +68,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -96,6 +97,10 @@ class ImportApplicationTest {
     private static final int HAMBURG_ADDRESS_BATCH_SIZE = 2;
     private static final String SOURCE_HAMBURG_HEAT_PUMP_POTENTIAL = "--source=hamburg-heat-pump-potential";
     private static final String HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID = "DS-HH-03";
+    private static final String SOURCE_BERLIN_BUILDINGS = "--source=berlin-buildings";
+    private static final String HEAT_SUPPLY_AREAS = "HEAT_SUPPLY_AREAS";
+    private static final String BUILDINGS = "BUILDINGS";
+    private static final int BUILDINGS_PAGE_SIZE = 2;
     /**
      * Street names and districts of the recorded Hamburg addresses in the spellings the import produces (source value
      * and normalised search text), the raw suffixes and the source keys, which contain the house number and suffix;
@@ -121,7 +126,7 @@ class ImportApplicationTest {
             HamburgAddressWfsFixtures.KEY_ABBESTRASSE_44_HTH);
     /** The known source names as listed in usage errors (#57). */
     private static final String KNOWN_SOURCES =
-            "berlin, berlin-addresses, hamburg, hamburg-addresses, hamburg-heat-pump-potential";
+            "berlin, berlin-addresses, berlin-buildings, hamburg, hamburg-addresses, hamburg-heat-pump-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -629,14 +634,19 @@ class ImportApplicationTest {
     // --- #60: --list-sources prints the sources the refresh script starts ---
 
     @Test
-    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheFiveSourcesExitsZeroAndStartsNoContext(
+    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheSixSourcesExitsZeroAndStartsNoContext(
             CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
         assertThat(exitCode).isZero();
         assertThat(output.getOut().lines().toList())
                 .containsExactly(
-                        "berlin", "berlin-addresses", "hamburg", "hamburg-addresses", "hamburg-heat-pump-potential")
+                        "berlin",
+                        "berlin-addresses",
+                        "berlin-buildings",
+                        "hamburg",
+                        "hamburg-addresses",
+                        "hamburg-heat-pump-potential")
                 .containsExactlyElementsOf(ImportSourceNames.ALL);
         assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
     }
@@ -1139,6 +1149,138 @@ class ImportApplicationTest {
         }
     }
 
+    // --- #103 / US-302: Berlin building type and age are their own source berlin-buildings ---
+
+    @Test
+    void givenReachableBuildingLayers_whenImportRunsWithSourceBerlinBuildings_thenAllBlocksOfBothAreInTheActiveVersion(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+        WfsStubServer buildings = wfsAnswering(BuildingResponses.responder());
+
+        int exitCode = runBuildingImport(berlin, buildings);
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+        assertThat(buildingAreasOf(versionId)).isEqualTo(BuildingResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 13.0 AND 13.8"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 52.3 AND 52.7",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Berlin")
+                .isEqualTo("7");
+        assertThat(output)
+                .contains("areas {BUILDING_TYPE=3, BUILDING_AGE=4}")
+                .contains("missing values {BUILDING_TYPE=1, BUILDING_AGE=1}");
+        assertThat(berlin.requests())
+                .as("requests to the Berlin heat supply WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceBerlinBuildings_whenImportRuns_thenBothLayersAreRequestedInBlockOrderWithTheConfiguredPageSize() {
+        WfsStubServer buildings = wfsAnswering(BuildingResponses.responder());
+
+        int exitCode = runBuildingImport(berlinWfs(), buildings);
+
+        assertThat(exitCode).isZero();
+        assertThat(buildings.requests())
+                .extracting(request -> request.parameter("TYPENAMES"))
+                .containsOnly(
+                        BerlinBuildingWfsFixtures.TYPE_NAME_BUILDING_TYPE,
+                        BerlinBuildingWfsFixtures.TYPE_NAME_BUILDING_AGE);
+        assertThat(buildings.requests()).allSatisfy(request -> {
+            assertThat(request.parameter("SORTBY")).isEqualTo("blocknr ASC");
+            assertThat(request.parameter("COUNT")).isEqualTo(String.valueOf(BUILDINGS_PAGE_SIZE));
+        });
+    }
+
+    @Test
+    void givenSourceBerlinBuildings_whenImportRuns_thenTheVersionHoldsDataSetLicenseNoAttributionAndImportDate()
+            throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
+                                + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("BUILDINGS|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/zero-2-0|-|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveBerlinHeatSupplyVersion_whenTheBuildingImportRuns_thenBothVersionsOfTheSourceAreActive()
+            throws SQLException {
+        assertThat(runImport(berlinWfs(), hamburgWfs(), SOURCE_BERLIN)).isZero();
+        long heatSupplyVersionId = activeVersionId(BERLIN_SOURCE_ID, HEAT_SUPPLY_AREAS);
+        List<String> heatSupplyStatements = statementsOf(heatSupplyVersionId);
+
+        int exitCode = runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_SOURCE_ID, HEAT_SUPPLY_AREAS)).isEqualTo(heatSupplyVersionId);
+        assertThat(statementsOf(heatSupplyVersionId)).hasSize(15).isEqualTo(heatSupplyStatements);
+        long buildingsVersionId = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+        assertThat(buildingAreasOf(buildingsVersionId)).isEqualTo(BuildingResponses.EXPECTED_AREAS);
+        assertThat(versionsOf(BERLIN_SOURCE_ID))
+                .containsExactly(heatSupplyVersionId + ":ACTIVE", buildingsVersionId + ":ACTIVE");
+    }
+
+    @Test
+    void givenAnActiveBuildingsVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+
+        int exitCode = runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(buildingAreasOf(current)).isEqualTo(BuildingResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenAnActiveBuildingsVersion_whenTheAgeLayerAnswersHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+            CapturedOutput output) throws SQLException {
+        assertThat(runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(BERLIN_SOURCE_ID, BUILDINGS);
+
+        int exitCode = runBuildingImport(berlinWfs(), wfsAnswering(BuildingResponses.responderWithFailingAgeLayer()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(BERLIN_SOURCE_ID + " (" + BUILDINGS + ")");
+        assertThat(activeVersionId(BERLIN_SOURCE_ID, BUILDINGS)).isEqualTo(previous);
+        assertThat(versionCount(BERLIN_SOURCE_ID))
+                .as("data versions after the failed run (the source is read before anything is written)")
+                .isEqualTo(1);
+        assertThat(buildingAreasOf(previous)).isEqualTo(BuildingResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenNoBuildingProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            BerlinBuildingWfsProperties properties = context.getBean(BerlinBuildingWfsProperties.class);
+
+            assertThat(properties.baseUrl()).isEqualTo(URI.create("https://gdi.berlin.de/services/wfs/waermeplanung"));
+            assertThat(properties.pageSize()).isEqualTo(5000);
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("berlin-buildings", 20);
+        }
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -1163,6 +1305,7 @@ class ImportApplicationTest {
                     .containsExactly(
                             "berlin",
                             "berlin-addresses",
+                            "berlin-buildings",
                             "hamburg",
                             "hamburg-addresses",
                             "hamburg-heat-pump-potential");
@@ -1312,6 +1455,16 @@ class ImportApplicationTest {
                 SOURCE_HAMBURG_HEAT_PUMP_POTENTIAL);
     }
 
+    /** Runs the import of the Berlin building layers against the given stub with two blocks per page. */
+    private int runBuildingImport(WfsStubServer berlin, WfsStubServer buildings) {
+        return runImport(
+                berlin,
+                hamburgWfs(),
+                "--heatscout.import.berlin-buildings.wfs.base-url=" + buildings.baseUrl(),
+                "--heatscout.import.berlin-buildings.wfs.page-size=" + BUILDINGS_PAGE_SIZE,
+                SOURCE_BERLIN_BUILDINGS);
+    }
+
     /** Points the Hamburg address source at the given stub; the source argument is not part of it. */
     private List<String> hamburgAddressArguments(WfsStubServer addresses) {
         return List.of(
@@ -1450,6 +1603,17 @@ class ImportApplicationTest {
                 versionId);
     }
 
+    /** Every building area of the version as {@code city|key|kind|value}, sorted; a missing value is {@code -}. */
+    private static List<String> buildingAreasOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(t.category, b.age_class, '-'))"
+                        + " FROM building_check_area a LEFT JOIN building_type t ON t.area_id = a.id"
+                        + " LEFT JOIN building_age b ON b.area_id = a.id"
+                        + " WHERE a.data_version_id = ? AND (t.area_id IS NOT NULL OR b.area_id IS NOT NULL)"
+                        + " ORDER BY a.area_key, a.kind",
+                versionId);
+    }
+
     /** City and key of every area of the version as {@code city|key}, sorted. */
     private static List<String> areaKeysOf(long versionId) throws SQLException {
         return stringRows(
@@ -1505,6 +1669,14 @@ class ImportApplicationTest {
 
     private static long activeVersionId(String sourceId) throws SQLException {
         return singleLong("SELECT id FROM data_version WHERE source_id = ? AND status = 'ACTIVE'", sourceId);
+    }
+
+    /** For a source with several data sets, e.g. DS-BER-01. */
+    private static long activeVersionId(String sourceId, String dataSet) throws SQLException {
+        return singleLong(
+                "SELECT id FROM data_version WHERE source_id = ? AND data_set = ? AND status = 'ACTIVE'",
+                sourceId,
+                dataSet);
     }
 
     private static long activeVersionCount(String sourceId) throws SQLException {

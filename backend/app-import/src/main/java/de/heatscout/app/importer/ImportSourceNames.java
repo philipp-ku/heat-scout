@@ -11,6 +11,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin address source (#69). */
     static final String BERLIN_ADDRESSES = "berlin-addresses";
 
+    /** Name of the Berlin building type and age source (#103). */
+    static final String BERLIN_BUILDINGS = "berlin-buildings";
+
     /** Name of the Hamburg source. */
     static final String HAMBURG = "hamburg";
 
@@ -21,8 +24,8 @@ public final class ImportSourceNames {
     static final String HAMBURG_HEAT_PUMP_POTENTIAL = "hamburg-heat-pump-potential";
 
     /** All known source names in ascending order. */
-    public static final List<String> ALL =
-            List.of(BERLIN, BERLIN_ADDRESSES, HAMBURG, HAMBURG_ADDRESSES, HAMBURG_HEAT_PUMP_POTENTIAL);
+    public static final List<String> ALL = List.of(
+            BERLIN, BERLIN_ADDRESSES, BERLIN_BUILDINGS, HAMBURG, HAMBURG_ADDRESSES, HAMBURG_HEAT_PUMP_POTENTIAL);
 
     private ImportSourceNames() {}
 }

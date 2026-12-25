@@ -4,5 +4,6 @@ package de.heatscout.usecases.importing;
 public enum DataSet {
     HEAT_SUPPLY_AREAS,
     ADDRESSES,
-    HEAT_PUMP_POTENTIAL
+    HEAT_PUMP_POTENTIAL,
+    BUILDINGS
 }
