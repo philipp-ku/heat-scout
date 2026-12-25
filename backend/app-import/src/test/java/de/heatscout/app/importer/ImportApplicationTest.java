@@ -29,7 +29,7 @@ import de.heatscout.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
-import de.heatscout.usecases.importing.License;
+import de.heatscout.domain.shared.License;
 import de.heatscout.usecases.importing.MaxAreaDrop;
 import java.net.URI;
 import java.nio.file.Path;

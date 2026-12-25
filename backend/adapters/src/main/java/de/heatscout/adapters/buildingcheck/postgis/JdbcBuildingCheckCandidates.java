@@ -1,0 +1,112 @@
+package de.heatscout.adapters.buildingcheck.postgis;
+
+import de.heatscout.domain.buildingcheck.FactCandidate;
+import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
+import java.net.URI;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * Finds the building check facts of the active data versions around a location in PostGIS (ADR-0005, ADR-0015).
+ * "Contains" is planar in EPSG:4326, including the boundary, and uses the geometry index; distances are metres on the
+ * spheroid (geography) and use the geography index. One statement for all facts of the city, so the result is one
+ * snapshot even if an active version switches meanwhile.
+ */
+public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidates {
+
+    /** {@code OR ST_Intersects} keeps a location exactly on an edge at tolerance 0. */
+    private static final String CANDIDATES = """
+            WITH location AS (SELECT ST_GeomFromWKB(:wkb, 4326) AS geom)
+            SELECT a.kind, a.area_key,
+                   ST_Intersects(a.geom, l.geom) AS contains_location,
+                   CASE WHEN ST_Intersects(a.geom, l.geom) THEN 0
+                        ELSE ST_Distance(a.geom::geography, l.geom::geography) END AS distance_m,
+                   v.source_id, v.license_id, v.license_name, v.license_url, v.attribution_text,
+                   v.data_date, v.data_date_kind,
+                   potential.building_share_percent, type.category, age.age_class
+            FROM building_check_area a
+            JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
+            CROSS JOIN location l
+            LEFT JOIN heat_pump_potential potential ON potential.area_id = a.id
+            LEFT JOIN building_type type ON type.area_id = a.id
+            LEFT JOIN building_age age ON age.area_id = a.id
+            WHERE a.city = :city
+              AND (ST_Intersects(a.geom, l.geom)
+                   OR ST_DWithin(a.geom::geography, l.geom::geography, :toleranceMetres))
+            """;
+
+    private final JdbcClient jdbcClient;
+
+    public JdbcBuildingCheckCandidates(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    @Override
+    public List<FactCandidate> within(LookupLocation location, City city, BoundaryTolerance tolerance) {
+        return jdbcClient
+                .sql(CANDIDATES)
+                .param("wkb", location.wkb())
+                .param("city", city.name())
+                .param("toleranceMetres", tolerance.metres())
+                .query((resultSet, rowNumber) -> toCandidate(resultSet))
+                .list();
+    }
+
+    private static FactCandidate toCandidate(ResultSet row) throws SQLException {
+        return new FactCandidate(
+                toFact(row),
+                row.getString("area_key"),
+                row.getBoolean("contains_location"),
+                row.getDouble("distance_m"),
+                toSource(row));
+    }
+
+    private static BuildingCheckFact toFact(ResultSet row) throws SQLException {
+        return switch (BuildingCheckKind.valueOf(row.getString("kind"))) {
+            case HEAT_PUMP_GROUND_SOURCE -> new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, buildingShare(row));
+            case HEAT_PUMP_AIR_SOURCE -> new HeatPumpPotential(HeatPumpType.AIR_SOURCE, buildingShare(row));
+            case BUILDING_TYPE ->
+                new BuildingType(Optional.ofNullable(row.getString("category")).map(BuildingTypeCategory::valueOf));
+            case BUILDING_AGE ->
+                new BuildingAge(Optional.ofNullable(row.getString("age_class")).map(BuildingAgeClass::valueOf));
+        };
+    }
+
+    private static OptionalInt buildingShare(ResultSet row) throws SQLException {
+        int share = row.getInt("building_share_percent");
+        return row.wasNull() ? OptionalInt.empty() : OptionalInt.of(share);
+    }
+
+    private static FactSource toSource(ResultSet row) throws SQLException {
+        return new FactSource(
+                row.getString("source_id"),
+                new License(
+                        row.getString("license_id"),
+                        row.getString("license_name"),
+                        URI.create(row.getString("license_url"))),
+                Optional.ofNullable(row.getString("attribution_text")),
+                new DataDate(
+                        row.getObject("data_date", LocalDate.class),
+                        DataDateKind.valueOf(row.getString("data_date_kind"))));
+    }
+}
