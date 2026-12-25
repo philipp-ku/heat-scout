@@ -210,7 +210,8 @@ class BuildingCheckLookupApiTest {
                 BERLIN_SQUARE);
         JsonNode after = lookUpOk(insideBerlinSquare(), "BERLIN");
 
-        assertThat(before.propertyNames()).containsExactlyInAnyOrder("city", "buildingType", "buildingAge");
+        assertThat(before.propertyNames())
+                .containsExactlyInAnyOrder("city", "buildingType", "buildingAge", "heatPumpHint");
         assertThat(after).isEqualTo(before);
     }
 
