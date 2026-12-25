@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
-import { type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
+import { AttributionControl, type LayerSpecification, type LngLatLike, Map, Marker } from 'maplibre-gl'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { GeoJsonPoint } from '../api/types.ts'
 import type { Language } from '../i18n/languages.ts'
+import { attributionHtml } from './attributions.ts'
 import type { BaseYear, City } from './heatPlans.ts'
 import { HATCH_PIXEL_RATIO, hatchImage } from './hatchPattern.ts'
 import { watchHeatSupplyErrors } from './heatSupplyErrors.ts'
@@ -22,13 +23,12 @@ const MARKER_COLOR = '#111'
 
 /**
  * Creates the map in the container at the first target and returns it as soon as its style can be
- * changed. Another language or `t` would replace the map under the other hooks, so both must stay
- * the same as long as the component is mounted.
+ * changed. Another language would replace the map under the other hooks, so it must stay the same as
+ * long as the component is mounted.
  */
 export function useMap(
   containerRef: RefObject<HTMLDivElement | null>,
   language: Language,
-  t: TFunction,
   target: MapTarget,
   hasResult: boolean,
 ): Map | undefined {
@@ -41,12 +41,12 @@ export function useMap(
       return
     }
     setUpMapLibre()
-    const map = new Map({ container, ...mapOptions(language, t) })
+    const map = new Map({ container, ...mapOptions(language) })
     // The options of the map have no padding.
     map.jumpTo(startCamera)
     void map.once('style.load', () => setLoadedMap(map))
     return () => map.remove()
-  }, [containerRef, language, t, startCamera])
+  }, [containerRef, language, startCamera])
 
   return loadedMap
 }
@@ -102,6 +102,29 @@ export function useHeatSupplyAreas(
   }, [map, city, year, t])
 
   return hasFailed
+}
+
+/** Always shows the credits of the base map and of the cities of the heat plan and the selected address. */
+export function useCredits(
+  map: Map | undefined,
+  city: City,
+  addressCity: City | undefined,
+  t: TFunction,
+): void {
+  useEffect(() => {
+    if (!map) {
+      return
+    }
+    const cities = addressCity ? [city, addressCity] : [city]
+    const control = new AttributionControl({ compact: false, customAttribution: attributionHtml(t, cities) })
+    map.addControl(control)
+    return () => {
+      // When the component unmounts, `useMap` has already removed the map with its controls.
+      if (map.hasControl(control)) {
+        map.removeControl(control)
+      }
+    }
+  }, [map, city, addressCity, t])
 }
 
 /** Whether the zoom level is too low to show heat supply areas; false until the map has loaded. */
