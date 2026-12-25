@@ -3,6 +3,7 @@ package de.heatscout.adapters.importing.postgis;
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
 import de.heatscout.usecases.importing.DataSetKey;
@@ -10,6 +11,7 @@ import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.DataVersionStore;
 import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceLock;
+import java.net.URI;
 import java.sql.Types;
 import java.util.List;
 import java.util.Objects;
@@ -21,7 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Stores imported building check areas in PostGIS through JDBC (ADR-0015): one row per area and one row with its
- * value in the detail table of its fact, where a missing value is NULL. Geometries are repaired and transformed to
+ * values in the detail table of its fact, where a missing value is NULL. Geometries are repaired and transformed to
  * EPSG:4326 like those of {@link JdbcHeatSupplyAreaStore} (ADR-0005). Locks and data versions are delegated to
  * {@link JdbcDataVersions}; areas and values of deleted versions go with them through {@code ON DELETE CASCADE}.
  */
@@ -37,6 +39,12 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static final String INSERT_BUILDING_TYPE = "INSERT INTO building_type (area_id, category) VALUES (?, ?)";
 
     private static final String INSERT_BUILDING_AGE = "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)";
+
+    private static final String INSERT_SOLAR_POTENTIAL = """
+            INSERT INTO solar_potential
+                (area_id, suitable_area_m2, module_count, peak_power_kw, monument, calculator_url)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """;
 
     /** Has no row if the data set has no active version. */
     private static final String COUNT_ACTIVE_AREAS = """
@@ -129,6 +137,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows potentials = new DetailRows(INSERT_HEAT_PUMP_POTENTIAL, Types.SMALLINT);
         DetailRows buildingTypes = new DetailRows(INSERT_BUILDING_TYPE, Types.VARCHAR);
         DetailRows buildingAges = new DetailRows(INSERT_BUILDING_AGE, Types.VARCHAR);
+        DetailRows solarPotentials = new DetailRows(
+                INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.INTEGER, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
@@ -136,12 +146,23 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                     potentials.add(areaId, valueOrNull(potential.buildingSharePercent()));
                 case BuildingType type -> buildingTypes.add(areaId, nameOrNull(type.category()));
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
-                case SolarPotential solar -> throw new UnsupportedOperationException("stub for #146: " + solar);
+                case SolarPotential solar -> addSolarPotential(solarPotentials, areaId, solar);
             }
         }
         potentials.insert();
         buildingTypes.insert();
         buildingAges.insert();
+        solarPotentials.insert();
+    }
+
+    private static void addSolarPotential(DetailRows rows, long areaId, SolarPotential solar) {
+        rows.add(
+                areaId,
+                solar.capacity().map(SolarCapacity::suitableAreaSquareMetres).orElse(null),
+                solar.capacity().map(SolarCapacity::moduleCount).orElse(null),
+                solar.capacity().map(SolarCapacity::peakPowerKilowatts).orElse(null),
+                solar.monument().orElse(null),
+                solar.calculatorUrl().map(URI::toString).orElse(null));
     }
 
     private static Integer valueOrNull(OptionalInt value) {
@@ -152,20 +173,26 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         return value.map(Enum::name).orElse(null);
     }
 
-    /** Collects the rows of one detail table, each with an area id and a value, and inserts them as one batch. */
+    /** Collects the rows of one detail table, each with an area id and its values, and inserts them as one batch. */
     private final class DetailRows {
 
         private final JdbcClient.BatchSpec batch;
-        private final int valueType;
+        private final int[] valueTypes;
         private boolean empty = true;
 
-        DetailRows(String insertStatement, int valueType) {
+        DetailRows(String insertStatement, int... valueTypes) {
             this.batch = jdbcClient.sql(insertStatement).batch();
-            this.valueType = valueType;
+            this.valueTypes = valueTypes;
         }
 
-        void add(long areaId, Object valueOrNull) {
-            batch.entry(entry -> entry.param(1, areaId, Types.BIGINT).param(2, valueOrNull, valueType));
+        /** Adds a row; the values are in the order of the value types, and a missing one is null. */
+        void add(long areaId, Object... valuesOrNull) {
+            batch.entry(entry -> {
+                entry.param(1, areaId, Types.BIGINT);
+                for (int i = 0; i < valueTypes.length; i++) {
+                    entry.param(i + 2, valuesOrNull[i], valueTypes[i]);
+                }
+            });
             empty = false;
         }
 

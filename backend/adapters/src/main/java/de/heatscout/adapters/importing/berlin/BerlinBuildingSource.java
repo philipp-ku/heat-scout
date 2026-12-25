@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Reads the predominant building type and building age of Berlin from the heat planning WFS (DS-BER-01): one layer
@@ -73,8 +74,8 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
     }
 
     /**
-     * Reads both layers completely: the areas of the building type layer, then those of the building age layer, each
-     * sorted by block key. An absent value stays missing; a value that is not listed is treated as missing and
+     * Reads both layers completely and then hands over one batch per layer: the areas of the building type layer, then
+     * those of the building age layer, each sorted by block key. An absent value stays missing; a value that is not listed is treated as missing and
      * reported as anomaly, like an invalid geometry. A block that occurs in only one layer is normal in the source
      * and no anomaly.
      *
@@ -85,8 +86,11 @@ public final class BerlinBuildingSource implements BuildingCheckSource {
     public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector buildingTypes = read(buildingTypeLayer);
         BuildingCheckLayerCollector buildingAges = read(buildingAgeLayer);
-        // STUB for #146: handing the areas over in batches and returning the anomalies belongs to the implementation.
-        throw new UnsupportedOperationException("stub for #146: " + buildingTypes + buildingAges);
+        batchConsumer.accept(buildingTypes.areas());
+        batchConsumer.accept(buildingAges.areas());
+        return Stream.of(buildingTypes, buildingAges)
+                .flatMap(layer -> layer.anomalies().stream())
+                .toList();
     }
 
     private BuildingCheckLayerCollector read(Layer<?> layer) {

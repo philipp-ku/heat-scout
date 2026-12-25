@@ -41,17 +41,19 @@ public record BuildingCheckImportSummary(
         missingValueCounts = Collections.unmodifiableSortedMap(new TreeMap<>(missingValueCounts));
     }
 
-    /**
-     * Summarises a run from its outcome, the counts of all its batches and the anomalies of the source.
-     *
-     * <p>STUB for #146.
-     */
+    /** Summarises a run from its outcome, the counts of all its batches and the anomalies of the source. */
     public static BuildingCheckImportSummary of(
             DataVersionOutcome outcome,
             Map<BuildingCheckKind, Integer> areaCounts,
             Map<BuildingCheckKind, Integer> missingValueCounts,
             List<SourceAnomaly> anomalies) {
-        throw new UnsupportedOperationException("stub for #146");
+        return new BuildingCheckImportSummary(
+                outcome.versionId(),
+                areaCounts,
+                missingValueCounts,
+                AnomalyStatistics.of(anomalies),
+                outcome.deletedVersionCount(),
+                outcome.cleanupFailure());
     }
 
     /**

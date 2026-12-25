@@ -24,6 +24,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Reads the heat pump potential of Hamburg (DS-HH-03): one layer for ground-source and one for air-source heat
@@ -100,8 +101,8 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
     }
 
     /**
-     * Reads both layers completely: the areas of the ground source layer, then those of the air source layer, each
-     * sorted by area key. An absent value is expected in the source and stays missing; a value that is no integer
+     * Reads both layers completely and then hands over one batch per layer: the areas of the ground source layer, then
+     * those of the air source layer, each sorted by area key. An absent value is expected in the source and stays missing; a value that is no integer
      * from 0 to 100 is treated as missing and reported as anomaly, like an invalid geometry and an area key that
      * occurs in only one of the layers.
      *
@@ -112,9 +113,14 @@ public final class HamburgHeatPumpPotentialSource implements BuildingCheckSource
     public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
         BuildingCheckLayerCollector groundSource = read(groundSourceLayer);
         BuildingCheckLayerCollector airSource = read(airSourceLayer);
-        // STUB for #146: handing the areas over in batches and returning the anomalies belongs to the implementation.
-        throw new UnsupportedOperationException(
-                "stub for #146: " + keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()));
+        batchConsumer.accept(groundSource.areas());
+        batchConsumer.accept(airSource.areas());
+        return Stream.of(
+                        groundSource.anomalies(),
+                        airSource.anomalies(),
+                        keysInOnlyOneLayer(groundSource.areaKeys(), airSource.areaKeys()))
+                .flatMap(List::stream)
+                .toList();
     }
 
     private BuildingCheckLayerCollector read(Layer layer) {

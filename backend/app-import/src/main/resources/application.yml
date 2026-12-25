@@ -17,6 +17,7 @@ heatscout:
       berlin: 20
       berlin-addresses: 20
       berlin-buildings: 20
+      berlin-solar-potential: 20
       hamburg: 20
       hamburg-addresses: 20
       hamburg-heat-pump-potential: 20
@@ -37,6 +38,13 @@ heatscout:
         # Building type and building age layer of the heat planning WFS
         # (DS-BER-01, #103).
         base-url: https://gdi.berlin.de/services/wfs/waermeplanung
+        page-size: 5000
+        timeout: 60s
+    berlin-solar-potential:
+      wfs:
+        # Solar potential of every building (DS-BER-04, #146), about 530,000
+        # buildings in 106 pages.
+        base-url: https://gdi.berlin.de/services/wfs/ua_solarpotenzial_solarrechner
         page-size: 5000
         timeout: 60s
     hamburg:

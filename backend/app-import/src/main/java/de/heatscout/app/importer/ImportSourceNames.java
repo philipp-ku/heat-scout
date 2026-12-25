@@ -14,7 +14,7 @@ public final class ImportSourceNames {
     /** Name of the Berlin building type and age source (#103). */
     static final String BERLIN_BUILDINGS = "berlin-buildings";
 
-    /** STUB for #146: name of the Berlin solar potential source, not in {@link #ALL} yet. */
+    /** Name of the Berlin solar potential source (#146). */
     static final String BERLIN_SOLAR_POTENTIAL = "berlin-solar-potential";
 
     /** Name of the Hamburg source. */
@@ -28,7 +28,13 @@ public final class ImportSourceNames {
 
     /** All known source names in ascending order. */
     public static final List<String> ALL = List.of(
-            BERLIN, BERLIN_ADDRESSES, BERLIN_BUILDINGS, HAMBURG, HAMBURG_ADDRESSES, HAMBURG_HEAT_PUMP_POTENTIAL);
+            BERLIN,
+            BERLIN_ADDRESSES,
+            BERLIN_BUILDINGS,
+            BERLIN_SOLAR_POTENTIAL,
+            HAMBURG,
+            HAMBURG_ADDRESSES,
+            HAMBURG_HEAT_PUMP_POTENTIAL);
 
     private ImportSourceNames() {}
 }

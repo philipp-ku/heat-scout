@@ -171,7 +171,7 @@ Local stack (in the repository root, `docker-compose.yml`):
   8080; health at `http://localhost:8080/actuator/health`
 - `docker compose --profile import run --rm import --source=berlin`: one
   import run of one source (`berlin`, `berlin-addresses`,
-  `berlin-buildings`, `hamburg`, `hamburg-addresses` or
+  `berlin-buildings`, `berlin-solar-potential`, `hamburg`, `hamburg-addresses` or
   `hamburg-heat-pump-potential`); runs of different sources may run in
   parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;

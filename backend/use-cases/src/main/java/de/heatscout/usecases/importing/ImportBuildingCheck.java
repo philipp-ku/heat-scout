@@ -1,6 +1,11 @@
 package de.heatscout.usecases.importing;
 
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import java.time.Clock;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 
@@ -9,7 +14,8 @@ import java.util.OptionalInt;
  * only after everything has been stored (ADR-0008, ADR-0015). A run that reads implausibly few areas, counted over
  * all kinds, compared to the active version is stored as a failed version and not activated (#59). After an
  * activation the old data versions of the data set are deleted (#58). The flow is the one of {@link
- * DataVersionImport}; the source is read completely before a data version is created.
+ * DataVersionImport}. The source hands the areas over batch by batch, and every batch is stored at once into the one new
+ * data version of the run, so memory stays bounded.
  */
 public final class ImportBuildingCheck implements ImportRun {
 
@@ -46,17 +52,23 @@ public final class ImportBuildingCheck implements ImportRun {
      *
      * @return the summary of the run
      * @throws ImportFailedException if another import of the data set is running, the data set cannot be locked
-     *     or read, returns no areas or implausibly few areas, or the areas cannot be stored
+     *     or read completely, returns no areas or implausibly few areas, or the areas cannot be stored
      */
     @Override
     public BuildingCheckImportSummary run() {
-        // STUB for #146: the summary of the run belongs to the implementation.
-        flow.run(new AreaContent());
-        throw new UnsupportedOperationException("stub for #146");
+        AreaContent content = new AreaContent();
+        DataVersionOutcome outcome = flow.run(content);
+        return BuildingCheckImportSummary.of(
+                outcome, content.areaCounts, content.missingValueCounts, content.anomalies);
     }
 
-    /** STUB for #146: reading and storing the areas batch by batch belongs to the implementation. */
+    /** The areas of one run: read, stored and counted batch by batch in {@link #store(long)}. */
     private final class AreaContent implements DataVersionContent {
+
+        private final Map<BuildingCheckKind, Integer> areaCounts = new EnumMap<>(BuildingCheckKind.class);
+        private final Map<BuildingCheckKind, Integer> missingValueCounts = new EnumMap<>(BuildingCheckKind.class);
+        private List<SourceAnomaly> anomalies = List.of();
+        private int storedCount;
 
         @Override
         public void prepare() {
@@ -70,7 +82,19 @@ public final class ImportBuildingCheck implements ImportRun {
 
         @Override
         public int store(long versionId) {
-            throw new UnsupportedOperationException("stub for #146: " + source);
+            anomalies = source.read(batch -> storeBatch(versionId, batch));
+            return storedCount;
+        }
+
+        private void storeBatch(long versionId, List<ImportedBuildingCheckArea> batch) {
+            store.storeAreas(versionId, batch);
+            storedCount += batch.size();
+            batch.forEach(imported -> count(imported.area().fact()));
+        }
+
+        private void count(BuildingCheckFact fact) {
+            areaCounts.merge(fact.kind(), 1, Integer::sum);
+            missingValueCounts.merge(fact.kind(), fact.hasValue() ? 0 : 1, Integer::sum);
         }
     }
 }
