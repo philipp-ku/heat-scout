@@ -28,6 +28,11 @@ public record HeatPumpPotential(HeatPumpType type, OptionalInt buildingSharePerc
         };
     }
 
+    @Override
+    public boolean hasValue() {
+        return buildingSharePercent.isPresent();
+    }
+
     private static void requirePercent(int share) {
         if (share < 0 || share > MAX_PERCENT) {
             throw new IllegalArgumentException("buildingSharePercent must be from 0 to 100 but was " + share);

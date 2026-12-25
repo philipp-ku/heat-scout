@@ -1,0 +1,433 @@
+package de.heatscout.adapters.buildingcheck.postgis;
+
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.HAMBURG_SRID;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.WGS84_SRID;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.rectangle;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.square;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
+
+import de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures;
+import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import de.heatscout.adapters.shared.postgis.PostgisSchema;
+import de.heatscout.domain.buildingcheck.FactCandidate;
+import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.stream.Stream;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * PostGIS integration test of the candidate query of the building check lookup (#104, US-301, US-302, ADR-0015): all
+ * areas of the city in active data versions that contain the location or lie within the tolerance, each with its fact
+ * and the metadata of its version. "Contains" is planar in EPSG:4326 including the boundary, distances are metres on
+ * the spheroid (ADR-0005). Areas and locations are built in the source CRS and transformed as in the import; the
+ * schema is applied without Liquibase.
+ */
+@Testcontainers
+class JdbcBuildingCheckCandidatesTest {
+
+    private static final String KEY_1 = "001001";
+    private static final String KEY_2 = "001002";
+    private static final String KEY_3 = "001003";
+    private static final String KEY_4 = "001004";
+
+    private static final BuildingCheckFact DETACHED =
+            new BuildingType(Optional.of(BuildingTypeCategory.DETACHED_HOUSE));
+    private static final BuildingCheckFact APARTMENTS =
+            new BuildingType(Optional.of(BuildingTypeCategory.APARTMENT_BUILDING));
+    private static final BuildingCheckFact BEFORE_1919 = new BuildingAge(Optional.of(BuildingAgeClass.BEFORE_1919));
+    private static final BuildingCheckFact GROUND_64 =
+            new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64));
+    private static final BuildingCheckFact AIR_81 = new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81));
+
+    /** Lower left corner of a 2 km square in Berlin (EPSG:25833). */
+    private static final double MIN_X = 390000.0;
+
+    private static final double MIN_Y = 5819000.0;
+    private static final double SIDE = 2000.0;
+    private static final String BERLIN_SQUARE = square(MIN_X, MIN_Y, SIDE);
+    /** The middle of the east edge of the square. */
+    private static final double EAST_EDGE_X = MIN_X + SIDE;
+
+    private static final double EDGE_MIDDLE_Y = MIN_Y + SIDE / 2;
+
+    /** Lower left corner of a 200 m square in Hamburg (EPSG:25832). */
+    private static final double HAMBURG_MIN_X = 566000.0;
+
+    private static final double HAMBURG_MIN_Y = 5934000.0;
+    private static final String HAMBURG_SQUARE = square(HAMBURG_MIN_X, HAMBURG_MIN_Y, 200);
+
+    private static final BoundaryTolerance TEN_METRES = new BoundaryTolerance(10.0);
+    private static final BoundaryTolerance ZERO_METRES = new BoundaryTolerance(0.0);
+    private static final double DISTANCE_TOLERANCE_METRES = 0.05;
+
+    @Container
+    private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
+
+    private static DataSource dataSource;
+    private static JdbcClient jdbc;
+    private static HeatSupplyAreaFixtures heatSupplyFixtures;
+    private static BuildingCheckFixtures fixtures;
+
+    private JdbcBuildingCheckCandidates candidates;
+
+    @BeforeAll
+    static void createSchema() {
+        PostgisSchema.apply(POSTGIS);
+        dataSource = new DriverManagerDataSource(POSTGIS.getJdbcUrl(), POSTGIS.getUsername(), POSTGIS.getPassword());
+        jdbc = JdbcClient.create(dataSource);
+        heatSupplyFixtures = new HeatSupplyAreaFixtures(dataSource);
+        fixtures = new BuildingCheckFixtures(dataSource);
+    }
+
+    @BeforeEach
+    void cleanTables() {
+        heatSupplyFixtures.deleteAll();
+        candidates = new JdbcBuildingCheckCandidates(jdbc);
+    }
+
+    // --- facts and their values ---
+
+    static Stream<BuildingCheckFact> berlinFacts() {
+        return Stream.of(
+                DETACHED,
+                new BuildingType(Optional.of(BuildingTypeCategory.UNKNOWN)),
+                new BuildingType(Optional.empty()),
+                BEFORE_1919,
+                new BuildingAge(Optional.of(BuildingAgeClass.MIXED)),
+                new BuildingAge(Optional.of(BuildingAgeClass.NO_RESIDENTIAL_BUILDINGS)),
+                new BuildingAge(Optional.empty()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("berlinFacts")
+    void given_a_Berlin_fact_when_querying_inside_its_area_then_it_is_returned_with_its_source(BuildingCheckFact fact) {
+        insertActiveBerlin(KEY_1, fact, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_SOURCE));
+    }
+
+    static Stream<BuildingCheckFact> hamburgFacts() {
+        return Stream.of(HeatPumpType.values())
+                .flatMap(type -> Stream.of(OptionalInt.of(64), OptionalInt.of(0), OptionalInt.empty())
+                        .map(share -> new HeatPumpPotential(type, share)));
+    }
+
+    /** A missing share is not 0: both are kept apart. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hamburgFacts")
+    void given_a_Hamburg_fact_when_querying_inside_its_area_then_it_is_returned_with_its_source(
+            BuildingCheckFact fact) {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, fact);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, HAMBURG_SOURCE));
+    }
+
+    @Test
+    void given_both_Berlin_facts_with_the_same_key_when_querying_then_both_are_returned() {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_1, DETACHED, BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, BEFORE_1919, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).extracting(FactCandidate::fact).containsExactlyInAnyOrder(DETACHED, BEFORE_1919);
+    }
+
+    @Test
+    void given_both_Hamburg_facts_with_the_same_key_when_querying_then_both_are_returned() {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, GROUND_64);
+        insertHamburg(versionId, AIR_81);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result).extracting(FactCandidate::fact).containsExactlyInAnyOrder(GROUND_64, AIR_81);
+    }
+
+    // --- metadata of the data version ---
+
+    /** Attribution present and absent are checked with every fact above; here both for the same source. */
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", "Attribution of the source"})
+    void given_a_version_with_or_without_attribution_when_querying_then_it_is_returned_as_stored(String text) {
+        Optional<String> attribution = Optional.of(text).filter(value -> !value.isEmpty());
+        FactSource source = new FactSource(
+                BERLIN_SOURCE.sourceId(), HAMBURG_SOURCE.license(), attribution, BERLIN_SOURCE.dataDate());
+        insertBerlin(fixtures.insertVersion(source, BUILDINGS, "ACTIVE"), KEY_1, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).extracting(FactCandidate::source).containsExactly(source);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(DataDateKind.class)
+    void given_a_kind_of_data_date_when_querying_then_date_and_kind_are_returned(DataDateKind kind) {
+        DataDate dataDate = new DataDate(LocalDate.of(2025, 2, 28), kind);
+        FactSource source =
+                new FactSource(BERLIN_SOURCE.sourceId(), BERLIN_SOURCE.license(), Optional.empty(), dataDate);
+        insertBerlin(fixtures.insertVersion(source, BUILDINGS, "ACTIVE"), KEY_1, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .extracting(candidate -> candidate.source().dataDate())
+                .containsExactly(dataDate);
+    }
+
+    // --- location and tolerance ---
+
+    /** The edge is a meridian in EPSG:4326, so the location lies exactly on it without rounding. */
+    @ParameterizedTest(name = "tolerance {0} m")
+    @ValueSource(doubles = {0.0, 10.0})
+    void given_a_location_exactly_on_the_boundary_when_querying_then_the_area_contains_it(double tolerance) {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        fixtures.insertArea(versionId, City.BERLIN, KEY_1, DETACHED, rectangle(13.39, 52.50, 13.40, 52.51), WGS84_SRID);
+
+        List<FactCandidate> result =
+                candidates.within(location(13.40, 52.505, WGS84_SRID), City.BERLIN, new BoundaryTolerance(tolerance));
+
+        assertThat(result)
+                .extracting(FactCandidate::containsLocation, FactCandidate::distanceMetres)
+                .containsExactly(tuple(true, 0.0));
+    }
+
+    @Test
+    void given_a_location_9_metres_outside_when_querying_with_10_metres_then_the_area_is_9_metres_away() {
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(EAST_EDGE_X + 9, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(result).singleElement().satisfies(candidate -> {
+            assertThat(candidate.areaKey()).isEqualTo(KEY_1);
+            assertThat(candidate.containsLocation()).isFalse();
+            assertThat(candidate.distanceMetres()).isCloseTo(9.0, within(DISTANCE_TOLERANCE_METRES));
+        });
+    }
+
+    @Test
+    void given_a_location_11_metres_outside_when_querying_with_10_metres_then_nothing_is_returned() {
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(EAST_EDGE_X + 11, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void given_a_tolerance_of_zero_when_querying_one_metre_outside_then_nothing_is_returned() {
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result =
+                candidates.within(berlinPoint(EAST_EDGE_X + 1, EDGE_MIDDLE_Y), City.BERLIN, ZERO_METRES);
+
+        assertThat(result).isEmpty();
+    }
+
+    /** The hole is the square from 500 m to 1500 m; its middle is 500 m away from the area. */
+    @Test
+    void given_an_area_with_a_hole_when_querying_in_the_hole_then_the_area_does_not_contain_the_location() {
+        insertActiveBerlin(KEY_1, DETACHED, squareWithHole());
+
+        List<FactCandidate> inTheMiddle = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+        List<FactCandidate> nearTheEdge =
+                candidates.within(berlinPoint(MIN_X + 505, EDGE_MIDDLE_Y), City.BERLIN, TEN_METRES);
+
+        assertThat(inTheMiddle).isEmpty();
+        assertThat(nearTheEdge).singleElement().satisfies(candidate -> {
+            assertThat(candidate.containsLocation()).isFalse();
+            assertThat(candidate.distanceMetres()).isCloseTo(5.0, within(DISTANCE_TOLERANCE_METRES));
+        });
+    }
+
+    @Test
+    void given_overlapping_areas_of_one_kind_when_querying_in_the_overlap_then_both_contain_the_location() {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_2, DETACHED, BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, APARTMENTS, square(MIN_X + 500, MIN_Y + 500, SIDE));
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result)
+                .extracting(FactCandidate::areaKey, FactCandidate::fact, FactCandidate::containsLocation)
+                .containsExactlyInAnyOrder(tuple(KEY_1, APARTMENTS, true), tuple(KEY_2, DETACHED, true));
+    }
+
+    // --- data versions ---
+
+    @Test
+    void given_versions_that_are_importing_superseded_failed_and_active_when_querying_then_only_active_counts() {
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "IMPORTING"), KEY_1, DETACHED, BERLIN_SQUARE);
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "SUPERSEDED"), KEY_2, DETACHED, BERLIN_SQUARE);
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "FAILED"), KEY_3, DETACHED, BERLIN_SQUARE);
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), KEY_4, DETACHED, BERLIN_SQUARE);
+
+        List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
+
+        assertThat(result).extracting(FactCandidate::areaKey).containsExactly(KEY_4);
+    }
+
+    /** The heat supply version has the same source ID, but another data set with an own active version (#119). */
+    @Test
+    void given_an_active_heat_supply_version_of_the_same_source_when_querying_then_it_has_no_influence() {
+        heatSupplyFixtures.insertVersion(BERLIN_SOURCE.sourceId(), "ACTIVE");
+        long buildingsVersion = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(buildingsVersion, KEY_1, DETACHED, BERLIN_SQUARE);
+
+        assertThat(candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES))
+                .containsExactly(new FactCandidate(DETACHED, KEY_1, true, 0.0, BERLIN_SOURCE));
+
+        heatSupplyFixtures.setStatus(buildingsVersion, "SUPERSEDED");
+
+        assertThat(candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES))
+                .isEmpty();
+    }
+
+    // --- city ---
+
+    @Test
+    void given_areas_of_both_cities_at_the_same_place_when_querying_then_only_those_of_the_city_are_returned() {
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+        long hamburgVersion = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        fixtures.insertArea(hamburgVersion, City.HAMBURG, KEY_2, GROUND_64, BERLIN_SQUARE, BERLIN_SRID);
+
+        assertThat(candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES))
+                .extracting(FactCandidate::areaKey)
+                .containsExactly(KEY_1);
+        assertThat(candidates.within(insideBerlinSquare(), City.HAMBURG, TEN_METRES))
+                .extracting(FactCandidate::areaKey)
+                .containsExactly(KEY_2);
+    }
+
+    // --- indexes ---
+
+    /**
+     * The query uses both spatial indexes (decision 9). Sequential scans are disabled for new sessions of the test
+     * database, so the planner must use an index if the query allows one; the usage counters of the indexes prove it.
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"building_check_area_geom_idx", "building_check_area_geog_idx"})
+    void given_sequential_scans_disabled_when_querying_then_the_spatial_index_is_used(String index)
+            throws InterruptedException {
+        assertThat(indexExists(index)).as("index %s exists", index).isTrue();
+        insertActiveBerlin(KEY_1, DETACHED, BERLIN_SQUARE);
+        insertHamburg(fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"), GROUND_64);
+        LookupLocation nearEdge = berlinPoint(EAST_EDGE_X + 3, EDGE_MIDDLE_Y);
+        long scansBefore = indexScans(index);
+
+        jdbc.sql("ALTER DATABASE " + POSTGIS.getDatabaseName() + " SET enable_seqscan = off")
+                .update();
+        try {
+            assertThat(candidates.within(nearEdge, City.BERLIN, TEN_METRES)).hasSize(1);
+        } finally {
+            jdbc.sql("ALTER DATABASE " + POSTGIS.getDatabaseName() + " RESET enable_seqscan")
+                    .update();
+        }
+
+        assertThat(awaitIndexScansAbove(index, scansBefore))
+                .as("scans of %s", index)
+                .isGreaterThan(scansBefore);
+    }
+
+    // --- helpers ---
+
+    private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), areaKey, fact, wkt);
+    }
+
+    private void insertBerlin(long versionId, String areaKey, BuildingCheckFact fact, String wkt) {
+        fixtures.insertArea(versionId, City.BERLIN, areaKey, fact, wkt, BERLIN_SRID);
+    }
+
+    private void insertHamburg(long versionId, BuildingCheckFact fact) {
+        fixtures.insertArea(versionId, City.HAMBURG, KEY_1, fact, HAMBURG_SQUARE, HAMBURG_SRID);
+    }
+
+    private static String squareWithHole() {
+        String outerRing = BERLIN_SQUARE.substring("POLYGON(".length(), BERLIN_SQUARE.length() - 1);
+        String hole = square(MIN_X + 500, MIN_Y + 500, 1000);
+        return "POLYGON(" + outerRing + ", " + hole.substring("POLYGON(".length());
+    }
+
+    private LookupLocation insideBerlinSquare() {
+        return berlinPoint(MIN_X + 1000, MIN_Y + 1000);
+    }
+
+    private LookupLocation insideHamburgSquare() {
+        return location(HAMBURG_MIN_X + 100, HAMBURG_MIN_Y + 100, HAMBURG_SRID);
+    }
+
+    private LookupLocation berlinPoint(double easting, double northing) {
+        return location(easting, northing, BERLIN_SRID);
+    }
+
+    private LookupLocation location(double x, double y, int srid) {
+        return new LookupLocation(heatSupplyFixtures.pointWkb(x, y, srid));
+    }
+
+    private boolean indexExists(String indexName) {
+        return jdbc.sql("SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?")
+                        .param(indexName)
+                        .query(Integer.class)
+                        .single()
+                > 0;
+    }
+
+    private long indexScans(String indexName) {
+        return jdbc.sql("SELECT coalesce(sum(idx_scan), 0) FROM pg_stat_user_indexes WHERE indexrelname = ?")
+                .param(indexName)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Index statistics are flushed asynchronously when a session ends, so the counter is polled for 10 s. */
+    private long awaitIndexScansAbove(String indexName, long previous) throws InterruptedException {
+        long scans = indexScans(indexName);
+        for (int attempt = 0; attempt < 100 && scans <= previous; attempt++) {
+            Thread.sleep(100);
+            scans = indexScans(indexName);
+        }
+        return scans;
+    }
+}

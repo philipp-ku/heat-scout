@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
-import de.heatscout.usecases.importing.License;
+import de.heatscout.domain.shared.License;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;

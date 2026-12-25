@@ -1,0 +1,515 @@
+package de.heatscout.app.api.buildingcheck;
+
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.HAMBURG_SRID;
+import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.square;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures;
+import de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures;
+import de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.Wgs84Point;
+import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import de.heatscout.app.api.ApiApplication;
+import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.heatsupply.City;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, ADR-0015, ADR-0013): the API
+ * runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
+ * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
+ * sees request body logging (NFR-001, NFR-002).
+ */
+@Testcontainers
+@ExtendWith(OutputCaptureExtension.class)
+@SpringBootTest(
+        classes = ApiApplication.class,
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = {
+            "heatscout.public-base-url=https://heatscout.example",
+            "logging.level.org.springframework.web=DEBUG",
+            "logging.level.org.springframework.http=DEBUG",
+            "logging.level.org.springframework.jdbc=DEBUG",
+            "logging.level.de.heatscout=DEBUG"
+        })
+class BuildingCheckLookupApiTest {
+
+    private static final String LOOKUP_PATH = "/api/v1/building-check/lookup";
+    private static final String PROBLEM_JSON = "application/problem+json";
+    private static final String UNREADABLE_BODY = "The request body is not readable JSON of the expected shape.";
+    private static final String CITY_MISSING = "city must be given";
+    private static final String KEY_1 = "001001";
+    private static final String KEY_2 = "001002";
+
+    /** Lower left corner and side of a 2 km square in Berlin (EPSG:25833). */
+    private static final double MIN_X = 390000.0;
+
+    private static final double MIN_Y = 5819000.0;
+    private static final double SIDE = 2000.0;
+    private static final double EAST_EDGE_X = MIN_X + SIDE;
+    private static final double EDGE_MIDDLE_Y = MIN_Y + SIDE / 2;
+    private static final String BERLIN_SQUARE = square(MIN_X, MIN_Y, SIDE);
+
+    /** Lower left corner of a 200 m square in Hamburg (EPSG:25832). */
+    private static final double HAMBURG_MIN_X = 566000.0;
+
+    private static final double HAMBURG_MIN_Y = 5934000.0;
+
+    private static final String VALID_LOCATION = "{\"type\": \"Point\", \"coordinates\": [13.4, 52.5]}";
+
+    /** Distinctive coordinates of the log capture test; no fragment of them may appear in the log. */
+    private static final String LONGITUDE_TEXT = "13.40123";
+
+    private static final String LATITUDE_TEXT = "52.51234";
+    private static final List<String> COORDINATE_FRAGMENTS =
+            List.of(LONGITUDE_TEXT, LATITUDE_TEXT, "13.4012", "52.5123");
+
+    @Container
+    @ServiceConnection
+    private static final PostgreSQLContainer POSTGIS = PostgisContainers.newPostgisContainer();
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private DataSource dataSource;
+
+    private final JsonMapper json = JsonMapper.builder().build();
+    private HeatSupplyAreaFixtures heatSupplyFixtures;
+    private BuildingCheckFixtures fixtures;
+
+    @BeforeEach
+    void cleanTables() {
+        heatSupplyFixtures = new HeatSupplyAreaFixtures(dataSource);
+        heatSupplyFixtures.deleteAll();
+        fixtures = new BuildingCheckFixtures(dataSource);
+    }
+
+    // --- values of a city ---
+
+    /** #104 AC1, US-301 AC1 and AC2. */
+    @Test
+    void givenHamburgLocationWithBothValues_whenLookingUp_thenBothPotentialsAreReturnedWithTheirSource()
+            throws Exception {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        insertHamburg(versionId, potential(HeatPumpType.AIR_SOURCE, OptionalInt.of(0)));
+
+        JsonNode body = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        assertThat(body).isEqualTo(json.readTree("""
+                {
+                  "city": "HAMBURG",
+                  "heatPumpGroundSource": {
+                    "status": "AVAILABLE", "buildingSharePercent": 64, "relation": "CONTAINS", "source": %1$s
+                  },
+                  "heatPumpAirSource": {
+                    "status": "AVAILABLE", "buildingSharePercent": 0, "relation": "CONTAINS", "source": %1$s
+                  }
+                }
+                """.formatted("""
+                {
+                  "sourceId": "DS-HH-03",
+                  "attributionText":
+                    "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft",
+                  "licenseName": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                  "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+                  "dataDate": "2026-12-24",
+                  "dataDateKind": "IMPORT_DATE"
+                }
+                """)));
+    }
+
+    /** #104 AC2, US-302 AC1; the Berlin source has no attribution text, so the field is omitted. */
+    @Test
+    void givenBerlinLocationWithBothValues_whenLookingUp_thenTypeAndAgeAreReturnedWithTheirSource() throws Exception {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_1, type(BuildingTypeCategory.APARTMENT_BUILDING), BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, age(BuildingAgeClass.MIXED), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(body).isEqualTo(json.readTree("""
+                {
+                  "city": "BERLIN",
+                  "buildingType": {
+                    "status": "AVAILABLE", "category": "APARTMENT_BUILDING", "relation": "CONTAINS", "source": %1$s
+                  },
+                  "buildingAge": {
+                    "status": "AVAILABLE", "ageClass": "MIXED", "relation": "CONTAINS", "source": %1$s
+                  }
+                }
+                """.formatted("""
+                {
+                  "sourceId": "DS-BER-01",
+                  "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                  "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                  "dataDate": "2026-12-23",
+                  "dataDateKind": "IMPORT_DATE"
+                }
+                """)));
+    }
+
+    // --- missing values ---
+
+    /** #104 AC3, US-301 AC3. */
+    @Test
+    void givenHamburgLocationWithOneMissingValue_whenLookingUp_thenOnlyThatValueHasNoInformation() throws Exception {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        insertHamburg(versionId, potential(HeatPumpType.AIR_SOURCE, OptionalInt.empty()));
+
+        JsonNode body = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        assertThat(body.path("heatPumpGroundSource").path("status").asString()).isEqualTo("AVAILABLE");
+        assertNoInformation(body, "heatPumpAirSource");
+    }
+
+    /** #104 AC3, US-302 AC3: the block is in only one of the two layers. */
+    @Test
+    void givenBerlinLocationWithOnlyAType_whenLookingUp_thenTheAgeHasNoInformation() throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.UNKNOWN), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(body.path("buildingType").path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(body.path("buildingType").path("category").asString()).isEqualTo("UNKNOWN");
+        assertNoInformation(body, "buildingAge");
+    }
+
+    /** #104 AC3, US-301 AC3, US-302 AC3: no active version of the data sets. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"HAMBURG, heatPumpGroundSource, heatPumpAirSource", "BERLIN, buildingType, buildingAge"})
+    void givenNoDataAtAll_whenLookingUp_thenBothFactsOfTheCityHaveNoInformation(
+            String city, String firstFact, String secondFact) throws Exception {
+        JsonNode body = lookUpOk(insideBerlinSquare(), city);
+
+        assertThat(body.path("city").asString()).isEqualTo(city);
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", firstFact, secondFact);
+        assertNoInformation(body, firstFact);
+        assertNoInformation(body, secondFact);
+    }
+
+    /** Decision 6: the city of the request decides the facts, not the location. */
+    @Test
+    void givenABerlinLocationWithTheCityHamburg_whenLookingUp_thenBothPotentialsHaveNoInformation() throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+        insertHamburg(
+                fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"),
+                potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
+
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertNoInformation(body, "heatPumpGroundSource");
+        assertNoInformation(body, "heatPumpAirSource");
+    }
+
+    // --- choice of the area ---
+
+    /** #104 AC4. */
+    @Test
+    void givenLocationInNoAreaButWithinTolerance_whenLookingUp_thenTheValueOfTheNearestAreaIsReturned()
+            throws Exception {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_2, type(BuildingTypeCategory.TERRACED_HOUSE), square(EAST_EDGE_X + 9, MIN_Y, SIDE));
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X + 6, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertThat(body.path("buildingType").path("relation").asString()).isEqualTo("NEAREST");
+        assertThat(body.path("buildingType").path("category").asString()).isEqualTo("TERRACED_HOUSE");
+    }
+
+    @Test
+    void givenLocationOutsideTheTolerance_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X + 11, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertNoInformation(body, "buildingType");
+    }
+
+    /** Decision 2: the value of a neighbour is not shown as the own one. */
+    @Test
+    void givenContainingAreaWithoutValueNextToOneWithAValue_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_2, new BuildingType(Optional.empty()), BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, type(BuildingTypeCategory.TERRACED_HOUSE), square(EAST_EDGE_X + 1, MIN_Y, SIDE));
+
+        JsonNode body = lookUpOk(berlinPoint(EAST_EDGE_X - 1, EDGE_MIDDLE_Y), "BERLIN");
+
+        assertNoInformation(body, "buildingType");
+    }
+
+    /** Decision 4: overlapping areas always give the same answer, whatever their order in the table is. */
+    @Test
+    void givenOverlappingAreas_whenLookingUp_thenTheOneWithTheSmallestKeyIsUsed() throws Exception {
+        long versionId = fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE");
+        insertBerlin(versionId, KEY_2, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+        insertBerlin(versionId, KEY_1, type(BuildingTypeCategory.TERRACED_HOUSE), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(body.path("buildingType").path("category").asString()).isEqualTo("TERRACED_HOUSE");
+    }
+
+    // --- data versions ---
+
+    /** #104 AC5: value, attribution and data date come from the version that is active at the time of the request. */
+    @Test
+    void givenASecondImport_whenItsVersionIsActivated_thenItsValueAttributionAndDataDateAreReturned() throws Exception {
+        FactSource secondSource = new FactSource(
+                HAMBURG_SOURCE.sourceId(),
+                HAMBURG_SOURCE.license(),
+                Optional.of("Attribution of the second import"),
+                new DataDate(LocalDate.of(2027, 1, 31), DataDateKind.REVISION_DATE));
+        long firstVersion = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(firstVersion, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        long secondVersion = fixtures.insertVersion(secondSource, HEAT_PUMP_POTENTIAL, "IMPORTING");
+        insertHamburg(secondVersion, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(65)));
+
+        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG").path("heatPumpGroundSource");
+        heatSupplyFixtures.setStatus(firstVersion, "SUPERSEDED");
+        heatSupplyFixtures.setStatus(secondVersion, "ACTIVE");
+        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG").path("heatPumpGroundSource");
+
+        assertThat(before.path("buildingSharePercent").asInt()).isEqualTo(64);
+        assertThat(before.path("source").path("attributionText").asString())
+                .isEqualTo(HAMBURG_SOURCE.attributionText().orElseThrow());
+        assertThat(after.path("buildingSharePercent").asInt()).isEqualTo(65);
+        assertThat(after.path("source").path("attributionText").asString())
+                .isEqualTo("Attribution of the second import");
+        assertThat(after.path("source").path("dataDate").asString()).isEqualTo("2027-01-31");
+        assertThat(after.path("source").path("dataDateKind").asString()).isEqualTo("REVISION_DATE");
+    }
+
+    // --- errors ---
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"", ", \"city\": null"})
+    void givenNoCity_whenLookingUp_thenItIsA400ProblemThatNamesTheCity(String city) throws Exception {
+        HttpResponse<String> response = post("{\"location\": " + VALID_LOCATION + city + "}");
+
+        assertProblem(response, 400, CITY_MISSING);
+        assertThat(response.body()).doesNotContain("13.4", "52.5");
+    }
+
+    /** The number is a valid position of the enum, which a JSON parser could accept. */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"\"MUNICH\"", "\"Berlin\"", "\"hamburg\"", "0"})
+    void givenAnUnknownCityAnotherCaseOrANumber_whenLookingUp_thenItIsA400ProblemThatDoesNotRepeatIt(String city)
+            throws Exception {
+        HttpResponse<String> response = post("{\"location\": " + VALID_LOCATION + ", \"city\": " + city + "}");
+
+        assertProblem(response, 400, UNREADABLE_BODY);
+        assertThat(response.body()).doesNotContain("MUNICH", "Berlin", "hamburg", "13.4", "52.5");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+            strings = {
+                "{\"city\": \"BERLIN\"}",
+                "{\"city\": \"BERLIN\", \"location\": {\"type\": \"Point\", \"coordinates\": [181.25, 52.5]}}",
+                "{\"city\": \"BERLIN\", \"location\": {\"type\": \"LineString\", \"coordinates\": [181.25, 52.5]}}"
+            })
+    void givenMissingOrInvalidLocation_whenLookingUp_thenItIsA400ProblemThatDoesNotRepeatIt(String body)
+            throws Exception {
+        HttpResponse<String> response = post(body);
+
+        assertProblem(response, 400);
+        assertThat(response.body()).doesNotContain("181.25", "52.5");
+    }
+
+    @Test
+    void givenMalformedJson_whenLookingUp_thenItIsA400ProblemDetail() throws Exception {
+        HttpResponse<String> response =
+                post("{\"city\": \"BERLIN\", \"location\": {\"type\": \"Point\", \"coordinates\": [13.4");
+
+        assertProblem(response, 400, UNREADABLE_BODY);
+    }
+
+    @Test
+    void givenGetRequest_whenCallingTheLookupPath_thenItIsA405ProblemDetail() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<String> response =
+                    client.send(HttpRequest.newBuilder(uri()).GET().build(), HttpResponse.BodyHandlers.ofString());
+
+            assertProblem(response, 405);
+        }
+    }
+
+    @Test
+    void givenAcceptHeaderWithoutJson_whenLookingUp_thenItIsA406ProblemDetail() throws Exception {
+        HttpResponse<String> response =
+                post("application/json", "text/html", "{\"location\": " + VALID_LOCATION + ", \"city\": \"BERLIN\"}");
+
+        assertProblem(response, 406);
+        assertThat(response.body()).doesNotContain("13.4", "52.5");
+    }
+
+    @Test
+    void givenBodyWithAnotherContentType_whenLookingUp_thenItIsA415ProblemDetail() throws Exception {
+        HttpResponse<String> response = post(
+                "text/plain",
+                "application/json, application/problem+json",
+                "{\"location\": " + VALID_LOCATION + ", \"city\": \"BERLIN\"}");
+
+        assertProblem(response, 415);
+    }
+
+    // --- privacy ---
+
+    /** #104 AC6, ADR-0013, NFR-001, NFR-002: no lookup logs or echoes the coordinates, whatever is wrong with it. */
+    @Test
+    void givenValidInvalidAndMalformedLookups_whenRequestsAreLoggedAtDebug_thenNoCoordinateFragmentIsLogged(
+            CapturedOutput output) throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+        String location =
+                "\"location\": {\"type\": \"Point\", \"coordinates\": [" + LONGITUDE_TEXT + ", " + LATITUDE_TEXT;
+
+        HttpResponse<String> valid = post("{" + location + "]}, \"city\": \"BERLIN\"}");
+        HttpResponse<String> invalidLocation = post("{" + location + ", 34.0]}, \"city\": \"BERLIN\"}");
+        HttpResponse<String> missingCity = post("{" + location + "]}}");
+        HttpResponse<String> unknownCity = post("{" + location + "]}, \"city\": \"MUNICH\"}");
+        HttpResponse<String> malformed = post("{\"city\": \"BERLIN\", " + location);
+
+        assertThat(valid.statusCode()).isEqualTo(200);
+        assertThat(List.of(invalidLocation, missingCity, unknownCity, malformed))
+                .extracting(HttpResponse::statusCode)
+                .containsOnly(400);
+        assertThat(List.of(valid, invalidLocation, missingCity, unknownCity, malformed))
+                .as("response bodies")
+                .allSatisfy(response -> assertThat(response.body()).doesNotContain(COORDINATE_FRAGMENTS));
+        assertThat(output.getAll())
+                .as("the DEBUG logging is active, so the request handling is visible in the log")
+                .contains(LOOKUP_PATH);
+        assertThat(output.getAll()).doesNotContain(COORDINATE_FRAGMENTS);
+    }
+
+    // --- helpers ---
+
+    private JsonNode lookUpOk(Wgs84Point location, String city) throws IOException, InterruptedException {
+        HttpResponse<String> response = post("{\"location\": {\"type\": \"Point\", \"coordinates\": ["
+                + location.longitude() + ", " + location.latitude() + "]}, \"city\": \"" + city + "\"}");
+        assertThat(response.statusCode()).as("status of %s", response.body()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(type -> assertThat(type).startsWith("application/json"));
+        return json.readTree(response.body());
+    }
+
+    private HttpResponse<String> post(String body) throws IOException, InterruptedException {
+        return post("application/json", "application/json, application/problem+json", body);
+    }
+
+    private HttpResponse<String> post(String contentType, String accept, String body)
+            throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest request = HttpRequest.newBuilder(uri())
+                    .header("Content-Type", contentType)
+                    .header("Accept", accept)
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            return client.send(request, HttpResponse.BodyHandlers.ofString());
+        }
+    }
+
+    private URI uri() {
+        return URI.create("http://localhost:" + port + LOOKUP_PATH);
+    }
+
+    private void assertProblem(HttpResponse<String> response, int status, String detail) {
+        assertProblem(response, status);
+        assertThat(json.readTree(response.body()).path("detail").asString()).isEqualTo(detail);
+    }
+
+    private void assertProblem(HttpResponse<String> response, int status) {
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(type -> assertThat(type).startsWith(PROBLEM_JSON));
+        assertThat(json.readTree(response.body()).path("status").asInt()).isEqualTo(status);
+    }
+
+    /** Only the status is present, without value, relation and source. */
+    private static void assertNoInformation(JsonNode body, String fact) {
+        assertThat(body.path(fact).propertyNames()).as("fields of %s", fact).containsExactly("status");
+        assertThat(body.path(fact).path("status").asString()).isEqualTo("NO_INFORMATION");
+    }
+
+    private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
+        insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), areaKey, fact, wkt);
+    }
+
+    private void insertBerlin(long versionId, String areaKey, BuildingCheckFact fact, String wkt) {
+        fixtures.insertArea(versionId, City.BERLIN, areaKey, fact, wkt, BERLIN_SRID);
+    }
+
+    private void insertHamburg(long versionId, BuildingCheckFact fact) {
+        fixtures.insertArea(
+                versionId, City.HAMBURG, KEY_1, fact, square(HAMBURG_MIN_X, HAMBURG_MIN_Y, 200), HAMBURG_SRID);
+    }
+
+    private Wgs84Point insideHamburgSquare() {
+        return heatSupplyFixtures.toWgs84(HAMBURG_MIN_X + 100, HAMBURG_MIN_Y + 100, HAMBURG_SRID);
+    }
+
+    private Wgs84Point insideBerlinSquare() {
+        return berlinPoint(MIN_X + 1000, MIN_Y + 1000);
+    }
+
+    private Wgs84Point berlinPoint(double easting, double northing) {
+        return heatSupplyFixtures.toWgs84(easting, northing, BERLIN_SRID);
+    }
+
+    private static BuildingCheckFact potential(HeatPumpType type, OptionalInt share) {
+        return new HeatPumpPotential(type, share);
+    }
+
+    private static BuildingCheckFact type(BuildingTypeCategory category) {
+        return new BuildingType(Optional.of(category));
+    }
+
+    private static BuildingCheckFact age(BuildingAgeClass ageClass) {
+        return new BuildingAge(Optional.of(ageClass));
+    }
+}

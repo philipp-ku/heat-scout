@@ -1,0 +1,62 @@
+package de.heatscout.domain.buildingcheck;
+
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import java.net.URI;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.OptionalInt;
+
+/** Test support: facts, sources and candidates in the shape the lookup reads them. Not production code. */
+final class BuildingCheckTestFacts {
+
+    static final License LICENSE = new License(
+            "dl-de/by-2-0",
+            "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            URI.create("https://www.govdata.de/dl-de/by-2-0"));
+    static final DataDate DATA_DATE = new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE);
+    static final FactSource HAMBURG_SOURCE = source("DS-HH-03");
+    static final FactSource BERLIN_SOURCE = source("DS-BER-01");
+
+    private BuildingCheckTestFacts() {}
+
+    static FactSource source(String sourceId) {
+        return new FactSource(sourceId, LICENSE, Optional.of("Attribution of " + sourceId), DATA_DATE);
+    }
+
+    static BuildingCheckFact groundSource(int sharePercent) {
+        return new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(sharePercent));
+    }
+
+    static BuildingCheckFact groundSourceWithoutValue() {
+        return new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.empty());
+    }
+
+    static BuildingCheckFact airSource(int sharePercent) {
+        return new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.of(sharePercent));
+    }
+
+    static BuildingCheckFact type(BuildingTypeCategory category) {
+        return new BuildingType(Optional.of(category));
+    }
+
+    static BuildingCheckFact age(BuildingAgeClass ageClass) {
+        return new BuildingAge(Optional.of(ageClass));
+    }
+
+    static FactCandidate contained(BuildingCheckFact fact, String areaKey, FactSource source) {
+        return new FactCandidate(fact, areaKey, true, 0.0, source);
+    }
+
+    static FactCandidate outside(BuildingCheckFact fact, String areaKey, double distanceMetres, FactSource source) {
+        return new FactCandidate(fact, areaKey, false, distanceMetres, source);
+    }
+}

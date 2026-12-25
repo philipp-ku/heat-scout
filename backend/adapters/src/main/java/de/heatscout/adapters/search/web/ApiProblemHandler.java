@@ -1,5 +1,6 @@
 package de.heatscout.adapters.search.web;
 
+import de.heatscout.adapters.shared.web.InvalidCityException;
 import de.heatscout.adapters.shared.web.InvalidLocationException;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -16,8 +17,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Problem details of the API (RFC 9457, ADR-0013). Spring's standard exceptions, such as a wrong method (405), are
- * handled by the base class; unreadable JSON, an invalid location and an invalid search query are a 400, a tile that
- * does not exist a 404 and anything else a 500 with a generic detail. Nothing from the request or from exception messages is echoed or logged (NFR-001, NFR-002).
+ * handled by the base class; unreadable JSON, an invalid location, a missing city and an invalid search query are a
+ * 400, a tile that does not exist a 404 and anything else a 500 with a generic detail. Nothing from the request or from
+ * exception messages is echoed or logged (NFR-001, NFR-002).
  */
 @RestControllerAdvice
 public class ApiProblemHandler extends ResponseEntityExceptionHandler {
@@ -27,6 +29,12 @@ public class ApiProblemHandler extends ResponseEntityExceptionHandler {
     /** Answers an invalid location with a 400 problem; the message of the exception contains no values. */
     @ExceptionHandler(InvalidLocationException.class)
     public ProblemDetail handleInvalidLocation(InvalidLocationException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    /** Answers an invalid city with a 400 problem; the message of the exception contains no values. */
+    @ExceptionHandler(InvalidCityException.class)
+    public ProblemDetail handleInvalidCity(InvalidCityException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 

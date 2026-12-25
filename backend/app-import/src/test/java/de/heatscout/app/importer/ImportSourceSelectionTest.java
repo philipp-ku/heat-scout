@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
+import de.heatscout.domain.shared.License;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
@@ -11,7 +12,6 @@ import de.heatscout.usecases.importing.HeatSupplyAreaStore;
 import de.heatscout.usecases.importing.ImportHeatSupplyAreas;
 import de.heatscout.usecases.importing.ImportRun;
 import de.heatscout.usecases.importing.ImportedArea;
-import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.MaxAreaDrop;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;

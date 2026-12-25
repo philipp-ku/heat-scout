@@ -1,9 +1,9 @@
 package de.heatscout.adapters.importing.postgis;
 
+import de.heatscout.domain.shared.License;
 import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
 import de.heatscout.usecases.importing.DataVersionStore;
-import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;
 import java.sql.Connection;

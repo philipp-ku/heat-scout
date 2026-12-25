@@ -1,0 +1,278 @@
+package de.heatscout.adapters.buildingcheck.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import de.heatscout.adapters.search.web.ApiProblemHandler;
+import de.heatscout.adapters.shared.web.GeoJsonGeometry;
+import de.heatscout.adapters.shared.web.InvalidCityException;
+import de.heatscout.adapters.shared.web.InvalidLocationException;
+import de.heatscout.domain.buildingcheck.FactCandidate;
+import de.heatscout.domain.buildingcheck.FactRelation;
+import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
+import de.heatscout.usecases.buildingcheck.LookUpBuildingCheck;
+import de.heatscout.usecases.shared.BoundaryTolerance;
+import de.heatscout.usecases.shared.LookupLocation;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.io.ParseException;
+import org.locationtech.jts.io.WKBReader;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Controller of {@code POST /api/v1/building-check/lookup} (#104, ADR-0015): request → use case → response, with the
+ * real use case and a fake port. The JSON shape and unreadable bodies are checked through a standalone MockMvc with
+ * the problem handler of the API; no Spring context.
+ */
+class BuildingCheckLookupControllerTest {
+
+    private static final String PATH = "/api/v1/building-check/lookup";
+    private static final String POINT = "{\"type\": \"Point\", \"coordinates\": [9.99619, 53.55074]}";
+    private static final GeoJsonGeometry LOCATION = new GeoJsonGeometry("Point", List.of(9.99619, 53.55074));
+    private static final DataDate DATA_DATE = new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE);
+    private static final FactSource HAMBURG_SOURCE = new FactSource(
+            "DS-HH-03",
+            new License(
+                    "dl-de/by-2-0",
+                    "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/by-2-0")),
+            Optional.of("Freie und Hansestadt Hamburg"),
+            DATA_DATE);
+    private static final FactSource BERLIN_SOURCE = new FactSource(
+            "DS-BER-01",
+            new License(
+                    "dl-de/zero-2-0",
+                    "Datenlizenz Deutschland – Zero – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/zero-2-0")),
+            Optional.empty(),
+            DATA_DATE);
+
+    private final FakeCandidates candidates = new FakeCandidates();
+    private final BuildingCheckLookupController controller =
+            new BuildingCheckLookupController(new LookUpBuildingCheck(candidates, new BoundaryTolerance(10.0)));
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+            .setControllerAdvice(new ApiProblemHandler())
+            .build();
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    void given_a_point_and_a_city_when_looking_up_then_the_use_case_result_is_returned_as_response()
+            throws ParseException {
+        candidates.result = List.of(groundSource(64));
+
+        BuildingCheckLookupResponse response =
+                controller.lookUp(new BuildingCheckLookupRequest(LOCATION, City.HAMBURG));
+
+        assertThat(response.city()).isEqualTo(City.HAMBURG);
+        assertThat(response.heatPumpGroundSource().status()).isEqualTo(FactStatus.AVAILABLE);
+        assertThat(response.heatPumpGroundSource().buildingSharePercent()).isEqualTo(64);
+        assertThat(response.heatPumpGroundSource().relation()).isEqualTo(FactRelation.CONTAINS);
+        assertThat(response.heatPumpAirSource().status()).isEqualTo(FactStatus.NO_INFORMATION);
+        assertThat(candidates.requestedCities).containsExactly(City.HAMBURG);
+        assertThat(candidates.requestedLocations).hasSize(1);
+        assertThat(new WKBReader()
+                        .read(candidates.requestedLocations.getFirst().wkb())
+                        .getCoordinate())
+                .isEqualTo(new Coordinate(9.99619, 53.55074));
+    }
+
+    @Test
+    void given_a_request_without_city_when_looking_up_then_it_is_rejected_before_the_use_case() {
+        BuildingCheckLookupRequest request = new BuildingCheckLookupRequest(LOCATION, null);
+
+        assertThatExceptionOfType(InvalidCityException.class)
+                .isThrownBy(() -> controller.lookUp(request))
+                .withMessage("city must be given");
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    @Test
+    void given_a_request_without_location_when_looking_up_then_it_is_rejected_before_the_use_case() {
+        BuildingCheckLookupRequest request = new BuildingCheckLookupRequest(null, City.BERLIN);
+
+        assertThatExceptionOfType(InvalidLocationException.class).isThrownBy(() -> controller.lookUp(request));
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    @Test
+    void given_a_polygon_request_when_looking_up_then_the_location_is_rejected_before_the_use_case() {
+        BuildingCheckLookupRequest request = new BuildingCheckLookupRequest(
+                new GeoJsonGeometry("Polygon", List.of(9.99619, 53.55074)), City.HAMBURG);
+
+        assertThatExceptionOfType(InvalidLocationException.class).isThrownBy(() -> controller.lookUp(request));
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    /** Ticket criteria 1 and 3: value with source, and only the status for a missing value; no Berlin fields. */
+    @Test
+    void given_Hamburg_with_one_missing_value_when_posting_then_the_json_has_the_agreed_fields_only() throws Exception {
+        candidates.result = List.of(groundSource(64), airSourceWithoutValue());
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response)).isEqualTo(json.readTree("""
+                {
+                  "city": "HAMBURG",
+                  "heatPumpGroundSource": {
+                    "status": "AVAILABLE",
+                    "buildingSharePercent": 64,
+                    "relation": "CONTAINS",
+                    "source": {
+                      "sourceId": "DS-HH-03",
+                      "attributionText": "Freie und Hansestadt Hamburg",
+                      "licenseName": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                      "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+                      "dataDate": "2026-12-24",
+                      "dataDateKind": "IMPORT_DATE"
+                    }
+                  },
+                  "heatPumpAirSource": { "status": "NO_INFORMATION" }
+                }
+                """));
+    }
+
+    /** Ticket criterion 2: both Berlin values; no Hamburg fields and no attribution field if there is none. */
+    @Test
+    void given_Berlin_with_both_values_when_posting_then_the_json_has_the_agreed_fields_only() throws Exception {
+        candidates.result = List.of(
+                new FactCandidate(
+                        new BuildingType(Optional.of(BuildingTypeCategory.TERRACED_HOUSE)),
+                        "1001",
+                        true,
+                        0.0,
+                        BERLIN_SOURCE),
+                new FactCandidate(
+                        new BuildingAge(Optional.of(BuildingAgeClass.MIXED)), "1001", false, 4.0, BERLIN_SOURCE));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        String source = """
+                {
+                  "sourceId": "DS-BER-01",
+                  "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                  "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                  "dataDate": "2026-12-24",
+                  "dataDateKind": "IMPORT_DATE"
+                }
+                """;
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response)).isEqualTo(json.readTree("""
+                {
+                  "city": "BERLIN",
+                  "buildingType": {
+                    "status": "AVAILABLE", "category": "TERRACED_HOUSE", "relation": "CONTAINS", "source": %s
+                  },
+                  "buildingAge": {
+                    "status": "AVAILABLE", "ageClass": "MIXED", "relation": "NEAREST", "source": %s
+                  }
+                }
+                """.formatted(source, source)));
+    }
+
+    @ParameterizedTest(name = "city {0}")
+    @ValueSource(strings = {"\"MUNICH\"", "\"Berlin\"", "\"hamburg\"", "\"0\"", "0", "1"})
+    void given_an_unknown_city_another_case_or_a_number_when_posting_then_it_is_a_400_without_the_value(String city)
+            throws Exception {
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": " + city + "}");
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(jsonOf(response).path("detail").asString())
+                .isEqualTo("The request body is not readable JSON of the expected shape.");
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"{\"location\": " + POINT + "}", "{\"location\": " + POINT + ", \"city\": null}"})
+    void given_no_city_when_posting_then_it_is_a_400_that_names_the_field(String body) throws Exception {
+        MockHttpServletResponse response = postJson(body);
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(jsonOf(response).path("detail").asString()).isEqualTo("city must be given");
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(
+            strings = {
+                "{\"city\": \"HAMBURG\"}",
+                "{\"city\": \"HAMBURG\", \"location\": {\"type\": \"Point\", \"coordinates\": [180.0001, 53.55074]}}",
+                "{\"city\": \"HAMBURG\", \"location\": {\"type\": \"Point\", \"coordinates\": [9.99619]}}"
+            })
+    void given_a_missing_or_invalid_location_when_posting_then_it_is_a_400_without_the_values(String body)
+            throws Exception {
+        MockHttpServletResponse response = postJson(body);
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(jsonOf(response).path("detail").asString())
+                .isNotBlank()
+                .doesNotContain("180.0001", "53.55", "9.996");
+        assertThat(candidates.requestedLocations).isEmpty();
+    }
+
+    private MockHttpServletResponse postJson(String body) throws Exception {
+        return mockMvc.perform(
+                        post(PATH).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn()
+                .getResponse();
+    }
+
+    private JsonNode jsonOf(MockHttpServletResponse response) {
+        return json.readTree(new String(response.getContentAsByteArray(), StandardCharsets.UTF_8));
+    }
+
+    private static FactCandidate groundSource(int sharePercent) {
+        return new FactCandidate(
+                new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(sharePercent)),
+                "1001",
+                true,
+                0.0,
+                HAMBURG_SOURCE);
+    }
+
+    private static FactCandidate airSourceWithoutValue() {
+        return new FactCandidate(
+                new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.empty()), "1001", true, 0.0, HAMBURG_SOURCE);
+    }
+
+    /** Fake port: returns the given candidates and records the arguments of the calls. */
+    private static final class FakeCandidates implements BuildingCheckCandidates {
+
+        private final List<LookupLocation> requestedLocations = new ArrayList<>();
+        private final List<City> requestedCities = new ArrayList<>();
+        private List<FactCandidate> result = List.of();
+
+        @Override
+        public List<FactCandidate> within(LookupLocation location, City city, BoundaryTolerance tolerance) {
+            requestedLocations.add(location);
+            requestedCities.add(city);
+            return result;
+        }
+    }
+}

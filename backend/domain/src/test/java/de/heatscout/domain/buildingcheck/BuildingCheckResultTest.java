@@ -1,0 +1,92 @@
+package de.heatscout.domain.buildingcheck;
+
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.heatsupply.City;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** Result of a building check lookup (#104): at most one fact per kind, only kinds of the city. */
+class BuildingCheckResultTest {
+
+    private static final LookedUpFact GROUND_SOURCE =
+            new LookedUpFact(groundSource(64), FactRelation.CONTAINS, HAMBURG_SOURCE);
+    private static final LookedUpFact AIR_SOURCE =
+            new LookedUpFact(airSource(81), FactRelation.NEAREST, HAMBURG_SOURCE);
+    private static final LookedUpFact BUILDING_TYPE =
+            new LookedUpFact(type(BuildingTypeCategory.DETACHED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE);
+
+    @Test
+    void given_both_facts_of_the_city_when_created_then_each_is_found_by_its_kind() {
+        BuildingCheckResult result = new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, AIR_SOURCE));
+
+        assertThat(result.city()).isEqualTo(City.HAMBURG);
+        assertThat(result.facts()).containsExactly(GROUND_SOURCE, AIR_SOURCE);
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE)).contains(GROUND_SOURCE);
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_AIR_SOURCE)).contains(AIR_SOURCE);
+    }
+
+    @Test
+    void given_only_one_fact_when_asking_for_the_other_kind_then_it_is_empty() {
+        BuildingCheckResult result = new BuildingCheckResult(City.HAMBURG, List.of(AIR_SOURCE));
+
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE)).isEmpty();
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_AIR_SOURCE)).contains(AIR_SOURCE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(BuildingCheckKind.class)
+    void given_no_facts_when_asking_for_any_kind_then_it_is_empty(BuildingCheckKind kind) {
+        assertThat(new BuildingCheckResult(City.BERLIN, List.of()).factOf(kind)).isEmpty();
+    }
+
+    @Test
+    void given_a_fact_of_the_other_city_when_created_then_it_fails() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, BUILDING_TYPE)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.BERLIN, List.of(GROUND_SOURCE)));
+    }
+
+    @Test
+    void given_two_facts_of_the_same_kind_when_created_then_it_fails() {
+        LookedUpFact second = new LookedUpFact(groundSource(12), FactRelation.NEAREST, HAMBURG_SOURCE);
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, second)));
+    }
+
+    @Test
+    void given_a_mutable_list_of_facts_when_created_then_later_changes_do_not_affect_the_result() {
+        List<LookedUpFact> facts = new ArrayList<>(List.of(GROUND_SOURCE));
+
+        BuildingCheckResult result = new BuildingCheckResult(City.HAMBURG, facts);
+        facts.add(AIR_SOURCE);
+
+        assertThat(result.facts()).containsExactly(GROUND_SOURCE);
+        assertThatThrownBy(() -> result.facts().add(AIR_SOURCE)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void given_a_null_city_when_created_then_it_fails() {
+        assertThatNullPointerException().isThrownBy(() -> new BuildingCheckResult(null, List.of()));
+    }
+
+    @Test
+    void given_null_facts_when_created_then_it_fails() {
+        assertThatNullPointerException().isThrownBy(() -> new BuildingCheckResult(City.BERLIN, null));
+    }
+}

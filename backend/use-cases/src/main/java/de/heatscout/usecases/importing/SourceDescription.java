@@ -1,5 +1,6 @@
 package de.heatscout.usecases.importing;
 
+import de.heatscout.domain.shared.License;
 import java.util.Objects;
 import java.util.Optional;
 

@@ -18,4 +18,9 @@ public record BuildingAge(Optional<BuildingAgeClass> ageClass) implements Buildi
     public BuildingCheckKind kind() {
         return BuildingCheckKind.BUILDING_AGE;
     }
+
+    @Override
+    public boolean hasValue() {
+        return ageClass.isPresent();
+    }
 }
