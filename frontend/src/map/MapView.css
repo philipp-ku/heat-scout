@@ -12,6 +12,11 @@
   background-color: rgb(255 255 255 / 95%);
 }
 
+/* At street level a click selects an address. While dragging, MapLibre shows a closed hand. */
+.map-view--selectable .maplibregl-canvas-container.maplibregl-interactive:not(:active) {
+  cursor: pointer;
+}
+
 /* Lies on the map without taking its mouse and touch events. */
 .map-message {
   z-index: 1;

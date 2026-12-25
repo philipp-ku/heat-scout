@@ -20,16 +20,26 @@ export default function App() {
     setMapTarget(target)
   }
 
-  function selectAddress(address: FoundAddress): void {
+  function selectAddress(address: FoundAddress, kind: 'address' | 'clickedAddress'): void {
     setSelectedAddress(address)
-    selectPlan(address.city, { kind: 'address', location: address.location })
+    selectPlan(address.city, { kind, location: address.location })
   }
 
   return (
     <div className="app">
-      <MapView city={city} baseYear={baseYear} target={mapTarget} location={selectedAddress?.location} />
+      <MapView
+        city={city}
+        baseYear={baseYear}
+        target={mapTarget}
+        location={selectedAddress?.location}
+        onAddressSelect={(address) => selectAddress(address, 'clickedAddress')}
+      />
       <div className="app-card">
-        <AddressSearch onSelect={selectAddress} onEdit={() => setSelectedAddress(undefined)} />
+        <AddressSearch
+          address={selectedAddress}
+          onSelect={(address) => selectAddress(address, 'address')}
+          onEdit={() => setSelectedAddress(undefined)}
+        />
         {selectedAddress && <ResultPanel location={selectedAddress.location} />}
       </div>
       <MapPanel

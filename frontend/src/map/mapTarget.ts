@@ -8,6 +8,8 @@ import { freeMapPadding, type Viewport } from './mapPadding.ts'
 export type MapTarget =
   | { readonly kind: 'plan'; readonly city: City }
   | { readonly kind: 'address'; readonly location: GeoJsonPoint }
+  /** The user sees the place already, so the map moves only if a card would cover its marker. */
+  | { readonly kind: 'clickedAddress'; readonly location: GeoJsonPoint }
 
 export interface TargetCamera {
   readonly center: [longitude: number, latitude: number]
@@ -21,17 +23,18 @@ interface WorldPoint {
   readonly y: number
 }
 
-const ADDRESS_ZOOM = 15
+/** The zoom level that shows single buildings. */
+export const ADDRESS_ZOOM = 15
 /** The size of the world at zoom level 0 in MapLibre. */
 const WORLD_SIZE_PX = 512
 
 /** The camera that shows the target in the part of the map that no card covers. */
 export function targetCamera(target: MapTarget, viewport: Viewport, hasResult: boolean): TargetCamera {
   const padding = freeMapPadding(viewport, hasResult)
-  if (target.kind === 'address') {
-    return { center: target.location.coordinates as [number, number], zoom: ADDRESS_ZOOM, padding }
+  if (target.kind === 'plan') {
+    return { ...fitBounds(HEAT_PLANS[target.city].bounds, freeSize(viewport, padding)), padding }
   }
-  return { ...fitBounds(HEAT_PLANS[target.city].bounds, freeSize(viewport, padding)), padding }
+  return { center: target.location.coordinates as [number, number], zoom: ADDRESS_ZOOM, padding }
 }
 
 function freeSize({ width, height }: Viewport, { top, right, bottom, left }: Required<PaddingOptions>): Viewport {

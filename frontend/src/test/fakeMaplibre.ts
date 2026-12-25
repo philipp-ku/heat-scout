@@ -5,10 +5,14 @@
 // The fake map keeps the state that a user would see (sources, ordered layers, images, markers and
 // camera movements), so tests check the result and not which MapLibre method led to it. Like the
 // real map, it rejects changes of the style before the style has loaded and after its removal.
+//
+// Clicks are DOM events on the canvas, which the map turns into its own events like the real one: a
+// click on a marker therefore reaches the map as well, unless the marker stops it.
 import type {
   CameraOptions,
   LayerSpecification,
   LngLatLike,
+  PaddingOptions,
   SourceSpecification,
   StyleSpecification,
 } from 'maplibre-gl'
@@ -48,6 +52,17 @@ export interface FakeCamera {
   readonly padding?: unknown
 }
 
+/** Pixels from the top left corner of the map. */
+export interface FakePoint {
+  readonly x: number
+  readonly y: number
+}
+
+// Mouse events of the DOM that the real map fires again as its own events.
+const MOUSE_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick'] as const
+/** The size of the world at zoom level 0. */
+const WORLD_SIZE_PX = 512
+
 // The real map starts at this zoom level if its options have none.
 const DEFAULT_ZOOM = 0
 
@@ -66,10 +81,15 @@ export class FakeMap {
   readonly remove = vi.fn(() => {
     this.isRemoved = true
     this.listeners.clear()
+    this.canvasContainer.remove()
+    this.container?.classList.remove('maplibregl-map')
   })
   readonly addControl = vi.fn().mockReturnThis()
   readonly resize = vi.fn().mockReturnThis()
 
+  private readonly container?: HTMLElement
+  private readonly canvasContainer = document.createElement('div')
+  private readonly canvas = document.createElement('canvas')
   private readonly listeners = new globalThis.Map<string, Set<Listener>>()
   private style: StyleSpecification
   private isLoaded = false
@@ -82,6 +102,8 @@ export class FakeMap {
     // Like the real map, the options have no padding of the camera; it needs a movement.
     const { center, zoom } = options as CameraOptions
     this.view = { center: center && lngLat(center), zoom: zoom ?? DEFAULT_ZOOM }
+    this.container = typeof options.container === 'string' ? undefined : options.container
+    this.setUpContainer()
     fakeMaps.push(this)
   }
 
@@ -119,6 +141,54 @@ export class FakeMap {
     this.fire('moveend')
   }
 
+  /** Shows another part of the map like a user, with the events of the real map. */
+  goTo(center: LngLatLike, zoom: number): void {
+    this.moveLikeUser({ ...this.view, center: lngLat(center), zoom })
+  }
+
+  /** Clicks or taps on a point, with all events of the real map. */
+  click(point: FakePoint): void {
+    for (const type of ['mousedown', 'mouseup', 'click'] as const) {
+      this.dispatch(type, point)
+    }
+  }
+
+  /** Double-clicks on a point: both single clicks come first, then the map zooms in. */
+  doubleClick(point: FakePoint): void {
+    this.click(point)
+    this.finishDoubleClick(point)
+  }
+
+  /** The second half of a double click, for the pause between both clicks. */
+  finishDoubleClick(point: FakePoint): void {
+    this.click(point)
+    this.dispatch('dblclick', point)
+    this.zoomInAround(point)
+  }
+
+  /**
+   * Double-taps on a point. The real map zooms at the end of the second touch and prevents the mouse
+   * events that would follow (TapZoomHandler), so there is neither a second click nor a dblclick.
+   */
+  doubleTap(point: FakePoint): void {
+    const lngLat = this.unproject(point)
+    this.fire('touchstart', { point, lngLat })
+    this.fire('touchend', { point, lngLat })
+    this.click(point)
+    this.fire('touchstart', { point, lngLat })
+    this.fire('touchend', { point, lngLat })
+    this.zoomInAround(point)
+  }
+
+  /** Drags the map. The real map does not report the click that the browser sends at the end. */
+  drag(from: FakePoint, to: FakePoint): void {
+    this.dispatch('mousedown', from)
+    this.fire('dragstart')
+    this.moveLikeUser(this.viewWith(this.unproject(from), to, this.view.zoom))
+    this.fire('dragend')
+    this.dispatch('mouseup', to)
+  }
+
   get camera(): FakeCamera {
     return this.view
   }
@@ -129,6 +199,34 @@ export class FakeMap {
 
   get sources(): Readonly<Record<string, SourceSpecification>> {
     return this.style.sources
+  }
+
+  // --- Container and positions ---
+
+  getContainer(): HTMLElement | undefined {
+    return this.container
+  }
+
+  getCanvasContainer(): HTMLElement {
+    return this.canvasContainer
+  }
+
+  getCanvas(): HTMLCanvasElement {
+    return this.canvas
+  }
+
+  /** Like in the real map, the centre of the camera is in the middle of the part without padding. */
+  project(position: LngLatLike): FakePoint {
+    const middle = this.middleOfFreePart()
+    const center = worldPixels(this.view.center ?? [0, 0], this.view.zoom)
+    const point = worldPixels(lngLat(position), this.view.zoom)
+    return { x: middle.x + point.x - center.x, y: middle.y + point.y - center.y }
+  }
+
+  unproject(point: FakePoint): FakeLngLat {
+    const middle = this.middleOfFreePart()
+    const center = worldPixels(this.view.center ?? [0, 0], this.view.zoom)
+    return fromWorldPixels({ x: center.x + point.x - middle.x, y: center.y + point.y - middle.y }, this.view.zoom)
   }
 
   // --- Events ---
@@ -298,6 +396,55 @@ export class FakeMap {
     return this.recordMove('fitBounds', { bounds } as CameraMove['options'])
   }
 
+  private setUpContainer(): void {
+    this.canvasContainer.className = 'maplibregl-canvas-container maplibregl-interactive'
+    this.canvas.className = 'maplibregl-canvas'
+    this.canvasContainer.append(this.canvas)
+    this.container?.classList.add('maplibregl-map')
+    this.container?.append(this.canvasContainer)
+    for (const type of MOUSE_EVENTS) {
+      this.canvasContainer.addEventListener(type, (originalEvent) => {
+        // The map fills the page, so the position in the page is also the one in the map.
+        const point = { x: originalEvent.clientX, y: originalEvent.clientY }
+        this.fire(type, { point, lngLat: this.unproject(point), originalEvent })
+      })
+    }
+  }
+
+  private dispatch(type: (typeof MOUSE_EVENTS)[number], { x, y }: FakePoint): void {
+    this.canvas.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+  }
+
+  private zoomInAround(point: FakePoint): void {
+    this.moveLikeUser(this.viewWith(this.unproject(point), point, this.view.zoom + 1))
+  }
+
+  /** The view at a zoom level that shows a position at a point. */
+  private viewWith(position: FakeLngLat, point: FakePoint, zoom: number): FakeCamera {
+    const middle = this.middleOfFreePart()
+    const { x, y } = worldPixels(lngLat(position), zoom)
+    const center = fromWorldPixels({ x: x + middle.x - point.x, y: y + middle.y - point.y }, zoom)
+    return { ...this.view, center: center.toArray(), zoom }
+  }
+
+  private moveLikeUser(view: FakeCamera): void {
+    this.fire('movestart')
+    this.view = { ...view, zoom: this.view.zoom }
+    this.fire('move')
+    if (view.zoom !== this.view.zoom) {
+      this.changeZoom(view.zoom)
+    }
+    this.fire('moveend')
+  }
+
+  private middleOfFreePart(): FakePoint {
+    // jsdom has no layout; the map fills the page.
+    const width = this.container?.clientWidth || window.innerWidth
+    const height = this.container?.clientHeight || window.innerHeight
+    const { top = 0, right = 0, bottom = 0, left = 0 } = (this.view.padding ?? {}) as Partial<PaddingOptions>
+    return { x: (left + width - right) / 2, y: (top + height - bottom) / 2 }
+  }
+
   private reloadSource(sourceId: string, url: string): void {
     this.assertUsable()
     Object.assign(this.style.sources[sourceId], { url })
@@ -403,10 +550,7 @@ export class FakeMarker {
       this.element.setAttribute('aria-label', 'Map marker')
     }
     this.element.setAttribute('role', this.element.getAttribute('role') ?? 'img')
-    const { container } = map.options
-    if (typeof container !== 'string') {
-      container.append(this.element)
-    }
+    map.getCanvasContainer().append(this.element)
     return this
   }
 
@@ -428,6 +572,37 @@ export function lngLat(position: LngLatLike): readonly [number, number] {
     return [position[0], position[1]]
   }
   return ['lng' in position ? position.lng : position.lon, position.lat]
+}
+
+/** What the events of the map contain as position. */
+class FakeLngLat {
+  readonly lng: number
+  readonly lat: number
+
+  constructor(lng: number, lat: number) {
+    this.lng = lng
+    this.lat = lat
+  }
+
+  toArray(): [number, number] {
+    return [this.lng, this.lat]
+  }
+}
+
+/** The position in Web Mercator, in pixels from the northwest corner of the world. */
+function worldPixels([longitude, latitude]: readonly [number, number], zoom: number): FakePoint {
+  const worldSize = WORLD_SIZE_PX * 2 ** zoom
+  const radians = (latitude * Math.PI) / 180
+  return {
+    x: ((longitude + 180) / 360) * worldSize,
+    y: ((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2) * worldSize,
+  }
+}
+
+function fromWorldPixels({ x, y }: FakePoint, zoom: number): FakeLngLat {
+  const worldSize = WORLD_SIZE_PX * 2 ** zoom
+  const latitude = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / worldSize)))
+  return new FakeLngLat((x / worldSize) * 360 - 180, (latitude * 180) / Math.PI)
 }
 
 export const fakeMaps: FakeMap[] = []

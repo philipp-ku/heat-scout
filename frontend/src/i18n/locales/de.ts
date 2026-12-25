@@ -25,6 +25,8 @@ export const de: Translation = {
     marker: 'Ausgewählte Adresse',
     zoomHint: 'Bitte zoomen Sie näher heran, um die Wärmegebiete zu sehen.',
     failed: 'Die Wärmegebiete konnten nicht geladen werden.',
+    noAddressNearby: 'In der Nähe dieses Ortes gibt es keine Adresse. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+    addressFailed: 'Die Adresse konnte nicht ermittelt werden. Bitte versuchen Sie es später noch einmal.',
     period: {
       between: '{{from}}–{{until}}',
       from: 'ab {{from}}',

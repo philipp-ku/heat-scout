@@ -1,21 +1,28 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import type { FoundAddress } from './api/types.ts'
 import App from './App.tsx'
 import { i18n } from './i18n/i18n.ts'
 import { HEAT_SUPPLY_SOURCE_ID } from './map/heatSupplyLayers.ts'
+import { freeMapPadding } from './map/mapPadding.ts'
 import { type MapTarget, targetCamera } from './map/mapTarget.ts'
 import {
   candidatesResponse,
+  foundNearby,
   jungfernstieg1,
   matchResponse,
+  noneNearbyResponse,
   notFoundResponse,
+  torstrasse1,
   torstrasse11,
 } from './test/addressFixtures.ts'
-import { fakeMaps, resetFakeMaps } from './test/fakeMaplibre.ts'
+import { deferred } from './test/deferred.ts'
+import { type FakeMap, fakeMaps, type FakePoint, resetFakeMaps } from './test/fakeMaplibre.ts'
 import { type AreaProperties, areaFills, berlinTileArea, hamburgTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtures.ts'
-import { flushPromises, passDebounce } from './test/timers.ts'
+import { spyOnConsoleAndStorage } from './test/privacySpies.ts'
+import { advanceTime, flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
 const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
@@ -408,5 +415,355 @@ describe('App with the result panel', () => {
           'Der Hamburger Wärmeplan beschreibt nur das Zieljahr 2040. Für andere Jahre macht er keine Aussage.',
       ),
     ).toBeInTheDocument()
+  })
+})
+
+// Clicks on the map (US-206) are tested through the app at the network boundary. Details of the
+// gestures and of requests that are out of date are covered in map/useAddressAtClick.test.tsx.
+describe('App with a click on the map', () => {
+  const NEAREST_URL = '/api/v1/addresses/nearest'
+  const DOUBLE_CLICK_MS = 300
+  const RESULT = 'Heat supply at this address'
+  const PAGE = { width: 1280, height: 800 }
+  /** A point of the page that no card covers. */
+  const FREE_POINT = { x: 700, y: 250 }
+  const POINT_UNDER_ADDRESS_CARD = { x: 200, y: 400 }
+
+  let user: UserEvent
+  let fetchMock: Mock<typeof fetch>
+  let answerNearest: Mock<() => Promise<Response>>
+
+  function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  async function answer(url: string, body: unknown): Promise<Response> {
+    if (url === NEAREST_URL) {
+      return answerNearest()
+    }
+    if (url === LOOKUP_URL) {
+      const { location } = body as Pick<FoundAddress, 'location'>
+      return json(location.coordinates[0] < 11 ? hamburgInsideResponse : berlinInsideResponse)
+    }
+    const { query } = body as { query: string }
+    return json(query.includes('Jungfernstieg') ? matchResponse : candidatesResponse)
+  }
+
+  function requestsTo(url: string): unknown[] {
+    return fetchMock.mock.calls.filter(([called]) => called === url).map(([, init]) => JSON.parse(String(init?.body)))
+  }
+
+  /** The app with the map at street level in the middle of a city. */
+  function renderAtStreetLevel({ location } = torstrasse1, zoom = 15): FakeMap {
+    render(<App />)
+    const [map] = fakeMaps
+    act(() => {
+      map.finishLoading()
+      map.goTo(location.coordinates as [number, number], zoom)
+    })
+    return map
+  }
+
+  /** An address at a point of the page. */
+  function addressAt(map: FakeMap, point: FakePoint, address: FoundAddress = torstrasse11): FoundAddress {
+    return { ...address, location: { type: 'Point', coordinates: map.unproject(point).toArray() } }
+  }
+
+  async function clickMap(map: FakeMap, point: FakePoint = FREE_POINT): Promise<void> {
+    act(() => map.click(point))
+    await advanceTime(DOUBLE_CLICK_MS)
+    await flushPromises()
+  }
+
+  async function selectByClick(map: FakeMap, address: FoundAddress): Promise<void> {
+    answerNearest.mockResolvedValueOnce(json(foundNearby(address)))
+    await clickMap(map)
+  }
+
+  function searchField(): HTMLElement {
+    return screen.getByRole('combobox', { name: 'Address' })
+  }
+
+  function planSelector(): HTMLElement {
+    return screen.getByRole('combobox', { name: 'Heat plan' })
+  }
+
+  function expectSelected(map: FakeMap, address: FoundAddress, lead = BERLIN_LEAD): void {
+    expect(searchField()).toHaveValue(address.formatted)
+    expect(map.markers.map((marker) => marker.coordinates)).toEqual([address.location.coordinates])
+    expect(within(screen.getByRole('region', { name: RESULT })).getByText(lead)).toBeInTheDocument()
+    expect(requestsTo(LOOKUP_URL).at(-1)).toEqual({ location: address.location })
+  }
+
+  beforeEach(() => {
+    resetFakeMaps()
+    vi.useFakeTimers()
+    vi.stubGlobal('innerWidth', PAGE.width)
+    vi.stubGlobal('innerHeight', PAGE.height)
+    user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+    answerNearest = vi.fn<() => Promise<Response>>()
+    fetchMock = vi.fn<typeof fetch>((url, init) => answer(String(url), JSON.parse(String(init?.body))))
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    await act(async () => {
+      await i18n.changeLanguage('en')
+    })
+  })
+
+  it('AC1: given the map at street level, when the user clicks a place, then the nearest address is in the search field, marked and its result is shown', async () => {
+    const map = renderAtStreetLevel()
+    const address = addressAt(map, { x: 710, y: 245 })
+    const place = addressAt(map, FREE_POINT).location
+
+    await selectByClick(map, address)
+
+    expect(requestsTo(NEAREST_URL)).toEqual([{ location: place }])
+    expectSelected(map, address)
+    expect(searchField()).toHaveAttribute('aria-expanded', 'false')
+    expect(requestsTo('/api/v1/addresses/search')).toEqual([])
+  })
+
+  it('AC2: given an address selected in the search, when the user clicks another place, then its address replaces the first one', async () => {
+    render(<App />)
+    const [map] = fakeMaps
+    act(() => map.finishLoading())
+    await user.type(searchField(), 'Torstr 1')
+    await passDebounce()
+    await user.click(screen.getByRole('option', { name: torstrasse11.formatted }))
+    await flushPromises()
+    const address = addressAt(map, FREE_POINT, torstrasse1)
+
+    await selectByClick(map, address)
+
+    expectSelected(map, address)
+    expect(requestsTo(LOOKUP_URL)).toHaveLength(2)
+  })
+
+  it('AC3: given an address that no card covers, when it is selected by click, then the map does not move', async () => {
+    const map = renderAtStreetLevel(torstrasse1, 17)
+    const { camera } = map
+    const address = addressAt(map, FREE_POINT)
+
+    await selectByClick(map, address)
+
+    expectSelected(map, address)
+    expect(map.cameraMoves).toEqual([])
+    expect(map.camera).toEqual(camera)
+  })
+
+  it('AC3: given an address under the result card, when it is selected by click, then the map moves it to the free part at the same zoom level', async () => {
+    const map = renderAtStreetLevel(torstrasse1, 17)
+    const address = addressAt(map, POINT_UNDER_ADDRESS_CARD)
+
+    await selectByClick(map, address)
+
+    expectSelected(map, address)
+    expect(map.cameraMoves).toHaveLength(1)
+    expect(map.camera).toEqual({
+      center: address.location.coordinates,
+      zoom: 17,
+      padding: freeMapPadding(PAGE, true),
+    })
+  })
+
+  it('AC4: given the start view, when the user clicks a place, then the map zooms in there without a request and the next click selects', async () => {
+    render(<App />)
+    const [map] = fakeMaps
+    act(() => map.finishLoading())
+    const place = map.unproject(FREE_POINT).toArray()
+
+    await clickMap(map)
+
+    expect(map.camera).toMatchObject({ center: place, zoom: 15 })
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(searchField()).toHaveValue('')
+    expect(map.markers).toEqual([])
+
+    const address = addressAt(map, FREE_POINT)
+    await selectByClick(map, address)
+    expectSelected(map, address)
+  })
+
+  it.each([
+    {
+      problem: 'no address nearby',
+      nearest: async () => json(noneNearbyResponse),
+      message: 'There is no address near this place. HeatScout covers only Berlin and Hamburg so far.',
+    },
+    {
+      problem: 'an error of the API',
+      nearest: async () => json({ title: 'Problem', status: 500 }, 500),
+      message: 'The address could not be determined. Please try again later.',
+    },
+    {
+      problem: 'a network error',
+      nearest: () => Promise.reject(new TypeError('Failed to fetch')),
+      message: 'The address could not be determined. Please try again later.',
+    },
+  ])('AC5: given a selected address, when a click ends with $problem, then a message says so and the address stays selected', async ({ nearest, message }) => {
+    const map = renderAtStreetLevel()
+    const address = addressAt(map, FREE_POINT)
+    await selectByClick(map, address)
+    answerNearest.mockImplementationOnce(nearest)
+
+    await clickMap(map, { x: 850, y: 300 })
+
+    expect(screen.getByRole('status')).toHaveTextContent(message)
+    expectSelected(map, address)
+    expect(requestsTo(LOOKUP_URL)).toHaveLength(1)
+    expect(map.cameraMoves).toEqual([])
+  })
+
+  it('AC5: given the message, when the next click finds an address, then the message disappears', async () => {
+    const map = renderAtStreetLevel()
+    answerNearest.mockResolvedValueOnce(json(noneNearbyResponse))
+    await clickMap(map)
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    const address = addressAt(map, FREE_POINT)
+
+    await selectByClick(map, address)
+
+    expectSelected(map, address)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('AC6: given a selected address, when the user double-clicks and drags the map, then it stays selected without a request', async () => {
+    const map = renderAtStreetLevel()
+    const address = addressAt(map, FREE_POINT)
+    await selectByClick(map, address)
+
+    act(() => map.doubleClick({ x: 850, y: 300 }))
+    await advanceTime(DOUBLE_CLICK_MS)
+    act(() => map.drag(FREE_POINT, { x: 850, y: 300 }))
+    await advanceTime(DOUBLE_CLICK_MS)
+
+    expect(requestsTo(NEAREST_URL)).toHaveLength(1)
+    expectSelected(map, address)
+  })
+
+  it('AC7: given Berlin and 2030, when the user clicks an address in Hamburg, then its heat plan and 2040 are selected and the map stays', async () => {
+    const map = renderAtStreetLevel(jungfernstieg1)
+    await user.click(screen.getByRole('radio', { name: '2030' }))
+    const address = addressAt(map, FREE_POINT, jungfernstieg1)
+
+    await selectByClick(map, address)
+
+    expect(planSelector()).toHaveDisplayValue('Hamburg')
+    expect(screen.getAllByRole('radio')).toHaveLength(1)
+    expect(screen.getByRole('radio', { name: '2040' })).toBeChecked()
+    expect(map.markers.map((marker) => marker.coordinates)).toEqual([address.location.coordinates])
+    expect(map.cameraMoves).toEqual([])
+  })
+
+  it('given Berlin and 2030, when the user clicks an address in Berlin, then the year stays', async () => {
+    const map = renderAtStreetLevel()
+    await user.click(screen.getByRole('radio', { name: '2030' }))
+
+    await selectByClick(map, addressAt(map, FREE_POINT))
+
+    expect(searchField()).toHaveValue(torstrasse11.formatted)
+    expect(planSelector()).toHaveDisplayValue('Berlin')
+    expect(screen.getByRole('radio', { name: '2030' })).toBeChecked()
+  })
+
+  it('given two clicks, when the first answer arrives last, then only the address of the second click is selected', async () => {
+    const map = renderAtStreetLevel()
+    const [first, second] = [deferred<Response>(), deferred<Response>()]
+    answerNearest.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const address = addressAt(map, { x: 850, y: 300 }, torstrasse1)
+    await clickMap(map)
+    await clickMap(map, { x: 850, y: 300 })
+
+    second.resolve(json(foundNearby(address)))
+    await flushPromises()
+    first.resolve(json(foundNearby(addressAt(map, FREE_POINT))))
+    await flushPromises()
+
+    expectSelected(map, address)
+    expect(requestsTo(LOOKUP_URL)).toHaveLength(1)
+  })
+
+  it('given a click with a pending request, when the user selects an address in the search, then the late answer does not replace it', async () => {
+    const map = renderAtStreetLevel()
+    const late = deferred<Response>()
+    answerNearest.mockReturnValueOnce(late.promise)
+    await user.type(searchField(), 'Jungfernstieg 1')
+    await passDebounce()
+    await clickMap(map)
+    expect(requestsTo(NEAREST_URL)).toHaveLength(1)
+
+    await user.click(screen.getByRole('option', { name: jungfernstieg1.formatted }))
+    late.resolve(json(foundNearby(addressAt(map, FREE_POINT))))
+    await flushPromises()
+
+    expect(searchField()).toHaveValue(jungfernstieg1.formatted)
+    expect(planSelector()).toHaveDisplayValue('Hamburg')
+    expect(map.markers.map((marker) => marker.coordinates)).toEqual([jungfernstieg1.location.coordinates])
+  })
+
+  it('given a user who is typing, when a click selects an address, then it replaces the text and closes the suggestions', async () => {
+    const map = renderAtStreetLevel()
+    await user.type(searchField(), 'Jungfernstieg 1')
+    await passDebounce()
+    const address = addressAt(map, FREE_POINT)
+
+    await selectByClick(map, address)
+
+    expectSelected(map, address)
+    expect(screen.queryByRole('option', { name: jungfernstieg1.formatted })).not.toBeInTheDocument()
+  })
+
+  it('given an address selected by click, when the user edits its text, then marker and result disappear and the map stays', async () => {
+    const map = renderAtStreetLevel()
+    await selectByClick(map, addressAt(map, FREE_POINT))
+    expect(map.markers).toHaveLength(1)
+
+    await user.type(searchField(), '{Backspace}')
+
+    expect(searchField()).toHaveValue(torstrasse11.formatted.slice(0, -1))
+    expect(map.markers).toEqual([])
+    expect(screen.queryByRole('region', { name: RESULT })).not.toBeInTheDocument()
+    expect(map.cameraMoves).toEqual([])
+  })
+
+  it('given German as language, when a click finds no address, then the message is German', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('de')
+    })
+    const map = renderAtStreetLevel()
+    answerNearest.mockResolvedValueOnce(json(noneNearbyResponse))
+
+    await clickMap(map)
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'In der Nähe dieses Ortes gibt es keine Adresse. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+    )
+  })
+
+  it('NFR-001: given clicks with and without an address, when they are processed, then place and address are neither logged nor stored nor in a URL', async () => {
+    const spies = spyOnConsoleAndStorage()
+    const { href } = window.location
+    const historyLength = window.history.length
+    const map = renderAtStreetLevel()
+
+    await selectByClick(map, addressAt(map, FREE_POINT))
+    answerNearest.mockResolvedValueOnce(json(noneNearbyResponse))
+    await clickMap(map)
+    answerNearest.mockResolvedValueOnce(json({ title: 'Problem', status: 500 }, 500))
+    await clickMap(map)
+
+    expect(requestsTo(NEAREST_URL)).toHaveLength(3)
+    for (const spy of spies.all) {
+      expect(spy).not.toHaveBeenCalled()
+    }
+    expect(window.localStorage).toHaveLength(0)
+    expect(window.sessionStorage).toHaveLength(0)
+    expect(window.location.href).toBe(href)
+    expect(window.history).toHaveLength(historyLength)
   })
 })

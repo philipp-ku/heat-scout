@@ -23,6 +23,8 @@ export const en = {
     marker: 'Selected address',
     zoomHint: 'Zoom in to see the heat supply areas.',
     failed: 'The heat supply areas could not be loaded.',
+    noAddressNearby: 'There is no address near this place. HeatScout covers only Berlin and Hamburg so far.',
+    addressFailed: 'The address could not be determined. Please try again later.',
     period: {
       between: '{{from}}–{{until}}',
       from: 'from {{from}}',

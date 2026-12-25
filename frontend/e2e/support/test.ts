@@ -1,7 +1,8 @@
 // The `test` of all browser tests. They run without a backend, so every request to the API is
 // answered from fixtures; a test can replace a single answer with `page.route`.
 import { test as base, type BrowserContext, type Route } from '@playwright/test'
-import { candidatesResponse, matchResponse } from '../../src/test/addressFixtures.ts'
+import type { FoundAddress } from '../../src/api/types.ts'
+import { candidatesResponse, foundNearby, matchResponse, torstrasse11 } from '../../src/test/addressFixtures.ts'
 import { berlinInsideResponse } from '../../src/test/lookupFixtures.ts'
 import { heatSupplyTile, heatSupplyTileJson } from './heatSupplyTiles.ts'
 
@@ -23,6 +24,11 @@ async function answerApi(context: BrowserContext): Promise<void> {
   await context.route('**/api/v1/addresses/search', (route) => {
     const { query } = route.request().postDataJSON() as { query: string }
     return route.fulfill({ json: query.startsWith('Jungfernstieg') ? matchResponse : candidatesResponse })
+  })
+  // Every place has an address right there, so its marker shows where the user clicked.
+  await context.route('**/api/v1/addresses/nearest', (route) => {
+    const { location } = route.request().postDataJSON() as Pick<FoundAddress, 'location'>
+    return route.fulfill({ json: foundNearby({ ...torstrasse11, location }) })
   })
   await context.route('**/api/v1/heat-supply-areas/lookup', (route) => route.fulfill({ json: berlinInsideResponse }))
   await context.route('**/api/v1/heat-supply-tiles/tilejson.json', (route) =>
