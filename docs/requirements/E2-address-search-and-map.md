@@ -11,6 +11,7 @@ that applies there, how it develops over time, and where it lies on a map.
 - Display of the heat supply area and its development over the base years
 - A clear message for addresses outside the covered cities
 - An interactive map with the areas and the searched location
+- Selecting an address with a click on the map
 
 ## Out of scope
 
@@ -219,3 +220,47 @@ and #96 (heat plan selection, AC7 to AC11).
 Map library, base map and tile delivery are decided in ADR-0002 and
 ADR-0006: MapLibre GL JS, a self-hosted Protomaps PMTiles base map
 (DS-MAP-01) and heat layers served with PostGIS `ST_AsMVT`.
+
+### US-206: Select an address on the map
+
+- **Epic:** E2 Address search and map
+- **Priority:** Should
+- **Effort:** M
+- **Depends on:** US-202, US-205
+- **Data source:** DS-BER-02, DS-HH-05
+
+As a homeowner I want to click on my house on the map so that I see its heat
+supply without typing the address.
+
+**Acceptance criteria**
+
+1. **Given** the map at street level with an address near a place
+   **When** I click or tap on this place
+   **Then** the nearest address is selected, as if I had chosen it in the
+   address search: it is shown in the search field, marked on the map, and its
+   heat supply result is shown.
+2. **Given** an address selected with a click
+   **When** its result is shown
+   **Then** the map keeps its zoom level and moves only if a card would cover
+   the marker.
+3. **Given** the map zoomed out further than street level
+   **When** I click or tap on it
+   **Then** the map zooms in to this place and no address is selected.
+4. **Given** a place without an address nearby
+   **When** I click or tap on it
+   **Then** a message says so, and an address selected before stays selected.
+5. **Given** the map
+   **When** I drag, zoom or double-click it
+   **Then** no address is selected.
+6. **Given** any click on the map
+   **When** it is processed
+   **Then** neither the place nor the address is written to logs or stored
+   permanently (NFR-001, NFR-002).
+
+**Notes:** Requested by the developer on 2026-12-24, tickets #123 (nearest
+address in the API) and #124 (map). "Nearby" means at most 50 m, configurable;
+street level starts at zoom 15, where one pixel is about 1.5 m. The click finds
+the nearest address point, not the building: neighbouring address points are
+about 16 m apart in Berlin and 13 m in Hamburg (median, 2026-12-24). In Hamburg
+allotment gardens many addresses share one point; the click then returns the
+first one in a fixed order.

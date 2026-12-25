@@ -35,3 +35,6 @@ databaseChangeLog:
   - include:
       file: 0011-building-check-area-spatial-indexes.sql
       relativeToChangelogFile: true
+  - include:
+      file: 0012-address-geography-index.sql
+      relativeToChangelogFile: true

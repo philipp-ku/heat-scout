@@ -33,7 +33,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * starting the API creates the {@code pg_trgm} extension and the table {@code address} with a normalised search
  * column, a trigram GIN index for type-ahead search, the unique key per data version and the index for the
  * postcodes of a version (Q-023); the point geometry is stored in EPSG:4326. Rolling the changeset back drops the
- * table and keeps the heat supply schema; updating again restores it.
+ * table and keeps the heat supply schema; updating again restores it. Changeset
+ * {@code 0012-address-geography-index.sql} adds the spatial index for the nearest address (#123); its rollback drops
+ * only the index.
  */
 @Testcontainers
 @SpringBootTest(
@@ -45,6 +47,11 @@ class AddressSchemaMigrationTest {
     private static final String MASTER_CHANGELOG = "db/changelog/db.changelog-master.yaml";
     private static final String ADDRESS_CHANGE_SET = "0006-address";
     private static final String LAST_CHANGE_SET_BEFORE_ADDRESS = "0005-data-version-source-metadata";
+
+    /** Changeset that precedes the geography index of the addresses (#123). */
+    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0011-building-check-area-spatial-indexes";
+
+    private static final String GEOGRAPHY_INDEX = "address_geog_idx";
 
     @Container
     @ServiceConnection
@@ -139,6 +146,33 @@ class AddressSchemaMigrationTest {
                 .anyMatch(definition -> definition.contains("USING btree (data_version_id, postcode)"));
     }
 
+    /** #123: metric distances on geography use this index. */
+    @Test
+    void givenMigratedSchema_whenInspectingIndexes_thenTheAddressGeometryHasAGeographyGistIndex() {
+        assertThat(schema.indexDefinitions("address"))
+                .anyMatch(definition -> definition.contains(GEOGRAPHY_INDEX)
+                        && definition.contains("USING gist (((geom)::geography))"));
+    }
+
+    @Test
+    void givenMigratedDatabase_whenRollingBackTheGeographyIndexChangeSet_thenOnlyTheIndexIsDroppedAndUpdatingAddsIt()
+            throws Exception {
+        int appliedChangeSets = schema.appliedChangeSetCount();
+        assertThat(hasGeographyIndex()).as("index before the rollback").isTrue();
+
+        rollback(changeSetsAfter(LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX));
+
+        assertThat(schema.tableExists("address"))
+                .as("address after the rollback")
+                .isTrue();
+        assertThat(hasGeographyIndex()).as("index after the rollback").isFalse();
+
+        update();
+
+        assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
+        assertThat(hasGeographyIndex()).as("index after the update").isTrue();
+    }
+
     @Test
     void givenMigratedDatabase_whenRollingBackTheAddressChangeSet_thenTheTableIsDroppedAndUpdatingRestoresIt()
             throws Exception {
@@ -157,6 +191,10 @@ class AddressSchemaMigrationTest {
                 .as("address after updating again")
                 .isTrue();
         assertThat(schema.indexDefinitions("address")).anyMatch(definition -> definition.contains("gin_trgm_ops"));
+    }
+
+    private boolean hasGeographyIndex() {
+        return schema.indexDefinitions("address").stream().anyMatch(definition -> definition.contains(GEOGRAPHY_INDEX));
     }
 
     /** Number of changesets applied after the given one, i.e. 0006 and any later changeset. */

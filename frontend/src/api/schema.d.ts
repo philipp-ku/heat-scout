@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/v1/addresses/nearest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find the nearest address to a point
+         * @description Returns the address of the official address data of Berlin and Hamburg with the smallest distance in metres to the point, up to a configured maximum distance (50 m by default). NONE_NEARBY is a regular result, not an error. The point is sent only in the request body; neither the point nor the address is logged or stored.
+         */
+        post: operations["findNearestAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/addresses/search": {
         parameters: {
             query?: never;
@@ -298,6 +318,20 @@ export interface components {
             /** @description Years of the planning horizon 2025, 2030, 2035, 2040 and 2045 for which the heat plan makes no statement; nothing is derived for them. */
             uncoveredYears: number[];
         };
+        /** @description Point whose nearest address is requested. */
+        NearestAddressRequest: {
+            location: components["schemas"]["GeoJsonGeometry"];
+        };
+        /** @description Result of a nearest address request. */
+        NearestAddressResponse: {
+            /** @description The nearest address for FOUND; omitted for NONE_NEARBY. */
+            address?: components["schemas"]["FoundAddressResponse"];
+            /**
+             * @description FOUND: an address lies within the maximum distance of the point. NONE_NEARBY: no address of Berlin or Hamburg lies within the maximum distance.
+             * @enum {string}
+             */
+            result: "FOUND" | "NONE_NEARBY";
+        };
         ProblemDetail: {
             detail?: string;
             /** Format: uri */
@@ -375,6 +409,66 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    findNearestAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NearestAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description FOUND with the nearest address, or NONE_NEARBY without an address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearestAddressResponse"];
+                };
+            };
+            /** @description The body is not readable JSON, or the location is missing or not a GeoJSON Point with a longitude in [-180, 180] and a latitude in [-90, 90]. The problem does not repeat the values. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The Accept header allows no JSON representation; the problem is still sent as application/problem+json. */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description The body is not sent as application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Unexpected error; the problem has a generic detail. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     searchAddress: {
         parameters: {
             query?: never;
