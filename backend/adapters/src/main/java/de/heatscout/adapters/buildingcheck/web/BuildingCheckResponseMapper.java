@@ -32,6 +32,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         null,
                         null,
+                        null,
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
@@ -41,6 +42,7 @@ public final class BuildingCheckResponseMapper {
                         buildingTypeOf(result),
                         buildingAgeOf(result),
                         geothermalPermissionOf(result),
+                        null, // STUB for #141
                         heatPumpHintOf(result));
         };
     }

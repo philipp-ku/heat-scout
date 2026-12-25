@@ -7,5 +7,10 @@ public enum BuildingCheckKind {
     BUILDING_TYPE,
     BUILDING_AGE,
     GEOTHERMAL_PERMISSION,
-    SOLAR_POTENTIAL
+    SOLAR_POTENTIAL;
+
+    /** Returns whether a fact of this kind describes a single building and not an area (ADR-0016). STUB for #141. */
+    public boolean describesSingleBuilding() {
+        throw new UnsupportedOperationException("STUB for #141");
+    }
 }

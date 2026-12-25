@@ -12,6 +12,8 @@ import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -28,6 +30,7 @@ final class BuildingCheckTestFacts {
     static final FactSource HAMBURG_SOURCE = source("DS-HH-03");
     static final FactSource BERLIN_SOURCE = source("DS-BER-01");
     static final FactSource BERLIN_GEOTHERMAL_SOURCE = source("DS-BER-03");
+    static final FactSource BERLIN_SOLAR_SOURCE = source("DS-BER-04");
 
     private BuildingCheckTestFacts() {}
 
@@ -57,6 +60,16 @@ final class BuildingCheckTestFacts {
 
     static BuildingCheckFact permission(GeothermalPermissionType type) {
         return new GeothermalPermission(Optional.of(type));
+    }
+
+    /** Solar potential of a building whose roof has space for the given number of modules, 0.4 kWp each. */
+    static BuildingCheckFact solar(int moduleCount) {
+        SolarCapacity capacity = new SolarCapacity(2.5 * moduleCount, moduleCount, 0.4 * moduleCount);
+        return new SolarPotential(Optional.of(capacity), Optional.of(false), Optional.empty());
+    }
+
+    static BuildingCheckFact solarWithoutValue() {
+        return new SolarPotential(Optional.empty(), Optional.of(false), Optional.empty());
     }
 
     static FactCandidate contained(BuildingCheckFact fact, String areaKey, FactSource source) {

@@ -1,6 +1,6 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01 and DS-BER-03.
+// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03 and DS-BER-04.
 import type {
   BuildingAge,
   BuildingCheckLookupResponse,
@@ -8,6 +8,7 @@ import type {
   FactSource,
   GeothermalPermission,
   HeatPumpPotential,
+  SolarPotential,
 } from '../api/types.ts'
 
 export const HAMBURG_ATTRIBUTION =
@@ -110,13 +111,56 @@ export function geothermalPermissionOf(
   return { status: 'AVAILABLE', permission, relation: 'CONTAINS', source: geothermalSource, ...fields }
 }
 
-/** The answer for a Berlin address, by default without a geothermal permission. */
+export const SOLAR_ATTRIBUTION = 'Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)'
+
+export const solarSource: FactSource = {
+  sourceId: 'DS-BER-04',
+  attributionText: SOLAR_ATTRIBUTION,
+  licenseName: 'Datenlizenz Deutschland – Zero – Version 2.0',
+  licenseUrl: 'https://www.govdata.de/dl-de/zero-2-0',
+  dataDate: '2026-12-25',
+  dataDateKind: 'IMPORT_DATE',
+}
+
+export const SOLAR_CALCULATOR_URL = 'https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6'
+
+export const noSolarPotential: SolarPotential = { status: 'NO_INFORMATION' }
+
+/** The potential of a building with a suitable roof, by default not a monument. */
+export function solarPotentialOf(
+  peakPowerKilowatts: number,
+  suitableAreaSquareMetres: number,
+  fields: Pick<SolarPotential, 'monument' | 'calculatorUrl' | 'source'> = {},
+): SolarPotential {
+  return {
+    status: 'AVAILABLE',
+    suitableRoof: true,
+    peakPowerKilowatts,
+    suitableAreaSquareMetres,
+    monument: false,
+    calculatorUrl: SOLAR_CALCULATOR_URL,
+    source: solarSource,
+    ...fields,
+  }
+}
+
+/** A building without a suitable roof area; the API gives its calculator page, but no numbers. */
+export const noSuitableRoof: SolarPotential = {
+  status: 'AVAILABLE',
+  suitableRoof: false,
+  monument: false,
+  calculatorUrl: SOLAR_CALCULATOR_URL,
+  source: solarSource,
+}
+
+/** The answer for a Berlin address, by default without a geothermal permission and a solar potential. */
 export function berlinBuildings(
   buildingType: BuildingType,
   buildingAge: BuildingAge,
   geothermalPermission: GeothermalPermission = noGeothermalPermission,
+  solarPotential: SolarPotential = noSolarPotential,
 ): BuildingCheckLookupResponse {
-  return { city: 'BERLIN', buildingType, buildingAge, geothermalPermission }
+  return { city: 'BERLIN', buildingType, buildingAge, geothermalPermission, solarPotential }
 }
 
 /** The answer for a Berlin address with the given permission; type and age always have a value. */
@@ -128,4 +172,14 @@ export function berlinGeothermal(geothermalPermission: GeothermalPermission): Bu
   )
 }
 
-export const berlinBuildingCheckResponse = berlinGeothermal(geothermalPermissionOf('FIRST_BOREHOLE_SUPERVISED'))
+/** The answer for a Berlin address with the given solar potential; the other facts always have a value. */
+export function berlinSolar(solarPotential: SolarPotential): BuildingCheckLookupResponse {
+  return berlinBuildings(
+    buildingTypeOf('LARGE_APARTMENT_BUILDING'),
+    buildingAgeOf('FROM_1949_TO_1978'),
+    geothermalPermissionOf('FIRST_BOREHOLE_SUPERVISED'),
+    solarPotential,
+  )
+}
+
+export const berlinBuildingCheckResponse = berlinSolar(solarPotentialOf(12, 82.4))

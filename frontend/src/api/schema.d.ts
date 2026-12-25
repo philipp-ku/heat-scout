@@ -191,6 +191,8 @@ export interface components {
             heatPumpGroundSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Heat pump suitability hint derived from buildingType and buildingAge; only for BERLIN and always present there. */
             heatPumpHint?: components["schemas"]["HeatPumpHintResponse"];
+            /** @description Solar potential of the building; only for BERLIN. */
+            solarPotential?: components["schemas"]["SolarPotentialResponse"];
         };
         /** @description Predominant building type of the area at the location. */
         BuildingTypeResponse: {
@@ -381,6 +383,18 @@ export interface components {
             title?: string;
             /** Format: uri */
             type?: string;
+        };
+        SolarPotentialResponse: {
+            calculatorUrl?: string;
+            monument?: boolean;
+            /** Format: double */
+            peakPowerKilowatts?: number;
+            source?: components["schemas"]["FactSourceResponse"];
+            /** @enum {string} */
+            status: "AVAILABLE" | "NO_INFORMATION";
+            /** Format: double */
+            suitableAreaSquareMetres?: number;
+            suitableRoof?: boolean;
         };
         /** @description Outlook statement of a heat plan about an area in a reference year. */
         SupplyStatementResponse: {

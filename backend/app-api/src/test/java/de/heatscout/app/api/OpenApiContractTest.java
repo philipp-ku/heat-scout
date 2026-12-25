@@ -268,6 +268,7 @@ class OpenApiContractTest {
                         "buildingType",
                         "buildingAge",
                         "geothermalPermission",
+                        "solarPotential",
                         "heatPumpHint");
         assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "buildingSharePercent", "relation", "source");
@@ -279,6 +280,15 @@ class OpenApiContractTest {
                         .path("properties")
                         .propertyNames())
                 .containsExactlyInAnyOrder("status", "permission", "relation", "source");
+        assertThat(schemas.path("SolarPotentialResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder(
+                        "status",
+                        "suitableRoof",
+                        "peakPowerKilowatts",
+                        "suitableAreaSquareMetres",
+                        "monument",
+                        "calculatorUrl",
+                        "source");
         assertThat(schemas.path("FactSourceResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder(
                         "sourceId", "attributionText", "licenseName", "licenseUrl", "dataDate", "dataDateKind");
@@ -345,6 +355,37 @@ class OpenApiContractTest {
                         "ALL_BOREHOLES_SUPERVISED_AND_MONITORED",
                         "NOT_PERMITTED",
                         "WATER"));
+    }
+
+    /** #141 criteria 2 and 3: absent for Hamburg, and every field but the status can be omitted. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheSolarPotential_thenOnlyItsStatusIsRequired() {
+        JsonNode schemas = generated.path("components").path("schemas");
+
+        assertThat(requiredOf(schemas.path("BuildingCheckLookupResponse"))).doesNotContain("solarPotential");
+        assertThat(requiredOf(schemas.path("SolarPotentialResponse"))).containsExactly("status");
+    }
+
+    /** #141: a client must be able to read what the numbers mean, because the source states no unit (R-039). */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheSolarPotential_thenTheUnitsOfItsNumbersAreDocumented() {
+        JsonNode properties = generated
+                .path("components")
+                .path("schemas")
+                .path("SolarPotentialResponse")
+                .path("properties");
+
+        assertThat(properties.path("peakPowerKilowatts").path("type").asString())
+                .isEqualTo("number");
+        assertThat(properties.path("peakPowerKilowatts").path("description").asString())
+                .contains("kWp");
+        assertThat(properties.path("suitableAreaSquareMetres").path("type").asString())
+                .isEqualTo("number");
+        assertThat(properties
+                        .path("suitableAreaSquareMetres")
+                        .path("description")
+                        .asString())
+                .contains("m²");
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */

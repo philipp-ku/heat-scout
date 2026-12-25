@@ -50,9 +50,12 @@ for (const { permission, statement, permitLinks } of CASES) {
     await expect(geothermalSection(page).getByRole('link', { name: PERMIT_LINK })).toHaveCount(permitLinks)
 
     await page.locator('.result-panel').hover()
-    await page.mouse.wheel(0, 5000)
+    // The solar section (#141) follows, so the end of the result is no longer the end of this section.
+    await expect(async () => {
+      await page.mouse.wheel(0, 100)
+      await expect(geothermalSection(page).getByText(GEOTHERMAL_ATTRIBUTION)).toBeInViewport({ ratio: 0.99, timeout: 200 })
+    }).toPass()
 
-    await expect(geothermalSection(page).getByText(GEOTHERMAL_ATTRIBUTION)).toBeInViewport({ ratio: 0.99 })
     await expect(geothermalSection(page).getByRole('link', { name: 'Dataset' })).toBeInViewport({ ratio: 0.99 })
   })
 
