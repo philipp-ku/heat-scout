@@ -181,7 +181,8 @@ class BuildingCheckLookupApiTest {
                   },
                   "buildingAge": {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "CONTAINS", "source": %1$s
-                  }
+                  },
+                  "heatPumpHint": { "level": "MORE_COMPLEX", "reason": "APARTMENTS_OLDER_OR_MIXED_AGE" }
                 }
                 """.formatted("""
                 {
@@ -242,15 +243,37 @@ class BuildingCheckLookupApiTest {
 
     /** #104 AC3, US-301 AC3, US-302 AC3: no active version of the data sets. */
     @ParameterizedTest(name = "{0}")
-    @CsvSource({"HAMBURG, heatPumpGroundSource, heatPumpAirSource", "BERLIN, buildingType, buildingAge"})
+    @CsvSource({
+        "HAMBURG, heatPumpGroundSource, heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
+        "BERLIN, buildingType, buildingAge, city buildingType buildingAge heatPumpHint"
+    })
     void givenNoDataAtAll_whenLookingUp_thenBothFactsOfTheCityHaveNoInformation(
-            String city, String firstFact, String secondFact) throws Exception {
+            String city, String firstFact, String secondFact, String fields) throws Exception {
         JsonNode body = lookUpOk(insideBerlinSquare(), city);
 
         assertThat(body.path("city").asString()).isEqualTo(city);
-        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", firstFact, secondFact);
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder(fields.split(" "));
         assertNoInformation(body, firstFact);
         assertNoInformation(body, secondFact);
+    }
+
+    /** #108 AC2: a level needs both values. */
+    @Test
+    void givenBerlinLocationWithAMissingAge_whenLookingUp_thenTheHintHasNoLevelAndNamesTheAge() throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
+
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(body.path("heatPumpHint")).isEqualTo(json.readTree("{ \"reason\": \"BUILDING_AGE_UNKNOWN\" }"));
+        assertNoInformation(body, "buildingAge");
+    }
+
+    /** #108 AC2, decision 4: Berlin always has a hint. */
+    @Test
+    void givenBerlinWithoutAnyData_whenLookingUp_thenTheHintHasNoLevelAndNamesTheType() throws Exception {
+        JsonNode body = lookUpOk(insideBerlinSquare(), "BERLIN");
+
+        assertThat(body.path("heatPumpHint")).isEqualTo(json.readTree("{ \"reason\": \"BUILDING_TYPE_UNKNOWN\" }"));
     }
 
     /** Decision 6: the city of the request decides the facts, not the location. */

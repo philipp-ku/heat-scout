@@ -70,6 +70,9 @@ a referral to qualified installers.
     per source and data set, own lookup endpoint, suitability hint derived
     in the backend domain
     ([ADR-0015](docs/adr/0015-building-check-data-model-and-api.md))
+  - Facts of a single building: shown only if the address point is inside
+    exactly one building
+    ([ADR-0016](docs/adr/0016-facts-of-a-single-building.md))
 
 ## Data sources
 
@@ -355,6 +358,8 @@ Decision Records in `docs/adr/`.
     frontend internationalisation with i18next
   - [ADR-0015](docs/adr/0015-building-check-data-model-and-api.md):
     building check data model and API
+  - [ADR-0016](docs/adr/0016-facts-of-a-single-building.md):
+    facts of a single building
 
 ## Development process
 

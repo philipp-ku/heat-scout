@@ -27,10 +27,16 @@ public final class BuildingCheckResponseMapper {
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE),
                         null,
+                        null,
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
-                        result.city(), null, null, buildingTypeOf(result), buildingAgeOf(result));
+                        result.city(),
+                        null,
+                        null,
+                        buildingTypeOf(result),
+                        buildingAgeOf(result),
+                        heatPumpHintOf(result));
         };
     }
 
@@ -50,6 +56,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(BuildingCheckKind.BUILDING_AGE)
                 .map(lookedUp -> toBuildingAge((BuildingAge) lookedUp.fact(), lookedUp))
                 .orElse(NO_AGE);
+    }
+
+    private static HeatPumpHintResponse heatPumpHintOf(BuildingCheckResult result) {
+        return result.heatPumpHint()
+                .map(reason -> new HeatPumpHintResponse(reason.level().orElse(null), reason))
+                .orElse(null);
     }
 
     private static HeatPumpPotentialResponse toPotential(HeatPumpPotential potential, LookedUpFact lookedUp) {

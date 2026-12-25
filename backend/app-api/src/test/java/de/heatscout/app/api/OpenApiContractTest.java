@@ -262,7 +262,12 @@ class OpenApiContractTest {
                         .path("properties")
                         .propertyNames())
                 .containsExactlyInAnyOrder(
-                        "city", "heatPumpGroundSource", "heatPumpAirSource", "buildingType", "buildingAge");
+                        "city",
+                        "heatPumpGroundSource",
+                        "heatPumpAirSource",
+                        "buildingType",
+                        "buildingAge",
+                        "heatPumpHint");
         assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "buildingSharePercent", "relation", "source");
         assertThat(schemas.path("BuildingTypeResponse").path("properties").propertyNames())
@@ -285,6 +290,35 @@ class OpenApiContractTest {
                         List.of("IMPORT_DATE", "REVISION_DATE"),
                         namesOf(BuildingTypeCategory.values()),
                         namesOf(BuildingAgeClass.values()));
+    }
+
+    /** #108 AC5: the hint is absent for Hamburg, and the level is absent if there is only a reason. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheHeatPumpHint_thenOnlyItsReasonIsRequired() {
+        JsonNode schemas = generated.path("components").path("schemas");
+        JsonNode hint = schemas.path("HeatPumpHintResponse");
+
+        assertThat(requiredOf(schemas.path("BuildingCheckLookupResponse")))
+                .contains("city")
+                .doesNotContain("heatPumpHint");
+        assertThat(hint.path("properties").propertyNames()).containsExactlyInAnyOrder("level", "reason");
+        assertThat(requiredOf(hint)).containsExactly("reason");
+    }
+
+    /** #108 AC5: levels and reasons are enum values; the names are the contract, so they are written out. */
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheHintLevelsAndReasonsAreListed() {
+        assertThat(enumerations(generated))
+                .contains(
+                        List.of("GOOD_CONDITIONS", "POSSIBLE", "MORE_COMPLEX"),
+                        List.of(
+                                "HOUSES_FROM_1979",
+                                "HOUSES_OLDER_OR_MIXED_AGE",
+                                "APARTMENTS_FROM_1979",
+                                "APARTMENTS_OLDER_OR_MIXED_AGE",
+                                "NON_RESIDENTIAL_BUILDINGS",
+                                "BUILDING_TYPE_UNKNOWN",
+                                "BUILDING_AGE_UNKNOWN"));
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */
@@ -317,6 +351,10 @@ class OpenApiContractTest {
 
     private static List<String> namesOf(Enum<?>[] values) {
         return Stream.of(values).map(Enum::name).toList();
+    }
+
+    private static List<String> requiredOf(JsonNode schema) {
+        return schema.path("required").valueStream().map(JsonNode::asString).toList();
     }
 
     /** All {@code enum} arrays anywhere in the document, in document order. */
