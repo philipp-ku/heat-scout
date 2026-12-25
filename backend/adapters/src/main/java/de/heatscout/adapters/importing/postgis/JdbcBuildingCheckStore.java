@@ -2,6 +2,7 @@ package de.heatscout.adapters.importing.postgis;
 
 import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
@@ -39,6 +40,9 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static final String INSERT_BUILDING_TYPE = "INSERT INTO building_type (area_id, category) VALUES (?, ?)";
 
     private static final String INSERT_BUILDING_AGE = "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)";
+
+    private static final String INSERT_GEOTHERMAL_PERMISSION =
+            "INSERT INTO geothermal_permission (area_id, permission_type) VALUES (?, ?)";
 
     private static final String INSERT_SOLAR_POTENTIAL = """
             INSERT INTO solar_potential
@@ -137,6 +141,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows potentials = new DetailRows(INSERT_HEAT_PUMP_POTENTIAL, Types.SMALLINT);
         DetailRows buildingTypes = new DetailRows(INSERT_BUILDING_TYPE, Types.VARCHAR);
         DetailRows buildingAges = new DetailRows(INSERT_BUILDING_AGE, Types.VARCHAR);
+        DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
         DetailRows solarPotentials = new DetailRows(
                 INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.INTEGER, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
         for (int i = 0; i < areas.size(); i++) {
@@ -146,12 +151,15 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                     potentials.add(areaId, valueOrNull(potential.buildingSharePercent()));
                 case BuildingType type -> buildingTypes.add(areaId, nameOrNull(type.category()));
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
+                case GeothermalPermission permission ->
+                    geothermalPermissions.add(areaId, nameOrNull(permission.type()));
                 case SolarPotential solar -> addSolarPotential(solarPotentials, areaId, solar);
             }
         }
         potentials.insert();
         buildingTypes.insert();
         buildingAges.insert();
+        geothermalPermissions.insert();
         solarPotentials.insert();
     }
 

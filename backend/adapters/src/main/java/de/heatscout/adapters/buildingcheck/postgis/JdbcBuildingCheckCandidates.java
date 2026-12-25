@@ -11,6 +11,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -46,6 +48,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    v.source_id, v.license_id, v.license_name, v.license_url, v.attribution_text,
                    v.data_date, v.data_date_kind,
                    potential.building_share_percent, type.category, age.age_class,
+                   permission.permission_type,
                    solar.suitable_area_m2, solar.module_count, solar.peak_power_kw, solar.monument,
                    solar.calculator_url
             FROM building_check_area a
@@ -54,6 +57,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             LEFT JOIN heat_pump_potential potential ON potential.area_id = a.id
             LEFT JOIN building_type type ON type.area_id = a.id
             LEFT JOIN building_age age ON age.area_id = a.id
+            LEFT JOIN geothermal_permission permission ON permission.area_id = a.id
             LEFT JOIN solar_potential solar ON solar.area_id = a.id
             WHERE a.city = :city
               AND (ST_Intersects(a.geom, l.geom)
@@ -94,6 +98,9 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 new BuildingType(Optional.ofNullable(row.getString("category")).map(BuildingTypeCategory::valueOf));
             case BUILDING_AGE ->
                 new BuildingAge(Optional.ofNullable(row.getString("age_class")).map(BuildingAgeClass::valueOf));
+            case GEOTHERMAL_PERMISSION ->
+                new GeothermalPermission(
+                        Optional.ofNullable(row.getString("permission_type")).map(GeothermalPermissionType::valueOf));
             case SOLAR_POTENTIAL ->
                 new SolarPotential(
                         solarCapacity(row),

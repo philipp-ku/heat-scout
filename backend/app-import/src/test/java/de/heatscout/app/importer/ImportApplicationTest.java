@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.heatscout.adapters.importing.berlin.BerlinAddressSource;
 import de.heatscout.adapters.importing.berlin.BerlinAddressWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinBuildingWfsFixtures;
+import de.heatscout.adapters.importing.berlin.BerlinGeothermalPermissionWfsFixtures;
 import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.berlin.BerlinSolarPotentialWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
@@ -69,7 +70,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #146): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -108,6 +109,9 @@ class ImportApplicationTest {
     private static final String HEAT_SUPPLY_AREAS = "HEAT_SUPPLY_AREAS";
     private static final String BUILDINGS = "BUILDINGS";
     private static final int BUILDINGS_PAGE_SIZE = 2;
+    private static final String SOURCE_BERLIN_GEOTHERMAL_PERMISSION = "--source=berlin-geothermal-permission";
+    private static final String GEOTHERMAL_SOURCE_ID = "DS-BER-03";
+    private static final int GEOTHERMAL_PAGE_SIZE = 2;
     private static final String SOURCE_BERLIN_SOLAR_POTENTIAL = "--source=berlin-solar-potential";
     private static final String BERLIN_SOLAR_SOURCE_ID = "DS-BER-04";
     private static final int SOLAR_PAGE_SIZE = 2;
@@ -136,8 +140,8 @@ class ImportApplicationTest {
             HamburgAddressWfsFixtures.KEY_ABBESTRASSE_44_HTH);
     /** The known source names as listed in usage errors (#57). */
     private static final String KNOWN_SOURCES =
-            "berlin, berlin-addresses, berlin-buildings, berlin-solar-potential, hamburg, hamburg-addresses,"
-                    + " hamburg-heat-pump-potential";
+            "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission, berlin-solar-potential,"
+                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -655,6 +659,7 @@ class ImportApplicationTest {
                         "berlin",
                         "berlin-addresses",
                         "berlin-buildings",
+                        "berlin-geothermal-permission",
                         "berlin-solar-potential",
                         "hamburg",
                         "hamburg-addresses",
@@ -1300,6 +1305,147 @@ class ImportApplicationTest {
         }
     }
 
+    // --- #113 / US-305: the Berlin geothermal permission is its own source berlin-geothermal-permission ---
+
+    @Test
+    void
+            givenReachableGeothermalLayer_whenImportRunsWithSourceBerlinGeothermalPermission_thenAllAreasAreInTheActiveVersion(
+                    CapturedOutput output) throws SQLException {
+        WfsStubServer berlin = berlinWfs();
+        WfsStubServer geothermal = wfsAnswering(GeothermalPermissionResponses.responder());
+
+        int exitCode = runGeothermalImport(berlin, geothermal);
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(GEOTHERMAL_SOURCE_ID);
+        assertThat(geothermalAreasOf(versionId)).isEqualTo(GeothermalPermissionResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 13.0 AND 13.8"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 52.3 AND 52.7",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Berlin")
+                .isEqualTo("8");
+        assertThat(output)
+                .contains("areas {GEOTHERMAL_PERMISSION=8}")
+                .contains("missing values {GEOTHERMAL_PERMISSION=2}")
+                .contains("unknown source values [" + GeothermalPermissionResponses.UNLISTED_VALUE + "]")
+                .contains("anomalies {typ=2}");
+        assertThat(berlin.requests())
+                .as("requests to the Berlin heat supply WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceBerlinGeothermalPermission_whenImportRuns_thenTheLayerIsRequestedByIdWithTheConfiguredPageSize() {
+        WfsStubServer geothermal = wfsAnswering(GeothermalPermissionResponses.responder());
+
+        int exitCode = runGeothermalImport(berlinWfs(), geothermal);
+
+        assertThat(exitCode).isZero();
+        assertThat(geothermal.requests()).hasSize(4).allSatisfy(request -> {
+            assertThat(request.parameter("TYPENAMES")).isEqualTo(BerlinGeothermalPermissionWfsFixtures.TYPE_NAME);
+            assertThat(request.parameter("SORTBY")).isEqualTo("id ASC");
+            assertThat(request.parameter("COUNT")).isEqualTo(String.valueOf(GEOTHERMAL_PAGE_SIZE));
+        });
+    }
+
+    @Test
+    void
+            givenSourceBerlinGeothermalPermission_whenImportRuns_thenTheVersionHoldsDataSetLicenseAttributionAndImportDate()
+                    throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runGeothermalImport(berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(GEOTHERMAL_SOURCE_ID);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
+                                + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("GEOTHERMAL_PERMISSION|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/zero-2-0|Geoportal Berlin / Bohrtiefen der oberflächennahen"
+                        + " Geothermie und Informationen zum wasserbehördlichen Vollzug|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveGeothermalVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runGeothermalImport(berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(GEOTHERMAL_SOURCE_ID);
+
+        int exitCode = runGeothermalImport(berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(GEOTHERMAL_SOURCE_ID);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(geothermalAreasOf(current)).isEqualTo(GeothermalPermissionResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void
+            givenAnActiveGeothermalVersion_whenTheSecondPageAnswersHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+                    CapturedOutput output) throws SQLException {
+        assertThat(runGeothermalImport(berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(GEOTHERMAL_SOURCE_ID);
+
+        int exitCode = runGeothermalImport(
+                berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responderWithFailingSecondPage()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(GEOTHERMAL_SOURCE_ID);
+        assertThat(activeVersionId(GEOTHERMAL_SOURCE_ID)).isEqualTo(previous);
+        assertThat(versionCount(GEOTHERMAL_SOURCE_ID))
+                .as("data versions after the failed run (the active one and the failed one without areas)")
+                .isEqualTo(2);
+        assertThat(geothermalAreasOf(failedVersionId(GEOTHERMAL_SOURCE_ID))).isEmpty();
+        assertThat(geothermalAreasOf(previous)).isEqualTo(GeothermalPermissionResponses.EXPECTED_AREAS);
+    }
+
+    /** Six of eight areas are a drop of 25 %, more than the default limit of 20 %. */
+    @Test
+    void
+            givenAnActiveGeothermalVersion_whenTheWfsReturnsAnImplausibleDrop_thenExitCodeIsOneAndTheOldVersionStaysActive()
+                    throws SQLException {
+        assertThat(runGeothermalImport(berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(GEOTHERMAL_SOURCE_ID);
+
+        int exitCode = runGeothermalImport(
+                berlinWfs(), wfsAnswering(GeothermalPermissionResponses.responderWithSixOfEightAreas()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(GEOTHERMAL_SOURCE_ID)).isEqualTo(previous);
+        assertThat(geothermalAreasOf(previous)).isEqualTo(GeothermalPermissionResponses.EXPECTED_AREAS);
+        assertThat(singleLong(
+                        "SELECT count(*) FROM data_version WHERE source_id = ? AND status = 'FAILED'",
+                        GEOTHERMAL_SOURCE_ID))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void givenNoGeothermalPermissionProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            BerlinGeothermalPermissionWfsProperties properties =
+                    context.getBean(BerlinGeothermalPermissionWfsProperties.class);
+
+            assertThat(properties.baseUrl())
+                    .isEqualTo(URI.create("https://gdi.berlin.de/services/wfs/geologie_rupelton"));
+            assertThat(properties.pageSize()).isEqualTo(5000);
+            assertThat(properties.timeout()).isEqualTo(Duration.ofSeconds(60));
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("berlin-geothermal-permission", 20);
+        }
+    }
+
     // --- #146 / US-306: the Berlin solar potential is its own source berlin-solar-potential ---
 
     @Test
@@ -1449,6 +1595,7 @@ class ImportApplicationTest {
                             "berlin",
                             "berlin-addresses",
                             "berlin-buildings",
+                            "berlin-geothermal-permission",
                             "berlin-solar-potential",
                             "hamburg",
                             "hamburg-addresses",
@@ -1609,6 +1756,16 @@ class ImportApplicationTest {
                 SOURCE_BERLIN_BUILDINGS);
     }
 
+    /** Runs the import of the Berlin geothermal permission against the given stub with two areas per page. */
+    private int runGeothermalImport(WfsStubServer berlin, WfsStubServer geothermal) {
+        return runImport(
+                berlin,
+                hamburgWfs(),
+                "--heatscout.import.berlin-geothermal-permission.wfs.base-url=" + geothermal.baseUrl(),
+                "--heatscout.import.berlin-geothermal-permission.wfs.page-size=" + GEOTHERMAL_PAGE_SIZE,
+                SOURCE_BERLIN_GEOTHERMAL_PERMISSION);
+    }
+
     /** Runs the import of the Berlin solar potential against the given stub with two buildings per page. */
     private int runSolarImport(WfsStubServer berlin, WfsStubServer solar) {
         return runImport(
@@ -1765,6 +1922,15 @@ class ImportApplicationTest {
                         + " LEFT JOIN building_age b ON b.area_id = a.id"
                         + " WHERE a.data_version_id = ? AND (t.area_id IS NOT NULL OR b.area_id IS NOT NULL)"
                         + " ORDER BY a.area_key, a.kind",
+                versionId);
+    }
+
+    /** Every permission area of the version as {@code city|key|kind|value}, sorted; a missing value is {@code -}. */
+    private static List<String> geothermalAreasOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(p.permission_type, '-'))"
+                        + " FROM building_check_area a JOIN geothermal_permission p ON p.area_id = a.id"
+                        + " WHERE a.data_version_id = ? ORDER BY a.area_key::int",
                 versionId);
     }
 

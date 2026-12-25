@@ -42,5 +42,8 @@ databaseChangeLog:
       file: 0013-berlin-heat-plan-license.sql
       relativeToChangelogFile: true
   - include:
+      file: 0014-geothermal-permission.sql
+      relativeToChangelogFile: true
+  - include:
       file: 0015-solar-potential.sql
       relativeToChangelogFile: true

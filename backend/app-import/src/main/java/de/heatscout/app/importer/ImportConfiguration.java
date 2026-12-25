@@ -64,6 +64,7 @@ public class ImportConfiguration {
             @Qualifier("importBerlinAddresses") ImportAddresses berlinAddresses,
             @Qualifier("importHamburgAddresses") ImportAddresses hamburgAddresses,
             @Qualifier("importBerlinBuildings") ImportBuildingCheck berlinBuildings,
+            @Qualifier("importBerlinGeothermalPermission") ImportBuildingCheck berlinGeothermalPermission,
             @Qualifier("importBerlinSolarPotential") ImportBuildingCheck berlinSolarPotential,
             @Qualifier("importHamburgHeatPumpPotential") ImportBuildingCheck hamburgHeatPumpPotential) {
         return new ImportSourceSelection(Map.of(
@@ -73,6 +74,8 @@ public class ImportConfiguration {
                 berlinAddresses,
                 ImportSourceNames.BERLIN_BUILDINGS,
                 berlinBuildings,
+                ImportSourceNames.BERLIN_GEOTHERMAL_PERMISSION,
+                berlinGeothermalPermission,
                 ImportSourceNames.BERLIN_SOLAR_POTENTIAL,
                 berlinSolarPotential,
                 ImportSourceNames.HAMBURG,

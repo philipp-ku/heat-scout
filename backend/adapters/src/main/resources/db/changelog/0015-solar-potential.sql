@@ -6,13 +6,13 @@ ALTER TABLE data_version
     DROP CONSTRAINT data_version_data_set_check,
     ADD CONSTRAINT data_version_data_set_check
         CHECK (data_set IN ('HEAT_SUPPLY_AREAS', 'ADDRESSES', 'HEAT_PUMP_POTENTIAL', 'BUILDINGS',
-                            'SOLAR_POTENTIAL'));
+                            'GEOTHERMAL_PERMISSION', 'SOLAR_POTENTIAL'));
 
 ALTER TABLE building_check_area
     DROP CONSTRAINT building_check_area_kind_check,
     ADD CONSTRAINT building_check_area_kind_check
         CHECK (kind IN ('HEAT_PUMP_GROUND_SOURCE', 'HEAT_PUMP_AIR_SOURCE', 'BUILDING_TYPE', 'BUILDING_AGE',
-                        'SOLAR_POTENTIAL'));
+                        'GEOTHERMAL_PERMISSION', 'SOLAR_POTENTIAL'));
 
 -- Solar potential of a building (ADR-0015, ADR-0016). NULL means that the source gives no usable value; 0 modules
 -- is a value and means no suitable roof area. The three numbers are only usable together.
@@ -38,6 +38,6 @@ CREATE TABLE solar_potential (
 
 -- The rollback restores the old data set check first: it fails on purpose if versions of the solar potential
 -- exist, because the old schema cannot represent them. Delete these versions before the rollback.
---rollback ALTER TABLE data_version DROP CONSTRAINT data_version_data_set_check, ADD CONSTRAINT data_version_data_set_check CHECK (data_set IN ('HEAT_SUPPLY_AREAS', 'ADDRESSES', 'HEAT_PUMP_POTENTIAL', 'BUILDINGS'));
+--rollback ALTER TABLE data_version DROP CONSTRAINT data_version_data_set_check, ADD CONSTRAINT data_version_data_set_check CHECK (data_set IN ('HEAT_SUPPLY_AREAS', 'ADDRESSES', 'HEAT_PUMP_POTENTIAL', 'BUILDINGS', 'GEOTHERMAL_PERMISSION'));
 --rollback DROP TABLE solar_potential;
---rollback ALTER TABLE building_check_area DROP CONSTRAINT building_check_area_kind_check, ADD CONSTRAINT building_check_area_kind_check CHECK (kind IN ('HEAT_PUMP_GROUND_SOURCE', 'HEAT_PUMP_AIR_SOURCE', 'BUILDING_TYPE', 'BUILDING_AGE'));
+--rollback ALTER TABLE building_check_area DROP CONSTRAINT building_check_area_kind_check, ADD CONSTRAINT building_check_area_kind_check CHECK (kind IN ('HEAT_PUMP_GROUND_SOURCE', 'HEAT_PUMP_AIR_SOURCE', 'BUILDING_TYPE', 'BUILDING_AGE', 'GEOTHERMAL_PERMISSION'));

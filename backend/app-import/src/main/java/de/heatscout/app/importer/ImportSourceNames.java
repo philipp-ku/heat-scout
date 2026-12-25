@@ -14,6 +14,9 @@ public final class ImportSourceNames {
     /** Name of the Berlin building type and age source (#103). */
     static final String BERLIN_BUILDINGS = "berlin-buildings";
 
+    /** Name of the Berlin geothermal permission source (#113). */
+    static final String BERLIN_GEOTHERMAL_PERMISSION = "berlin-geothermal-permission";
+
     /** Name of the Berlin solar potential source (#146). */
     static final String BERLIN_SOLAR_POTENTIAL = "berlin-solar-potential";
 
@@ -31,6 +34,7 @@ public final class ImportSourceNames {
             BERLIN,
             BERLIN_ADDRESSES,
             BERLIN_BUILDINGS,
+            BERLIN_GEOTHERMAL_PERMISSION,
             BERLIN_SOLAR_POTENTIAL,
             HAMBURG,
             HAMBURG_ADDRESSES,

@@ -6,5 +6,6 @@ public enum BuildingCheckKind {
     HEAT_PUMP_AIR_SOURCE,
     BUILDING_TYPE,
     BUILDING_AGE,
+    GEOTHERMAL_PERMISSION,
     SOLAR_POTENTIAL
 }
