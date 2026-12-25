@@ -1,28 +1,36 @@
 import { useTranslation } from 'react-i18next'
 import type { BuildingAge, BuildingCheckLookupResponse, BuildingType } from '../api/types.ts'
 import { Fact } from './Fact.tsx'
+import type { HeatNetworkOption } from './heatNetworkOption.ts'
+import { HeatPumpHint } from './HeatPumpHint.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNotes } from './SourceNotes.tsx'
 import type { Lookup } from './useLookup.ts'
 
 interface BuildingSectionProps {
   readonly lookup: Lookup<BuildingCheckLookupResponse>
+  readonly heatNetwork: HeatNetworkOption | undefined
 }
 
-/** Predominant type and age of the buildings in the block of a Berlin address. */
-export function BuildingSection({ lookup }: BuildingSectionProps) {
+/** Type and age of the buildings in the block of a Berlin address and the heat pump hint based on them. */
+export function BuildingSection({ lookup, heatNetwork }: BuildingSectionProps) {
   const { t } = useTranslation()
 
   return (
     <LookupSection title={t('building.title')} failedText={t('building.failed')} lookup={lookup}>
-      {(response) => <BuildingAnswer response={response} />}
+      {(response) => <BuildingAnswer response={response} heatNetwork={heatNetwork} />}
     </LookupSection>
   )
 }
 
-function BuildingAnswer({ response }: { readonly response: BuildingCheckLookupResponse }) {
+interface BuildingAnswerProps {
+  readonly response: BuildingCheckLookupResponse
+  readonly heatNetwork: HeatNetworkOption | undefined
+}
+
+function BuildingAnswer({ response, heatNetwork }: BuildingAnswerProps) {
   const { t } = useTranslation()
-  const { buildingType, buildingAge } = response
+  const { buildingType, buildingAge, heatPumpHint } = response
   const category = buildingType?.category
   const ageClass = buildingAge?.ageClass
   const shown = [category && buildingType, ageClass && buildingAge].filter((fact) => fact !== undefined)
@@ -39,6 +47,7 @@ function BuildingAnswer({ response }: { readonly response: BuildingCheckLookupRe
         value={ageClass && t(`building.age.${ageClass}`)}
         relation={buildingAge?.relation}
       />
+      {heatPumpHint && <HeatPumpHint hint={heatPumpHint} heatNetwork={heatNetwork} />}
       {shown.length > 0 && <p className="result-panel__note">{t('building.note')}</p>}
       <SourceNotes sources={shown.flatMap(({ source }) => source ?? [])} />
     </>

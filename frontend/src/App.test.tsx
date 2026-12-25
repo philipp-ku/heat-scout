@@ -622,6 +622,13 @@ describe('App with the result panel', () => {
       'Überwiegend große Mehrfamilienhäuser',
       'Baujahr der Wohngebäude',
       'Überwiegend 1949 bis 1978',
+      'Einschätzung für eine Wärmepumpe',
+      'Möglich, aber meist aufwendiger',
+      'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist möglich, ' +
+        'braucht aber meist mehr Planung. Lassen Sie den Einzelfall prüfen.',
+      'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
+      'Diese Einschätzung dient der Orientierung und ist keine Beratung. ' +
+        'HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
       'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. ' +
         'Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
     ])
