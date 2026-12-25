@@ -8,12 +8,12 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
 import de.heatscout.adapters.shared.postgis.PostgisSchema;
-import de.heatscout.usecases.importing.DataDate;
-import de.heatscout.usecases.importing.DataDateKind;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
 import de.heatscout.usecases.importing.DataSet;
 import de.heatscout.usecases.importing.DataSetKey;
 import de.heatscout.usecases.importing.DataVersionMetadata;
-import de.heatscout.usecases.importing.License;
 import de.heatscout.usecases.importing.SourceDescription;
 import de.heatscout.usecases.importing.SourceLock;
 import java.net.URI;

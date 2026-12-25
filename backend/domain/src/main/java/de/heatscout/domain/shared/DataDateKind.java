@@ -1,4 +1,4 @@
-package de.heatscout.usecases.importing;
+package de.heatscout.domain.shared;
 
 /** Kind of the data date of a data version, i.e. what the date stands for (US-105). */
 public enum DataDateKind {

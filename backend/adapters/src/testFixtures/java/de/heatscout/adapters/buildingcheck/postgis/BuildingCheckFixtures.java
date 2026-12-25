@@ -1,0 +1,173 @@
+package de.heatscout.adapters.buildingcheck.postgis;
+
+import de.heatscout.domain.buildingcheck.FactSource;
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
+import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingAge;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckFact;
+import de.heatscout.domain.shared.buildingcheck.BuildingType;
+import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.heatsupply.City;
+import java.net.URI;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.util.Optional;
+import javax.sql.DataSource;
+
+/**
+ * Test support: writes data versions of the building check with their license, attribution and data date, and areas
+ * with their fact, into the HeatScout schema through plain JDBC. Geometries are given as WKT in the source CRS and
+ * transformed to EPSG:4326, as the import does (ADR-0005). Points, WKT helpers, status changes and the clean-up come
+ * from {@link de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures}. Not production code.
+ */
+public final class BuildingCheckFixtures {
+
+    /** Data set of the Berlin building type and age. */
+    public static final String BUILDINGS = "BUILDINGS";
+
+    /** Data set of the Hamburg heat pump potential. */
+    public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
+
+    /** Berlin source with a license that requires no attribution. */
+    public static final FactSource BERLIN_SOURCE = new FactSource(
+            "DS-BER-01",
+            new License(
+                    "dl-de/zero-2-0",
+                    "Datenlizenz Deutschland – Zero – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/zero-2-0")),
+            Optional.empty(),
+            new DataDate(LocalDate.of(2026, 12, 23), DataDateKind.IMPORT_DATE));
+
+    /** Hamburg source with a license that requires attribution. */
+    public static final FactSource HAMBURG_SOURCE = new FactSource(
+            "DS-HH-03",
+            new License(
+                    "dl-de/by-2-0",
+                    "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/by-2-0")),
+            Optional.of("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"),
+            new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE));
+
+    private static final String INSERT_VERSION = """
+            INSERT INTO data_version (source_id, data_set, status, activated_at, license_id, license_name, license_url,
+                                      attribution_text, data_date, data_date_kind)
+            VALUES (?, ?, ?, CASE WHEN ? = 'ACTIVE' THEN now() END, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """;
+
+    private static final String INSERT_AREA = """
+            INSERT INTO building_check_area (data_version_id, city, area_key, kind, geom)
+            VALUES (?, ?, ?, ?, ST_Multi(ST_Transform(ST_GeomFromText(?, ?), 4326)))
+            RETURNING id
+            """;
+
+    private final DataSource dataSource;
+
+    public BuildingCheckFixtures(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    /** Inserts a data version with the metadata of the source and status {@code IMPORTING}, {@code ACTIVE}, … */
+    public long insertVersion(FactSource source, String dataSet, String status) {
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(INSERT_VERSION)) {
+            statement.setString(1, source.sourceId());
+            statement.setString(2, dataSet);
+            statement.setString(3, status);
+            statement.setString(4, status);
+            statement.setString(5, source.license().id());
+            statement.setString(6, source.license().name());
+            statement.setString(7, source.license().url().toString());
+            statement.setString(8, source.attributionText().orElse(null));
+            statement.setObject(9, source.dataDate().date());
+            statement.setString(10, source.dataDate().kind().name());
+            return singleLong(statement);
+        } catch (SQLException e) {
+            throw new IllegalStateException("could not insert a data version of " + source.sourceId(), e);
+        }
+    }
+
+    /**
+     * Inserts an area with its fact into the given version; a missing value of the fact is stored as NULL.
+     *
+     * @param wkt polygon or multipolygon in the CRS {@code srid}
+     */
+    public long insertArea(long versionId, City city, String areaKey, BuildingCheckFact fact, String wkt, int srid) {
+        try (Connection connection = dataSource.getConnection()) {
+            long areaId = insertAreaRow(connection, versionId, city, areaKey, fact, wkt, srid);
+            insertFact(connection, areaId, fact);
+            return areaId;
+        } catch (SQLException e) {
+            throw new IllegalStateException("could not insert area " + areaKey, e);
+        }
+    }
+
+    private static long insertAreaRow(
+            Connection connection,
+            long versionId,
+            City city,
+            String areaKey,
+            BuildingCheckFact fact,
+            String wkt,
+            int srid)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_AREA)) {
+            statement.setLong(1, versionId);
+            statement.setString(2, city.name());
+            statement.setString(3, areaKey);
+            statement.setString(4, fact.kind().name());
+            statement.setString(5, wkt);
+            statement.setInt(6, srid);
+            return singleLong(statement);
+        }
+    }
+
+    private static void insertFact(Connection connection, long areaId, BuildingCheckFact fact) throws SQLException {
+        switch (fact) {
+            case HeatPumpPotential potential ->
+                insertValue(
+                        connection,
+                        "INSERT INTO heat_pump_potential (area_id, building_share_percent) VALUES (?, ?)",
+                        areaId,
+                        potential.buildingSharePercent().isPresent()
+                                ? potential.buildingSharePercent().getAsInt()
+                                : null,
+                        Types.SMALLINT);
+            case BuildingType type ->
+                insertValue(
+                        connection,
+                        "INSERT INTO building_type (area_id, category) VALUES (?, ?)",
+                        areaId,
+                        type.category().map(Enum::name).orElse(null),
+                        Types.VARCHAR);
+            case BuildingAge age ->
+                insertValue(
+                        connection,
+                        "INSERT INTO building_age (area_id, age_class) VALUES (?, ?)",
+                        areaId,
+                        age.ageClass().map(Enum::name).orElse(null),
+                        Types.VARCHAR);
+        }
+    }
+
+    private static void insertValue(Connection connection, String sql, long areaId, Object valueOrNull, int sqlType)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, areaId);
+            statement.setObject(2, valueOrNull, sqlType);
+            statement.executeUpdate();
+        }
+    }
+
+    private static long singleLong(PreparedStatement statement) throws SQLException {
+        try (ResultSet row = statement.executeQuery()) {
+            row.next();
+            return row.getLong(1);
+        }
+    }
+}

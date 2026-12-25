@@ -1,4 +1,4 @@
-package de.heatscout.usecases.importing;
+package de.heatscout.domain.shared;
 
 import java.net.URI;
 import java.util.Objects;

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import de.heatscout.adapters.shared.web.GeoJsonGeometry;
+import de.heatscout.adapters.shared.web.InvalidCityException;
 import de.heatscout.adapters.shared.web.InvalidLocationException;
 import de.heatscout.adapters.shared.web.LookupLocationMapper;
 import java.nio.charset.StandardCharsets;
@@ -39,6 +40,15 @@ class ApiProblemHandlerTest {
 
         assertThat(problem.getStatus()).isEqualTo(400);
         assertThat(problem.getDetail()).isNotBlank().doesNotContain("180.0001", "52.5123");
+    }
+
+    /** #104: the building check lookup without a city. */
+    @Test
+    void given_an_invalid_city_when_handled_then_it_is_a_400_problem_with_the_message_of_the_exception() {
+        ProblemDetail problem = handler.handleInvalidCity(new InvalidCityException("city must be given"));
+
+        assertThat(problem.getStatus()).isEqualTo(400);
+        assertThat(problem.getDetail()).isEqualTo("city must be given");
     }
 
     @Test

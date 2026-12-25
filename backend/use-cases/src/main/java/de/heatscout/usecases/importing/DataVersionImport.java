@@ -1,5 +1,7 @@
 package de.heatscout.usecases.importing;
 
+import de.heatscout.domain.shared.DataDate;
+import de.heatscout.domain.shared.DataDateKind;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Objects;

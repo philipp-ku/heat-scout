@@ -49,7 +49,7 @@ class AddressSchemaMigrationTest {
     private static final String LAST_CHANGE_SET_BEFORE_ADDRESS = "0005-data-version-source-metadata";
 
     /** Changeset that precedes the geography index of the addresses (#123). */
-    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0010-building-age-and-type";
+    private static final String LAST_CHANGE_SET_BEFORE_GEOGRAPHY_INDEX = "0011-building-check-area-spatial-indexes";
 
     private static final String GEOGRAPHY_INDEX = "address_geog_idx";
 

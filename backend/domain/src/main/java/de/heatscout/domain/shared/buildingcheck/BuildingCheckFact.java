@@ -5,4 +5,10 @@ public sealed interface BuildingCheckFact permits HeatPumpPotential, BuildingTyp
 
     /** Returns the kind of the fact. */
     BuildingCheckKind kind();
+
+    /**
+     * Returns whether the source gives a usable value. Values such as unknown, mixed, no residential buildings and 0
+     * percent are values.
+     */
+    boolean hasValue();
 }

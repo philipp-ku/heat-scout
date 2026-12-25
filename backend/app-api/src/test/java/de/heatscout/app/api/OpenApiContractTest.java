@@ -3,6 +3,8 @@ package de.heatscout.app.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.heatscout.adapters.shared.postgis.PostgisContainers;
+import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
+import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -62,6 +64,7 @@ class OpenApiContractTest {
     private static final String NEAREST_PATH = "/api/v1/addresses/nearest";
     private static final String TILE_JSON_PATH = "/api/v1/heat-supply-tiles/tilejson.json";
     private static final String TILE_PATH = "/api/v1/heat-supply-tiles/{version}/{z}/{x}/{y}.mvt";
+    private static final String BUILDING_CHECK_PATH = "/api/v1/building-check/lookup";
     private static final String PROBLEM_JSON = "application/problem+json";
 
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -217,6 +220,73 @@ class OpenApiContractTest {
         assertThat(enumerations(generated)).contains(List.of("FOUND", "NONE_NEARBY"));
     }
 
+    /** #104: response cases of the building check lookup; location and city only in the POST body. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheBuildingCheckLookup_thenItDocumentsPost200400406415And500() {
+        JsonNode lookup = generated.path("paths").path(BUILDING_CHECK_PATH);
+        JsonNode responses = lookup.path("post").path("responses");
+
+        assertThat(lookup.path("post").path("operationId").asString()).isEqualTo("lookUpBuildingCheck");
+        assertThat(lookup.path("post")
+                        .path("tags")
+                        .valueStream()
+                        .map(JsonNode::asString)
+                        .toList())
+                .containsExactly("Building check");
+        assertThat(responses.propertyNames()).contains("200", "400", "406", "415", "500");
+        assertThat(responses.path("200").path("content").has("application/json"))
+                .as("200 is documented as application/json")
+                .isTrue();
+        for (String status : List.of("400", "406", "415", "500")) {
+            assertThat(responses.path(status).path("content").has(PROBLEM_JSON))
+                    .as("%s is documented as %s", status, PROBLEM_JSON)
+                    .isTrue();
+        }
+        assertThat(lookup.path("post").path("requestBody").path("content").has("application/json"))
+                .as("location and city are sent as a JSON body")
+                .isTrue();
+        assertThat(lookup.has("get")).as("locations only in POST bodies").isFalse();
+        assertThat(lookup.path("post").path("parameters").isEmpty())
+                .as("no query or path parameters")
+                .isTrue();
+    }
+
+    /** #104, decision 1: one named field per fact, each with the exact type of its value. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheBuildingCheckResponse_thenItHasOneTypedFieldPerFact() {
+        JsonNode schemas = generated.path("components").path("schemas");
+
+        assertThat(schemas.path("BuildingCheckLookupRequest").path("properties").propertyNames())
+                .containsExactlyInAnyOrder("location", "city");
+        assertThat(schemas.path("BuildingCheckLookupResponse")
+                        .path("properties")
+                        .propertyNames())
+                .containsExactlyInAnyOrder(
+                        "city", "heatPumpGroundSource", "heatPumpAirSource", "buildingType", "buildingAge");
+        assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder("status", "buildingSharePercent", "relation", "source");
+        assertThat(schemas.path("BuildingTypeResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder("status", "category", "relation", "source");
+        assertThat(schemas.path("BuildingAgeResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder("status", "ageClass", "relation", "source");
+        assertThat(schemas.path("FactSourceResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder(
+                        "sourceId", "attributionText", "licenseName", "licenseUrl", "dataDate", "dataDateKind");
+    }
+
+    /** #104: status, relation and the values of every fact are documented. */
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheBuildingCheckValuesAreListed() {
+        assertThat(enumerations(generated))
+                .contains(
+                        List.of("BERLIN", "HAMBURG"),
+                        List.of("AVAILABLE", "NO_INFORMATION"),
+                        List.of("CONTAINS", "NEAREST"),
+                        List.of("IMPORT_DATE", "REVISION_DATE"),
+                        namesOf(BuildingTypeCategory.values()),
+                        namesOf(BuildingAgeClass.values()));
+    }
+
     /** #71 criterion 6: the four result kinds of the address search are documented. */
     @Test
     void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheAddressSearchResultKindsAreListed() {
@@ -243,6 +313,10 @@ class OpenApiContractTest {
     private static void write(JsonNode document, Path target) throws IOException {
         Files.createDirectories(target.toAbsolutePath().getParent());
         Files.writeString(target, JSON.writeValueAsString(document) + "\n", StandardCharsets.UTF_8);
+    }
+
+    private static List<String> namesOf(Enum<?>[] values) {
+        return Stream.of(values).map(Enum::name).toList();
     }
 
     /** All {@code enum} arrays anywhere in the document, in document order. */

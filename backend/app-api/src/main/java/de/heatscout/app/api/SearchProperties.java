@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Settings of the heat supply area lookup, the address search and the nearest address; the defaults live in {@code
  * application.yml}.
  *
- * @param boundaryToleranceMetres distance in metres within which areas around a location are considered (Q-005)
+ * @param boundaryToleranceMetres distance in metres within which areas around a location are considered (Q-005);
+ *     also used by the building check lookup (ADR-0015)
  * @param addressSimilarityThreshold minimum trigram similarity of an address search candidate (#71)
  * @param addressResultLimit maximum number of addresses of an address search result (#71)
  * @param addressCandidatePoolSize maximum number of candidates an address search result is decided on, from the result

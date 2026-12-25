@@ -1,4 +1,4 @@
-package de.heatscout.usecases.importing;
+package de.heatscout.domain.shared;
 
 import java.time.LocalDate;
 import java.util.Objects;

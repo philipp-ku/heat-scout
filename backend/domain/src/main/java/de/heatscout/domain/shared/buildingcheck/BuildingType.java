@@ -19,4 +19,9 @@ public record BuildingType(Optional<BuildingTypeCategory> category) implements B
     public BuildingCheckKind kind() {
         return BuildingCheckKind.BUILDING_TYPE;
     }
+
+    @Override
+    public boolean hasValue() {
+        return category.isPresent();
+    }
 }
