@@ -64,6 +64,10 @@
   font-size: 0.875rem;
 }
 
+.result-panel__note + .result-panel__text {
+  margin-top: 0.5rem;
+}
+
 .source-note {
   margin: 0.5rem 0 0;
   color: #444;

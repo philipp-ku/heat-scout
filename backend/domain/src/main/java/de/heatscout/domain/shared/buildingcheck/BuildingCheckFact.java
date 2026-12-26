@@ -1,6 +1,9 @@
 package de.heatscout.domain.shared.buildingcheck;
 
-/** What a source says about the buildings of an area; one immutable type per fact (ADR-0015). */
+/**
+ * What a source says about the buildings of an area (ADR-0015) or about a single building (ADR-0016); one immutable
+ * type per fact.
+ */
 public sealed interface BuildingCheckFact
         permits HeatPumpPotential,
                 BuildingType,

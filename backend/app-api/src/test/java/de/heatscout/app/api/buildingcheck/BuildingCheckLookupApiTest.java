@@ -1,6 +1,7 @@
 package de.heatscout.app.api.buildingcheck;
 
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_GEOTHERMAL_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BERLIN_YIELD_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
@@ -10,6 +11,7 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEATING_MIX;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.HAMBURG_SRID;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.square;
@@ -36,6 +38,8 @@ import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.HeatingMix;
 import de.heatscout.domain.shared.buildingcheck.HeatingShares;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.io.IOException;
 import java.net.URI;
@@ -67,8 +71,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, ADR-0015, ADR-0013): the API
- * runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
+ * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, US-306, ADR-0015, ADR-0016,
+ * ADR-0013): the API runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
  * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
  * sees request body logging (NFR-001, NFR-002).
  */
@@ -101,6 +105,16 @@ class BuildingCheckLookupApiTest {
     private static final double EAST_EDGE_X = MIN_X + SIDE;
     private static final double EDGE_MIDDLE_Y = MIN_Y + SIDE / 2;
     private static final String BERLIN_SQUARE = square(MIN_X, MIN_Y, SIDE);
+
+    /** A building of 20 m by 20 m in the square, and its neighbour with a gap of 8 m. */
+    private static final double BUILDING_X = MIN_X + 1000;
+
+    private static final double BUILDING_Y = MIN_Y + 1000;
+    private static final double BUILDING_SIDE = 20.0;
+    private static final double BUILDING_EAST_X = BUILDING_X + BUILDING_SIDE;
+    private static final String BUILDING = square(BUILDING_X, BUILDING_Y, BUILDING_SIDE);
+    private static final String NEIGHBOUR = square(BUILDING_EAST_X + 8, BUILDING_Y, BUILDING_SIDE);
+    private static final URI CALCULATOR_URL = URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6");
 
     /** Lower left corner of a 200 m square in Hamburg (EPSG:25832). */
     private static final double HAMBURG_MIN_X = 566000.0;
@@ -191,6 +205,7 @@ class BuildingCheckLookupApiTest {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "CONTAINS", "source": %1$s
                   },
                   "geothermalPermission": { "status": "NO_INFORMATION" },
+                  "solarPotential": { "status": "NO_INFORMATION" },
                   "heatPumpHint": { "level": "MORE_COMPLEX", "reason": "APARTMENTS_OLDER_OR_MIXED_AGE" }
                 }
                 """.formatted("""
@@ -338,7 +353,12 @@ class BuildingCheckLookupApiTest {
 
         assertThat(before.propertyNames())
                 .containsExactlyInAnyOrder(
-                        "city", "buildingType", "buildingAge", "geothermalPermission", "heatPumpHint");
+                        "city",
+                        "buildingType",
+                        "buildingAge",
+                        "geothermalPermission",
+                        "solarPotential",
+                        "heatPumpHint");
         assertThat(after).isEqualTo(before);
     }
 
@@ -360,6 +380,146 @@ class BuildingCheckLookupApiTest {
         assertThat(before.propertyNames())
                 .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
         assertThat(after).isEqualTo(before);
+    }
+
+    // --- solar potential (#141, US-306) ---
+
+    /** #141 criteria 1, 4, 5 and 6: the solar potential has its own source and changes no other field. */
+    @Test
+    void givenLocationInsideOneBuilding_whenLookingUp_thenItsSolarPotentialIsReturnedAndTheOtherFieldsStayTheSame()
+            throws Exception {
+        insertActiveTypeAndAge();
+        JsonNode before = lookUpOk(insideBuilding(), "BERLIN");
+        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true)), BUILDING);
+
+        JsonNode after = lookUpOk(insideBuilding(), "BERLIN");
+
+        assertThat(after.path("solarPotential")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "suitableRoof": true,
+                  "peakPowerKilowatts": 12.0,
+                  "suitableAreaSquareMetres": 82.4,
+                  "monument": true,
+                  "calculatorUrl": "https://solarrechner.berlin.de/solarrechner?g=52.5,%%2013.6",
+                  "source": {
+                    "sourceId": "DS-BER-04",
+                    "attributionText": "%s",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-25",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """.formatted(
+                        BERLIN_SOLAR_SOURCE.attributionText().orElseThrow())));
+        for (String field : List.of("city", "buildingType", "buildingAge", "geothermalPermission", "heatPumpHint")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+        assertThat(after.path("heatPumpHint").path("level").asString()).isEqualTo("MORE_COMPLEX");
+    }
+
+    /** #141 criterion 2: 0 modules with a small area is no suitable roof, and there is no number to misread. */
+    @Test
+    void givenLocationInsideABuildingWithoutModules_whenLookingUp_thenThereIsNoSuitableRoofAndNoNumber()
+            throws Exception {
+        insertActiveBuildings(solar(new SolarCapacity(6.0, 0, 0.0), Optional.of(false)), BUILDING);
+
+        JsonNode solarPotential = lookUpOk(insideBuilding(), "BERLIN").path("solarPotential");
+
+        assertThat(solarPotential.propertyNames())
+                .containsExactlyInAnyOrder("status", "suitableRoof", "monument", "calculatorUrl", "source");
+        assertThat(solarPotential.path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(solarPotential.path("suitableRoof")).isEqualTo(json.readTree("false"));
+        assertThat(solarPotential.path("monument")).isEqualTo(json.readTree("false"));
+    }
+
+    /** #141 criterion 4: a missing monument value is omitted and not false. */
+    @Test
+    void givenABuildingWithoutMonumentValue_whenLookingUp_thenOnlyTheMonumentIsOmitted() throws Exception {
+        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.empty()), BUILDING);
+
+        JsonNode solarPotential = lookUpOk(insideBuilding(), "BERLIN").path("solarPotential");
+
+        assertThat(solarPotential.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "status",
+                        "suitableRoof",
+                        "peakPowerKilowatts",
+                        "suitableAreaSquareMetres",
+                        "calculatorUrl",
+                        "source");
+    }
+
+    /** #141 criterion 3, ADR-0016: the tolerance of 10 m is only for areas, so the block is still found. */
+    @Test
+    void givenLocationOutsideEveryBuildingButWithin10Metres_whenLookingUp_thenOnlyTheSolarPotentialHasNoInformation()
+            throws Exception {
+        insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+
+        JsonNode body = lookUpOk(berlinPoint(BUILDING_EAST_X + 2, BUILDING_Y + 10), "BERLIN");
+
+        assertNoInformation(body, "solarPotential");
+        assertThat(body.path("buildingType").path("relation").asString()).isEqualTo("NEAREST");
+    }
+
+    /** #141 criterion 3: the location is 1 m inside the own building and 9 m away from the neighbour. */
+    @Test
+    void givenABuildingWithoutUsableValueNextToOneWithAValue_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = insertSolarVersion("ACTIVE");
+        insertBerlin(
+                versionId,
+                KEY_2,
+                new SolarPotential(Optional.empty(), Optional.of(true), Optional.of(CALCULATOR_URL)),
+                BUILDING);
+        insertBerlin(versionId, KEY_1, solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), NEIGHBOUR);
+
+        JsonNode body = lookUpOk(berlinPoint(BUILDING_EAST_X - 1, BUILDING_Y + 10), "BERLIN");
+
+        assertNoInformation(body, "solarPotential");
+    }
+
+    /** #141 criterion 3: 29 Berlin addresses are inside two buildings. */
+    @Test
+    void givenLocationInsideTwoOverlappingBuildings_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = insertSolarVersion("ACTIVE");
+        insertBerlin(versionId, KEY_1, solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+        insertBerlin(
+                versionId,
+                KEY_2,
+                solar(new SolarCapacity(2.8, 1, 0.4), Optional.of(false)),
+                square(BUILDING_X + 5, BUILDING_Y, BUILDING_SIDE));
+
+        JsonNode body = lookUpOk(insideBuilding(), "BERLIN");
+
+        assertNoInformation(body, "solarPotential");
+    }
+
+    /** #141 criterion 3: a running first import is not visible, and the other data sets are not affected. */
+    @Test
+    void givenNoActiveSolarVersion_whenLookingUp_thenOnlyTheSolarPotentialHasNoInformation() throws Exception {
+        insertActiveTypeAndAge();
+        insertBerlin(
+                insertSolarVersion("IMPORTING"),
+                KEY_1,
+                solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)),
+                BUILDING);
+
+        JsonNode body = lookUpOk(insideBuilding(), "BERLIN");
+
+        assertNoInformation(body, "solarPotential");
+        assertThat(body.path("buildingType").path("category").asString()).isEqualTo("APARTMENT_BUILDING");
+    }
+
+    /** #141, out of scope: Hamburg never has the field, even at a location with a solar potential. */
+    @Test
+    void givenTheCityHamburg_whenLookingUpInsideABuilding_thenThereIsNoSolarPotential() throws Exception {
+        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+
+        JsonNode body = lookUpOk(insideBuilding(), "HAMBURG");
+
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
     }
 
     // --- missing values ---
@@ -393,8 +553,8 @@ class BuildingCheckLookupApiTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({
         "HAMBURG, heatPumpGroundSource heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
-        "BERLIN, buildingType buildingAge geothermalPermission,"
-                + " city buildingType buildingAge geothermalPermission heatPumpHint"
+        "BERLIN, buildingType buildingAge geothermalPermission solarPotential,"
+                + " city buildingType buildingAge geothermalPermission solarPotential heatPumpHint"
     })
     void givenNoDataAtAll_whenLookingUp_thenEveryFactOfTheCityHasNoInformation(String city, String facts, String fields)
             throws Exception {
@@ -690,6 +850,14 @@ class BuildingCheckLookupApiTest {
         return fixtures.insertVersion(BERLIN_GEOTHERMAL_SOURCE, GEOTHERMAL_PERMISSION, status);
     }
 
+    private long insertSolarVersion(String status) {
+        return fixtures.insertVersion(BERLIN_SOLAR_SOURCE, SOLAR_POTENTIAL, status);
+    }
+
+    private void insertActiveBuildings(BuildingCheckFact fact, String wkt) {
+        insertBerlin(insertSolarVersion("ACTIVE"), KEY_1, fact, wkt);
+    }
+
     private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {
         insertBerlin(fixtures.insertVersion(BERLIN_SOURCE, BUILDINGS, "ACTIVE"), areaKey, fact, wkt);
     }
@@ -711,6 +879,10 @@ class BuildingCheckLookupApiTest {
         return berlinPoint(MIN_X + 1000, MIN_Y + 1000);
     }
 
+    private Wgs84Point insideBuilding() {
+        return berlinPoint(BUILDING_X + 10, BUILDING_Y + 10);
+    }
+
     private Wgs84Point berlinPoint(double easting, double northing) {
         return heatSupplyFixtures.toWgs84(easting, northing, BERLIN_SRID);
     }
@@ -725,6 +897,10 @@ class BuildingCheckLookupApiTest {
 
     private static BuildingCheckFact permission(GeothermalPermissionType type) {
         return new GeothermalPermission(Optional.of(type));
+    }
+
+    private static BuildingCheckFact solar(SolarCapacity capacity, Optional<Boolean> monument) {
+        return new SolarPotential(Optional.of(capacity), monument, Optional.of(CALCULATOR_URL));
     }
 
     private static BuildingCheckFact age(BuildingAgeClass ageClass) {

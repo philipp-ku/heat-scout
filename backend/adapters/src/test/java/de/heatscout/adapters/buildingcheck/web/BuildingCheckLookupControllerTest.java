@@ -22,6 +22,8 @@ import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
 import de.heatscout.usecases.buildingcheck.LookUpBuildingCheck;
@@ -78,6 +80,9 @@ class BuildingCheckLookupControllerTest {
 
     private static final FactSource BERLIN_GEOTHERMAL_SOURCE =
             new FactSource("DS-BER-03", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
+
+    private static final FactSource BERLIN_SOLAR_SOURCE =
+            new FactSource("DS-BER-04", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
 
     private final FakeCandidates candidates = new FakeCandidates();
     private final BuildingCheckLookupController controller =
@@ -199,6 +204,7 @@ class BuildingCheckLookupControllerTest {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "NEAREST", "source": %s
                   },
                   "geothermalPermission": { "status": "NO_INFORMATION" },
+                  "solarPotential": { "status": "NO_INFORMATION" },
                   "heatPumpHint": { "level": "GOOD_CONDITIONS", "reason": "HOUSES_OLDER_OR_MIXED_AGE" }
                 }
                 """.formatted(source, source)));
@@ -272,6 +278,78 @@ class BuildingCheckLookupControllerTest {
         assertThat(jsonOf(response).has("geothermalPermission")).isFalse();
     }
 
+    /** #141 criteria 1, 4 and 5; the module count and the relation are not part of the API. */
+    @Test
+    void given_Berlin_with_a_solar_potential_when_posting_then_the_json_has_the_agreed_fields_only() throws Exception {
+        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(82.4, 30, 12.0))));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("solarPotential")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "suitableRoof": true,
+                  "peakPowerKilowatts": 12.0,
+                  "suitableAreaSquareMetres": 82.4,
+                  "monument": true,
+                  "calculatorUrl": "https://solarrechner.berlin.de/solarrechner?g=52.5",
+                  "source": {
+                    "sourceId": "DS-BER-04",
+                    "attributionText": "Geoportal Berlin",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-24",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """));
+    }
+
+    /** #141 criterion 2: no number instead of 0. */
+    @Test
+    void given_Berlin_with_a_building_without_suitable_roof_when_posting_then_the_json_has_no_power_and_no_area()
+            throws Exception {
+        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(6.0, 0, 0.0))));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        JsonNode solarPotential = jsonOf(response).path("solarPotential");
+        assertThat(solarPotential.propertyNames())
+                .containsExactlyInAnyOrder("status", "suitableRoof", "monument", "calculatorUrl", "source");
+        assertThat(solarPotential.path("suitableRoof").isBoolean()).isTrue();
+        assertThat(solarPotential.path("suitableRoof").asBoolean()).isFalse();
+    }
+
+    /** #141 criterion 3: a building without a usable value, or a location 0.5 m outside of a building. */
+    @ParameterizedTest(name = "contains the location: {0}")
+    @ValueSource(booleans = {true, false})
+    void given_Berlin_without_a_usable_solar_potential_when_posting_then_the_json_has_only_the_status(boolean contains)
+            throws Exception {
+        candidates.result = List.of(
+                contains
+                        ? solar(true, Optional.empty())
+                        : solar(false, Optional.of(new SolarCapacity(82.4, 30, 12.0))));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("solarPotential"))
+                .isEqualTo(json.readTree("{ \"status\": \"NO_INFORMATION\" }"));
+    }
+
+    /** #141, out of scope: Hamburg follows with #147. */
+    @Test
+    void given_Hamburg_when_posting_then_the_json_has_no_solar_potential() throws Exception {
+        candidates.result = List.of(groundSource(64));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).has("solarPotential")).isFalse();
+    }
+
     @ParameterizedTest(name = "city {0}")
     @ValueSource(strings = {"\"MUNICH\"", "\"Berlin\"", "\"hamburg\"", "\"0\"", "0", "1"})
     void given_an_unknown_city_another_case_or_a_number_when_posting_then_it_is_a_400_without_the_value(String city)
@@ -335,6 +413,14 @@ class BuildingCheckLookupControllerTest {
     private static FactCandidate airSourceWithoutValue() {
         return new FactCandidate(
                 new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.empty()), "1001", true, 0.0, HAMBURG_SOURCE);
+    }
+
+    private static FactCandidate solar(boolean contains, Optional<SolarCapacity> capacity) {
+        SolarPotential potential = new SolarPotential(
+                capacity,
+                Optional.of(true),
+                Optional.of(URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5")));
+        return new FactCandidate(potential, "DEBE01YYA0000001", contains, contains ? 0.0 : 0.5, BERLIN_SOLAR_SOURCE);
     }
 
     private static FactCandidate geothermalPermission(Optional<GeothermalPermissionType> type) {

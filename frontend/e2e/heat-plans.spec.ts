@@ -75,12 +75,13 @@ test('given the Berlin plan, when the user moves the map to Hamburg, then no are
   await expectAreas(page, BERLIN_COLOUR)
 
   // Berlin to Hamburg at zoom level 9; each key press moves the map by 100 px.
-  const map = page.locator('.maplibregl-canvas')
+  // One focus for all keys, because locator.press takes about 0.35 s per key with software rendering.
+  await page.locator('.maplibregl-canvas').focus()
   for (let press = 0; press < 24; press++) {
-    await map.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
   }
   for (let press = 0; press < 12; press++) {
-    await map.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
   }
 
   await expect.poll(() => hamburgTiles.length).toBeGreaterThan(0)

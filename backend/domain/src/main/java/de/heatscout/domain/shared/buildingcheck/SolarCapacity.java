@@ -15,6 +15,11 @@ public record SolarCapacity(double suitableAreaSquareMetres, int moduleCount, do
         requireFiniteAndNotNegative(peakPowerKilowatts, "peakPowerKilowatts");
     }
 
+    /** Returns whether the roof has a suitable area, which means at least one module. */
+    public boolean hasSuitableRoofArea() {
+        return moduleCount > 0;
+    }
+
     private static void requireFiniteAndNotNegative(double value, String name) {
         if (!Double.isFinite(value) || value < 0) {
             throw new IllegalArgumentException(name + " must be finite and not negative but was " + value);
