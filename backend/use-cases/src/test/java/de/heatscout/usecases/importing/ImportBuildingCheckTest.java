@@ -179,9 +179,10 @@ class ImportBuildingCheckTest {
     void given_solar_potentials_when_run_then_0_modules_are_not_missing() {
         BuildingCheckImportSummary summary = importing(sourceServing(
                         List.of(
-                                List.of(berlinArea("1", solar(Optional.of(new SolarCapacity(252.0, 100, 40.0))))),
+                                List.of(berlinArea(
+                                        "1", solar(Optional.of(new SolarCapacity(40.0, Optional.of(252.0)))))),
                                 List.of(
-                                        berlinArea("2", solar(Optional.of(new SolarCapacity(6.0, 0, 0.0)))),
+                                        berlinArea("2", solar(Optional.of(new SolarCapacity(0.0, Optional.of(6.0))))),
                                         berlinArea("3", solar(Optional.empty())))),
                         List.of()))
                 .run();
@@ -346,7 +347,7 @@ class ImportBuildingCheckTest {
     }
 
     private static SolarPotential solar(Optional<SolarCapacity> capacity) {
-        return new SolarPotential(capacity, Optional.of(false), Optional.empty());
+        return new SolarPotential(capacity, Optional.of(false), Optional.empty(), Optional.empty());
     }
 
     private static ImportedBuildingCheckArea berlinArea(String areaKey, BuildingCheckFact fact) {

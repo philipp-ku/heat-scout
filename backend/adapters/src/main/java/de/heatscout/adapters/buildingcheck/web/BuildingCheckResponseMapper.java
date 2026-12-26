@@ -144,7 +144,8 @@ public final class BuildingCheckResponseMapper {
                 FactStatus.AVAILABLE,
                 suitableRoof.isPresent(),
                 suitableRoof.map(SolarCapacity::peakPowerKilowatts).orElse(null),
-                suitableRoof.map(SolarCapacity::suitableAreaSquareMetres).orElse(null),
+                // STUB for #159: adapted to the new signature only.
+                suitableRoof.flatMap(SolarCapacity::suitableAreaSquareMetres).orElse(null),
                 potential.monument().orElse(null),
                 potential.calculatorUrl().map(URI::toString).orElse(null),
                 toSource(lookedUp.source()));

@@ -24,6 +24,7 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.domain.shared.heatsupply.SourceReference;
@@ -92,7 +93,13 @@ class JdbcBuildingCheckStoreTest {
     private static final URI CALCULATOR =
             URI.create("https://solarrechner.berlin.de/solarrechner?g=52.50461641553436,%2013.611919809608327");
     private static final SolarPotential NORMAL_ROOF = new SolarPotential(
-            Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), Optional.of(CALCULATOR));
+            Optional.of(new SolarCapacity(40.0, Optional.of(252.5))),
+            Optional.of(true),
+            Optional.of(CALCULATOR),
+            Optional.empty());
+
+    private static final DataSetKey HAMBURG_SOLAR = new DataSetKey("DS-HH-06", DataSet.SOLAR_POTENTIAL);
+    private static final Optional<SolarNote> CONTRADICTION = Optional.of(SolarNote.AREA_CONTRADICTS_POWER);
 
     private static final DataSetKey YIELD = new DataSetKey("DS-BER-05", DataSet.GROUND_SOURCE_YIELD);
 
@@ -585,18 +592,57 @@ class JdbcBuildingCheckStoreTest {
                         solar(
                                 "2",
                                 new SolarPotential(
-                                        Optional.of(new SolarCapacity(6.0, 0, 0.0)),
+                                        Optional.of(new SolarCapacity(0.0, Optional.of(6.0))),
                                         Optional.of(false),
+                                        Optional.empty(),
                                         Optional.empty())),
-                        solar("3", new SolarPotential(Optional.empty(), Optional.of(true), Optional.of(CALCULATOR))),
-                        solar("4", new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty()))));
+                        solar(
+                                "3",
+                                new SolarPotential(
+                                        Optional.empty(),
+                                        Optional.of(true),
+                                        Optional.of(CALCULATOR),
+                                        Optional.empty())),
+                        solar(
+                                "4",
+                                new SolarPotential(
+                                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()))));
 
         assertThat(storedSolarPotentialsOf(versionId))
                 .containsExactlyInAnyOrder(
-                        tuple("BERLIN", SOLAR_KIND, "1", 252.5, 100, 40.0, true, CALCULATOR.toString()),
-                        tuple("BERLIN", SOLAR_KIND, "2", 6.0, 0, 0.0, false, null),
-                        tuple("BERLIN", SOLAR_KIND, "3", null, null, null, true, CALCULATOR.toString()),
+                        tuple("BERLIN", SOLAR_KIND, "1", 252.5, 40.0, true, CALCULATOR.toString(), null),
+                        tuple("BERLIN", SOLAR_KIND, "2", 6.0, 0.0, false, null, null),
+                        tuple("BERLIN", SOLAR_KIND, "3", null, null, true, CALCULATOR.toString(), null),
                         tuple("BERLIN", SOLAR_KIND, "4", null, null, null, null, null));
+    }
+
+    /** #159 criteria 3, 4 and 5, Hamburg: a note, a missing area without a note, no suitable roof area and no value. */
+    @Test
+    void given_hamburg_solar_potentials_when_stored_then_note_and_missing_area_are_kept_apart() {
+        Optional<URI> link = Optional.of(URI.create("https://hamburg.o.geoplex.de/solar/app?building=5001"));
+        long versionId = store.beginVersion(metadataOf(HAMBURG_SOLAR));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        hamburgBuilding("5001", hamburgSolar(12.5, Optional.of(80.0), link, Optional.empty())),
+                        hamburgBuilding("5002", hamburgSolar(12.5, Optional.empty(), link, CONTRADICTION)),
+                        hamburgBuilding("5003", hamburgSolar(12.5, Optional.empty(), link, Optional.empty())),
+                        hamburgBuilding(
+                                "5004", hamburgSolar(0.0, Optional.of(9.5), Optional.empty(), Optional.empty())),
+                        hamburgBuilding(
+                                "5005",
+                                new SolarPotential(
+                                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()))));
+
+        String storedLink = link.orElseThrow().toString();
+        assertThat(storedSolarPotentialsOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("HAMBURG", SOLAR_KIND, "5001", 80.0, 12.5, null, storedLink, null),
+                        tuple("HAMBURG", SOLAR_KIND, "5002", null, 12.5, null, storedLink, "AREA_CONTRADICTS_POWER"),
+                        tuple("HAMBURG", SOLAR_KIND, "5003", null, 12.5, null, storedLink, null),
+                        tuple("HAMBURG", SOLAR_KIND, "5004", 9.5, 0.0, null, null, null),
+                        tuple("HAMBURG", SOLAR_KIND, "5005", null, null, null, null, null));
     }
 
     @Test
@@ -913,11 +959,22 @@ class JdbcBuildingCheckStoreTest {
         return berlinArea(areaKey, potential);
     }
 
+    private ImportedBuildingCheckArea hamburgBuilding(String areaKey, SolarPotential potential) {
+        return new ImportedBuildingCheckArea(
+                new BuildingCheckArea(City.HAMBURG, new SourceReference(HAMBURG_SOLAR.sourceId(), areaKey), potential),
+                groundSource(areaKey, OptionalInt.empty()).geometry());
+    }
+
+    private static SolarPotential hamburgSolar(
+            double power, Optional<Double> area, Optional<URI> link, Optional<SolarNote> note) {
+        return new SolarPotential(Optional.of(new SolarCapacity(power, area)), Optional.empty(), link, note);
+    }
+
     /** City, kind, key and all values of every area of the version that has a row in the detail table. */
     private static List<Tuple> storedSolarPotentialsOf(long versionId) {
         return jdbc.sql("""
-                        SELECT a.city, a.kind, a.area_key, s.suitable_area_m2, s.module_count, s.peak_power_kw,
-                               s.monument, s.calculator_url
+                        SELECT a.city, a.kind, a.area_key, s.suitable_area_m2, s.peak_power_kw,
+                               s.monument, s.calculator_url, s.note
                         FROM building_check_area a JOIN solar_potential s ON s.area_id = a.id
                         WHERE a.data_version_id = ?
                         """)
@@ -927,9 +984,9 @@ class JdbcBuildingCheckStoreTest {
                         rs.getString(2),
                         rs.getString(3),
                         rs.getObject(4, Double.class),
-                        rs.getObject(5, Integer.class),
-                        rs.getObject(6, Double.class),
-                        rs.getObject(7, Boolean.class),
+                        rs.getObject(5, Double.class),
+                        rs.getObject(6, Boolean.class),
+                        rs.getString(7),
                         rs.getString(8)))
                 .list();
     }

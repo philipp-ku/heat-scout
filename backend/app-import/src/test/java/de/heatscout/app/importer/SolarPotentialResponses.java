@@ -13,15 +13,15 @@ final class SolarPotentialResponses {
             "https://solarrechner.berlin.de/solarrechner?g=52.50461641553436,%2013.611919809608327";
 
     /**
-     * Every area of {@link #responder()} as {@code city|key|kind|area|modules|power|monument|link}, sorted; a missing
+     * Every area of {@link #responder()} as {@code city|key|kind|area|power|monument|link}, sorted; a missing
      * value is {@code -}.
      */
     static final List<String> EXPECTED_AREAS = List.of(
-            "BERLIN|101|SOLAR_POTENTIAL|252|100|40|false|" + LINK,
-            "BERLIN|102|SOLAR_POTENTIAL|6|0|0|false|" + LINK,
-            "BERLIN|103|SOLAR_POTENTIAL|-|-|-|true|" + LINK,
-            "BERLIN|104|SOLAR_POTENTIAL|252|100|40|-|-",
-            "BERLIN|105|SOLAR_POTENTIAL|252|100|40|false|" + LINK);
+            "BERLIN|101|SOLAR_POTENTIAL|252|40|false|" + LINK,
+            "BERLIN|102|SOLAR_POTENTIAL|6|0|false|" + LINK,
+            "BERLIN|103|SOLAR_POTENTIAL|-|-|true|" + LINK,
+            "BERLIN|104|SOLAR_POTENTIAL|252|40|-|-",
+            "BERLIN|105|SOLAR_POTENTIAL|252|40|false|" + LINK);
 
     private static final List<String> MEMBERS = List.of(
             BerlinSolarPotentialWfsFixtures.member("101"),

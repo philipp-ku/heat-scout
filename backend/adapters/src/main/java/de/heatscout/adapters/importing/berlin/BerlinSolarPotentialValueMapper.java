@@ -49,15 +49,18 @@ public final class BerlinSolarPotentialValueMapper {
         AttributeReading<Boolean> monument = read(feature, MONUMENT, BerlinSolarPotentialValueMapper::parseFlag);
         AttributeReading<URI> calculatorUrl =
                 read(feature, CALCULATOR_LINK, BerlinSolarPotentialValueMapper::parseCalculatorUrl);
+        // STUB for #159: adapted to the new signatures only.
         Optional<SolarCapacity> capacity = suitableArea
                 .value()
                 .flatMap(area -> moduleCount
                         .value()
-                        .flatMap(modules -> peakPower.value().map(power -> new SolarCapacity(area, modules, power))));
+                        .flatMap(modules ->
+                                peakPower.value().map(power -> new SolarCapacity(power, Optional.of(area)))));
         List<SourceAnomaly> anomalies = Stream.of(suitableArea, moduleCount, peakPower, monument, calculatorUrl)
                 .flatMap(reading -> reading.anomaly().stream())
                 .toList();
-        return new FactReading(new SolarPotential(capacity, monument.value(), calculatorUrl.value()), anomalies);
+        return new FactReading(
+                new SolarPotential(capacity, monument.value(), calculatorUrl.value(), Optional.empty()), anomalies);
     }
 
     private static <T> AttributeReading<T> read(

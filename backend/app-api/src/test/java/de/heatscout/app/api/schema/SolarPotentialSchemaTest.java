@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -45,7 +46,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Liquibase changeset {@code 0015-solar-potential.sql} (#146, US-306, ADR-0015, ADR-0010): the data set and the kind
  * {@code SOLAR_POTENTIAL} next to all earlier ones, the detail table with its checks, cascading deletes, and the
- * rollback with updating again.
+ * rollback with updating again. The table is tested as later changesets leave it; what {@code
+ * 0018-hamburg-solar-potential.sql} changes is covered by {@link HamburgSolarPotentialSchemaTest}.
  */
 @Testcontainers
 @SpringBootTest(
@@ -105,10 +107,10 @@ class SolarPotentialSchemaTest {
                 .containsExactlyInAnyOrder(
                         required("area_id", "bigint"),
                         optional("suitable_area_m2", "double precision"),
-                        optional("module_count", "integer"),
                         optional("peak_power_kw", "double precision"),
                         optional("monument", "boolean"),
-                        optional("calculator_url", "text"));
+                        optional("calculator_url", "text"),
+                        optional("note", "text"));
     }
 
     // --- data sets and kinds: the new one and all earlier ones ---
@@ -137,66 +139,56 @@ class SolarPotentialSchemaTest {
 
     // --- constraints of the values ---
 
-    @ParameterizedTest(name = "area {0}, modules {1}, power {2}, monument {3}, link {4}")
+    @ParameterizedTest(name = "area {0}, power {1}, monument {2}, link {3}")
     @CsvSource({
-        "252.5, 100, 40.0, true, '" + LINK + "'",
-        "6.0, 0, 0.0, false, '" + LINK + "'",
-        "0.0, 0, 0.0, false,",
-        ", , , true, '" + LINK + "'",
-        ", , , ,"
+        "252.5, 40.0, true, '" + LINK + "'",
+        "6.0, 0.0, false, '" + LINK + "'",
+        "0.0, 0.0, false,",
+        ", , true, '" + LINK + "'",
+        ", , ,"
     })
     void givenCompleteOrMissingValues_whenInsertingThem_thenTheyAreStoredUnchanged(
-            Double area, Integer modules, Double power, Boolean monument, String link) {
+            Double area, Double power, Boolean monument, String link) {
         long areaId = insertSolarArea();
 
-        insertPotential(areaId, area, modules, power, monument, link);
+        insertPotential(areaId, area, power, monument, link);
 
         Map<String, Object> stored = jdbc.queryForMap("SELECT * FROM solar_potential WHERE area_id = ?", areaId);
         assertThat(stored)
                 .containsEntry("suitable_area_m2", area)
-                .containsEntry("module_count", modules)
                 .containsEntry("peak_power_kw", power)
                 .containsEntry("monument", monument)
                 .containsEntry("calculator_url", link);
     }
 
-    @ParameterizedTest(name = "area {0}, modules {1}, power {2}")
-    @CsvSource({
-        "-0.1, 1, 0.4",
-        "2.8, -1, 0.4",
-        "2.8, 1, -0.4",
-        "NaN, 1, 0.4",
-        "Infinity, 1, 0.4",
-        "2.8, 1, NaN",
-        "2.8, 1, Infinity"
-    })
-    void givenANegativeOrNotFiniteNumber_whenInsertingIt_thenItIsRejected(Double area, Integer modules, Double power) {
+    @ParameterizedTest(name = "area {0}, power {1}")
+    @CsvSource({"-0.1, 0.4", "2.8, -0.4", "NaN, 0.4", "Infinity, 0.4", "2.8, NaN", "2.8, Infinity"})
+    void givenANegativeOrNotFiniteNumber_whenInsertingIt_thenItIsRejected(Double area, Double power) {
         long areaId = insertSolarArea();
 
-        assertRejectedWith(CHECK_VIOLATION, () -> insertPotential(areaId, area, modules, power, null, null));
+        assertRejectedWith(CHECK_VIOLATION, () -> insertPotential(areaId, area, power, null, null));
     }
 
-    @ParameterizedTest(name = "area {0}, modules {1}, power {2}")
-    @CsvSource({", 1, 0.4", "2.8, , 0.4", "2.8, 1, ", "2.8, ,", ", 1,", ", , 0.4"})
-    void givenOnlySomeOfTheThreeNumbers_whenInsertingThem_thenTheyAreRejected(
-            Double area, Integer modules, Double power) {
+    /** The other way round, a power without an area, is allowed since #159. */
+    @ParameterizedTest(name = "area {0}")
+    @ValueSource(doubles = {0.0, 2.8})
+    void givenAnAreaWithoutAPower_whenInsertingIt_thenItIsRejected(double area) {
         long areaId = insertSolarArea();
 
-        assertRejectedWith(CHECK_VIOLATION, () -> insertPotential(areaId, area, modules, power, true, LINK));
+        assertRejectedWith(CHECK_VIOLATION, () -> insertPotential(areaId, area, null, true, LINK));
     }
 
     @Test
     void givenAPotentialOfAnArea_whenInsertingASecondOneOfTheArea_thenItIsRejected() {
         long areaId = insertSolarArea();
-        insertPotential(areaId, 252.5, 100, 40.0, false, LINK);
+        insertPotential(areaId, 252.5, 40.0, false, LINK);
 
-        assertRejectedWith(UNIQUE_VIOLATION, () -> insertPotential(areaId, null, null, null, null, null));
+        assertRejectedWith(UNIQUE_VIOLATION, () -> insertPotential(areaId, null, null, null, null));
     }
 
     @Test
     void givenNoArea_whenInsertingAPotential_thenItIsRejected() {
-        assertRejectedWith(
-                FOREIGN_KEY_VIOLATION, () -> insertPotential(UNKNOWN_AREA_ID, 252.5, 100, 40.0, false, LINK));
+        assertRejectedWith(FOREIGN_KEY_VIOLATION, () -> insertPotential(UNKNOWN_AREA_ID, 252.5, 40.0, false, LINK));
     }
 
     // --- cascade ---
@@ -204,9 +196,9 @@ class SolarPotentialSchemaTest {
     @Test
     void givenTwoVersionsWithPotentials_whenDeletingOne_thenOnlyItsAreasAndPotentialsAreDeleted() {
         long deletedVersionId = insertDataVersion(SOLAR_POTENTIAL);
-        insertPotential(insertArea(deletedVersionId, BUILDING, SOLAR_POTENTIAL), 252.5, 100, 40.0, false, LINK);
+        insertPotential(insertArea(deletedVersionId, BUILDING, SOLAR_POTENTIAL), 252.5, 40.0, false, LINK);
         long keptAreaId = insertSolarArea();
-        insertPotential(keptAreaId, null, null, null, true, null);
+        insertPotential(keptAreaId, null, null, true, null);
 
         jdbc.update("DELETE FROM data_version WHERE id = ?", deletedVersionId);
 
@@ -240,15 +232,16 @@ class SolarPotentialSchemaTest {
 
         assertThat(schema.appliedChangeSetCount()).isEqualTo(appliedChangeSets);
         assertThat(schema.tableExists(TABLE)).as("table after the update").isTrue();
-        assertThatCode(() -> insertPotential(insertSolarArea(), 252.5, 100, 40.0, false, LINK))
+        assertThatCode(() -> insertPotential(insertSolarArea(), 252.5, 40.0, false, LINK))
                 .as("the new data set and kind after the update")
                 .doesNotThrowAnyException();
     }
 
     @Test
     void givenASolarVersion_whenRollingBackTheChangeSet_thenItFailsAndTheDataIsKept() throws Exception {
+        // Without values, so that the rollback of 0018 passes and the one of 0015 is reached.
         long areaId = insertSolarArea();
-        insertPotential(areaId, 252.5, 100, 40.0, false, LINK);
+        insertPotential(areaId, null, null, null, LINK);
 
         assertThatThrownBy(() -> rollback(changeSetsFromSolarPotentialOn()))
                 .hasStackTraceContaining("data_version_data_set_check");
@@ -285,13 +278,11 @@ class SolarPotentialSchemaTest {
                 """, Long.class, dataVersionId, areaKey, kind);
     }
 
-    private void insertPotential(
-            long areaId, Double area, Integer modules, Double power, Boolean monument, String link) {
+    private void insertPotential(long areaId, Double area, Double power, Boolean monument, String link) {
         jdbc.update("""
-                INSERT INTO solar_potential (area_id, suitable_area_m2, module_count, peak_power_kw, monument,
-                                             calculator_url)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, areaId, area, modules, power, monument, link);
+                INSERT INTO solar_potential (area_id, suitable_area_m2, peak_power_kw, monument, calculator_url)
+                VALUES (?, ?, ?, ?, ?)
+                """, areaId, area, power, monument, link);
     }
 
     private static void assertRejectedWith(String expectedSqlState, ThrowingCallable insert) {

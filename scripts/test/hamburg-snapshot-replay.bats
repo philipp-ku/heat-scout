@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests of the replay of a Hamburg snapshot (#93, criteria 3 and 4): scripts/hamburg-snapshot/nginx.conf
+# Tests of the replay of a Hamburg snapshot (#93, criteria 3 and 4; #159, criterion 10): scripts/hamburg-snapshot/nginx.conf
 # in a real nginx container and the Compose override scripts/hamburg-snapshot/compose.yml.
 # Needs Docker, but no access to Hamburg: scripts/create-hamburg-snapshot.sh creates the replayed
 # snapshot with the fake curl from the small responses in fixtures-snapshot.
@@ -12,6 +12,7 @@ load '../node_modules/bats-assert/load'
 readonly TARGET_SCENARIO='/wfs_zielszenario_kwp?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up%3Azielszenario'
 readonly ADDRESSES='/HH_WFS_DOG?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=dog%3AHauskoordinaten&PROPERTYNAME=iso19112%3Aposition%2Cdog%3Ahausschluessel%2Cdog%3Astrassenname%2Cdog%3Ahausnummer%2Cdog%3Ahausnummernzusatz%2Cdog%3Apostleitzahl%2Cdog%3Aortsteilname%2Cdog%3Aregierungsbezirk'
 readonly BOROUGHS='/HH_WFS_DOG?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=dog%3ARegierungsbezirke&PROPERTYNAME=iso19112%3AgeographicIdentifier%2Cdog%3Aregierungsbezirk'
+readonly SOLAR='/wfs_solarpotenzialanalyse?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up%3Agebaeude&PROPERTYNAME=de.hh.up%3Abuildingid%2Cde.hh.up%3Aeignung%2Cde.hh.up%3Apower%2Cde.hh.up%3Apvarea%2Cde.hh.up%3Acalcurl_pv%2Cde.hh.up%3Ageom'
 
 set_paths() {
     REPOSITORY="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
@@ -150,6 +151,14 @@ assert_not_in_snapshot() {
     assert_replayed "$BOROUGHS" regierungsbezirke.features
 }
 
+@test "given a snapshot, when the hits of the solar potential are requested, then the stored response is returned unchanged" {
+    assert_replayed "$SOLAR&RESULTTYPE=hits" gebaeude.hits
+}
+
+@test "given a snapshot, when the features of the solar potential are requested, then the stored response is returned unchanged" {
+    assert_replayed "$SOLAR" gebaeude.features
+}
+
 @test "given the manifest of the create script, when its request URLs are sent to the replay, then each returns its file" {
     require_replay
     local name path count=0
@@ -162,7 +171,7 @@ assert_not_in_snapshot() {
           console.log(name, url.replace("https://geodienste.hamburg.de", ""))
         }
     ' "$SNAPSHOT/manifest.json")
-    assert_equal "$count" 6
+    assert_equal "$count" 8
 }
 
 # --- criterion 3: anything else fails clearly instead of returning outdated data ---
@@ -185,6 +194,7 @@ assert_not_in_snapshot() {
     assert_not_in_snapshot "${ADDRESSES%\%2C*}"
     assert_not_in_snapshot "${BOROUGHS%&PROPERTYNAME=*}"
     assert_not_in_snapshot "$TARGET_SCENARIO&PROPERTYNAME=de.hh.up%3Agebietseinheit"
+    assert_not_in_snapshot "${SOLAR%&PROPERTYNAME=*}"
 }
 
 @test "given a running replay, when the health check of the override runs in the container, then it succeeds" {
@@ -200,9 +210,9 @@ assert_not_in_snapshot() {
     assert_success
 }
 
-# --- criterion 3: the override points both imports to the replay ---
+# --- criterion 3: the override points the imports to the replay ---
 
-@test "given the override, when the configuration is read, then both Hamburg base URLs point to the replay" {
+@test "given the override, when the configuration is read, then the Hamburg base URLs of the snapshot point to the replay" {
     run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURG_WFS_BASEURL'
     assert_success
     assert_output 'http://hamburg-snapshot/wfs_zielszenario_kwp'
@@ -210,6 +220,10 @@ assert_not_in_snapshot() {
     run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURGADDRESSES_WFS_BASEURL'
     assert_success
     assert_output 'http://hamburg-snapshot/HH_WFS_DOG'
+
+    run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL'
+    assert_success
+    assert_output 'http://hamburg-snapshot/wfs_solarpotenzialanalyse'
 }
 
 @test "given the override, when the configuration is read, then the import waits for the replay, the database and the API" {

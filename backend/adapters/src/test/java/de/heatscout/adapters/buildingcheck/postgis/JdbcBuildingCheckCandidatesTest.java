@@ -7,6 +7,7 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
@@ -38,6 +39,7 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.shared.BoundaryTolerance;
@@ -259,10 +261,18 @@ class JdbcBuildingCheckCandidatesTest {
     static Stream<BuildingCheckFact> solarFacts() {
         Optional<URI> link = Optional.of(URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6"));
         return Stream.of(
-                new SolarPotential(Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), link),
-                new SolarPotential(Optional.of(new SolarCapacity(6.0, 0, 0.0)), Optional.of(false), link),
-                new SolarPotential(Optional.empty(), Optional.of(false), link),
-                new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty()));
+                new SolarPotential(
+                        Optional.of(new SolarCapacity(40.0, Optional.of(252.5))),
+                        Optional.of(true),
+                        link,
+                        Optional.empty()),
+                new SolarPotential(
+                        Optional.of(new SolarCapacity(0.0, Optional.of(6.0))),
+                        Optional.of(false),
+                        link,
+                        Optional.empty()),
+                new SolarPotential(Optional.empty(), Optional.of(false), link, Optional.empty()),
+                new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     }
 
     /** #146: 0 modules, a missing capacity and a missing monument flag are kept apart. */
@@ -276,6 +286,31 @@ class JdbcBuildingCheckCandidatesTest {
         List<FactCandidate> result = candidates.within(insideBerlinSquare(), City.BERLIN, TEN_METRES);
 
         assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, BERLIN_SOLAR_SOURCE));
+    }
+
+    static Stream<BuildingCheckFact> hamburgSolarFacts() {
+        Optional<URI> link = Optional.of(URI.create("https://hamburg.o.geoplex.de/solar/app?building=5001"));
+        Optional<SolarCapacity> withoutArea = Optional.of(new SolarCapacity(12.5, Optional.empty()));
+        return Stream.of(
+                new SolarPotential(withoutArea, Optional.empty(), link, Optional.of(SolarNote.AREA_CONTRADICTS_POWER)),
+                new SolarPotential(withoutArea, Optional.empty(), link, Optional.empty()),
+                new SolarPotential(
+                        Optional.of(new SolarCapacity(0.0, Optional.of(9.5))),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty()));
+    }
+
+    /** #159 criteria 3 and 5: a missing area is not 0, and the note is read. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("hamburgSolarFacts")
+    void given_a_hamburg_solar_potential_when_querying_inside_its_building_then_it_is_returned_with_its_source(
+            BuildingCheckFact fact) {
+        insertHamburg(fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE"), fact);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, HAMBURG_SOLAR_SOURCE));
     }
 
     // --- ground-source yield, #144 ---

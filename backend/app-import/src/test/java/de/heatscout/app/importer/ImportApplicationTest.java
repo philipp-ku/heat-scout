@@ -71,7 +71,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146, #144): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146, #144, #159): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -119,6 +119,9 @@ class ImportApplicationTest {
     private static final String SOURCE_BERLIN_SOLAR_POTENTIAL = "--source=berlin-solar-potential";
     private static final String BERLIN_SOLAR_SOURCE_ID = "DS-BER-04";
     private static final int SOLAR_PAGE_SIZE = 2;
+    private static final String SOURCE_HAMBURG_SOLAR_POTENTIAL = "--source=hamburg-solar-potential";
+    private static final String HAMBURG_SOLAR_SOURCE_ID = "DS-HH-06";
+    private static final int HAMBURG_SOLAR_BATCH_SIZE = 2;
     /**
      * Street names and districts of the recorded Hamburg addresses in the spellings the import produces (source value
      * and normalised search text), the raw suffixes and the source keys, which contain the house number and suffix;
@@ -146,7 +149,7 @@ class ImportApplicationTest {
     private static final String KNOWN_SOURCES =
             "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission,"
                     + " berlin-ground-source-yield, berlin-solar-potential,"
-                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential";
+                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential, hamburg-solar-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -654,7 +657,7 @@ class ImportApplicationTest {
     // --- #60: --list-sources prints the sources the refresh script starts ---
 
     @Test
-    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheNineSourcesExitsZeroAndStartsNoContext(
+    void givenListSources_whenImportProcessRuns_thenItPrintsExactlyTheTenSourcesExitsZeroAndStartsNoContext(
             CapturedOutput output) {
         int exitCode = ImportApplication.run(LIST_SOURCES);
 
@@ -669,7 +672,8 @@ class ImportApplicationTest {
                         "berlin-solar-potential",
                         "hamburg",
                         "hamburg-addresses",
-                        "hamburg-heat-pump-potential")
+                        "hamburg-heat-pump-potential",
+                        "hamburg-solar-potential")
                 .containsExactlyElementsOf(ImportSourceNames.ALL);
         assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
     }
@@ -1576,6 +1580,137 @@ class ImportApplicationTest {
         }
     }
 
+    // --- #159 / US-306: the Hamburg solar potential is its own source hamburg-solar-potential ---
+
+    /** Criteria 2 to 7: six buildings in batches of two. */
+    @Test
+    void givenReachableHamburgSolarWfs_whenImportRunsWithItsSource_thenAllBuildingsAreInTheActiveVersion(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runHamburgSolarImport(hamburg, wfsAnswering(HamburgSolarPotentialResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
+        assertThat(solarAreasOf(versionId)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 9.7 AND 10.4"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 53.3 AND 53.8",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Hamburg")
+                .isEqualTo("6");
+        assertThat(output)
+                .contains("areas {SOLAR_POTENTIAL=6}")
+                .contains("missing values {SOLAR_POTENTIAL=1}")
+                .contains("anomalies {buildingid=1, calcurl_pv=1, pvarea=1}");
+        assertThat(hamburg.requests())
+                .as("requests to the Hamburg target scenario WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    /** Criterion 8, US-105. */
+    @Test
+    void givenSourceHamburgSolarPotential_whenImportRuns_thenTheVersionHoldsDataSetLicenseAttributionAndImportDate()
+            throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runHamburgSolarImport(hamburgWfs(), wfsAnswering(HamburgSolarPotentialResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url, attribution_text,"
+                                + " data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("SOLAR_POTENTIAL|dl-de/by-2-0|Datenlizenz Deutschland – Namensnennung – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/by-2-0"
+                        + "|Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)"
+                        + "|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveHamburgSolarVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runHamburgSolarImport(hamburgWfs(), wfsAnswering(HamburgSolarPotentialResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
+
+        int exitCode = runHamburgSolarImport(hamburgWfs(), wfsAnswering(HamburgSolarPotentialResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(solarAreasOf(current)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenAnActiveHamburgSolarVersion_whenTheWfsAnswersHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+            CapturedOutput output) throws SQLException {
+        assertFailingHamburgSolarRunKeepsTheActiveVersion(HamburgSolarPotentialResponses.failingResponder(), 0);
+        assertThat(output).contains("Import failed").contains(HAMBURG_SOLAR_SOURCE_ID + " (SOLAR_POTENTIAL)");
+    }
+
+    @Test
+    void givenAnActiveHamburgSolarVersion_whenOnlyFourOfSixBuildingsAreRead_thenExitCodeIsOneAndThePreviousStays(
+            CapturedOutput output) throws SQLException {
+        assertFailingHamburgSolarRunKeepsTheActiveVersion(
+                HamburgSolarPotentialResponses.responderWithFourBuildings(), 4);
+        assertThat(output).contains("returned 4 areas, fewer than 80 % of the 6 areas of the active version");
+    }
+
+    private void assertFailingHamburgSolarRunKeepsTheActiveVersion(
+            Function<StubRequest, StubResponse> failing, int buildingsInFailedVersion) throws SQLException {
+        assertThat(runHamburgSolarImport(hamburgWfs(), wfsAnswering(HamburgSolarPotentialResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
+
+        int exitCode = runHamburgSolarImport(hamburgWfs(), wfsAnswering(failing));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(HAMBURG_SOLAR_SOURCE_ID)).isEqualTo(previous);
+        assertThat(versionCount(HAMBURG_SOLAR_SOURCE_ID)).isEqualTo(2);
+        assertThat(solarAreasOf(previous)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(solarAreasOf(failedVersionId(HAMBURG_SOLAR_SOURCE_ID))).hasSize(buildingsInFailedVersion);
+    }
+
+    /** Both cities have the data set SOLAR_POTENTIAL, but each source has its own version. */
+    @Test
+    void givenAnActiveBerlinSolarVersion_whenTheHamburgSolarImportRuns_thenBothAreActiveSideBySide()
+            throws SQLException {
+        assertThat(runSolarImport(berlinWfs(), wfsAnswering(SolarPotentialResponses.responder())))
+                .isZero();
+        long berlinVersionId = activeVersionId(BERLIN_SOLAR_SOURCE_ID);
+
+        int exitCode = runHamburgSolarImport(hamburgWfs(), wfsAnswering(HamburgSolarPotentialResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        assertThat(activeVersionId(BERLIN_SOLAR_SOURCE_ID)).isEqualTo(berlinVersionId);
+        assertThat(solarAreasOf(berlinVersionId)).isEqualTo(SolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(solarAreasOf(activeVersionId(HAMBURG_SOLAR_SOURCE_ID)))
+                .isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenNoHamburgSolarProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            HamburgSolarPotentialWfsProperties properties = context.getBean(HamburgSolarPotentialWfsProperties.class);
+
+            assertThat(properties.baseUrl())
+                    .isEqualTo(URI.create("https://geodienste.hamburg.de/wfs_solarpotenzialanalyse"));
+            assertThat(properties.timeout()).isEqualTo(Duration.ofMinutes(20));
+            assertThat(properties.downloadDirectory()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+            assertThat(properties.batchSize()).isEqualTo(5000);
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("hamburg-solar-potential", 20);
+        }
+    }
+
     // --- #144 / US-307: the Berlin ground-source yield is its own source berlin-ground-source-yield ---
 
     @Test
@@ -1748,7 +1883,8 @@ class ImportApplicationTest {
                             "berlin-solar-potential",
                             "hamburg",
                             "hamburg-addresses",
-                            "hamburg-heat-pump-potential");
+                            "hamburg-heat-pump-potential",
+                            "hamburg-solar-potential");
             assertThat(selection.sourceNames())
                     .as("wired sources match the names checked before the context starts")
                     .containsExactlyElementsOf(ImportSourceNames.ALL);
@@ -1925,6 +2061,17 @@ class ImportApplicationTest {
                 SOURCE_BERLIN_SOLAR_POTENTIAL);
     }
 
+    /** Runs the import of the Hamburg solar potential against the given stub with two buildings per batch. */
+    private int runHamburgSolarImport(WfsStubServer hamburg, WfsStubServer solar) {
+        return runImport(
+                berlinWfs(),
+                hamburg,
+                "--heatscout.import.hamburg-solar-potential.wfs.base-url=" + solar.baseUrl(),
+                "--heatscout.import.hamburg-solar-potential.wfs.download-directory=" + hamburgDownloadDirectory,
+                "--heatscout.import.hamburg-solar-potential.wfs.batch-size=" + HAMBURG_SOLAR_BATCH_SIZE,
+                SOURCE_HAMBURG_SOLAR_POTENTIAL);
+    }
+
     /** Runs the import of the Berlin ground-source yield against the given stub with two areas per page. */
     private int runYieldImport(WfsStubServer berlin, WfsStubServer yields) {
         return runImport(
@@ -2094,14 +2241,14 @@ class ImportApplicationTest {
     }
 
     /**
-     * Every solar area of the version as {@code city|key|kind|area|modules|power|monument|link}, sorted; a missing
-     * value is {@code -}.
+     * Every solar area of the version as {@code city|key|kind|area|power|monument|link}, sorted, followed by {@code
+     * |note} if there is one; any other missing value is {@code -}.
      */
     private static List<String> solarAreasOf(long versionId) throws SQLException {
         return stringRows(
                 "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(s.suitable_area_m2::text, '-'),"
-                        + " coalesce(s.module_count::text, '-'), coalesce(s.peak_power_kw::text, '-'),"
-                        + " coalesce(s.monument::text, '-'), coalesce(s.calculator_url, '-'))"
+                        + " coalesce(s.peak_power_kw::text, '-'),"
+                        + " coalesce(s.monument::text, '-'), coalesce(s.calculator_url, '-'), s.note)"
                         + " FROM building_check_area a JOIN solar_potential s ON s.area_id = a.id"
                         + " WHERE a.data_version_id = ? ORDER BY a.area_key",
                 versionId);

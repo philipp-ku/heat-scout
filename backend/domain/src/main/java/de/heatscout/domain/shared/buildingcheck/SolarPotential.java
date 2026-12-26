@@ -10,10 +10,16 @@ import java.util.Optional;
  * @param capacity the calculated capacity; empty if the source gives no usable value, which is not the same as 0
  * @param monument whether the building is marked as a monument; empty if the source gives no usable value
  * @param calculatorUrl page of the building in the city's solar calculator; empty if the source gives no usable link
+ * @param note note about the values; empty if there is nothing to add
  */
-public record SolarPotential(Optional<SolarCapacity> capacity, Optional<Boolean> monument, Optional<URI> calculatorUrl)
+public record SolarPotential(
+        Optional<SolarCapacity> capacity,
+        Optional<Boolean> monument,
+        Optional<URI> calculatorUrl,
+        Optional<SolarNote> note)
         implements BuildingCheckFact {
 
+    // STUB for #159: the note is not checked yet.
     public SolarPotential {
         Objects.requireNonNull(capacity, "capacity must not be null");
         Objects.requireNonNull(monument, "monument must not be null");

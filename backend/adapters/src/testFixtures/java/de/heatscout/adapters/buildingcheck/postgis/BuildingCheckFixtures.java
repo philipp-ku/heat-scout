@@ -43,7 +43,7 @@ public final class BuildingCheckFixtures {
     /** Data set of the Hamburg heat pump potential. */
     public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
 
-    /** Data set of the Berlin solar potential. */
+    /** Data set of the solar potential of Berlin and Hamburg. */
     public static final String SOLAR_POTENTIAL = "SOLAR_POTENTIAL";
 
     /** Berlin source with a license that requires no attribution. */
@@ -73,6 +73,16 @@ public final class BuildingCheckFixtures {
                     URI.create("https://www.govdata.de/dl-de/zero-2-0")),
             Optional.of("Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)"),
             new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+
+    /** Hamburg source of the solar potential, whose license requires attribution. */
+    public static final FactSource HAMBURG_SOLAR_SOURCE = new FactSource(
+            "DS-HH-06",
+            new License(
+                    "dl-de/by-2-0",
+                    "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                    URI.create("https://www.govdata.de/dl-de/by-2-0")),
+            Optional.of("Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)"),
+            new DataDate(LocalDate.of(2026, 12, 26), DataDateKind.IMPORT_DATE));
 
     /** Berlin source of the ground-source yield, also with a voluntary attribution. */
     public static final FactSource BERLIN_YIELD_SOURCE = new FactSource(
@@ -105,7 +115,7 @@ public final class BuildingCheckFixtures {
             """;
 
     private static final String INSERT_SOLAR_POTENTIAL = """
-            INSERT INTO solar_potential (area_id, suitable_area_m2, module_count, peak_power_kw, monument, calculator_url)
+            INSERT INTO solar_potential (area_id, suitable_area_m2, peak_power_kw, monument, calculator_url, note)
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
@@ -240,15 +250,14 @@ public final class BuildingCheckFixtures {
             statement.setObject(
                     2,
                     solar.capacity()
-                            .map(SolarCapacity::suitableAreaSquareMetres)
+                            .flatMap(SolarCapacity::suitableAreaSquareMetres)
                             .orElse(null),
                     Types.DOUBLE);
             statement.setObject(
-                    3, solar.capacity().map(SolarCapacity::moduleCount).orElse(null), Types.INTEGER);
-            statement.setObject(
-                    4, solar.capacity().map(SolarCapacity::peakPowerKilowatts).orElse(null), Types.DOUBLE);
-            statement.setObject(5, solar.monument().orElse(null), Types.BOOLEAN);
-            statement.setString(6, solar.calculatorUrl().map(URI::toString).orElse(null));
+                    3, solar.capacity().map(SolarCapacity::peakPowerKilowatts).orElse(null), Types.DOUBLE);
+            statement.setObject(4, solar.monument().orElse(null), Types.BOOLEAN);
+            statement.setString(5, solar.calculatorUrl().map(URI::toString).orElse(null));
+            statement.setString(6, solar.note().map(Enum::name).orElse(null));
             statement.executeUpdate();
         }
     }

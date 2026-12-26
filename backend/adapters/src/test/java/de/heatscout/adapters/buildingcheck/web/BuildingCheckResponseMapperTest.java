@@ -314,8 +314,8 @@ class BuildingCheckResponseMapperTest {
     @ValueSource(booleans = {true, false})
     void given_a_building_with_a_suitable_roof_when_mapping_then_power_area_monument_link_and_source_are_given(
             boolean monument) {
-        BuildingCheckLookupResponse response = mapper.toResponse(
-                berlin(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(monument), Optional.of(CALCULATOR_URL))));
+        BuildingCheckLookupResponse response = mapper.toResponse(berlin(
+                solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(monument), Optional.of(CALCULATOR_URL))));
 
         assertThat(response.solarPotential())
                 .isEqualTo(new SolarPotentialResponse(
@@ -332,8 +332,8 @@ class BuildingCheckResponseMapperTest {
     @ParameterizedTest(name = "area {0}")
     @ValueSource(doubles = {0.0, 6.0})
     void given_a_building_with_0_modules_when_mapping_then_there_is_no_suitable_roof_and_no_number(double area) {
-        BuildingCheckLookupResponse response = mapper.toResponse(
-                berlin(solar(new SolarCapacity(area, 0, 0.0), Optional.of(true), Optional.of(CALCULATOR_URL))));
+        BuildingCheckLookupResponse response = mapper.toResponse(berlin(
+                solar(new SolarCapacity(0.0, Optional.of(area)), Optional.of(true), Optional.of(CALCULATOR_URL))));
 
         assertThat(response.solarPotential())
                 .isEqualTo(new SolarPotentialResponse(
@@ -349,8 +349,8 @@ class BuildingCheckResponseMapperTest {
     /** #141 criterion 4: a missing monument value is not the same as false. */
     @Test
     void given_a_building_without_monument_value_and_link_when_mapping_then_both_are_absent() {
-        BuildingCheckLookupResponse response =
-                mapper.toResponse(berlin(solar(new SolarCapacity(2.8, 1, 0.4), Optional.empty(), Optional.empty())));
+        BuildingCheckLookupResponse response = mapper.toResponse(
+                berlin(solar(new SolarCapacity(0.4, Optional.of(2.8)), Optional.empty(), Optional.empty())));
 
         assertThat(response.solarPotential())
                 .isEqualTo(new SolarPotentialResponse(
@@ -362,7 +362,8 @@ class BuildingCheckResponseMapperTest {
     void given_a_solar_potential_when_mapping_then_the_other_fields_are_the_same_as_without_it() {
         LookedUpFact buildingType = type(BuildingTypeCategory.DETACHED_HOUSE, FactRelation.CONTAINS);
         LookedUpFact buildingAge = age(BuildingAgeClass.SINCE_2020, FactRelation.CONTAINS);
-        LookedUpFact solarPotential = solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true), Optional.empty());
+        LookedUpFact solarPotential =
+                solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(true), Optional.empty());
 
         BuildingCheckLookupResponse without = mapper.toResponse(berlin(buildingType, buildingAge));
         BuildingCheckLookupResponse with = mapper.toResponse(berlin(buildingType, buildingAge, solarPotential));
@@ -413,7 +414,8 @@ class BuildingCheckResponseMapperTest {
         LookedUpFact buildingType = type(BuildingTypeCategory.DETACHED_HOUSE, FactRelation.CONTAINS);
         LookedUpFact buildingAge = age(BuildingAgeClass.SINCE_2020, FactRelation.CONTAINS);
         LookedUpFact permission = permission(type, FactRelation.CONTAINS);
-        LookedUpFact solarPotential = solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true), Optional.empty());
+        LookedUpFact solarPotential =
+                solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(true), Optional.empty());
 
         BuildingCheckLookupResponse without =
                 mapper.toResponse(berlin(buildingType, buildingAge, permission, solarPotential));
@@ -461,7 +463,7 @@ class BuildingCheckResponseMapperTest {
 
     private static LookedUpFact solar(SolarCapacity capacity, Optional<Boolean> monument, Optional<URI> calculatorUrl) {
         return new LookedUpFact(
-                new SolarPotential(Optional.of(capacity), monument, calculatorUrl),
+                new SolarPotential(Optional.of(capacity), monument, calculatorUrl, Optional.empty()),
                 FactRelation.CONTAINS,
                 BERLIN_SOLAR_SOURCE);
     }

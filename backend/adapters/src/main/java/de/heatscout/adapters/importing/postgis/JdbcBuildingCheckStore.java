@@ -45,10 +45,11 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static final String INSERT_GEOTHERMAL_PERMISSION =
             "INSERT INTO geothermal_permission (area_id, permission_type) VALUES (?, ?)";
 
+    // STUB for #159: does not store the note yet and needs changeset 0018.
     private static final String INSERT_SOLAR_POTENTIAL = """
             INSERT INTO solar_potential
-                (area_id, suitable_area_m2, module_count, peak_power_kw, monument, calculator_url)
-            VALUES (?, ?, ?, ?, ?, ?)
+                (area_id, suitable_area_m2, peak_power_kw, monument, calculator_url)
+            VALUES (?, ?, ?, ?, ?)
             """;
 
     private static final String INSERT_GROUND_SOURCE_YIELD = """
@@ -148,8 +149,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows buildingTypes = new DetailRows(INSERT_BUILDING_TYPE, Types.VARCHAR);
         DetailRows buildingAges = new DetailRows(INSERT_BUILDING_AGE, Types.VARCHAR);
         DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
-        DetailRows solarPotentials = new DetailRows(
-                INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.INTEGER, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
+        DetailRows solarPotentials =
+                new DetailRows(INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR);
         DetailRows groundSourceYields =
                 new DetailRows(INSERT_GROUND_SOURCE_YIELD, Types.VARCHAR, Types.INTEGER, Types.INTEGER);
         for (int i = 0; i < areas.size(); i++) {
@@ -181,8 +182,9 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static void addSolarPotential(DetailRows rows, long areaId, SolarPotential solar) {
         rows.add(
                 areaId,
-                solar.capacity().map(SolarCapacity::suitableAreaSquareMetres).orElse(null),
-                solar.capacity().map(SolarCapacity::moduleCount).orElse(null),
+                solar.capacity()
+                        .flatMap(SolarCapacity::suitableAreaSquareMetres)
+                        .orElse(null),
                 solar.capacity().map(SolarCapacity::peakPowerKilowatts).orElse(null),
                 solar.monument().orElse(null),
                 solar.calculatorUrl().map(URI::toString).orElse(null));
