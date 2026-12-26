@@ -28,7 +28,7 @@ public final class BuildingCheckResponseMapper {
     private static final GroundSourceYieldResponse NO_YIELD =
             new GroundSourceYieldResponse(FactStatus.NO_INFORMATION, null, null, null, null, null);
     private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
-            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null);
+            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
 
     /** Returns the response for the given result; a fact of the city without a value has only its status. */
     public BuildingCheckLookupResponse toResponse(BuildingCheckResult result) {
@@ -147,6 +147,7 @@ public final class BuildingCheckResponseMapper {
                 suitableRoof.flatMap(SolarCapacity::suitableAreaSquareMetres).orElse(null),
                 potential.monument().orElse(null),
                 potential.calculatorUrl().map(URI::toString).orElse(null),
+                null, // STUB for #147: the note is not mapped yet
                 toSource(lookedUp.source()));
     }
 

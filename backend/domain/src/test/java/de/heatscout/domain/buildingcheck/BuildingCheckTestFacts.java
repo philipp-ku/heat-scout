@@ -15,6 +15,7 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import java.net.URI;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ final class BuildingCheckTestFacts {
     static final FactSource BERLIN_SOURCE = source("DS-BER-01");
     static final FactSource BERLIN_GEOTHERMAL_SOURCE = source("DS-BER-03");
     static final FactSource BERLIN_SOLAR_SOURCE = source("DS-BER-04");
+    static final FactSource HAMBURG_SOLAR_SOURCE = source("DS-HH-06");
     static final FactSource BERLIN_YIELD_SOURCE = source("DS-BER-05");
 
     private BuildingCheckTestFacts() {}
@@ -73,6 +75,16 @@ final class BuildingCheckTestFacts {
 
     static BuildingCheckFact solarWithoutValue() {
         return new SolarPotential(Optional.empty(), Optional.of(false), Optional.empty(), Optional.empty());
+    }
+
+    /** Solar potential in Hamburg whose area contradicts the power: no area, no monument value, but a note. */
+    static BuildingCheckFact solarWithNote(double peakPowerKilowatts) {
+        SolarCapacity capacity = new SolarCapacity(peakPowerKilowatts, Optional.empty());
+        return new SolarPotential(
+                Optional.of(capacity),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(SolarNote.AREA_CONTRADICTS_POWER));
     }
 
     static BuildingCheckFact groundYield(GroundSourceYieldClass yieldClass) {

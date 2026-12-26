@@ -25,6 +25,7 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
@@ -85,6 +86,9 @@ class BuildingCheckLookupControllerTest {
 
     private static final FactSource BERLIN_SOLAR_SOURCE =
             new FactSource("DS-BER-04", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
+
+    private static final FactSource HAMBURG_SOLAR_SOURCE = new FactSource(
+            "DS-HH-06", HAMBURG_SOURCE.license(), Optional.of("Freie und Hansestadt Hamburg (LGV)"), DATA_DATE);
 
     private static final FactSource BERLIN_YIELD_SOURCE =
             new FactSource("DS-BER-05", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
@@ -169,7 +173,8 @@ class BuildingCheckLookupControllerTest {
                       "dataDateKind": "IMPORT_DATE"
                     }
                   },
-                  "heatPumpAirSource": { "status": "NO_INFORMATION" }
+                  "heatPumpAirSource": { "status": "NO_INFORMATION" },
+                  "solarPotential": { "status": "NO_INFORMATION" }
                 }
                 """));
     }
@@ -345,15 +350,37 @@ class BuildingCheckLookupControllerTest {
                 .isEqualTo(json.readTree("{ \"status\": \"NO_INFORMATION\" }"));
     }
 
-    /** #141, out of scope: Hamburg follows with #147. */
+    /** #147 criteria 1 and 3: the note is a code; area and monument are omitted and not null. */
     @Test
-    void given_Hamburg_when_posting_then_the_json_has_no_solar_potential() throws Exception {
-        candidates.result = List.of(groundSource(64));
+    void given_Hamburg_with_a_noted_solar_potential_when_posting_then_the_json_has_the_agreed_fields_only()
+            throws Exception {
+        SolarPotential potential = new SolarPotential(
+                Optional.of(new SolarCapacity(12.5, Optional.empty())),
+                Optional.empty(),
+                Optional.of(URI.create("https://hamburg.o.geoplex.de/solar/app?building=5001")),
+                Optional.of(SolarNote.AREA_CONTRADICTS_POWER));
+        candidates.result = List.of(new FactCandidate(potential, "5001", true, 0.0, HAMBURG_SOLAR_SOURCE));
 
         MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
 
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(jsonOf(response).has("solarPotential")).isFalse();
+        assertThat(jsonOf(response).path("solarPotential")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "suitableRoof": true,
+                  "peakPowerKilowatts": 12.5,
+                  "calculatorUrl": "https://hamburg.o.geoplex.de/solar/app?building=5001",
+                  "note": "AREA_CONTRADICTS_POWER",
+                  "source": {
+                    "sourceId": "DS-HH-06",
+                    "attributionText": "Freie und Hansestadt Hamburg (LGV)",
+                    "licenseName": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+                    "dataDate": "2026-12-24",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """));
     }
 
     /** US-307 AC1 to AC3: the yield is returned also where geothermal use is not permitted. */

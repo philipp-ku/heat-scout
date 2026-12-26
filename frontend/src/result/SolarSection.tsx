@@ -1,5 +1,5 @@
 import { Trans, useTranslation } from 'react-i18next'
-import type { BuildingCheckLookupResponse, SolarPotential } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, FoundAddress, SolarPotential } from '../api/types.ts'
 import { formatNumber } from '../i18n/formatNumber.ts'
 import { ExternalLink } from './ExternalLink.tsx'
 import { LookupSection } from './LookupSection.tsx'
@@ -7,6 +7,8 @@ import { SourceNote } from './SourceNote.tsx'
 import type { Lookup } from './useLookup.ts'
 
 interface SolarSectionProps {
+  /** STUB for #147: not used yet. */
+  readonly city: FoundAddress['city']
   readonly lookup: Lookup<BuildingCheckLookupResponse>
 }
 

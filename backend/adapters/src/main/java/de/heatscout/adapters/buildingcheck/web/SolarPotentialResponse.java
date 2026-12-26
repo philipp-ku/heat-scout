@@ -1,6 +1,7 @@
 package de.heatscout.adapters.buildingcheck.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -13,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param suitableAreaSquareMetres suitable roof area in m², or {@code null}
  * @param monument whether the building is marked as a monument, or {@code null}
  * @param calculatorUrl page of the building in the city's solar calculator, or {@code null}
+ * @param note STUB for #147: always {@code null}, and not described in the schema yet
  * @param source source of the value, or {@code null}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -51,5 +53,7 @@ public record SolarPotentialResponse(
                 description = "Page of the building in the solar calculator of the city; omitted if the source gives"
                         + " no usable link.")
         String calculatorUrl,
+
+        SolarNote note,
 
         @Schema(description = "Source of the value.") FactSourceResponse source) {}

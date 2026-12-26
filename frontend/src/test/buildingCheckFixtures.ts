@@ -1,7 +1,7 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03, DS-BER-04
-// and DS-BER-05.
+// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03, DS-BER-04,
+// DS-BER-05 and DS-HH-06.
 import type {
   BuildingAge,
   BuildingCheckLookupResponse,
@@ -36,12 +36,15 @@ export function potentialOf(
   return { status: 'AVAILABLE', buildingSharePercent, relation: 'CONTAINS', source: heatPumpSource, ...fields }
 }
 
-/** The answer for a Hamburg address. */
+export const noSolarPotential: SolarPotential = { status: 'NO_INFORMATION' }
+
+/** The answer for a Hamburg address, by default without a solar potential. */
 export function hamburgPotentials(
   heatPumpGroundSource: HeatPumpPotential,
   heatPumpAirSource: HeatPumpPotential,
+  solarPotential: SolarPotential = noSolarPotential,
 ): BuildingCheckLookupResponse {
-  return { city: 'HAMBURG', heatPumpGroundSource, heatPumpAirSource }
+  return { city: 'HAMBURG', heatPumpGroundSource, heatPumpAirSource, solarPotential }
 }
 
 export const bothPotentialsResponse = hamburgPotentials(potentialOf(64), potentialOf(100))
@@ -158,8 +161,6 @@ export const solarSource: FactSource = {
 
 export const SOLAR_CALCULATOR_URL = 'https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6'
 
-export const noSolarPotential: SolarPotential = { status: 'NO_INFORMATION' }
-
 /** The potential of a building with a suitable roof, by default not a monument. */
 export function solarPotentialOf(
   peakPowerKilowatts: number,
@@ -185,6 +186,52 @@ export const noSuitableRoof: SolarPotential = {
   monument: false,
   calculatorUrl: SOLAR_CALCULATOR_URL,
   source: solarSource,
+}
+
+export const HAMBURG_SOLAR_ATTRIBUTION =
+  'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)'
+
+export const hamburgSolarSource: FactSource = {
+  sourceId: 'DS-HH-06',
+  attributionText: HAMBURG_SOLAR_ATTRIBUTION,
+  licenseName: 'Datenlizenz Deutschland – Namensnennung – Version 2.0',
+  licenseUrl: 'https://www.govdata.de/dl-de/by-2-0',
+  dataDate: '2026-12-26',
+  dataDateKind: 'IMPORT_DATE',
+}
+
+export const HAMBURG_SOLAR_CALCULATOR_URL = 'https://hamburg.o.geoplex.de/solar/app?building=5001'
+
+/** The potential of a Hamburg building with a suitable roof; Hamburg never states whether it is a monument. */
+export function hamburgSolarPotentialOf(
+  peakPowerKilowatts: number,
+  suitableAreaSquareMetres?: number,
+  fields: Pick<SolarPotential, 'note'> = {},
+): SolarPotential {
+  return {
+    status: 'AVAILABLE',
+    suitableRoof: true,
+    peakPowerKilowatts,
+    ...(suitableAreaSquareMetres !== undefined && { suitableAreaSquareMetres }),
+    calculatorUrl: HAMBURG_SOLAR_CALCULATOR_URL,
+    source: hamburgSolarSource,
+    ...fields,
+  }
+}
+
+/** A Hamburg building whose area contradicts the power: the API gives a note instead of the area. */
+export const hamburgSolarWithNote = hamburgSolarPotentialOf(12.5, undefined, { note: 'AREA_CONTRADICTS_POWER' })
+
+/** A Hamburg building without a suitable roof area; the source has no calculator page for it. */
+export const noSuitableHamburgRoof: SolarPotential = {
+  status: 'AVAILABLE',
+  suitableRoof: false,
+  source: hamburgSolarSource,
+}
+
+/** The answer for a Hamburg address with the given solar potential; the heat pump potentials always have a value. */
+export function hamburgSolar(solarPotential: SolarPotential): BuildingCheckLookupResponse {
+  return hamburgPotentials(potentialOf(64), potentialOf(100), solarPotential)
 }
 
 export type HeatPumpHintLevel = NonNullable<HeatPumpHint['level']>

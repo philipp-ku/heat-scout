@@ -422,6 +422,8 @@ export interface components {
             calculatorUrl?: string;
             /** @description Whether the data mark the building as a monument; omitted if the source gives no usable value. */
             monument?: boolean;
+            /** @enum {string} */
+            note?: "AREA_CONTRADICTS_POWER";
             /**
              * Format: double
              * @description Possible peak power of the whole building in kWp. The source states no unit; kWp is inferred from its data. Omitted if suitableRoof is false.

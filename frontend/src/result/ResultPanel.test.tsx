@@ -1,11 +1,12 @@
 import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lookUpBuildingCheck } from '../api/lookUpBuildingCheck.ts'
 import { type LookupOutcome, lookUpHeatSupplyArea } from '../api/lookUpHeatSupplyArea.ts'
 import type { PostOutcome } from '../api/postJson.ts'
 import type { BuildingCheckLookupResponse, HeatSupplyAreaLookupResponse } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
-import { jungfernstieg1, torstrasse1, torstrasse11 } from '../test/addressFixtures.ts'
+import { jungfernstieg1, jungfernstieg7, torstrasse1, torstrasse11 } from '../test/addressFixtures.ts'
 import {
   berlinBuildingCheckResponse,
   berlinBuildings,
@@ -16,6 +17,8 @@ import {
   buildingTypeOf,
   geothermalPermissionOf,
   groundSourceYieldOf,
+  hamburgSolar,
+  hamburgSolarWithNote,
   noGeothermalPermission,
   noSuitableRoof,
 } from '../test/buildingCheckFixtures.ts'
@@ -43,6 +46,7 @@ const buildingCheckMock = vi.mocked(lookUpBuildingCheck)
 const PANEL_NAME = 'Heat supply at this address'
 const HEAT_PUMP_NAME = 'Heat pumps in the area of your address'
 const BUILDINGS_NAME = 'Buildings in your block'
+const SOLAR_NAME = 'Solar power from the roof'
 const LABEL_CONTAINS = 'Area of your address'
 const LABEL_NEAREST = 'Nearest area'
 const LABEL_NEARBY = 'Adjacent area'
@@ -77,6 +81,11 @@ async function renderAreas(response: HeatSupplyAreaLookupResponse): Promise<HTML
 
 function panel(): HTMLElement {
   return screen.getByRole('region', { name: PANEL_NAME })
+}
+
+/** The headings of the sections in the order in which they are read. */
+function sectionTitles(): (string | null)[] {
+  return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
 }
 
 /** The earlier states of an area, one list item each. */
@@ -390,7 +399,7 @@ describe('ResultPanel', () => {
 
       expect(await screen.findByText('64 % of the buildings')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: BUILDINGS_NAME })).not.toBeInTheDocument()
-      expect(screen.getAllByRole('region')).toHaveLength(2)
+      expect(screen.getAllByRole('region')).toHaveLength(3)
     })
 
     it('given a failed building check, when the panel is shown, then the heat supply result stays and the building section shows an error', async () => {
@@ -436,7 +445,6 @@ describe('ResultPanel', () => {
   // The criteria numbers below are those of #114.
   describe('#114: geothermal section and shared building check', () => {
     const GEOTHERMAL_NAME = 'Geothermal energy at your address'
-    const SOLAR_NAME = 'Solar power from the roof'
     const GEOTHERMAL_VALUE = 'At least the first borehole must be supervised by a geologist.'
     const NOT_PERMITTED_VALUE = 'Air-source heat pumps are not affected by this.'
     const GEOTHERMAL_FAILED = 'The information on geothermal use is currently unavailable. Please try again later.'
@@ -448,11 +456,6 @@ describe('ResultPanel', () => {
 
     function sectionNamed(name: string): HTMLElement {
       return screen.getByRole('region', { name })
-    }
-
-    /** The headings of the sections in the order in which they are read. */
-    function sectionTitles(): (string | null)[] {
-      return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     }
 
     beforeEach(() => {
@@ -477,7 +480,7 @@ describe('ResultPanel', () => {
       renderPanel(jungfernstieg1)
 
       expect(await screen.findByText(HEAT_PUMP_VALUE)).toBeInTheDocument()
-      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME])
+      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME, SOLAR_NAME])
       expect(screen.queryByText(/geothermal/i)).not.toBeInTheDocument()
       expect(buildingCheckMock).toHaveBeenCalledTimes(1)
       expect(buildingCheckMock).toHaveBeenCalledWith(jungfernstieg1, expect.any(AbortSignal))
@@ -490,7 +493,7 @@ describe('ResultPanel', () => {
       renderPanel(jungfernstieg1)
 
       await screen.findByText('The information on heat pumps is currently unavailable. Please try again later.')
-      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME])
+      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME, SOLAR_NAME])
       expect(screen.queryByText(/geothermal/i)).not.toBeInTheDocument()
     })
 
@@ -560,7 +563,7 @@ describe('ResultPanel', () => {
       rerender(<ResultPanel address={jungfernstieg1} />)
 
       expect(await screen.findByText(HEAT_PUMP_VALUE)).toBeInTheDocument()
-      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME])
+      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME, SOLAR_NAME])
     })
 
     it('given German (AC9), when the building check fails, then each Berlin section shows its own German error', async () => {
@@ -740,21 +743,14 @@ describe('ResultPanel', () => {
 
   // The criteria numbers below are those of #141.
   describe('#141: solar section', () => {
-    const SOLAR_NAME = 'Solar power from the roof'
     const SOLAR_VALUE = 'Up to 12 kWp possible'
     const NO_SUITABLE_ROOF = 'The data show no suitable roof area for this building.'
     const SOLAR_FAILED = 'The information on the solar potential is currently unavailable. Please try again later.'
-    const HEAT_PUMP_VALUE = '64 % of the buildings'
 
     type Outcome = PostOutcome<BuildingCheckLookupResponse>
 
     function solarSection(): HTMLElement {
       return screen.getByRole('region', { name: SOLAR_NAME })
-    }
-
-    /** The headings of the sections in the order in which they are read. */
-    function sectionTitles(): (string | null)[] {
-      return screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     }
 
     beforeEach(() => {
@@ -776,17 +772,6 @@ describe('ResultPanel', () => {
       ])
       expect(buildingCheckMock).toHaveBeenCalledTimes(1)
       expect(buildingCheckMock).toHaveBeenCalledWith(torstrasse1, expect.any(AbortSignal))
-    })
-
-    it('given a Hamburg address, when the panel is shown, then there is no solar section', async () => {
-      answerWith(hamburgInsideResponse)
-      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: bothPotentialsResponse })
-
-      renderPanel(jungfernstieg1)
-
-      expect(await screen.findByText(HEAT_PUMP_VALUE)).toBeInTheDocument()
-      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME])
-      expect(screen.queryByText(/solar/i)).not.toBeInTheDocument()
     })
 
     it('given a pending building check, when it fails, then the solar section changes from loading to its own error and the heat supply result stays', async () => {
@@ -813,6 +798,76 @@ describe('ResultPanel', () => {
       expect(await within(solarSection()).findByText(NO_SUITABLE_ROOF)).toBeInTheDocument()
       expect(screen.queryByText(SOLAR_VALUE)).not.toBeInTheDocument()
       expect(buildingCheckMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  // The criteria numbers below are those of #147.
+  describe('#147: solar section of Hamburg', () => {
+    const HEAT_PUMP_VALUE = '64 % of the buildings'
+    const SOLAR_FAILED = 'The information on the solar potential is currently unavailable. Please try again later.'
+    const NOTE_TEXT = /does not match the possible power/
+
+    function solarSection(): HTMLElement {
+      return screen.getByRole('region', { name: SOLAR_NAME })
+    }
+
+    function findNoteButton(): Promise<HTMLElement> {
+      return screen.findByRole('button', { name: 'Note' })
+    }
+
+    beforeEach(() => {
+      answerWith(hamburgInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: hamburgSolar(hamburgSolarWithNote) })
+    })
+
+    it('given a Hamburg address (AC1), when the panel is shown, then the solar section follows the heat pump section as the last one and one request fills both', async () => {
+      renderPanel(jungfernstieg1)
+
+      expect(await screen.findByText(HEAT_PUMP_VALUE)).toBeInTheDocument()
+      expect(within(solarSection()).getByText('Up to 12.5 kWp possible')).toBeInTheDocument()
+      expect(
+        within(solarSection()).getByRole('link', { name: 'Continue in the solar calculator of the city of Hamburg' }),
+      ).toBeInTheDocument()
+      expect(sectionTitles()).toEqual([PANEL_NAME, HEAT_PUMP_NAME, SOLAR_NAME])
+      expect(buildingCheckMock).toHaveBeenCalledTimes(1)
+      expect(buildingCheckMock).toHaveBeenCalledWith(jungfernstieg1, expect.any(AbortSignal))
+    })
+
+    it('given a failed building check, when the panel is shown, then the solar section shows its own error', async () => {
+      buildingCheckMock.mockResolvedValue({ kind: 'failed' })
+
+      renderPanel(jungfernstieg1)
+
+      expect(await screen.findByText(SOLAR_FAILED)).toBeInTheDocument()
+      expect(solarSection()).toContainElement(screen.getByText(SOLAR_FAILED))
+      expect(await within(panel()).findByText(HAMBURG_EXISTING)).toBeInTheDocument()
+    })
+
+    it('given an opened note (AC4), when another address with the same note is chosen, then the note is closed again after one more request', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderPanel(jungfernstieg1)
+      await user.click(await findNoteButton())
+      expect(screen.getByText(NOTE_TEXT)).toBeVisible()
+
+      rerender(<ResultPanel address={jungfernstieg7} />)
+
+      expect(await findNoteButton()).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryAllByText(NOTE_TEXT).filter((text) => text.closest('[hidden]') === null)).toEqual([])
+      expect(buildingCheckMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('given an opened note, when a Berlin address is chosen, then nothing of the note is left', async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderPanel(jungfernstieg1)
+      await user.click(await findNoteButton())
+      answerWith(berlinInsideResponse)
+      buildingCheckMock.mockResolvedValue({ kind: 'answer', response: berlinBuildingCheckResponse })
+
+      rerender(<ResultPanel address={torstrasse1} />)
+
+      expect(await within(solarSection()).findByText('Up to 12 kWp possible')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Note' })).not.toBeInTheDocument()
+      expect(screen.queryByText(NOTE_TEXT)).not.toBeInTheDocument()
     })
   })
 

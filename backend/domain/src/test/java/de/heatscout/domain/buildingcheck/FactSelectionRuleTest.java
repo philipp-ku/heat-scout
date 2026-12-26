@@ -3,6 +3,7 @@ package de.heatscout.domain.buildingcheck;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_YIELD_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
@@ -13,6 +14,7 @@ import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYie
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYieldWithoutValue;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.outside;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithNote;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithoutValue;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.source;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
@@ -303,6 +305,50 @@ class FactSelectionRuleTest {
                         new LookedUpFact(
                                 type(BuildingTypeCategory.TERRACED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE),
                         new LookedUpFact(solar(30), FactRelation.CONTAINS, BERLIN_SOLAR_SOURCE));
+    }
+
+    // --- solar potential of Hamburg (#147): the same rule for single buildings ---
+
+    /** #147 criteria 1 and 3: the note is part of the fact. */
+    @Test
+    void given_exactly_one_containing_building_in_Hamburg_when_selecting_then_its_value_with_the_note_is_the_fact() {
+        BuildingCheckResult result = selectInHamburg(
+                outside(solar(10), KEY_1, 0.01, HAMBURG_SOLAR_SOURCE),
+                contained(solarWithNote(12.5), KEY_2, HAMBURG_SOLAR_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(solarWithNote(12.5), FactRelation.CONTAINS, HAMBURG_SOLAR_SOURCE));
+    }
+
+    /** #147 criterion 2: 19 of 45,858 Hamburg addresses are inside two buildings. */
+    @Test
+    void given_two_containing_buildings_in_Hamburg_when_selecting_then_the_fact_is_absent() {
+        assertThat(selectInHamburg(
+                                contained(solar(10), KEY_1, HAMBURG_SOLAR_SOURCE),
+                                contained(solar(30), KEY_2, HAMBURG_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
+    }
+
+    /** #147 criterion 2: the nearest area still counts for the heat pumps, but never the nearest building. */
+    @Test
+    void given_only_a_building_nearby_in_Hamburg_when_selecting_then_only_the_heat_pump_potential_is_the_fact() {
+        BuildingCheckResult result = selectInHamburg(
+                outside(solar(30), KEY_1, 0.01, HAMBURG_SOLAR_SOURCE),
+                outside(groundSource(64), KEY_1, 0.01, HAMBURG_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(groundSource(64), FactRelation.NEAREST, HAMBURG_SOURCE));
+    }
+
+    /** #147 criterion 2. */
+    @Test
+    void given_a_containing_building_without_a_value_in_Hamburg_when_selecting_then_the_fact_is_absent() {
+        assertThat(selectInHamburg(
+                                contained(solarWithoutValue(), KEY_2, HAMBURG_SOLAR_SOURCE),
+                                outside(solar(30), KEY_1, 0.01, HAMBURG_SOLAR_SOURCE))
+                        .facts())
+                .isEmpty();
     }
 
     // --- ground-source yield (#142): the rule for areas ---

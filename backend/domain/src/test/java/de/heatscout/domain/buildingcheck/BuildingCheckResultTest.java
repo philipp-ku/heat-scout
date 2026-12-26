@@ -4,6 +4,7 @@ import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_GE
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_YIELD_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
@@ -11,6 +12,7 @@ import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSou
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYield;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.permission;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithNote;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.type;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -218,14 +220,18 @@ class BuildingCheckResultTest {
         assertThat(result.factOf(BuildingCheckKind.BUILDING_AGE)).contains(BUILDING_AGE);
     }
 
-    /** #141, out of scope: Hamburg follows with #147. */
+    /** #147 criterion 1: Hamburg has the fact, too, and still no heat pump hint. */
     @Test
-    void given_Hamburg_with_a_solar_potential_when_created_then_it_fails() {
-        LookedUpFact solarPotential = solarPotential(30);
+    void given_Hamburg_with_a_solar_potential_when_created_then_it_is_found_by_its_kind_and_there_is_no_hint() {
+        LookedUpFact solarPotential =
+                new LookedUpFact(solarWithNote(12.5), FactRelation.CONTAINS, HAMBURG_SOLAR_SOURCE);
 
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, solarPotential)))
-                .withMessageContaining("SOLAR_POTENTIAL");
+        BuildingCheckResult result =
+                new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, AIR_SOURCE, solarPotential));
+
+        assertThat(result.factOf(BuildingCheckKind.SOLAR_POTENTIAL)).contains(solarPotential);
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE)).contains(GROUND_SOURCE);
+        assertThat(result.heatPumpHint()).isEmpty();
     }
 
     /** #141 criterion 6: the solar potential does not change the hint, whether there is a level or not. */
