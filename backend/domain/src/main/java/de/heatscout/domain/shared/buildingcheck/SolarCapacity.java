@@ -1,5 +1,6 @@
 package de.heatscout.domain.shared.buildingcheck;
 
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -11,14 +12,15 @@ import java.util.Optional;
  */
 public record SolarCapacity(double peakPowerKilowatts, Optional<Double> suitableAreaSquareMetres) {
 
-    // STUB for #159: the area is not checked yet.
     public SolarCapacity {
         requireFiniteAndNotNegative(peakPowerKilowatts, "peakPowerKilowatts");
+        Objects.requireNonNull(suitableAreaSquareMetres, "suitableAreaSquareMetres must not be null");
+        suitableAreaSquareMetres.ifPresent(area -> requireFiniteAndNotNegative(area, "suitableAreaSquareMetres"));
     }
 
     /** Returns whether the roof has a suitable area, which means a power above 0. */
     public boolean hasSuitableRoofArea() {
-        throw new UnsupportedOperationException("STUB for #159");
+        return peakPowerKilowatts > 0;
     }
 
     private static void requireFiniteAndNotNegative(double value, String name) {

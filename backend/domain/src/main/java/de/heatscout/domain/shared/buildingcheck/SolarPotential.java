@@ -19,11 +19,11 @@ public record SolarPotential(
         Optional<SolarNote> note)
         implements BuildingCheckFact {
 
-    // STUB for #159: the note is not checked yet.
     public SolarPotential {
         Objects.requireNonNull(capacity, "capacity must not be null");
         Objects.requireNonNull(monument, "monument must not be null");
         Objects.requireNonNull(calculatorUrl, "calculatorUrl must not be null");
+        Objects.requireNonNull(note, "note must not be null");
     }
 
     @Override

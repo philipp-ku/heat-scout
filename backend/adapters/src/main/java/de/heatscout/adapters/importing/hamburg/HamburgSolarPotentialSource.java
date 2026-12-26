@@ -1,18 +1,33 @@
 package de.heatscout.adapters.importing.hamburg;
 
+import de.heatscout.adapters.importing.wfs.BuildingCheckLayerCollector.FactReading;
+import de.heatscout.adapters.importing.wfs.WfsAreaGeometry;
+import de.heatscout.adapters.importing.wfs.WfsFeature;
 import de.heatscout.adapters.importing.wfs.WfsFeatureParser;
 import de.heatscout.domain.shared.License;
+import de.heatscout.domain.shared.buildingcheck.BuildingCheckArea;
+import de.heatscout.domain.shared.heatsupply.City;
+import de.heatscout.domain.shared.heatsupply.SourceReference;
 import de.heatscout.usecases.importing.BuildingCheckSource;
 import de.heatscout.usecases.importing.DataSet;
+import de.heatscout.usecases.importing.HeatSupplySourceException;
 import de.heatscout.usecases.importing.ImportedBuildingCheckArea;
 import de.heatscout.usecases.importing.SourceAnomaly;
 import de.heatscout.usecases.importing.SourceDescription;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
-/** Reads the solar potential of every Hamburg building (DS-HH-06). STUB for #159: only the constants are real. */
+/**
+ * Reads the solar potential of every Hamburg building (DS-HH-06) with one GetFeature request and hands the buildings
+ * over in batches while the response is parsed (US-306, ADR-0015). Only the keys and anomalies of the earlier batches
+ * are kept in memory, never their areas.
+ */
 public final class HamburgSolarPotentialSource implements BuildingCheckSource {
 
     /** Id of the Hamburg solar potential source in docs/data-sources.md. */
@@ -52,13 +67,120 @@ public final class HamburgSolarPotentialSource implements BuildingCheckSource {
             "de.hh.up:calcurl_pv",
             "de.hh.up:" + GEOMETRY);
 
-    /** STUB for #159: the arguments are neither checked nor kept. */
-    public HamburgSolarPotentialSource(
-            HamburgWfsClient client, WfsFeatureParser parser, HamburgSolarPotentialValueMapper mapper, int batchSize) {}
+    private static final String LAYER = "gebaeude";
 
-    /** STUB for #159. */
+    private final HamburgWfsClient client;
+    private final WfsFeatureParser parser;
+    private final HamburgSolarPotentialValueMapper mapper;
+    private final int batchSize;
+
+    /**
+     * Creates the source.
+     *
+     * @param client client of the layer {@link #TYPE_NAME} with the {@link #PROPERTY_NAMES}
+     * @param parser parser for the features of the layer
+     * @param mapper mapper of the source values
+     * @param batchSize largest number of buildings per batch, strictly positive
+     */
+    public HamburgSolarPotentialSource(
+            HamburgWfsClient client, WfsFeatureParser parser, HamburgSolarPotentialValueMapper mapper, int batchSize) {
+        this.client = Objects.requireNonNull(client, "client must not be null");
+        this.parser = Objects.requireNonNull(parser, "parser must not be null");
+        this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
+        if (batchSize <= 0) {
+            throw new IllegalArgumentException("batchSize must be positive but was " + batchSize);
+        }
+        this.batchSize = batchSize;
+    }
+
+    /**
+     * Reads all buildings in the order of the response; the last batch holds the rest and no batch is empty. An
+     * unusable value is treated as missing and reported as anomaly, like an invalid geometry. The source repeats a few
+     * building ids with different polygons (R-041): the second polygon gets the key {@code <id>-2}, and the id is
+     * reported.
+     *
+     * @throws HeatSupplySourceException if the layer cannot be read or is empty, a building has no geometry, or the
+     *     number of buildings differs from the hits count
+     */
     @Override
     public List<SourceAnomaly> read(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
-        throw new UnsupportedOperationException("STUB for #159");
+        BuildingBatches batches = new BuildingBatches(batchConsumer);
+        long announcedCount = client.fetchAll(in -> parser.parse(in, batches::add));
+        requireAnnouncedCount(batches.buildingCount(), announcedCount);
+        batches.flush();
+        return batches.anomalies();
+    }
+
+    private static void requireAnnouncedCount(int parsed, long announced) {
+        if (parsed != announced) {
+            throw new HeatSupplySourceException(
+                    "WFS returned " + parsed + " features but announced " + announced + " in the hits response");
+        }
+        if (parsed == 0) {
+            throw new HeatSupplySourceException("layer " + LAYER + " is empty");
+        }
+    }
+
+    /** Collects the areas of the parsed buildings into batches, and the anomalies of all buildings. */
+    private final class BuildingBatches {
+
+        private final Consumer<List<ImportedBuildingCheckArea>> batchConsumer;
+        private final Set<String> storedKeys = new HashSet<>();
+        private final List<SourceAnomaly> anomalies = new ArrayList<>();
+        private List<ImportedBuildingCheckArea> batch = new ArrayList<>();
+
+        BuildingBatches(Consumer<List<ImportedBuildingCheckArea>> batchConsumer) {
+            this.batchConsumer = batchConsumer;
+        }
+
+        void add(WfsFeature delivered) {
+            WfsFeature building = withUniqueKey(delivered);
+            FactReading reading = mapper.toSolarPotential(building);
+            WfsAreaGeometry geometry = WfsAreaGeometry.of(building, SOURCE_SRID);
+            anomalies.addAll(reading.anomalies());
+            geometry.anomaly().ifPresent(anomalies::add);
+            batch.add(new ImportedBuildingCheckArea(
+                    new BuildingCheckArea(
+                            City.HAMBURG, new SourceReference(SOURCE_ID, building.areaKey()), reading.fact()),
+                    geometry.areaGeometry()));
+            if (batch.size() == batchSize) {
+                flush();
+            }
+        }
+
+        void flush() {
+            if (!batch.isEmpty()) {
+                List<ImportedBuildingCheckArea> full = batch;
+                batch = new ArrayList<>();
+                batchConsumer.accept(full);
+            }
+        }
+
+        /** Every building has a stored key of its own, so this counts repeated ids as well. */
+        int buildingCount() {
+            return storedKeys.size();
+        }
+
+        List<SourceAnomaly> anomalies() {
+            return anomalies;
+        }
+
+        private WfsFeature withUniqueKey(WfsFeature building) {
+            String id = building.areaKey();
+            if (storedKeys.add(id)) {
+                return building;
+            }
+            String key = nextFreeKey(id);
+            anomalies.add(new SourceAnomaly(key, AREA_KEY, id));
+            return new WfsFeature(key, building.values(), building.geometry());
+        }
+
+        private String nextFreeKey(String id) {
+            int number = 2;
+            while (!storedKeys.add(id + "-" + number)) {
+                number++;
+            }
+            return id + "-" + number;
+        }
     }
 }
