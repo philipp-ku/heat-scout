@@ -45,6 +45,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-038 | Which brand colours and typeface does HeatScout use, may the colours of the map categories change, and is there a dark mode? | US-703. Today the controls are blue, the typeface is the system font and the map categories have their own colours (#77). Proposal by Claude: keep the map colours, choose a brand colour that differs from them, use an openly licensed typeface hosted by HeatScout, and leave out dark mode for the prototype. | developer | open | |
 | Q-039 | In which unit does DS-BER-04 give the solar power, and how does an address find its building? | US-306, #141. Neither the schema nor the descriptions state a unit. An address point is not always inside a building. | developer | partly answered | Unit: kWp, inferred and not stated by the provider. Building: only if the address point is inside exactly one building, decided by the developer on 2026-12-25 in [ADR-0016](adr/0016-facts-of-a-single-building.md). See [R-039](#r-039-q-039-solar-potential-of-berlin-buildings). |
 | Q-040 | What does the restriction for areas with artesian groundwater in DS-BER-05 (`restrikt_gespanntes`) mean for a permit? | US-307, #142. The schema describes the attribute as a restriction of geothermal use in areas with artesian (confined) groundwater. No measure of DS-BER-03 corresponds to it, and the consequence for a permit is not documented. | developer | open | Not shown until it is answered. See [R-040](#r-040-q-040-ground-source-yield-in-berlin). |
+| Q-041 | Why does the suitable roof area (`pvarea`) of some Hamburg buildings in DS-HH-06 not match their power? | US-306, #159. The metadata define both values but do not explain the difference. The app shows the power without the area and a note (decided by the developer on 2026-12-26). | developer | open | Measurements: [R-041](#r-041-q-041-solar-potential-of-hamburg-buildings). |
 
 ## Research notes
 
@@ -545,3 +546,40 @@ protection areas:
 sampled addresses. The areas with artesian groundwater match none: 342 of the
 20,000 addresses are in one, and for 110 of them DS-BER-03 names no further
 measures.
+
+### R-041: Q-041 Solar potential of Hamburg buildings
+
+Checked on 2026-12-25 with all 384,908 buildings of the layer `gebaeude`
+(DS-HH-06) and the first 45,858 address points that DS-HH-05 delivered (15 %
+of all, not a random sample), in EPSG:25832.
+
+**Assignment of addresses.** 43,155 addresses (94.1 %) are inside exactly one
+building, 2,684 (5.9 %) in none and 19 in two.
+
+**Class and power.** `eignung` and `power` match for every building:
+
+| Class in `eignung` | Buildings | `power` | Assigned addresses |
+|---|---|---|---|
+| 1, 2, 3: suitable | 278,674 | above 0 | 39,404 (91.3 %) |
+| 6: low irradiation, less suitable, to be checked on site | 96,839 | 0 | 3,648 (8.5 %) |
+| 8: no building recognised | 9,070 | 0 | 99 (0.2 %) |
+| 0: insufficient data quality | 325 | 0 | 4 |
+
+**Area and power.**
+
+- 3,703 buildings have a power but an area of 0. A further 9,572 have more
+  than 0.25 kWp per m². Half of all buildings with a power are at 0.14 kWp per
+  m² or below. Together 580 of the assigned addresses (1.3 %) are affected.
+- For four such buildings the roof sides were read as well. Their area for
+  solar thermal use (`pvareat`) is much larger and fits the power. So the
+  power is probably right and the area wrong; this is an inference.
+- 41,881 buildings of class 6 have an area above 0 without any power.
+
+**Other findings.**
+
+- Ten building ids occur twice, with equal values and different polygons.
+- `calcurl_pv` is filled for exactly the buildings with a power and always
+  starts with `https://hamburg.o.geoplex.de/solar/app`. One link was opened: it
+  leads to `hamburg.plexmap.de` with the building already selected.
+- The layer has no monument flag and no module count, although the metadata
+  mention a module count.
