@@ -3,6 +3,7 @@ import type { FoundAddress, HeatSupplyAreaLookupResponse } from '../api/types.ts
 import { AreaResult } from './AreaResult.tsx'
 import { BuildingSection } from './BuildingSection.tsx'
 import { GeothermalSection } from './GeothermalSection.tsx'
+import { HeatingMixSection } from './HeatingMixSection.tsx'
 import { heatNetworkOptionOf } from './heatNetworkOption.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
@@ -31,7 +32,12 @@ export function ResultPanel({ address }: ResultPanelProps) {
           <SolarSection lookup={buildingCheck} />
         </>
       )}
-      {address.city === 'HAMBURG' && <HeatPumpSection lookup={buildingCheck} />}
+      {address.city === 'HAMBURG' && (
+        <>
+          <HeatingMixSection lookup={buildingCheck} />
+          <HeatPumpSection lookup={buildingCheck} />
+        </>
+      )}
     </div>
   )
 }

@@ -9,6 +9,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import java.net.URI;
@@ -19,6 +21,8 @@ public final class BuildingCheckResponseMapper {
 
     private static final HeatPumpPotentialResponse NO_POTENTIAL =
             new HeatPumpPotentialResponse(FactStatus.NO_INFORMATION, null, null, null);
+    private static final HeatingMixResponse NO_HEATING_MIX =
+            new HeatingMixResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
     private static final BuildingTypeResponse NO_TYPE =
             new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final BuildingAgeResponse NO_AGE =
@@ -38,7 +42,7 @@ public final class BuildingCheckResponseMapper {
                         result.city(),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE),
-                        null, // STUB (#111): the heating mix is not mapped yet
+                        heatingMixOf(result),
                         null,
                         null,
                         null,
@@ -64,6 +68,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(kind)
                 .map(lookedUp -> toPotential((HeatPumpPotential) lookedUp.fact(), lookedUp))
                 .orElse(NO_POTENTIAL);
+    }
+
+    private static HeatingMixResponse heatingMixOf(BuildingCheckResult result) {
+        return result.factOf(BuildingCheckKind.HEATING_MIX)
+                .map(lookedUp -> toHeatingMix((HeatingMix) lookedUp.fact(), lookedUp))
+                .orElse(NO_HEATING_MIX);
     }
 
     private static BuildingTypeResponse buildingTypeOf(BuildingCheckResult result) {
@@ -106,6 +116,19 @@ public final class BuildingCheckResponseMapper {
         return new HeatPumpPotentialResponse(
                 FactStatus.AVAILABLE,
                 potential.buildingSharePercent().orElseThrow(),
+                lookedUp.relation(),
+                toSource(lookedUp.source()));
+    }
+
+    private static HeatingMixResponse toHeatingMix(HeatingMix heatingMix, LookedUpFact lookedUp) {
+        HeatingShares shares = heatingMix.shares().orElseThrow();
+        return new HeatingMixResponse(
+                FactStatus.AVAILABLE,
+                shares.heatNetworkPercent(),
+                shares.electricPercent(),
+                shares.biogenicPercent(),
+                shares.fossilPercent(),
+                shares.unknownPercent(),
                 lookedUp.relation(),
                 toSource(lookedUp.source()));
     }

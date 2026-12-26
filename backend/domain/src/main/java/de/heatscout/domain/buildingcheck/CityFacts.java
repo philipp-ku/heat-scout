@@ -18,7 +18,10 @@ public final class CityFacts {
         return Collections.unmodifiableSet(
                 switch (city) {
                     case HAMBURG ->
-                        EnumSet.of(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE);
+                        EnumSet.of(
+                                BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE,
+                                BuildingCheckKind.HEAT_PUMP_AIR_SOURCE,
+                                BuildingCheckKind.HEATING_MIX);
                     case BERLIN ->
                         EnumSet.of(
                                 BuildingCheckKind.BUILDING_TYPE,
