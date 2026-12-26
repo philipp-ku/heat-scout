@@ -1,7 +1,7 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03, DS-BER-04
-// and DS-BER-05.
+// made up; the sources are the ones the API returns for DS-HH-01, DS-HH-03, DS-BER-01, DS-BER-03,
+// DS-BER-04 and DS-BER-05.
 import type {
   BuildingAge,
   BuildingCheckLookupResponse,
@@ -9,6 +9,7 @@ import type {
   FactSource,
   GeothermalPermission,
   GroundSourceYield,
+  HeatingMix,
   HeatPumpHint,
   HeatPumpPotential,
   SolarPotential,
@@ -36,13 +37,61 @@ export function potentialOf(
   return { status: 'AVAILABLE', buildingSharePercent, relation: 'CONTAINS', source: heatPumpSource, ...fields }
 }
 
-/** The answer for a Hamburg address. */
+export const HEATING_MIX_ATTRIBUTION = `${HAMBURG_ATTRIBUTION} / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg`
+
+export const heatingMixSource: FactSource = {
+  sourceId: 'DS-HH-01',
+  attributionText: HEATING_MIX_ATTRIBUTION,
+  licenseName: 'Datenlizenz Deutschland – Zero – Version 2.0',
+  licenseUrl: 'https://www.govdata.de/dl-de/zero-2-0',
+  dataDate: '2026-12-26',
+  dataDateKind: 'IMPORT_DATE',
+}
+
+export type HeatingShares = Pick<
+  HeatingMix,
+  'heatNetworkPercent' | 'electricPercent' | 'biogenicPercent' | 'fossilPercent' | 'unknownPercent'
+>
+
+export const noHeatingMix: HeatingMix = { status: 'NO_INFORMATION' }
+
+/** A heating mix with the given shares; the other shares are 0. By default of the area that contains the address. */
+export function heatingMixOf(
+  shares: HeatingShares,
+  fields: Pick<HeatingMix, 'relation' | 'source'> = {},
+): HeatingMix {
+  return {
+    status: 'AVAILABLE',
+    heatNetworkPercent: 0,
+    electricPercent: 0,
+    biogenicPercent: 0,
+    fossilPercent: 0,
+    unknownPercent: 0,
+    ...shares,
+    relation: 'CONTAINS',
+    source: heatingMixSource,
+    ...fields,
+  }
+}
+
+/** The answer for a Hamburg address, by default without the field of the heating mix. */
 export function hamburgPotentials(
   heatPumpGroundSource: HeatPumpPotential,
   heatPumpAirSource: HeatPumpPotential,
+  heatingMix?: HeatingMix,
 ): BuildingCheckLookupResponse {
-  return { city: 'HAMBURG', heatPumpGroundSource, heatPumpAirSource }
+  return { city: 'HAMBURG', heatPumpGroundSource, heatPumpAirSource, ...(heatingMix && { heatingMix }) }
 }
+
+/** The answer for a Hamburg address with the given heating mix; the heat pump potentials always have a value. */
+export function hamburgHeatingMix(heatingMix: HeatingMix): BuildingCheckLookupResponse {
+  return hamburgPotentials(potentialOf(64), potentialOf(100), heatingMix)
+}
+
+/** Four heating types; the shares differ from each other, so a mixed-up field is noticed. */
+export const mixedHeatingResponse = hamburgHeatingMix(
+  heatingMixOf({ heatNetworkPercent: 24, electricPercent: 9, fossilPercent: 62, unknownPercent: 5 }),
+)
 
 export const bothPotentialsResponse = hamburgPotentials(potentialOf(64), potentialOf(100))
 

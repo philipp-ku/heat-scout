@@ -38,6 +38,7 @@ public final class BuildingCheckResponseMapper {
                         result.city(),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE),
                         potentialOf(result, BuildingCheckKind.HEAT_PUMP_AIR_SOURCE),
+                        null, // STUB (#111): the heating mix is not mapped yet
                         null,
                         null,
                         null,
@@ -47,6 +48,7 @@ public final class BuildingCheckResponseMapper {
             case BERLIN ->
                 new BuildingCheckLookupResponse(
                         result.city(),
+                        null,
                         null,
                         null,
                         buildingTypeOf(result),

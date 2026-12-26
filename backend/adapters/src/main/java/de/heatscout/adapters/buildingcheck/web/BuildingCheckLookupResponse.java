@@ -35,6 +35,9 @@ public record BuildingCheckLookupResponse(
         @Schema(description = "Potential of air-source heat pumps; only for HAMBURG.")
         HeatPumpPotentialResponse heatPumpAirSource,
 
+        // STUB (#111): the schema documentation and the @param tag are still missing.
+        HeatingMixResponse heatingMix,
+
         @Schema(description = "Predominant building type; only for BERLIN.")
         BuildingTypeResponse buildingType,
 
