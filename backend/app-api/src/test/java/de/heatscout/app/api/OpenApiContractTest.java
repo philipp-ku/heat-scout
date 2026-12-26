@@ -268,6 +268,7 @@ class OpenApiContractTest {
                         "buildingType",
                         "buildingAge",
                         "geothermalPermission",
+                        "groundSourceYield",
                         "solarPotential",
                         "heatPumpHint");
         assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
@@ -280,6 +281,9 @@ class OpenApiContractTest {
                         .path("properties")
                         .propertyNames())
                 .containsExactlyInAnyOrder("status", "permission", "relation", "source");
+        assertThat(schemas.path("GroundSourceYieldResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder(
+                        "status", "yieldClass", "boreholeDepthMetres", "operatingHoursPerYear", "relation", "source");
         assertThat(schemas.path("SolarPotentialResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder(
                         "status",
@@ -386,6 +390,45 @@ class OpenApiContractTest {
                         .path("description")
                         .asString())
                 .contains("m²");
+    }
+
+    /** US-307 AC4: absent for Hamburg, and without a value there is only the status. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheGroundSourceYield_thenOnlyItsStatusIsRequired() {
+        JsonNode schemas = generated.path("components").path("schemas");
+        JsonNode groundSourceYield = schemas.path("GroundSourceYieldResponse");
+
+        assertThat(requiredOf(schemas.path("BuildingCheckLookupResponse"))).doesNotContain("groundSourceYield");
+        assertThat(requiredOf(groundSourceYield)).containsExactly("status");
+        for (String number : List.of("boreholeDepthMetres", "operatingHoursPerYear")) {
+            assertThat(groundSourceYield
+                            .path("properties")
+                            .path(number)
+                            .path("type")
+                            .asString())
+                    .as(number)
+                    .isEqualTo("integer");
+        }
+    }
+
+    /** US-307 AC2: the API returns the yield also where geothermal use is not permitted, so it has to say this. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheGroundSourceYield_thenItSaysThatItDoesNotImplyAPermission() {
+        assertThat(generated
+                        .path("components")
+                        .path("schemas")
+                        .path("GroundSourceYieldResponse")
+                        .path("description")
+                        .asString())
+                .containsPattern("(?i)not imply [^.]*permi");
+    }
+
+    /** US-307 AC1: the names of the yield classes are the contract, so they are written out. */
+    @Test
+    void givenGeneratedDocument_whenSearchingTheEnumerations_thenTheYieldClassesAreListed() {
+        assertThat(enumerations(generated))
+                .contains(List.of(
+                        "UP_TO_25", "FROM_25_TO_30", "FROM_30_TO_35", "FROM_35_TO_40", "FROM_40_TO_45", "ABOVE_45"));
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */

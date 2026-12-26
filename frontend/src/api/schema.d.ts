@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the building check facts at a location
-         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age, the geothermal permission, the solar potential and a heat pump suitability hint for Berlin. The hint is derived from type and age only, no other fact changes it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. The solar potential describes the single building that contains the location; if none or more than one contains it, there is no information. Every other value describes an area: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
+         * @description Returns the heat pump potential for Hamburg, or the predominant building type and age, the geothermal permission, the ground-source yield, the solar potential and a heat pump suitability hint for Berlin. The hint is derived from type and age only, no other fact changes it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. The ground-source yield is also given where geothermal use is not permitted and does not imply a permission. The solar potential describes the single building that contains the location; if none or more than one contains it, there is no information. Every other value describes an area: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
          */
         post: operations["lookUpBuildingCheck"];
         delete?: never;
@@ -185,6 +185,8 @@ export interface components {
             city: "BERLIN" | "HAMBURG";
             /** @description Whether geothermal use can be permitted, for orientation only and not a permit; only for BERLIN. */
             geothermalPermission?: components["schemas"]["GeothermalPermissionResponse"];
+            /** @description How much heat the ground gives to borehole heat exchangers; it does not imply that geothermal use is permitted; only for BERLIN. */
+            groundSourceYield?: components["schemas"]["GroundSourceYieldResponse"];
             /** @description Potential of air-source heat pumps; only for HAMBURG. */
             heatPumpAirSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Potential of ground-source heat pumps; only for HAMBURG. */
@@ -289,6 +291,36 @@ export interface components {
              * @enum {string}
              */
             status: "AVAILABLE" | "NO_INFORMATION";
+        };
+        /** @description How much heat the ground in the area at the location gives to borehole heat exchangers. A value does not imply that geothermal use is permitted, see geothermalPermission. The city calculated it for a detached house with two boreholes of 100 m each; it is orientation, not advice. */
+        GroundSourceYieldResponse: {
+            /**
+             * Format: int32
+             * @description Depth of each borehole in metres the class is valid for.
+             */
+            boreholeDepthMetres?: number;
+            /**
+             * Format: int32
+             * @description Operating hours of the heat pump per year the class is valid for.
+             */
+            operatingHoursPerYear?: number;
+            /**
+             * @description CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.
+             * @enum {string}
+             */
+            relation?: "CONTAINS" | "NEAREST";
+            /** @description Source of the value. */
+            source?: components["schemas"]["FactSourceResponse"];
+            /**
+             * @description AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.
+             * @enum {string}
+             */
+            status: "AVAILABLE" | "NO_INFORMATION";
+            /**
+             * @description Yield class in watts per metre of borehole (W/m). The lower bound is exclusive and the upper bound inclusive: FROM_30_TO_35 means over 30 and up to 35 W/m.
+             * @enum {string}
+             */
+            yieldClass?: "UP_TO_25" | "FROM_25_TO_30" | "FROM_30_TO_35" | "FROM_35_TO_40" | "FROM_40_TO_45" | "ABOVE_45";
         };
         /** @description Hint on how suitable the area at the location is for heat pumps, derived by HeatScout from buildingType and buildingAge of the same response. It is orientation, not advice, and describes the area, not the single building. */
         HeatPumpHintResponse: {
