@@ -17,6 +17,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -63,7 +65,9 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    permission.permission_type,
                    solar.suitable_area_m2, solar.module_count, solar.peak_power_kw, solar.monument,
                    solar.calculator_url,
-                   ground.yield_class, ground.borehole_depth_metres, ground.operating_hours_per_year
+                   ground.yield_class, ground.borehole_depth_metres, ground.operating_hours_per_year,
+                   mix.heat_network_percent, mix.electric_percent, mix.biogenic_percent, mix.fossil_percent,
+                   mix.unknown_percent
             FROM building_check_area a
             JOIN data_version v ON v.id = a.data_version_id AND v.status = 'ACTIVE'
             CROSS JOIN location l
@@ -73,6 +77,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
             LEFT JOIN geothermal_permission permission ON permission.area_id = a.id
             LEFT JOIN solar_potential solar ON solar.area_id = a.id
             LEFT JOIN ground_source_yield ground ON ground.area_id = a.id
+            LEFT JOIN heating_mix mix ON mix.area_id = a.id
             WHERE a.city = :city
               AND (ST_Intersects(a.geom, l.geom)
                    OR (ST_DWithin(a.geom, l.geom, :toleranceDegrees)
@@ -127,6 +132,7 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                         Optional.ofNullable(row.getString("yield_class")).map(GroundSourceYieldClass::valueOf),
                         row.getInt("borehole_depth_metres"),
                         row.getInt("operating_hours_per_year"));
+            case HEATING_MIX -> new HeatingMix(heatingShares(row));
         };
     }
 
@@ -142,6 +148,19 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 ? Optional.empty()
                 : Optional.of(new SolarCapacity(
                         row.getDouble("suitable_area_m2"), moduleCount, row.getDouble("peak_power_kw")));
+    }
+
+    /** The five shares are either all present or all missing. */
+    private static Optional<HeatingShares> heatingShares(ResultSet row) throws SQLException {
+        int heatNetworkPercent = row.getInt("heat_network_percent");
+        return row.wasNull()
+                ? Optional.empty()
+                : Optional.of(new HeatingShares(
+                        heatNetworkPercent,
+                        row.getInt("electric_percent"),
+                        row.getInt("biogenic_percent"),
+                        row.getInt("fossil_percent"),
+                        row.getInt("unknown_percent")));
     }
 
     private static FactSource toSource(ResultSet row) throws SQLException {

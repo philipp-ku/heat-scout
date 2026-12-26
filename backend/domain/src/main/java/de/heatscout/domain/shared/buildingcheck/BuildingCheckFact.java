@@ -5,7 +5,13 @@ package de.heatscout.domain.shared.buildingcheck;
  * type per fact.
  */
 public sealed interface BuildingCheckFact
-        permits HeatPumpPotential, BuildingType, BuildingAge, GeothermalPermission, SolarPotential, GroundSourceYield {
+        permits HeatPumpPotential,
+                BuildingType,
+                BuildingAge,
+                GeothermalPermission,
+                SolarPotential,
+                GroundSourceYield,
+                HeatingMix {
 
     /** Returns the kind of the fact. */
     BuildingCheckKind kind();

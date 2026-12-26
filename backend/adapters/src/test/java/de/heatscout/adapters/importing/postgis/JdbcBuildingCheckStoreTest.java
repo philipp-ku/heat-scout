@@ -23,6 +23,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -71,7 +73,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * version of the data set and the deletion of old data versions with their areas and values. Building type and
  * building age (#103, US-302) are stored with their value or NULL, transformed from EPSG:25833, and also all or
  * nothing. The geothermal permission (#113, US-305) and the ground-source yield (#144, US-307), which also has a
- * borehole depth and operating hours, are stored in the same way. The schema is applied without Liquibase through
+ * borehole depth and operating hours, are stored in the same way, and so is the Hamburg heating mix (#110, US-304)
+ * with its five shares. The schema is applied without Liquibase through
  * {@link PostgisSchema}.
  */
 @Testcontainers
@@ -95,6 +98,11 @@ class JdbcBuildingCheckStoreTest {
             Optional.of(new SolarCapacity(252.5, 100, 40.0)), Optional.of(true), Optional.of(CALCULATOR));
 
     private static final DataSetKey YIELD = new DataSetKey("DS-BER-05", DataSet.GROUND_SOURCE_YIELD);
+
+    private static final DataSetKey MIX = new DataSetKey("DS-HH-01", DataSet.HEATING_MIX);
+    private static final String MIX_KIND = "HEATING_MIX";
+    /** Five different shares, so that swapped columns are noticed. */
+    private static final HeatingShares FIVE_SHARES = new HeatingShares(35, 21, 4, 30, 10);
 
     private static final int SOURCE_SRID = 25832;
     private static final int BERLIN_SOURCE_SRID = 25833;
@@ -733,6 +741,67 @@ class JdbcBuildingCheckStoreTest {
         assertThat(countRows("ground_source_yield")).isZero();
     }
 
+    // --- storeAreas: heating mix, #110 AC1, AC2 and AC4 ---
+
+    @Test
+    void given_areas_with_and_without_shares_when_stored_then_each_share_is_in_its_column_and_missing_is_null() {
+        long versionId = store.beginVersion(metadataOf(MIX));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        mixArea("BG00001", Optional.of(FIVE_SHARES)),
+                        mixArea("BG02923", Optional.empty()),
+                        mixArea("BG17503", Optional.of(new HeatingShares(0, 21, 0, 78, 1))),
+                        mixArea("BG00004", Optional.of(new HeatingShares(0, 0, 0, 0, 100)))));
+
+        assertThat(storedMixesOf(versionId))
+                .containsExactlyInAnyOrder(
+                        tuple("HAMBURG", MIX_KIND, "BG00001", 35, 21, 4, 30, 10),
+                        tuple("HAMBURG", MIX_KIND, "BG02923", null, null, null, null, null),
+                        tuple("HAMBURG", MIX_KIND, "BG17503", 0, 21, 0, 78, 1),
+                        tuple("HAMBURG", MIX_KIND, "BG00004", 0, 0, 0, 0, 100));
+        assertThat(countRows("building_check_area")).isEqualTo(4);
+        assertThat(countRows("heat_pump_potential")).isZero();
+    }
+
+    @Test
+    void given_a_mix_area_in_epsg_25832_when_stored_then_its_first_vertex_matches_the_proj_reference() {
+        long versionId = store.beginVersion(metadataOf(MIX));
+
+        store.storeAreas(versionId, List.of(mixArea("BG00001", Optional.of(FIVE_SHARES))));
+
+        Map<String, Object> stored = jdbc.sql("""
+                        SELECT ST_X(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lon,
+                               ST_Y(ST_PointN(ST_ExteriorRing(ST_GeometryN(geom, 1)), 1)) AS lat,
+                               ST_SRID(geom) AS srid
+                        FROM building_check_area
+                        """).query().singleRow();
+        assertThat(stored).containsEntry("srid", 4326);
+        assertThat((Double) stored.get("lon")).isCloseTo(REFERENCE_LONGITUDE, within(TOLERANCE_DEGREES));
+        assertThat((Double) stored.get("lat")).isCloseTo(REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
+    }
+
+    @Test
+    void given_shares_that_cannot_be_stored_when_stored_then_it_fails_and_no_row_remains() {
+        long versionId = store.beginVersion(metadataOf(MIX));
+        List<ImportedBuildingCheckArea> areas = List.of(
+                mixArea("BG00001", Optional.of(new HeatingShares(0, 21, 0, 78, 1))),
+                mixArea("BG00002", Optional.of(FIVE_SHARES)));
+        jdbc.sql("ALTER TABLE heating_mix ADD CONSTRAINT reject_value CHECK (biogenic_percent <> 4)")
+                .update();
+        try {
+            assertThatExceptionOfType(DataAccessException.class)
+                    .isThrownBy(() -> store.storeAreas(versionId, areas))
+                    .withStackTraceContaining("reject_value");
+        } finally {
+            jdbc.sql("ALTER TABLE heating_mix DROP CONSTRAINT reject_value").update();
+        }
+
+        assertThat(countRows("building_check_area")).isZero();
+        assertThat(countRows("heating_mix")).isZero();
+    }
+
     // --- activate and markFailed, AC4 ---
 
     @Test
@@ -988,6 +1057,10 @@ class JdbcBuildingCheckStoreTest {
         return collapsed;
     }
 
+    private ImportedBuildingCheckArea mixArea(String areaKey, Optional<HeatingShares> shares) {
+        return hamburgArea(MIX, areaKey, new HeatingMix(shares), squareAtReferencePoint());
+    }
+
     private ImportedBuildingCheckArea groundSource(String areaKey, OptionalInt share) {
         return area(HeatPumpType.GROUND_SOURCE, areaKey, share, squareAtReferencePoint());
     }
@@ -998,11 +1071,13 @@ class JdbcBuildingCheckStoreTest {
 
     private static ImportedBuildingCheckArea area(
             HeatPumpType type, String areaKey, OptionalInt share, MultiPolygon geometry) {
+        return hamburgArea(HEAT_PUMP, areaKey, new HeatPumpPotential(type, share), geometry);
+    }
+
+    private static ImportedBuildingCheckArea hamburgArea(
+            DataSetKey key, String areaKey, BuildingCheckFact fact, MultiPolygon geometry) {
         return new ImportedBuildingCheckArea(
-                new BuildingCheckArea(
-                        City.HAMBURG,
-                        new SourceReference(HEAT_PUMP.sourceId(), areaKey),
-                        new HeatPumpPotential(type, share)),
+                new BuildingCheckArea(City.HAMBURG, new SourceReference(key.sourceId(), areaKey), fact),
                 new AreaGeometry(new WKBWriter(2).write(geometry), SOURCE_SRID));
     }
 
@@ -1042,6 +1117,27 @@ class JdbcBuildingCheckStoreTest {
                 .param(versionId)
                 .query((rs, rowNum) -> tuple(
                         rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5), rs.getInt(6)))
+                .list();
+    }
+
+    /** City, kind, key and the five shares of every area of the version that has a row in the detail table. */
+    private static List<Tuple> storedMixesOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT a.city, a.kind, a.area_key, m.heat_network_percent, m.electric_percent,
+                               m.biogenic_percent, m.fossil_percent, m.unknown_percent
+                        FROM building_check_area a JOIN heating_mix m ON m.area_id = a.id
+                        WHERE a.data_version_id = ?
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(
+                        rs.getString(1),
+                        rs.getString(2),
+                        rs.getString(3),
+                        rs.getObject(4, Integer.class),
+                        rs.getObject(5, Integer.class),
+                        rs.getObject(6, Integer.class),
+                        rs.getObject(7, Integer.class),
+                        rs.getObject(8, Integer.class)))
                 .list();
     }
 

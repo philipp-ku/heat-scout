@@ -5,8 +5,6 @@ import de.heatscout.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.heatscout.adapters.importing.wfs.WfsXml;
 import java.util.List;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Test support: short responses in the format of the Hamburg heat pump potential WFS (DS-HH-03), checked against the
@@ -20,11 +18,12 @@ public final class HamburgHeatPumpPotentialWfsFixtures {
     public static final String AIR_SOURCE_TYPE_NAME = "de.hh.up:luftwaermepumpenpotenzial";
 
     /** Recorded geometries: one polygon, one polygon with a hole, two polygons, ring self-intersection. */
-    public static final String SIMPLE_GEOMETRY = recordedGeometry(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE);
+    public static final String SIMPLE_GEOMETRY =
+            HamburgWfsFixtures.geometry(HamburgWfsFixtures.TARGET_ONE_AREA_PER_VALUE);
 
-    public static final String GEOMETRY_WITH_HOLE = recordedGeometry(HamburgWfsFixtures.TARGET_WITH_HOLE);
-    public static final String MULTIPART_GEOMETRY = recordedGeometry(HamburgWfsFixtures.TARGET_MULTIPART);
-    public static final String INVALID_GEOMETRY = recordedGeometry(HamburgWfsFixtures.TARGET_INVALID_RING);
+    public static final String GEOMETRY_WITH_HOLE = HamburgWfsFixtures.geometry(HamburgWfsFixtures.TARGET_WITH_HOLE);
+    public static final String MULTIPART_GEOMETRY = HamburgWfsFixtures.geometry(HamburgWfsFixtures.TARGET_MULTIPART);
+    public static final String INVALID_GEOMETRY = HamburgWfsFixtures.geometry(HamburgWfsFixtures.TARGET_INVALID_RING);
 
     private static final String SERVICE_OF_THE_TEMPLATE = "wfs_zielszenario_kwp";
     private static final String SERVICE = "wfs_waermepumpenpotenzial";
@@ -86,7 +85,7 @@ public final class HamburgHeatPumpPotentialWfsFixtures {
     }
 
     public static boolean isHits(StubRequest request) {
-        return "hits".equals(request.parameter("RESULTTYPE"));
+        return HamburgWfsFixtures.isHits(request);
     }
 
     private static boolean isGroundSource(StubRequest request) {
@@ -110,15 +109,5 @@ public final class HamburgHeatPumpPotentialWfsFixtures {
 
     private static String element(String name, String text) {
         return "      <de.hh.up:" + name + ">" + text + "</de.hh.up:" + name + ">\n";
-    }
-
-    /** The first geometry element of a recorded DS-HH-04 response. */
-    private static String recordedGeometry(String fileName) {
-        Matcher matcher = Pattern.compile("(?s) *<de\\.hh\\.up:geom>.*?</de\\.hh\\.up:geom>\n")
-                .matcher(HamburgWfsFixtures.load(fileName));
-        if (!matcher.find()) {
-            throw new IllegalStateException("no geometry in " + fileName);
-        }
-        return matcher.group();
     }
 }

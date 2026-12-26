@@ -7,7 +7,9 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_HEATING_MIX_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEATING_MIX;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
@@ -34,6 +36,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -441,6 +445,26 @@ class BuildingCheckLookupApiTest {
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
         assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+    }
+
+    // --- heating mix (#110, US-304) ---
+
+    /** #110 only imports the heating mix; the response gets it with #111. */
+    @Test
+    void givenAnActiveHeatingMix_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        insertHamburg(versionId, potential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81)));
+        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        insertHamburg(
+                fixtures.insertVersion(HAMBURG_HEATING_MIX_SOURCE, HEATING_MIX, "ACTIVE"),
+                new HeatingMix(Optional.of(new HeatingShares(35, 21, 4, 30, 10))));
+        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        assertThat(before.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertThat(after).isEqualTo(before);
     }
 
     // --- solar potential (#141, US-306) ---
