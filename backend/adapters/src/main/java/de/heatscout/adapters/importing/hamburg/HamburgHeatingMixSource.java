@@ -74,8 +74,7 @@ public final class HamburgHeatingMixSource implements BuildingCheckSource {
 
     /** Properties to request; the others are not needed and would double the size of the response. */
     public static final List<String> PROPERTY_NAMES = Stream.of(
-                    Stream.of(AREA_KEY), SHARES.stream(), Stream.of(GEOMETRY))
-            .flatMap(names -> names)
+                    AREA_KEY, HEAT_NETWORK, ELECTRIC, BIOGENIC, FOSSIL, UNKNOWN, GEOMETRY)
             .map(PREFIX::concat)
             .toList();
 
