@@ -7,6 +7,7 @@ import de.heatscout.domain.shared.buildingcheck.BuildingAge;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
@@ -24,6 +25,8 @@ public final class BuildingCheckResponseMapper {
             new BuildingAgeResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final GeothermalPermissionResponse NO_PERMISSION =
             new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
+    private static final GroundSourceYieldResponse NO_YIELD =
+            new GroundSourceYieldResponse(FactStatus.NO_INFORMATION, null, null, null, null, null);
     private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
             new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null);
 
@@ -39,6 +42,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         null,
                         null,
+                        null,
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
@@ -48,6 +52,7 @@ public final class BuildingCheckResponseMapper {
                         buildingTypeOf(result),
                         buildingAgeOf(result),
                         geothermalPermissionOf(result),
+                        groundSourceYieldOf(result),
                         solarPotentialOf(result),
                         heatPumpHintOf(result));
         };
@@ -75,6 +80,12 @@ public final class BuildingCheckResponseMapper {
         return result.factOf(BuildingCheckKind.GEOTHERMAL_PERMISSION)
                 .map(lookedUp -> toGeothermalPermission((GeothermalPermission) lookedUp.fact(), lookedUp))
                 .orElse(NO_PERMISSION);
+    }
+
+    private static GroundSourceYieldResponse groundSourceYieldOf(BuildingCheckResult result) {
+        return result.factOf(BuildingCheckKind.GROUND_SOURCE_YIELD)
+                .map(lookedUp -> toGroundSourceYield((GroundSourceYield) lookedUp.fact(), lookedUp))
+                .orElse(NO_YIELD);
     }
 
     private static SolarPotentialResponse solarPotentialOf(BuildingCheckResult result) {
@@ -112,6 +123,16 @@ public final class BuildingCheckResponseMapper {
         return new GeothermalPermissionResponse(
                 FactStatus.AVAILABLE,
                 permission.type().orElseThrow(),
+                lookedUp.relation(),
+                toSource(lookedUp.source()));
+    }
+
+    private static GroundSourceYieldResponse toGroundSourceYield(GroundSourceYield groundYield, LookedUpFact lookedUp) {
+        return new GroundSourceYieldResponse(
+                FactStatus.AVAILABLE,
+                groundYield.yieldClass().orElseThrow(),
+                groundYield.boreholeDepthMetres(),
+                groundYield.operatingHoursPerYear(),
                 lookedUp.relation(),
                 toSource(lookedUp.source()));
     }

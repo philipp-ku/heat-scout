@@ -1,12 +1,14 @@
 // Test data for the building check lookup: answers shaped like the generated OpenAPI types
 // (ADR-0013), so a change of the API contract breaks the type check of the tests. The values are
-// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03 and DS-BER-04.
+// made up; the sources are the ones the API returns for DS-HH-03, DS-BER-01, DS-BER-03, DS-BER-04
+// and DS-BER-05.
 import type {
   BuildingAge,
   BuildingCheckLookupResponse,
   BuildingType,
   FactSource,
   GeothermalPermission,
+  GroundSourceYield,
   HeatPumpHint,
   HeatPumpPotential,
   SolarPotential,
@@ -112,6 +114,37 @@ export function geothermalPermissionOf(
   return { status: 'AVAILABLE', permission, relation: 'CONTAINS', source: geothermalSource, ...fields }
 }
 
+export const GROUND_YIELD_ATTRIBUTION = 'Geoportal Berlin / Geothermisches Potenzial (Umweltatlas)'
+
+export const groundYieldSource: FactSource = {
+  sourceId: 'DS-BER-05',
+  attributionText: GROUND_YIELD_ATTRIBUTION,
+  licenseName: 'Datenlizenz Deutschland – Zero – Version 2.0',
+  licenseUrl: 'https://www.govdata.de/dl-de/zero-2-0',
+  dataDate: '2026-12-25',
+  dataDateKind: 'IMPORT_DATE',
+}
+
+export type GroundSourceYieldClass = NonNullable<GroundSourceYield['yieldClass']>
+
+export const noGroundSourceYield: GroundSourceYield = { status: 'NO_INFORMATION' }
+
+/** A ground-source yield with a value, by default of the area that contains the address. */
+export function groundSourceYieldOf(
+  yieldClass: GroundSourceYieldClass,
+  fields: Pick<GroundSourceYield, 'relation' | 'source'> = {},
+): GroundSourceYield {
+  return {
+    status: 'AVAILABLE',
+    yieldClass,
+    boreholeDepthMetres: 100,
+    operatingHoursPerYear: 2400,
+    relation: 'CONTAINS',
+    source: groundYieldSource,
+    ...fields,
+  }
+}
+
 export const SOLAR_ATTRIBUTION = 'Geoportal Berlin / Solarpotenzial - Solarrechner (Umweltatlas)'
 
 export const solarSource: FactSource = {
@@ -164,8 +197,8 @@ export const olderApartmentsHint: HeatPumpHint = { level: 'MORE_COMPLEX', reason
 export const unknownTypeHint: HeatPumpHint = { reason: 'BUILDING_TYPE_UNKNOWN' }
 
 /**
- * The answer for a Berlin address, by default without a geothermal permission and a solar potential. The hint is not
- * derived from the values, so a test that shows one passes the hint that the API gives for them.
+ * The answer for a Berlin address, by default without a geothermal permission, a solar potential and a ground-source
+ * yield. The hint is not derived from the values, so a test that shows one passes the hint that the API gives for them.
  */
 export function berlinBuildings(
   buildingType: BuildingType,
@@ -173,24 +206,34 @@ export function berlinBuildings(
   geothermalPermission: GeothermalPermission = noGeothermalPermission,
   heatPumpHint?: HeatPumpHint,
   solarPotential: SolarPotential = noSolarPotential,
+  groundSourceYield: GroundSourceYield = noGroundSourceYield,
 ): BuildingCheckLookupResponse {
   return {
     city: 'BERLIN',
     buildingType,
     buildingAge,
     geothermalPermission,
+    groundSourceYield,
     solarPotential,
     ...(heatPumpHint && { heatPumpHint }),
   }
 }
 
-/** The answer for a Berlin address with the given permission; type, age and hint always have a value. */
-export function berlinGeothermal(geothermalPermission: GeothermalPermission): BuildingCheckLookupResponse {
+/**
+ * The answer for a Berlin address with the given permission, by default without a ground-source yield; type, age and
+ * hint always have a value.
+ */
+export function berlinGeothermal(
+  geothermalPermission: GeothermalPermission,
+  groundSourceYield: GroundSourceYield = noGroundSourceYield,
+): BuildingCheckLookupResponse {
   return berlinBuildings(
     buildingTypeOf('LARGE_APARTMENT_BUILDING'),
     buildingAgeOf('FROM_1949_TO_1978'),
     geothermalPermission,
     olderApartmentsHint,
+    noSolarPotential,
+    groundSourceYield,
   )
 }
 
@@ -202,6 +245,7 @@ export function berlinSolar(solarPotential: SolarPotential): BuildingCheckLookup
     geothermalPermissionOf('FIRST_BOREHOLE_SUPERVISED'),
     olderApartmentsHint,
     solarPotential,
+    groundSourceYieldOf('FROM_30_TO_35'),
   )
 }
 

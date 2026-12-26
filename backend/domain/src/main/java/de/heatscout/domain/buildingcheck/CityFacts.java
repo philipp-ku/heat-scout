@@ -24,7 +24,8 @@ public final class CityFacts {
                                 BuildingCheckKind.BUILDING_TYPE,
                                 BuildingCheckKind.BUILDING_AGE,
                                 BuildingCheckKind.GEOTHERMAL_PERMISSION,
-                                BuildingCheckKind.SOLAR_POTENTIAL);
+                                BuildingCheckKind.SOLAR_POTENTIAL,
+                                BuildingCheckKind.GROUND_SOURCE_YIELD);
                 });
     }
 }

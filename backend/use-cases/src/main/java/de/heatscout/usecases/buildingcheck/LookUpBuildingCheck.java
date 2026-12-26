@@ -7,8 +7,8 @@ import de.heatscout.usecases.shared.BoundaryTolerance;
 import de.heatscout.usecases.shared.LookupLocation;
 
 /**
- * Use case: looks up the building check facts of a city at a location (US-301, US-302, US-305, US-306). It does not
- * log the location (NFR-001, NFR-002).
+ * Use case: looks up the building check facts of a city at a location (US-301, US-302, US-305, US-306,
+ * US-307). It does not log the location (NFR-001, NFR-002).
  */
 public final class LookUpBuildingCheck {
 

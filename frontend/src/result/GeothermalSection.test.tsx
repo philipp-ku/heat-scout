@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BuildingCheckLookupResponse } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, GroundSourceYield } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
 import {
   berlinBuildingCheckResponse,
@@ -9,7 +9,12 @@ import {
   geothermalPermissionOf,
   type GeothermalPermissionType,
   geothermalSource,
+  GROUND_YIELD_ATTRIBUTION,
+  groundSourceYieldOf,
+  type GroundSourceYieldClass,
+  groundYieldSource,
   noGeothermalPermission,
+  noGroundSourceYield,
 } from '../test/buildingCheckFixtures.ts'
 import { GeothermalSection } from './GeothermalSection.tsx'
 
@@ -121,6 +126,53 @@ const TEXTS = {
   },
 } as const
 
+// The record names every class of the API, so a new class without a test breaks the type check.
+const YIELD_VALUES: Readonly<Record<GroundSourceYieldClass, Readonly<Record<Language, string>>>> = {
+  UP_TO_25: { en: 'Up to 25 watts per metre of borehole', de: 'Bis 25 Watt pro Meter Bohrung' },
+  FROM_25_TO_30: { en: 'Over 25 to 30 watts per metre of borehole', de: 'Über 25 bis 30 Watt pro Meter Bohrung' },
+  FROM_30_TO_35: { en: 'Over 30 to 35 watts per metre of borehole', de: 'Über 30 bis 35 Watt pro Meter Bohrung' },
+  FROM_35_TO_40: { en: 'Over 35 to 40 watts per metre of borehole', de: 'Über 35 bis 40 Watt pro Meter Bohrung' },
+  FROM_40_TO_45: { en: 'Over 40 to 45 watts per metre of borehole', de: 'Über 40 bis 45 Watt pro Meter Bohrung' },
+  ABOVE_45: { en: 'Over 45 watts per metre of borehole', de: 'Über 45 Watt pro Meter Bohrung' },
+}
+
+const YIELD_CASES = (Object.keys(YIELD_VALUES) as GroundSourceYieldClass[]).map((yieldClass) => ({ yieldClass }))
+
+const YIELD_TEXTS = {
+  en: {
+    title: 'Heat from the ground',
+    meaning:
+      'The higher the value, the fewer metres of borehole are needed for the same heat. ' +
+      'For most addresses in Berlin it is between 30 and 40.',
+    basis:
+      'Calculated by the city for a detached house with two boreholes of 100 metres each, for heating and hot water. ' +
+      'The value does not apply to larger buildings. The borehole data are from 2018.',
+    orientation:
+      'The value is for orientation and does not replace planning by a specialist company. ' +
+      'The permitted drilling depth may be lower.',
+    noInformation: 'No information is available.',
+    source: `Source: ${GROUND_YIELD_ATTRIBUTION}, dl-de/zero-2-0, Dataset, data modified. Data retrieved on 25 December 2026.`,
+  },
+  de: {
+    title: 'Wärme aus dem Boden',
+    meaning:
+      'Je höher der Wert, desto weniger Bohrmeter sind für dieselbe Wärme nötig. ' +
+      'An den meisten Adressen in Berlin liegt er zwischen 30 und 40.',
+    basis:
+      'Berechnet von der Stadt für ein Einfamilienhaus mit zwei Bohrungen von je 100 Metern, für Heizung und Warmwasser. ' +
+      'Für größere Gebäude gilt der Wert nicht. Die Bohrdaten sind von 2018.',
+    orientation:
+      'Der Wert dient der Orientierung und ersetzt keine Planung durch einen Fachbetrieb. ' +
+      'Die zulässige Bohrtiefe kann geringer sein.',
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    source: `Quelle: ${GROUND_YIELD_ATTRIBUTION}, dl-de/zero-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 25.12.2026.`,
+  },
+} as const
+
+const DATASET_PAGE = 'https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/'
+const PERMISSION_DATASET_URL = `${DATASET_PAGE}d4edbb04-512a-4079-9b14-bf6388b23fb9`
+const YIELD_DATASET_URL = `${DATASET_PAGE}0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519`
+
 const SERVICE_PORTAL_URL = 'https://service.berlin.de/dienstleistung/351504/'
 
 // Every phrase about permission that may appear. What is left must not mention a permission at all.
@@ -153,11 +205,35 @@ function serviceLink(language: Language = 'en'): HTMLElement | null {
   return within(section(language)).queryByRole('link', { name: TEXTS[language].link })
 }
 
-/** The text that the section shows for a value, from the value to its source. */
-function expectedText({ texts, note, link }: ValueCase, language: Language, hint?: string): string {
+/** The text that the section shows for a permission, from its value to its source. */
+function permissionText({ texts, note, link }: ValueCase, language: Language, hint?: string): string {
   const { statement, details } = texts[language]
   const common = TEXTS[language]
   return [statement, details, hint, note && common.note, link && common.link, common.source].filter(Boolean).join(' ')
+}
+
+/** The part about the yield if there is no value: only its heading and that there is no information. */
+function noYieldText(language: Language): string {
+  return `${YIELD_TEXTS[language].title} ${YIELD_TEXTS[language].noInformation}`
+}
+
+/** The part about the yield with a value, from its heading to its source. */
+function yieldText(yieldClass: GroundSourceYieldClass, language: Language): string {
+  const { title, meaning, basis, orientation, source } = YIELD_TEXTS[language]
+  return [title, YIELD_VALUES[yieldClass][language], meaning, basis, orientation, source].join(' ')
+}
+
+/** The text of the section for a permission without a yield; the yield part is there only if use can be permitted. */
+function expectedText(expected: ValueCase, language: Language, hint?: string): string {
+  const permission = permissionText(expected, language, hint)
+  return expected.link ? `${permission} ${noYieldText(language)}` : permission
+}
+
+/** The addresses of all links to a dataset page, in the order in which they are read. */
+function datasetLinks(): (string | null)[] {
+  return within(section())
+    .queryAllByRole('link', { name: 'Dataset' })
+    .map((link) => link.getAttribute('href'))
 }
 
 function renderAnswer(response: BuildingCheckLookupResponse) {
@@ -226,6 +302,145 @@ describe('GeothermalSection', () => {
       render(<GeothermalSection lookup={{ status: 'failed' }} />)
 
       expect(shownText(language)).toBe(TEXTS[language].failed)
+    })
+  })
+
+  // The criteria numbers are those of US-307 (#142).
+  describe('#142: ground-source yield', () => {
+    const PERMITTED_CASES = CASES.filter(({ link }) => link)
+    const HIDDEN_CASES = CASES.filter(({ link }) => !link)
+
+    describe.each(['en', 'de'] as const)('given the language %s', (language) => {
+      const { nearestHint } = TEXTS[language]
+
+      beforeEach(async () => {
+        await act(async () => {
+          await i18n.changeLanguage(language)
+        })
+      })
+
+      it.each(YIELD_CASES)('AC1 and AC3: given the yield $yieldClass and a permission, when the section is shown, then the yield follows the source of the permission with value, meaning, basis, orientation and its own source', ({ yieldClass }) => {
+        renderAnswer(berlinGeothermal(geothermalPermissionOf('NO_FURTHER_MEASURES'), groundSourceYieldOf(yieldClass)))
+
+        expect(shownText(language)).toBe(
+          `${permissionText(VALUES.NO_FURTHER_MEASURES, language)} ${yieldText(yieldClass, language)}`,
+        )
+        expect(section(language)).not.toHaveTextContent(yieldClass)
+      })
+
+      it.each(YIELD_CASES)('AC1: given the yield $yieldClass and a permission, when the section is shown, then the value is emphasised like the statement about the permission', ({ yieldClass }) => {
+        renderAnswer(berlinGeothermal(geothermalPermissionOf('NO_FURTHER_MEASURES'), groundSourceYieldOf(yieldClass)))
+
+        const emphasised = [...section(language).querySelectorAll('strong')].map((element) => element.textContent?.trim())
+        expect(emphasised).toEqual([PERMITTED[language], YIELD_VALUES[yieldClass][language]])
+      })
+
+      it.each(PERMITTED_CASES)('AC1: given $value and a yield, when the section is shown, then the yield is shown below the permission', ({ value, ...expected }) => {
+        renderAnswer(berlinGeothermal(geothermalPermissionOf(value), groundSourceYieldOf('FROM_35_TO_40')))
+
+        expect(shownText(language)).toBe(
+          `${permissionText(expected, language)} ${yieldText('FROM_35_TO_40', language)}`,
+        )
+      })
+
+      it.each(HIDDEN_CASES)('AC2: given $value and a yield, when the section is shown, then nothing of the yield appears', ({ value, ...expected }) => {
+        renderAnswer(berlinGeothermal(geothermalPermissionOf(value), groundSourceYieldOf('FROM_30_TO_35')))
+
+        expect(shownText(language)).toBe(permissionText(expected, language))
+      })
+
+      it('AC2: given a yield but no information about the permission, when the section is shown, then nothing of the yield appears', () => {
+        renderAnswer(berlinGeothermal(noGeothermalPermission, groundSourceYieldOf('FROM_30_TO_35')))
+
+        expect(shownText(language)).toBe(TEXTS[language].noInformation)
+      })
+
+      it.each(PERMITTED_CASES)('AC4: given $value and no yield, when the section is shown, then the yield part only says that no information is available', ({ value, ...expected }) => {
+        renderAnswer(berlinGeothermal(geothermalPermissionOf(value), noGroundSourceYield))
+
+        expect(shownText(language)).toBe(`${permissionText(expected, language)} ${noYieldText(language)}`)
+      })
+
+      it('given a yield of the nearest area and a permission of the own area, when the section is shown, then only the yield part has the hint', () => {
+        renderAnswer(
+          berlinGeothermal(
+            geothermalPermissionOf('NO_FURTHER_MEASURES'),
+            groundSourceYieldOf('FROM_30_TO_35', { relation: 'NEAREST' }),
+          ),
+        )
+
+        const [permissionPart, yieldPart] = shownText(language).split(` ${YIELD_TEXTS[language].title} `)
+        expect(permissionPart).toBe(permissionText(VALUES.NO_FURTHER_MEASURES, language))
+        expect(yieldPart).toContain(nearestHint)
+        // Apart from the hint, the part is the same as for the own area.
+        expect(`${YIELD_TEXTS[language].title} ${yieldPart.replace(`${nearestHint} `, '')}`).toBe(
+          yieldText('FROM_30_TO_35', language),
+        )
+      })
+
+      it('given a yield of the own area and a permission of the nearest area, when the section is shown, then only the permission part has the hint', () => {
+        renderAnswer(
+          berlinGeothermal(
+            geothermalPermissionOf('NO_FURTHER_MEASURES', { relation: 'NEAREST' }),
+            groundSourceYieldOf('FROM_30_TO_35'),
+          ),
+        )
+
+        expect(shownText(language)).toBe(
+          `${permissionText(VALUES.NO_FURTHER_MEASURES, language, nearestHint)} ${yieldText('FROM_30_TO_35', language)}`,
+        )
+      })
+    })
+
+    it('given a permission and a yield, when the section is shown, then the yield has a heading below the one of the section', () => {
+      renderAnswer(berlinGeothermal(geothermalPermissionOf('NO_FURTHER_MEASURES'), groundSourceYieldOf('FROM_30_TO_35')))
+
+      const headings = within(section()).getAllByRole('heading')
+      expect(headings.map(({ tagName, textContent }) => [tagName, textContent])).toEqual([
+        ['H2', TEXTS.en.title],
+        ['H3', YIELD_TEXTS.en.title],
+      ])
+    })
+
+    it('AC4: given a permission and an answer without the field, when the section is shown, then the yield part says that no information is available', () => {
+      renderAnswer({ city: 'BERLIN', geothermalPermission: geothermalPermissionOf('NO_FURTHER_MEASURES') })
+
+      expect(shownText()).toBe(`${permissionText(VALUES.NO_FURTHER_MEASURES, 'en')} ${noYieldText('en')}`)
+    })
+
+    it('AC3: given a yield with another data date than the permission, when the section is shown, then each source has its own date', () => {
+      const source = { ...groundYieldSource, dataDate: '2026-11-02' }
+      renderAnswer(
+        berlinGeothermal(
+          geothermalPermissionOf('NO_FURTHER_MEASURES'),
+          groundSourceYieldOf('FROM_30_TO_35', { source }),
+        ),
+      )
+
+      const [permissionPart, yieldPart] = shownText().split(YIELD_TEXTS.en.title)
+      expect(permissionPart).toContain('Data retrieved on 25 December 2026.')
+      expect(yieldPart).toContain('Data retrieved on 2 November 2026.')
+    })
+
+    it.each<{ name: string; groundSourceYield: GroundSourceYield; links: string[] }>([
+      {
+        name: 'a yield',
+        groundSourceYield: groundSourceYieldOf('FROM_30_TO_35'),
+        links: [PERMISSION_DATASET_URL, YIELD_DATASET_URL],
+      },
+      { name: 'no yield', groundSourceYield: noGroundSourceYield, links: [PERMISSION_DATASET_URL] },
+    ])('AC3 and AC4: given a permission and $name, when the section is shown, then there is one dataset link for each shown value', ({ groundSourceYield, links }) => {
+      renderAnswer(berlinGeothermal(geothermalPermissionOf('NO_FURTHER_MEASURES'), groundSourceYield))
+
+      expect(shownText()).toContain(YIELD_TEXTS.en.title)
+      expect(datasetLinks()).toEqual(links)
+    })
+
+    it('AC2: given NOT_PERMITTED and a yield, when the section is shown, then only the dataset of the permission is linked', () => {
+      renderAnswer(berlinGeothermal(geothermalPermissionOf('NOT_PERMITTED'), groundSourceYieldOf('FROM_30_TO_35')))
+
+      expect(datasetLinks()).toEqual([PERMISSION_DATASET_URL])
+      expect(within(section()).queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
     })
   })
 

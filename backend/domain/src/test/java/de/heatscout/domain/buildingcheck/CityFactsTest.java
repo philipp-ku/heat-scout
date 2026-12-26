@@ -7,7 +7,7 @@ import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.heatsupply.City;
 import org.junit.jupiter.api.Test;
 
-/** Kinds of facts that exist for a city (#104, #114, #141, ADR-0015 decision 3), in a fixed order. */
+/** Kinds of facts that exist for a city (#104, #114, #141, #142, ADR-0015 decision 3), in a fixed order. */
 class CityFactsTest {
 
     @Test
@@ -17,14 +17,14 @@ class CityFactsTest {
     }
 
     @Test
-    void
-            given_Berlin_when_asking_for_the_kinds_then_they_are_building_type_age_geothermal_permission_and_solar_potential() {
+    void given_Berlin_when_asking_for_the_kinds_then_they_are_the_facts_of_buildings_and_ground() {
         assertThat(CityFacts.kindsOf(City.BERLIN))
                 .containsExactly(
                         BuildingCheckKind.BUILDING_TYPE,
                         BuildingCheckKind.BUILDING_AGE,
                         BuildingCheckKind.GEOTHERMAL_PERMISSION,
-                        BuildingCheckKind.SOLAR_POTENTIAL);
+                        BuildingCheckKind.SOLAR_POTENTIAL,
+                        BuildingCheckKind.GROUND_SOURCE_YIELD);
     }
 
     @Test

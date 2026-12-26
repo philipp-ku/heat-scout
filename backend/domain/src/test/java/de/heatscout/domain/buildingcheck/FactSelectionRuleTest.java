@@ -2,12 +2,15 @@ package de.heatscout.domain.buildingcheck;
 
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_YIELD_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.contained;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSourceWithoutValue;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYield;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYieldWithoutValue;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.outside;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithoutValue;
@@ -18,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.heatscout.domain.shared.buildingcheck.BuildingAgeClass;
 import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -299,6 +303,43 @@ class FactSelectionRuleTest {
                         new LookedUpFact(
                                 type(BuildingTypeCategory.TERRACED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE),
                         new LookedUpFact(solar(30), FactRelation.CONTAINS, BERLIN_SOLAR_SOURCE));
+    }
+
+    // --- ground-source yield (#142): the rule for areas ---
+
+    @Test
+    void given_a_containing_and_a_near_yield_area_when_selecting_then_the_containing_area_wins() {
+        BuildingCheckResult result = selectInBerlin(
+                outside(groundYield(GroundSourceYieldClass.ABOVE_45), KEY_1, 0.5, BERLIN_YIELD_SOURCE),
+                contained(groundYield(GroundSourceYieldClass.FROM_30_TO_35), KEY_2, BERLIN_YIELD_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(
+                        groundYield(GroundSourceYieldClass.FROM_30_TO_35), FactRelation.CONTAINS, BERLIN_YIELD_SOURCE));
+    }
+
+    @Test
+    void given_only_near_yield_areas_when_selecting_then_the_nearest_wins_and_is_marked_as_nearest() {
+        BuildingCheckResult result = selectInBerlin(
+                outside(groundYield(GroundSourceYieldClass.ABOVE_45), KEY_1, 6.0, BERLIN_YIELD_SOURCE),
+                outside(groundYield(GroundSourceYieldClass.FROM_35_TO_40), KEY_2, 2.5, BERLIN_YIELD_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(
+                        groundYield(GroundSourceYieldClass.FROM_35_TO_40), FactRelation.NEAREST, BERLIN_YIELD_SOURCE));
+    }
+
+    /** US-307 AC4: only the yield is absent; a neighbour never fills the gap. */
+    @Test
+    void given_a_yield_area_without_a_class_next_to_one_with_a_class_when_selecting_then_only_the_yield_is_absent() {
+        BuildingCheckResult result = selectInBerlin(
+                contained(groundYieldWithoutValue(), KEY_2, BERLIN_YIELD_SOURCE),
+                outside(groundYield(GroundSourceYieldClass.FROM_30_TO_35), KEY_1, 1.0, BERLIN_YIELD_SOURCE),
+                contained(type(BuildingTypeCategory.DETACHED_HOUSE), KEY_1, BERLIN_SOURCE));
+
+        assertThat(result.facts())
+                .containsExactly(new LookedUpFact(
+                        type(BuildingTypeCategory.DETACHED_HOUSE), FactRelation.CONTAINS, BERLIN_SOURCE));
     }
 
     private static BuildingCheckResult solarResult(int moduleCount) {

@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code POST /api/v1/building-check/lookup}: building check facts at a location (US-301, US-302, US-305,
- * US-306) and the heat pump hint for Berlin (US-303). The location is sent only in the body and is neither logged nor
- * stored (ADR-0013, NFR-001, NFR-002).
+ * US-306, US-307) and the heat pump hint for Berlin (US-303). The location is sent only in the body and is neither
+ * logged nor stored (ADR-0013, NFR-001, NFR-002).
  */
 @RestController
 @Tag(
@@ -48,10 +48,13 @@ public class BuildingCheckLookupController {
             summary = "Look up the building check facts at a location",
             description =
                     "Returns the heat pump potential for Hamburg, or the predominant building type and age,"
-                            + " the geothermal permission, the solar potential and a heat pump suitability hint for Berlin."
+                            + " the geothermal permission, the ground-source yield, the solar potential and a heat pump"
+                            + " suitability hint for Berlin."
                             + " The hint is derived from type and age only, no other fact changes it; it is always present for"
                             + " BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal"
-                            + " permission is a permit: the water authority decides every case. The solar potential describes"
+                            + " permission is a permit: the water authority decides every case. The ground-source"
+                            + " yield is also given where geothermal use is not permitted and does not imply a permission."
+                            + " The solar potential describes"
                             + " the single building that contains the location; if none or more than one contains it, there is"
                             + " no information. Every other value describes an area: the area containing the location, or the"
                             + " nearest area within the boundary tolerance. Every value has its source, license and data date."

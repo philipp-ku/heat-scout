@@ -20,6 +20,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.BuildingTypeCategory;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermissionType;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
+import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
@@ -83,6 +85,9 @@ class BuildingCheckLookupControllerTest {
 
     private static final FactSource BERLIN_SOLAR_SOURCE =
             new FactSource("DS-BER-04", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
+
+    private static final FactSource BERLIN_YIELD_SOURCE =
+            new FactSource("DS-BER-05", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
 
     private final FakeCandidates candidates = new FakeCandidates();
     private final BuildingCheckLookupController controller =
@@ -204,6 +209,7 @@ class BuildingCheckLookupControllerTest {
                     "status": "AVAILABLE", "ageClass": "MIXED", "relation": "NEAREST", "source": %s
                   },
                   "geothermalPermission": { "status": "NO_INFORMATION" },
+                  "groundSourceYield": { "status": "NO_INFORMATION" },
                   "solarPotential": { "status": "NO_INFORMATION" },
                   "heatPumpHint": { "level": "GOOD_CONDITIONS", "reason": "HOUSES_OLDER_OR_MIXED_AGE" }
                 }
@@ -350,6 +356,66 @@ class BuildingCheckLookupControllerTest {
         assertThat(jsonOf(response).has("solarPotential")).isFalse();
     }
 
+    /** US-307 AC1 to AC3: the yield is returned also where geothermal use is not permitted. */
+    @Test
+    void given_Berlin_with_a_yield_but_without_permission_when_posting_then_the_json_has_both_facts() throws Exception {
+        candidates.result = List.of(
+                geothermalPermission(Optional.of(GeothermalPermissionType.NOT_PERMITTED)),
+                groundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), true));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response)
+                        .path("geothermalPermission")
+                        .path("permission")
+                        .asString())
+                .isEqualTo("NOT_PERMITTED");
+        assertThat(jsonOf(response).path("groundSourceYield")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "yieldClass": "FROM_30_TO_35",
+                  "boreholeDepthMetres": 100,
+                  "operatingHoursPerYear": 2400,
+                  "relation": "CONTAINS",
+                  "source": {
+                    "sourceId": "DS-BER-05",
+                    "attributionText": "Geoportal Berlin",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-24",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """));
+    }
+
+    /** US-307 AC4: the area of the location has no class, for example water; depth and hours are omitted, too. */
+    @Test
+    void given_Berlin_with_a_yield_area_without_class_when_posting_then_the_json_has_only_the_status()
+            throws Exception {
+        candidates.result = List.of(
+                groundSourceYield(Optional.empty(), true),
+                groundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), false));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("groundSourceYield"))
+                .isEqualTo(json.readTree("{ \"status\": \"NO_INFORMATION\" }"));
+    }
+
+    /** #142, decision 7. */
+    @Test
+    void given_Hamburg_when_posting_then_the_json_has_no_ground_source_yield() throws Exception {
+        candidates.result = List.of(groundSource(64));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).has("groundSourceYield")).isFalse();
+    }
+
     @ParameterizedTest(name = "city {0}")
     @ValueSource(strings = {"\"MUNICH\"", "\"Berlin\"", "\"hamburg\"", "\"0\"", "0", "1"})
     void given_an_unknown_city_another_case_or_a_number_when_posting_then_it_is_a_400_without_the_value(String city)
@@ -425,6 +491,15 @@ class BuildingCheckLookupControllerTest {
 
     private static FactCandidate geothermalPermission(Optional<GeothermalPermissionType> type) {
         return new FactCandidate(new GeothermalPermission(type), "1001", true, 0.0, BERLIN_GEOTHERMAL_SOURCE);
+    }
+
+    private static FactCandidate groundSourceYield(Optional<GroundSourceYieldClass> yieldClass, boolean contains) {
+        return new FactCandidate(
+                new GroundSourceYield(yieldClass, 100, 2400),
+                contains ? "1002" : "1001",
+                contains,
+                contains ? 0.0 : 0.5,
+                BERLIN_YIELD_SOURCE);
     }
 
     /** Fake port: returns the given candidates and records the arguments of the calls. */
