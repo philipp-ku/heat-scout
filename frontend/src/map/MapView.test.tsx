@@ -920,6 +920,19 @@ describe('MapView messages', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
     })
 
+    it('given no failure before the movement, when a tile fails after it, then it is only requested again by the next movement', () => {
+      const map = renderLoadedMap()
+      endMove(map)
+      failTile(map, 8801)
+
+      becomeIdle(map)
+      expect(map.tileRefreshes).toEqual([])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      endMove(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801)])
+    })
+
     it('given a description of the tiles that failed after the movement, when the map becomes idle, then it is not requested again', () => {
       const map = renderLoadedMap()
       failSource(map, HEAT_SUPPLY_SOURCE_ID)
