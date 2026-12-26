@@ -162,7 +162,13 @@ export const de: Translation = {
   solar: {
     title: 'Solarstrom vom Dach',
     power: '<strong>Bis zu {{power}}\u00a0kWp möglich</strong>',
-    area: 'Geeignete Dachfläche laut Stadt: rund {{area}}\u00a0m². kWp (Kilowatt-Peak) ist die höchste Leistung der Anlage bei voller Sonne.',
+    area: 'Geeignete Dachfläche laut Stadt: rund {{area}}\u00a0m².',
+    powerUnit: 'kWp (Kilowatt-Peak) ist die höchste Leistung der Anlage bei voller Sonne.',
+    noteLink: 'Hinweis',
+    note: {
+      AREA_CONTRADICTS_POWER:
+        'Die Stadt nennt für dieses Gebäude eine Dachfläche, die nicht zur möglichen Leistung passt. Deshalb zeigen wir die Fläche nicht an. Die Leistung in kWp steht so in den Daten der Stadt.',
+    },
     building:
       'Der Wert gilt für das ganze Gebäude, auch wenn es mehrere Hausnummern hat. Garagen und Nebengebäude sind nicht enthalten.',
     noSuitableRoof: 'Die Daten nennen für dieses Gebäude keine geeignete Dachfläche.',
@@ -171,7 +177,10 @@ export const de: Translation = {
     monument:
       'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Klären Sie eine Solaranlage vorab mit der Denkmalbehörde.',
     estimate: 'Das ist eine berechnete Schätzung. Sie ersetzt keine Beratung und keine Prüfung des Dachs.',
-    calculatorLink: 'Im Solarrechner der Stadt Berlin weiterrechnen',
+    calculatorLink: {
+      BERLIN: 'Im Solarrechner der Stadt Berlin weiterrechnen',
+      HAMBURG: 'Im Solarrechner der Stadt Hamburg weiterrechnen',
+    },
     failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
   },
   source: {

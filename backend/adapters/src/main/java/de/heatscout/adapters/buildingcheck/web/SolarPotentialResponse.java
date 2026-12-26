@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param suitableAreaSquareMetres suitable roof area in m², or {@code null}
  * @param monument whether the building is marked as a monument, or {@code null}
  * @param calculatorUrl page of the building in the city's solar calculator, or {@code null}
- * @param note STUB for #147: always {@code null}, and not described in the schema yet
+ * @param note what the user should know about the values, or {@code null}
  * @param source source of the value, or {@code null}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -30,23 +30,24 @@ public record SolarPotentialResponse(
         FactStatus status,
 
         @Schema(
-                description = "Whether the data show a suitable roof area, which means that at least one solar module"
-                        + " fits on the roof.")
+                description = "Whether the data show a suitable roof area, which means that the calculated power is"
+                        + " above 0.")
         Boolean suitableRoof,
 
         @Schema(
-                description = "Possible peak power of the whole building in kWp. The source states no unit; kWp is"
-                        + " inferred from its data. Omitted if suitableRoof is false.")
+                description = "Possible peak power of the whole building in kWp. The source of Hamburg states"
+                        + " this unit; for Berlin it is inferred from the data. Omitted if suitableRoof is false.")
         Double peakPowerKilowatts,
 
         @Schema(
-                description = "Suitable roof area of the whole building in m². The source states no unit; m² is"
-                        + " inferred from its data. Omitted if suitableRoof is false.")
+                description = "Suitable roof area of the whole building in m². The source of Hamburg states"
+                        + " this unit; for Berlin it is inferred from the data. Omitted if suitableRoof is false, or if"
+                        + " the area is missing or contradicts the power.")
         Double suitableAreaSquareMetres,
 
         @Schema(
                 description = "Whether the data mark the building as a monument; omitted if the source gives no usable"
-                        + " value.")
+                        + " value, which is always the case for Hamburg.")
         Boolean monument,
 
         @Schema(
@@ -54,6 +55,11 @@ public record SolarPotentialResponse(
                         + " no usable link.")
         String calculatorUrl,
 
+        @Schema(
+                description =
+                        "Note about the values that the user should know. AREA_CONTRADICTS_POWER: the source gives"
+                                + " a roof area that does not match the power, so the area is omitted. Omitted if there is no"
+                                + " note or if suitableRoof is false.")
         SolarNote note,
 
         @Schema(description = "Source of the value.") FactSourceResponse source) {}

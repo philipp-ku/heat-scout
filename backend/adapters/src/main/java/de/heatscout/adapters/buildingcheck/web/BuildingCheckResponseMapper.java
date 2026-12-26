@@ -42,7 +42,7 @@ public final class BuildingCheckResponseMapper {
                         null,
                         null,
                         null,
-                        null,
+                        solarPotentialOf(result),
                         null);
             case BERLIN ->
                 new BuildingCheckLookupResponse(
@@ -137,7 +137,7 @@ public final class BuildingCheckResponseMapper {
                 toSource(lookedUp.source()));
     }
 
-    /** Without a suitable roof area there are no numbers, because a small area or 0 kWp would be misread. */
+    /** Without a suitable roof area there are no numbers, because a small area or 0 kWp would be misread, and no note. */
     private static SolarPotentialResponse toSolarPotential(SolarPotential potential, LookedUpFact lookedUp) {
         Optional<SolarCapacity> suitableRoof = potential.capacity().filter(SolarCapacity::hasSuitableRoofArea);
         return new SolarPotentialResponse(
@@ -147,7 +147,7 @@ public final class BuildingCheckResponseMapper {
                 suitableRoof.flatMap(SolarCapacity::suitableAreaSquareMetres).orElse(null),
                 potential.monument().orElse(null),
                 potential.calculatorUrl().map(URI::toString).orElse(null),
-                null, // STUB for #147: the note is not mapped yet
+                suitableRoof.flatMap(capacity -> potential.note()).orElse(null),
                 toSource(lookedUp.source()));
     }
 

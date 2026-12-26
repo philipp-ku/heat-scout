@@ -17,8 +17,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  *     outside Berlin
  * @param groundSourceYield how much heat the ground gives to borehole heat exchangers (US-307), or {@code null} outside
  *     Berlin
- * @param solarPotential solar potential of the building that contains the location (US-306), or {@code null} outside
- *     Berlin
+ * @param solarPotential solar potential of the building that contains the location (US-306)
  * @param heatPumpHint heat pump hint derived from type and age (US-303), or {@code null} outside Berlin
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -52,8 +51,8 @@ public record BuildingCheckLookupResponse(
         GroundSourceYieldResponse groundSourceYield,
 
         @Schema(
-                description = "Solar potential of the building that contains the location, not of an area; only for"
-                        + " BERLIN.")
+                description = "Solar potential of the building that contains the location, not of an area; for"
+                        + " BERLIN and HAMBURG.")
         SolarPotentialResponse solarPotential,
 
         @Schema(

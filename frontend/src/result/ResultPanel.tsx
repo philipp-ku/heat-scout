@@ -28,10 +28,10 @@ export function ResultPanel({ address }: ResultPanelProps) {
         <>
           <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
           <GeothermalSection lookup={buildingCheck} />
-          <SolarSection city={address.city} lookup={buildingCheck} />
         </>
       )}
       {address.city === 'HAMBURG' && <HeatPumpSection lookup={buildingCheck} />}
+      <SolarSection city={address.city} lookup={buildingCheck} />
     </div>
   )
 }

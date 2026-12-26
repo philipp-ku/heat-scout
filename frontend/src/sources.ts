@@ -21,6 +21,7 @@ const DATASET_PAGES = {
   'DS-HH-03': metaVerPage('d4a3dd14-92ef-43ed-8f0d-7ffd2a807cae'),
   'DS-HH-04': metaVerPage('a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0'),
   'DS-HH-05': metaVerPage('965FE8FF-6A47-403D-B252-C545DCC2A7E0'),
+  'DS-HH-06': metaVerPage('57A1D605-A216-4E42-8F2D-BBCF8BF3ADA9'),
 } as const
 
 export type LinkedSourceId = keyof typeof DATASET_PAGES
