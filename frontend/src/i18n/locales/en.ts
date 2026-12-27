@@ -6,6 +6,7 @@ export const en = {
     title: 'Data sources',
     back: 'Back to the map',
     introduction: 'HeatScout shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    credit: 'Credit:',
     license: 'License:',
     group: {
       BERLIN: 'Berlin',

@@ -6,6 +6,7 @@ export const de: Translation = {
     title: 'Datenquellen',
     back: 'Zurück zur Karte',
     introduction: 'HeatScout zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
+    credit: 'Quellenvermerk:',
     license: 'Lizenz:',
     group: {
       BERLIN: 'Berlin',

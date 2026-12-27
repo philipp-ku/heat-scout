@@ -113,7 +113,7 @@ describe.each(LISTED)('AC2: given $sourceId on the page', ({ sourceId, heading, 
     const [owner, ...credits] = shown().paragraphs.slice(0, -1)
     const required = requiredCredit(sourceId)
 
-    expect(credits).toEqual(required === undefined || required === owner ? [] : [required])
+    expect(credits).toEqual(required === undefined || required === owner ? [] : [`Credit: ${required}`])
   })
 
   it('when its dataset link is compared with docs/data-sources.md, then it leads to the documented record', () => {

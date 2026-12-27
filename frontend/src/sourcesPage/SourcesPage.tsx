@@ -49,7 +49,11 @@ function SourceEntry({ source }: { readonly source: ListedSource }) {
     <li className="sources-page__entry">
       <h3>{t(`sourcesPage.content.${content}`)}</h3>
       <p>{owner}</p>
-      {requiredCredit && requiredCredit !== owner && <p>{requiredCredit}</p>}
+      {requiredCredit && requiredCredit !== owner && (
+        <p>
+          {t('sourcesPage.credit')} {requiredCredit}
+        </p>
+      )}
       <p>
         {t('sourcesPage.license')} <ExternalLink url={license.url}>{license.label}</ExternalLink>
         {datasetUrl && (

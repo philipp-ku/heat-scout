@@ -31,6 +31,7 @@ interface ExpectedPage {
   readonly backLink: string
   readonly heading: string
   readonly intro: string
+  readonly credit: string
   readonly license: string
   readonly dataset: string
   readonly groups: Readonly<Record<string, readonly ExpectedSource[]>>
@@ -123,6 +124,7 @@ const PAGES: readonly ExpectedPage[] = [
     backLink: 'Back to the map',
     heading: 'Data sources',
     intro: 'HeatScout shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    credit: 'Credit',
     license: 'License',
     dataset: 'Dataset',
     groups: {
@@ -144,6 +146,7 @@ const PAGES: readonly ExpectedPage[] = [
     backLink: 'Zurück zur Karte',
     heading: 'Datenquellen',
     intro: 'HeatScout zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
+    credit: 'Quellenvermerk',
     license: 'Lizenz',
     dataset: 'Datensatz',
     groups: {
@@ -200,7 +203,7 @@ describe.each(PAGES)('SourcesPage in the language $language', (expected) => {
           content,
           paragraphs: [
             owner,
-            ...(credit === undefined ? [] : [credit]),
+            ...(credit === undefined ? [] : [`${expected.credit}: ${credit}`]),
             `${expected.license}: ${license[0]}${dataset === undefined ? '' : ` · ${expected.dataset}`}`,
           ],
           links: [license, ...(dataset === undefined ? [] : [[expected.dataset, dataset]])],
