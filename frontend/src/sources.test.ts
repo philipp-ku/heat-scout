@@ -12,6 +12,8 @@ const SOURCES = [
 const BERLIN_HEAT_PLAN_PAGE =
   'https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/84450c5b-5e02-4b26-8478-5afbf34ecf89'
 
+const BERLIN_ADDRESS_RECORD = '3754c6e2-7abe-4b2c-bd80-1772fa5d5a61'
+
 const GEOTHERMAL_RECORD = 'd4edbb04-512a-4079-9b14-bf6388b23fb9'
 
 const SOLAR_RECORD = 'd721672d-e309-4fcf-8159-92e405637d1a'
@@ -48,6 +50,17 @@ describe('datasetUrlOf', () => {
 
   it('given DS-BER-01, when its dataset is compared with docs/data-sources.md, then it is the documented page', () => {
     expect(documentedRow('DS-BER-01', 'Metadata')).toContain(`<${BERLIN_HEAT_PLAN_PAGE}>`)
+  })
+
+  it('#162 AC2: given DS-BER-02, when its dataset is requested, then it is its page in the Berlin geoportal', () => {
+    expect(datasetUrlOf('DS-BER-02')).toBe(
+      `https://gdi.berlin.de/geonetwork/srv/ger/catalog.search#/metadata/${BERLIN_ADDRESS_RECORD}`,
+    )
+  })
+
+  it('#162 AC2: given DS-BER-02, when its dataset is compared with docs/data-sources.md, then it is the documented record', () => {
+    expect(documentedRow('DS-BER-02', 'Metadata')).toContain(`id=${BERLIN_ADDRESS_RECORD}>`)
+    expect(datasetUrlOf('DS-BER-02')?.split('/').at(-1)).toBe(BERLIN_ADDRESS_RECORD)
   })
 
   it('#114 AC4: given DS-BER-03, when its dataset is requested, then it is its page in the Berlin geoportal', () => {

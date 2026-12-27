@@ -5,7 +5,7 @@ interface ExternalLinkProps {
   readonly children: ReactNode
 }
 
-/** A link to a page outside the app; it opens in a new tab. */
+/** A link that opens in a new tab, so that the selected address stays. */
 export function ExternalLink({ url, children }: ExternalLinkProps) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">

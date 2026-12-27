@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { FactSource } from '../api/types.ts'
 import { formatDate } from '../i18n/formatDate.ts'
 import { CC_BY_4_0, datasetUrlOf, DL_DE_BY_2_0, DL_DE_ZERO_2_0 } from '../sources.ts'
-import { ExternalLink } from './ExternalLink.tsx'
+import { ExternalLink } from '../ExternalLink.tsx'
 
 // Licenses that are shown with their short label.
 const LABELLED_LICENSES = [DL_DE_BY_2_0, DL_DE_ZERO_2_0, CC_BY_4_0]

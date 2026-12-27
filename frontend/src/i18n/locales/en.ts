@@ -1,6 +1,31 @@
 // Source catalog of the user interface texts (ADR-0014). It is the only place that defines keys.
 export const en = {
   disclaimer: 'HeatScout is for orientation only and does not replace professional advice.',
+  // The page with all data sources (US-502). Its title is also the text of the link to it.
+  sourcesPage: {
+    title: 'Data sources',
+    back: 'Back to the map',
+    introduction: 'HeatScout shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    credit: 'Credit:',
+    license: 'License:',
+    group: {
+      BERLIN: 'Berlin',
+      HAMBURG: 'Hamburg',
+      MAP: 'Map',
+    },
+    content: {
+      heatPlanAndBuildings: 'Heat plan, building type and building age',
+      heatPlan: 'Heat plan',
+      addresses: 'Addresses',
+      geothermalPermission: 'Permission for geothermal energy',
+      solar: 'Solar power from the roof',
+      groundYield: 'Heat from the ground',
+      heatingMix: 'Types of heating',
+      heatPumpPotential: 'Heat pump potential',
+      baseMap: 'Background map',
+    },
+    baseMapOwner: 'OpenStreetMap contributors, prepared by Protomaps',
+  },
   search: {
     label: 'Address',
     notFound: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',
