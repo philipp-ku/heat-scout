@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "ignore": ["src/api/schema.d.ts"],
+  "ignoreIssues": {
+    "src/test/fakeMaplibre.ts": ["duplicates"]
+  }
+}
