@@ -32,6 +32,16 @@ export const jungfernstieg1: FoundAddress = {
   street: 'Jungfernstieg',
 }
 
+export const jungfernstieg7: FoundAddress = {
+  city: 'HAMBURG',
+  district: 'Neustadt',
+  formatted: 'Jungfernstieg 7, 20354 Hamburg',
+  houseNumber: 7,
+  location: { type: 'Point', coordinates: [9.9921, 53.5533] },
+  postcode: '20354',
+  street: 'Jungfernstieg',
+}
+
 export const candidatesResponse: AddressSearchResponse = {
   result: 'CANDIDATES',
   addresses: [torstrasse1, torstrasse11],

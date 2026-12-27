@@ -19,6 +19,8 @@ import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -303,6 +305,7 @@ class OpenApiContractTest {
                         "suitableAreaSquareMetres",
                         "monument",
                         "calculatorUrl",
+                        "note",
                         "source");
         assertThat(schemas.path("FactSourceResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder(
@@ -372,7 +375,7 @@ class OpenApiContractTest {
                         "WATER"));
     }
 
-    /** #141 criteria 2 and 3: absent for Hamburg, and every field but the status can be omitted. */
+    /** #141 criteria 2 and 3: every field but the status can be omitted. */
     @Test
     void givenGeneratedDocument_whenInspectingTheSolarPotential_thenOnlyItsStatusIsRequired() {
         JsonNode schemas = generated.path("components").path("schemas");
@@ -381,7 +384,53 @@ class OpenApiContractTest {
         assertThat(requiredOf(schemas.path("SolarPotentialResponse"))).containsExactly("status");
     }
 
-    /** #141: a client must be able to read what the numbers mean, because the source states no unit (R-039). */
+    /** #147 criterion 1: the field is no longer only for one city. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheSolarPotential_thenItIsNotDescribedAsAFactOfOneCity() {
+        assertThat(generated
+                        .path("components")
+                        .path("schemas")
+                        .path("BuildingCheckLookupResponse")
+                        .path("properties")
+                        .path("solarPotential")
+                        .path("description")
+                        .asString())
+                .contains("BERLIN", "HAMBURG")
+                .doesNotContain("only for");
+    }
+
+    /** #147 criterion 3: the code of the note is the contract, so it is written out, and it is explained. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheSolarNote_thenItsCodeIsListedAndDescribed() {
+        JsonNode note = generated
+                .path("components")
+                .path("schemas")
+                .path("SolarPotentialResponse")
+                .path("properties")
+                .path("note");
+
+        assertThat(enumerations(note)).containsExactly(List.of("AREA_CONTRADICTS_POWER"));
+        assertThat(note.path("description").asString()).contains("AREA_CONTRADICTS_POWER");
+    }
+
+    /** #147: Hamburg documents the units (R-041), for Berlin they are inferred (R-039). */
+    @ParameterizedTest
+    @ValueSource(strings = {"peakPowerKilowatts", "suitableAreaSquareMetres"})
+    void givenGeneratedDocument_whenInspectingTheSolarNumbers_thenTheOriginOfTheUnitIsGivenForBothCities(
+            String number) {
+        assertThat(generated
+                        .path("components")
+                        .path("schemas")
+                        .path("SolarPotentialResponse")
+                        .path("properties")
+                        .path(number)
+                        .path("description")
+                        .asString())
+                .containsIgnoringCase("Berlin")
+                .containsIgnoringCase("Hamburg");
+    }
+
+    /** #141: a client must be able to read what the numbers mean, because Berlin states no unit (R-039). */
     @Test
     void givenGeneratedDocument_whenInspectingTheSolarPotential_thenTheUnitsOfItsNumbersAreDocumented() {
         JsonNode properties = generated

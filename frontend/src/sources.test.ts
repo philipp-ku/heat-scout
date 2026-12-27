@@ -6,6 +6,7 @@ const SOURCES = [
   { source: 'DS-HH-03', record: 'd4a3dd14-92ef-43ed-8f0d-7ffd2a807cae' },
   { source: 'DS-HH-04', record: 'a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0' },
   { source: 'DS-HH-05', record: '965FE8FF-6A47-403D-B252-C545DCC2A7E0' },
+  { source: 'DS-HH-06', record: '57A1D605-A216-4E42-8F2D-BBCF8BF3ADA9' },
 ] as const
 
 const BERLIN_HEAT_PLAN_PAGE =

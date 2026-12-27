@@ -47,9 +47,9 @@ public class BuildingCheckLookupController {
             operationId = "lookUpBuildingCheck",
             summary = "Look up the building check facts at a location",
             description =
-                    "Returns the heat pump potential and the heating mix for Hamburg, or the predominant building type and age,"
-                            + " the geothermal permission, the ground-source yield, the solar potential and a heat pump"
-                            + " suitability hint for Berlin."
+                    "Returns the solar potential for both cities, the heat pump potential and the heating mix for"
+                            + " Hamburg, and the predominant building type and age, the geothermal permission, the"
+                            + " ground-source yield and a heat pump suitability hint for Berlin."
                             + " The hint is derived from type and age only, no other fact changes it; it is always present for"
                             + " BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal"
                             + " permission is a permit: the water authority decides every case. The ground-source"

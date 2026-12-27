@@ -48,8 +48,8 @@ Run all steps from the repository root.
    Berlin, and `berlin-ground-source-yield` how much heat the ground gives
    there. `hamburg-heating-mix` provides how the buildings around an address in
    Hamburg are heated. `hamburg-solar-potential` provides the solar potential
-   of the buildings in Hamburg; the app does not show it yet. Run the script
-   again whenever you want to refresh the data.
+   of the buildings in Hamburg. Run the script again whenever you want to
+   refresh the data.
 
 2. Create the tile file of the base map, about 200 MB (see
    [docs/basemap.md](docs/basemap.md)). Without it the map stays empty, but the

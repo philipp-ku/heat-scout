@@ -28,10 +28,12 @@ test('given a Hamburg address, when the user scrolls the result, then the heat p
   await expect(heatSupply).toBeInViewport()
 
   await page.locator('.result-panel').hover()
-  await page.mouse.wheel(0, 5000)
+  // The solar section (#147) follows, so the end of the result is no longer the end of this section.
+  await expect(async () => {
+    await page.mouse.wheel(0, 100)
+    await expect(heatPumpSection(page).getByText(HAMBURG_ATTRIBUTION)).toBeInViewport({ ratio: 0.99, timeout: 200 })
+  }).toPass()
 
-  const source = heatPumpSection(page).getByText(HAMBURG_ATTRIBUTION)
-  await expect(source).toBeInViewport({ ratio: 0.99 })
   await expect(heatPumpSection(page).getByRole('link', { name: 'Dataset' })).toBeInViewport({ ratio: 0.99 })
 })
 

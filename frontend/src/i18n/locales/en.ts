@@ -185,11 +185,19 @@ export const en = {
       'The value is for orientation and does not replace planning by a specialist company. The permitted drilling depth may be lower.',
     noInformation: 'No information is available.',
   },
-  // Solar potential of the building at a Berlin address (US-306). The city calculated it; the unit kWp is inferred (R-039).
+  // Solar potential of the building at the address (US-306), calculated by the city. The unit kWp is documented for
+  // Hamburg (R-041) and inferred for Berlin (R-039).
   solar: {
     title: 'Solar power from the roof',
     power: '<strong>Up to {{power}}\u00a0kWp possible</strong>',
-    area: 'Suitable roof area according to the city: about {{area}}\u00a0m². kWp (kilowatt peak) is the maximum output of the system in full sun.',
+    area: 'Suitable roof area according to the city: about {{area}}\u00a0m².',
+    powerUnit: 'kWp (kilowatt peak) is the maximum output of the system in full sun.',
+    noteLink: 'Note',
+    // One text for every note code of the API.
+    note: {
+      AREA_CONTRADICTS_POWER:
+        'The city states a roof area for this building that does not match the possible power. We therefore do not show the area. The power in kWp is as stated in the data of the city.',
+    },
     building:
       'The value is for the whole building, even if it has several house numbers. Garages and outbuildings are not included.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
@@ -198,7 +206,10 @@ export const en = {
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
     estimate: 'This is a calculated estimate. It does not replace advice or an inspection of the roof.',
-    calculatorLink: 'Continue in the solar calculator of the city of Berlin',
+    calculatorLink: {
+      BERLIN: 'Continue in the solar calculator of the city of Berlin',
+      HAMBURG: 'Continue in the solar calculator of the city of Hamburg',
+    },
     failed: 'The information on the solar potential is currently unavailable. Please try again later.',
   },
   // Source of a shown value; its other parts are the texts of map.attribution.

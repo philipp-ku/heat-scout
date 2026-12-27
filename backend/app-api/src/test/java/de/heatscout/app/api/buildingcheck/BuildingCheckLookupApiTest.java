@@ -127,6 +127,20 @@ class BuildingCheckLookupApiTest {
     private static final double HAMBURG_EAST_EDGE_X = HAMBURG_MIN_X + HAMBURG_SIDE;
     private static final String HAMBURG_SQUARE = square(HAMBURG_MIN_X, HAMBURG_MIN_Y, HAMBURG_SIDE);
 
+    private static final BuildingCheckFact HAMBURG_SOLAR =
+            hamburgSolar(new SolarCapacity(12.5, Optional.of(82.4)), Optional.empty());
+
+    private static final String HAMBURG_SOLAR_SOURCE_JSON = """
+            {
+              "sourceId": "DS-HH-06",
+              "attributionText": "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)",
+              "licenseName": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+              "licenseUrl": "https://www.govdata.de/dl-de/by-2-0",
+              "dataDate": "2026-12-26",
+              "dataDateKind": "IMPORT_DATE"
+            }
+            """;
+
     private static final String VALID_LOCATION = "{\"type\": \"Point\", \"coordinates\": [13.4, 52.5]}";
 
     /** Distinctive coordinates of the log capture test; no fragment of them may appear in the log. */
@@ -178,7 +192,8 @@ class BuildingCheckLookupApiTest {
                   "heatPumpAirSource": {
                     "status": "AVAILABLE", "buildingSharePercent": 0, "relation": "CONTAINS", "source": %1$s
                   },
-                  "heatingMix": { "status": "NO_INFORMATION" }
+                  "heatingMix": { "status": "NO_INFORMATION" },
+                  "solarPotential": { "status": "NO_INFORMATION" }
                 }
                 """.formatted("""
                 {
@@ -337,7 +352,8 @@ class BuildingCheckLookupApiTest {
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
         assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+                .containsExactlyInAnyOrder(
+                        "city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix", "solarPotential");
     }
 
     // --- ground-source yield (#142, US-307) ---
@@ -443,7 +459,7 @@ class BuildingCheckLookupApiTest {
         assertPermission(body, "NO_FURTHER_MEASURES", "CONTAINS");
     }
 
-    /** #142, decision 7: Hamburg never has the field, even at a location with a yield. */
+    /** #142, decision 7: Hamburg never has this field, even at a location with a yield. */
     @Test
     void givenTheCityHamburg_whenLookingUpInAYieldArea_thenThereIsNoGroundSourceYield() throws Exception {
         insertBerlin(
@@ -452,7 +468,8 @@ class BuildingCheckLookupApiTest {
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
         assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+                .containsExactlyInAnyOrder(
+                        "city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix", "solarPotential");
     }
 
     // --- heating mix (#110, US-304) ---
@@ -691,32 +708,133 @@ class BuildingCheckLookupApiTest {
         assertThat(body.path("buildingType").path("category").asString()).isEqualTo("APARTMENT_BUILDING");
     }
 
-    /** #141, out of scope: Hamburg never has the field, even at a location with a solar potential. */
+    // --- solar potential of Hamburg (#147, US-306) ---
+
+    /** #147 criterion 1: power, area, link and source like in Berlin; there is no monument value and no note. */
     @Test
-    void givenTheCityHamburg_whenLookingUpInsideABuilding_thenThereIsNoSolarPotential() throws Exception {
-        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), BUILDING);
+    void
+            givenHamburgLocationInsideOneBuilding_whenLookingUp_thenItsSolarPotentialIsReturnedAndTheOtherFieldsStayTheSame()
+                    throws Exception {
+        insertHamburg(
+                fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"),
+                potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG");
+        insertHamburg(insertHamburgSolarVersion(), HAMBURG_SOLAR);
 
-        JsonNode body = lookUpOk(insideBuilding(), "HAMBURG");
+        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG");
 
-        assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+        assertThat(after.path("solarPotential")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "suitableRoof": true,
+                  "peakPowerKilowatts": 12.5,
+                  "suitableAreaSquareMetres": 82.4,
+                  "calculatorUrl": "https://hamburg.o.geoplex.de/solar/app?building=5001",
+                  "source": %s
+                }
+                """.formatted(HAMBURG_SOLAR_SOURCE_JSON)));
+        assertThat(after.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix", "solarPotential");
+        for (String field : List.of("city", "heatPumpGroundSource", "heatPumpAirSource")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
     }
 
-    /** #159, out of scope until #147: stored Hamburg data with a note change nothing in the answer. */
+    /** #147 criterion 3: the stored note is returned as its code, and the area is omitted. */
     @Test
-    void givenAnActiveHamburgSolarVersion_whenLookingUpInHamburg_thenThereIsStillNoSolarPotential() throws Exception {
+    void givenHamburgLocationInsideABuildingWithANote_whenLookingUp_thenTheNoteIsReturnedWithoutAnArea()
+            throws Exception {
         insertHamburg(
-                fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE"),
-                new SolarPotential(
-                        Optional.of(new SolarCapacity(12.5, Optional.empty())),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.of(SolarNote.AREA_CONTRADICTS_POWER)));
+                insertHamburgSolarVersion(),
+                hamburgSolar(new SolarCapacity(12.5, Optional.empty()), Optional.of(SolarNote.AREA_CONTRADICTS_POWER)));
 
         JsonNode body = lookUpOk(insideHamburgSquare(), "HAMBURG");
 
-        assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+        assertThat(body.path("solarPotential")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "suitableRoof": true,
+                  "peakPowerKilowatts": 12.5,
+                  "calculatorUrl": "https://hamburg.o.geoplex.de/solar/app?building=5001",
+                  "note": "AREA_CONTRADICTS_POWER",
+                  "source": %s
+                }
+                """.formatted(HAMBURG_SOLAR_SOURCE_JSON)));
+    }
+
+    /** #147 criterion 2: class 6 of the source is stored as a power of 0, without a link. */
+    @Test
+    void givenHamburgLocationInsideABuildingWithoutPower_whenLookingUp_thenThereIsNoSuitableRoofAndNoNumber()
+            throws Exception {
+        insertHamburg(
+                insertHamburgSolarVersion(),
+                new SolarPotential(
+                        Optional.of(new SolarCapacity(0.0, Optional.of(9.5))),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.empty()));
+
+        JsonNode solarPotential = lookUpOk(insideHamburgSquare(), "HAMBURG").path("solarPotential");
+
+        assertThat(solarPotential.propertyNames()).containsExactlyInAnyOrder("status", "suitableRoof", "source");
+        assertThat(solarPotential.path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(solarPotential.path("suitableRoof")).isEqualTo(json.readTree("false"));
+    }
+
+    /** #147 criterion 2: classes 0 and 8 of the source are stored without a value. */
+    @Test
+    void givenHamburgLocationInsideABuildingWithoutUsableValue_whenLookingUp_thenThereIsNoInformation()
+            throws Exception {
+        insertHamburg(
+                insertHamburgSolarVersion(),
+                new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
+
+        assertNoInformation(lookUpOk(insideHamburgSquare(), "HAMBURG"), "solarPotential");
+    }
+
+    /** #147 criterion 2, ADR-0016: the tolerance of 10 m is only for areas. */
+    @Test
+    void givenHamburgLocationOutsideEveryBuildingButWithin10Metres_whenLookingUp_thenThereIsNoInformation()
+            throws Exception {
+        insertHamburg(
+                fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"),
+                potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        insertHamburg(insertHamburgSolarVersion(), HAMBURG_SOLAR);
+        Wgs84Point twoMetresOutside =
+                heatSupplyFixtures.toWgs84(HAMBURG_MIN_X + 202, HAMBURG_MIN_Y + 100, HAMBURG_SRID);
+
+        JsonNode body = lookUpOk(twoMetresOutside, "HAMBURG");
+
+        assertNoInformation(body, "solarPotential");
+        assertThat(body.path("heatPumpGroundSource").path("relation").asString())
+                .isEqualTo("NEAREST");
+    }
+
+    /** #147 criterion 2: a repeated building id is stored with a second key, so its polygons can overlap. */
+    @Test
+    void givenHamburgLocationInsideTwoBuildings_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = insertHamburgSolarVersion();
+        insertHamburg(versionId, HAMBURG_SOLAR);
+        fixtures.insertArea(
+                versionId,
+                City.HAMBURG,
+                KEY_1 + "-2",
+                HAMBURG_SOLAR,
+                square(HAMBURG_MIN_X + 50, HAMBURG_MIN_Y, 200),
+                HAMBURG_SRID);
+
+        assertNoInformation(lookUpOk(insideHamburgSquare(), "HAMBURG"), "solarPotential");
+    }
+
+    /** #147 decision 7 and #104 decision 6: the city of the request decides, never the location. */
+    @Test
+    void givenABuildingOfTheOtherCity_whenLookingUp_thenItsSolarPotentialIsNotReturned() throws Exception {
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), BUILDING);
+        insertHamburg(insertHamburgSolarVersion(), HAMBURG_SOLAR);
+
+        assertNoInformation(lookUpOk(insideBuilding(), "HAMBURG"), "solarPotential");
+        assertNoInformation(lookUpOk(insideHamburgSquare(), "BERLIN"), "solarPotential");
     }
 
     // --- missing values ---
@@ -749,8 +867,8 @@ class BuildingCheckLookupApiTest {
     /** #104 AC3, US-301 AC3, US-302 AC3, US-304 AC3, US-305 AC4, US-307 AC4: no active version of the data sets. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "HAMBURG, heatPumpGroundSource heatPumpAirSource heatingMix,"
-                + " city heatPumpGroundSource heatPumpAirSource heatingMix",
+        "HAMBURG, heatPumpGroundSource heatPumpAirSource heatingMix solarPotential,"
+                + " city heatPumpGroundSource heatPumpAirSource heatingMix solarPotential",
         "BERLIN, buildingType buildingAge geothermalPermission groundSourceYield solarPotential,"
                 + " city buildingType buildingAge geothermalPermission groundSourceYield solarPotential heatPumpHint"
     })
@@ -786,7 +904,7 @@ class BuildingCheckLookupApiTest {
 
     /** Decision 6: the city of the request decides the facts, not the location. */
     @Test
-    void givenABerlinLocationWithTheCityHamburg_whenLookingUp_thenBothPotentialsHaveNoInformation() throws Exception {
+    void givenABerlinLocationWithTheCityHamburg_whenLookingUp_thenEveryFactHasNoInformation() throws Exception {
         insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BERLIN_SQUARE);
         insertHamburg(
                 fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"),
@@ -795,9 +913,11 @@ class BuildingCheckLookupApiTest {
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
         assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+                .containsExactlyInAnyOrder(
+                        "city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix", "solarPotential");
         assertNoInformation(body, "heatPumpGroundSource");
         assertNoInformation(body, "heatPumpAirSource");
+        assertNoInformation(body, "solarPotential");
     }
 
     // --- choice of the area ---
@@ -1057,6 +1177,10 @@ class BuildingCheckLookupApiTest {
         return fixtures.insertVersion(BERLIN_SOLAR_SOURCE, SOLAR_POTENTIAL, status);
     }
 
+    private long insertHamburgSolarVersion() {
+        return fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE");
+    }
+
     private void insertActiveBuildings(BuildingCheckFact fact, String wkt) {
         insertBerlin(insertSolarVersion("ACTIVE"), KEY_1, fact, wkt);
     }
@@ -1130,6 +1254,11 @@ class BuildingCheckLookupApiTest {
 
     private static BuildingCheckFact solar(SolarCapacity capacity, Optional<Boolean> monument) {
         return new SolarPotential(Optional.of(capacity), monument, Optional.of(CALCULATOR_URL), Optional.empty());
+    }
+
+    private static BuildingCheckFact hamburgSolar(SolarCapacity capacity, Optional<SolarNote> note) {
+        URI calculatorUrl = URI.create("https://hamburg.o.geoplex.de/solar/app?building=5001");
+        return new SolarPotential(Optional.of(capacity), Optional.empty(), Optional.of(calculatorUrl), note);
     }
 
     private static BuildingCheckFact age(BuildingAgeClass ageClass) {

@@ -25,6 +25,7 @@ import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.HeatingMix;
 import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.net.URI;
@@ -99,8 +100,22 @@ class BuildingCheckResponseMapperTest {
             "https://www.govdata.de/dl-de/zero-2-0",
             LocalDate.of(2026, 12, 25),
             DataDateKind.IMPORT_DATE);
+    private static final URI HAMBURG_CALCULATOR_URL =
+            URI.create("https://hamburg.o.geoplex.de/solar/app?building=5001");
+    private static final FactSource HAMBURG_SOLAR_SOURCE = new FactSource(
+            "DS-HH-06",
+            HAMBURG_SOURCE.license(),
+            Optional.of("Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)"),
+            new DataDate(LocalDate.of(2026, 12, 26), DataDateKind.IMPORT_DATE));
+    private static final FactSourceResponse HAMBURG_SOLAR_SOURCE_RESPONSE = new FactSourceResponse(
+            "DS-HH-06",
+            "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)",
+            "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            "https://www.govdata.de/dl-de/by-2-0",
+            LocalDate.of(2026, 12, 26),
+            DataDateKind.IMPORT_DATE);
     private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
-            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null);
+            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
     private static final GeothermalPermissionResponse NO_PERMISSION =
             new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final FactSource BERLIN_YIELD_SOURCE = new FactSource(
@@ -154,7 +169,7 @@ class BuildingCheckResponseMapperTest {
                         null,
                         null,
                         null,
-                        null,
+                        NO_SOLAR_POTENTIAL,
                         null));
     }
 
@@ -197,10 +212,19 @@ class BuildingCheckResponseMapperTest {
     }
 
     @Test
-    void given_no_facts_in_Hamburg_when_mapping_then_both_heat_pump_types_are_no_information() {
+    void given_no_facts_in_Hamburg_when_mapping_then_the_heat_pump_types_and_the_solar_potential_are_no_information() {
         assertThat(mapper.toResponse(hamburg()))
                 .isEqualTo(new BuildingCheckLookupResponse(
-                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, NO_HEATING_MIX, null, null, null, null, null, null));
+                        City.HAMBURG,
+                        NO_POTENTIAL,
+                        NO_POTENTIAL,
+                        NO_HEATING_MIX,
+                        null,
+                        null,
+                        null,
+                        null,
+                        NO_SOLAR_POTENTIAL,
+                        null));
     }
 
     @Test
@@ -344,6 +368,7 @@ class BuildingCheckResponseMapperTest {
                         82.4,
                         monument,
                         "https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6",
+                        null,
                         BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -362,6 +387,7 @@ class BuildingCheckResponseMapperTest {
                         null,
                         true,
                         CALCULATOR_URL.toString(),
+                        null,
                         BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -373,7 +399,7 @@ class BuildingCheckResponseMapperTest {
 
         assertThat(response.solarPotential())
                 .isEqualTo(new SolarPotentialResponse(
-                        FactStatus.AVAILABLE, true, 0.4, 2.8, null, null, BERLIN_SOLAR_SOURCE_RESPONSE));
+                        FactStatus.AVAILABLE, true, 0.4, 2.8, null, null, null, BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
     /** #141 criterion 6. */
@@ -394,6 +420,87 @@ class BuildingCheckResponseMapperTest {
                 .usingRecursiveComparison()
                 .ignoringFields("solarPotential")
                 .isEqualTo(without);
+    }
+
+    /** #147 criterion 1: Hamburg gives no monument value, so the field is absent and not false. */
+    @Test
+    void given_a_Hamburg_building_with_a_suitable_roof_when_mapping_then_only_monument_and_note_are_absent() {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(hamburg(hamburgSolar(new SolarCapacity(12.5, Optional.of(82.4)), Optional.empty())));
+
+        assertThat(response.solarPotential())
+                .isEqualTo(new SolarPotentialResponse(
+                        FactStatus.AVAILABLE,
+                        true,
+                        12.5,
+                        82.4,
+                        null,
+                        HAMBURG_CALCULATOR_URL.toString(),
+                        null,
+                        HAMBURG_SOLAR_SOURCE_RESPONSE));
+    }
+
+    /** #147 criterion 3: the power without the area, and the code of the note. */
+    @Test
+    void given_a_Hamburg_building_with_a_note_when_mapping_then_the_note_is_given_and_the_area_is_absent() {
+        BuildingCheckLookupResponse response = mapper.toResponse(hamburg(hamburgSolar(
+                new SolarCapacity(12.5, Optional.empty()), Optional.of(SolarNote.AREA_CONTRADICTS_POWER))));
+
+        assertThat(response.solarPotential())
+                .isEqualTo(new SolarPotentialResponse(
+                        FactStatus.AVAILABLE,
+                        true,
+                        12.5,
+                        null,
+                        null,
+                        HAMBURG_CALCULATOR_URL.toString(),
+                        SolarNote.AREA_CONTRADICTS_POWER,
+                        HAMBURG_SOLAR_SOURCE_RESPONSE));
+    }
+
+    /** #147: a missing area alone is no reason for a note. */
+    @Test
+    void given_a_Hamburg_building_without_area_and_note_when_mapping_then_both_are_absent() {
+        SolarPotentialResponse solarPotential = mapper.toResponse(
+                        hamburg(hamburgSolar(new SolarCapacity(12.5, Optional.empty()), Optional.empty())))
+                .solarPotential();
+
+        assertThat(solarPotential.peakPowerKilowatts()).isEqualTo(12.5);
+        assertThat(solarPotential.suitableAreaSquareMetres()).isNull();
+        assertThat(solarPotential.note()).isNull();
+    }
+
+    /** #147 criterion 2: the note explains the shown power, so without a suitable roof there is none. */
+    @Test
+    void given_a_Hamburg_building_without_a_suitable_roof_when_mapping_then_there_is_no_number_and_no_note() {
+        BuildingCheckLookupResponse response = mapper.toResponse(hamburg(
+                hamburgSolar(new SolarCapacity(0.0, Optional.of(9.5)), Optional.of(SolarNote.AREA_CONTRADICTS_POWER))));
+
+        assertThat(response.solarPotential())
+                .isEqualTo(new SolarPotentialResponse(
+                        FactStatus.AVAILABLE,
+                        false,
+                        null,
+                        null,
+                        null,
+                        HAMBURG_CALCULATOR_URL.toString(),
+                        null,
+                        HAMBURG_SOLAR_SOURCE_RESPONSE));
+    }
+
+    /** #147: the heat pump section and its rules are unchanged. */
+    @Test
+    void given_a_Hamburg_solar_potential_when_mapping_then_the_other_fields_are_the_same_as_without_it() {
+        LookedUpFact groundSource = potential(HeatPumpType.GROUND_SOURCE, 64, FactRelation.CONTAINS);
+        LookedUpFact airSource = potential(HeatPumpType.AIR_SOURCE, 81, FactRelation.NEAREST);
+
+        BuildingCheckLookupResponse with = mapper.toResponse(hamburg(
+                groundSource, airSource, hamburgSolar(new SolarCapacity(12.5, Optional.of(82.4)), Optional.empty())));
+
+        assertThat(with)
+                .usingRecursiveComparison()
+                .ignoringFields("solarPotential")
+                .isEqualTo(mapper.toResponse(hamburg(groundSource, airSource)));
     }
 
     /** US-307 AC1 and AC3; depth and hours differ from the import, so constants in the mapper would be seen. */
@@ -546,6 +653,13 @@ class BuildingCheckResponseMapperTest {
                 new SolarPotential(Optional.of(capacity), monument, calculatorUrl, Optional.empty()),
                 FactRelation.CONTAINS,
                 BERLIN_SOLAR_SOURCE);
+    }
+
+    private static LookedUpFact hamburgSolar(SolarCapacity capacity, Optional<SolarNote> note) {
+        return new LookedUpFact(
+                new SolarPotential(Optional.of(capacity), Optional.empty(), Optional.of(HAMBURG_CALCULATOR_URL), note),
+                FactRelation.CONTAINS,
+                HAMBURG_SOLAR_SOURCE);
     }
 
     private static LookedUpFact age(BuildingAgeClass ageClass, FactRelation relation) {
