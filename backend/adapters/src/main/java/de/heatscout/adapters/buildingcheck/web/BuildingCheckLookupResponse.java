@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param city city of the request
  * @param heatPumpGroundSource potential of ground-source heat pumps, or {@code null} outside Hamburg
  * @param heatPumpAirSource potential of air-source heat pumps, or {@code null} outside Hamburg
+ * @param heatingMix how the buildings of the area are heated (US-304), or {@code null} outside Hamburg
  * @param buildingType predominant building type, or {@code null} outside Berlin
  * @param buildingAge predominant building age, or {@code null} outside Berlin
  * @param geothermalPermission what the source says about the permission of geothermal use (US-305), or {@code null}
@@ -34,6 +35,9 @@ public record BuildingCheckLookupResponse(
 
         @Schema(description = "Potential of air-source heat pumps; only for HAMBURG.")
         HeatPumpPotentialResponse heatPumpAirSource,
+
+        @Schema(description = "How the buildings of the area are heated, not the single building; only for HAMBURG.")
+        HeatingMixResponse heatingMix,
 
         @Schema(description = "Predominant building type; only for BERLIN.")
         BuildingTypeResponse buildingType,

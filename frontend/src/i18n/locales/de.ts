@@ -46,6 +46,25 @@ export const de: Translation = {
       NEARBY: 'Angrenzendes Gebiet',
     },
   },
+  heatingMix: {
+    title: 'So wird im Gebiet Ihrer Adresse geheizt',
+    introduction: 'Anteil der Gebäude nach Art der Heizung:',
+    type: {
+      heatNetwork: 'Wärmenetz',
+      fossil: 'Erdgas, Heizöl oder Kohle',
+      electric: 'Strom, zum Beispiel Wärmepumpe oder Nachtspeicherheizung',
+      biogenic: 'Holz, Pellets oder Biomethan',
+      unknown: 'Heizung nicht bekannt',
+    },
+    share: '{{percent}}\u00a0%',
+    note:
+      'Die Werte beschreiben den Bestand im ganzen Gebiet, nicht Ihr Gebäude und nicht den Wärmeplan. Sie stammen überwiegend aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
+    allUnknown: 'Für dieses Gebiet ist in den Daten nicht bekannt, wie die Gebäude heizen.',
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    nearestHint:
+      'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
+    failed: 'Die Angaben zur heutigen Heizung sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+  },
   heatPump: {
     title: 'Wärmepumpen im Gebiet Ihrer Adresse',
     type: {
