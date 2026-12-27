@@ -48,8 +48,8 @@ mkdir -p ~/hamburg-snapshot
 Use the current date as the name. The script needs `curl`, `gzip` and Bash 4
 or later (macOS ships Bash 3.2). The responses are stored next to the
 target until they are compressed. They are about 500 MB uncompressed for
-DS-HH-04 and DS-HH-05, plus roughly 600 MB (estimated) for DS-HH-06. The
-snapshot of 2026-12-23, still without DS-HH-06, has 22 MB. One request may
+DS-HH-04 and DS-HH-05, plus about 450 MB for DS-HH-06. The compressed
+snapshot of 2026-12-26 with all three sources has 68 MB. One request may
 take up to 5 minutes for DS-HH-04 and up to 20 minutes for DS-HH-05 and
 DS-HH-06, like in the imports.
 
@@ -93,7 +93,8 @@ call. The project files are in `/mnt/project-files`.
 
    A snapshot without the `gebaeude` files cannot serve the last import.
    On 2026-12-24 the first two imports succeeded in a cloud session (41
-   seconds and about 2 minutes). The `build` step needs direct access to the
+   seconds and about 2 minutes), on 2026-12-27 the last one (under 6 minutes).
+   The `build` step needs direct access to the
    Maven repositories. In a Claude cloud session, containers cannot use the proxy of
    the session without extra settings; build the images `heat-scout-api` and
    `heat-scout-import` with `hamburg-snapshot/build-cloud-images.sh` from the
