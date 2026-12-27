@@ -246,7 +246,7 @@ export const noSuitableRoof: SolarPotential = {
 export const HAMBURG_SOLAR_ATTRIBUTION =
   'Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)'
 
-export const hamburgSolarSource: FactSource = {
+const hamburgSolarSource: FactSource = {
   sourceId: 'DS-HH-06',
   attributionText: HAMBURG_SOLAR_ATTRIBUTION,
   licenseName: 'Datenlizenz Deutschland – Namensnennung – Version 2.0',
