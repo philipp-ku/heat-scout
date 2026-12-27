@@ -200,4 +200,7 @@ in code. CRS and layer names below were taken from each service's
 
 - A new source is only added to this file together with its license.
 - Attribution obligations from a license must appear in the UI (see US-502).
+- A used source also needs an entry in
+  `frontend/src/sourcesPage/sourceGroups.ts`, so that the sources page lists
+  it; a test compares the page with this file.
 - The license of every source is checked again before each release.

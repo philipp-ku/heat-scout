@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next'
 import type { BuildingCheckLookupResponse } from '../api/types.ts'
 import { GEOTHERMAL_PERMIT_URL } from '../sources.ts'
-import { ExternalLink } from './ExternalLink.tsx'
+import { ExternalLink } from '../ExternalLink.tsx'
 import { GroundYield } from './GroundYield.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SourceNote } from './SourceNote.tsx'

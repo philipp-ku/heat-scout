@@ -1,0 +1,44 @@
+.sources-page {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sources-page h1 {
+  margin: 1rem 0;
+  font-size: 1.5rem;
+}
+
+.sources-page h2 {
+  margin: 2rem 0 0;
+  font-size: 1.25rem;
+}
+
+.sources-page h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sources-page a:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 1px;
+}
+
+.sources-page__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources-page__entry {
+  padding: 0.875rem 0;
+  border-bottom: 1px solid #d0d0d0;
+}
+
+.sources-page__entry p {
+  margin: 0.25rem 0 0;
+}

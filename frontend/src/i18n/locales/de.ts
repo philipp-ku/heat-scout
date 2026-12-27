@@ -2,6 +2,29 @@ import type { Translation } from './translation.ts'
 
 export const de: Translation = {
   disclaimer: 'HeatScout dient nur der Orientierung und ersetzt keine fachliche Beratung.',
+  sourcesPage: {
+    title: 'Datenquellen',
+    back: 'Zurück zur Karte',
+    introduction: 'HeatScout zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
+    license: 'Lizenz:',
+    group: {
+      BERLIN: 'Berlin',
+      HAMBURG: 'Hamburg',
+      MAP: 'Karte',
+    },
+    content: {
+      heatPlanAndBuildings: 'Wärmeplan, Gebäudetyp und Baualter',
+      heatPlan: 'Wärmeplan',
+      addresses: 'Adressen',
+      geothermalPermission: 'Genehmigung von Erdwärme',
+      solar: 'Solarstrom vom Dach',
+      groundYield: 'Wärme aus dem Boden',
+      heatingMix: 'Heizungsarten',
+      heatPumpPotential: 'Potenzial für Wärmepumpen',
+      baseMap: 'Hintergrundkarte',
+    },
+    baseMapOwner: 'OpenStreetMap-Mitwirkende, aufbereitet von Protomaps',
+  },
   search: {
     label: 'Adresse',
     notFound: 'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',

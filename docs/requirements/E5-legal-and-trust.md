@@ -47,7 +47,7 @@ liability risk stays low.
 - **Priority:** Must
 - **Effort:** S
 - **Depends on:** US-105
-- **Data source:** DS-BER-01, DS-BER-03, DS-BER-04, DS-BER-05, DS-HH-01, DS-HH-02, DS-HH-03, DS-HH-04
+- **Data source:** DS-BER-01, DS-BER-02, DS-BER-03, DS-BER-04, DS-BER-05, DS-HH-01, DS-HH-02, DS-HH-03, DS-HH-04, DS-HH-05, DS-HH-06, DS-MAP-01
 
 As a product owner I want all data sources to be credited according to their
 licenses so that the app complies with the license terms.
@@ -65,6 +65,7 @@ licenses so that the app complies with the license terms.
    **Then** the licenses in data-sources.md have been checked again.
 
 **Notes:** Voluntary credit for dl-de/zero-2-0 sources see Q-008. NFR-006.
+Criterion 2 is met by the page `/sources.html` (#162).
 
 ### US-503: Privacy notice and imprint pages
 

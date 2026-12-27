@@ -1,7 +1,7 @@
 import { Trans, useTranslation } from 'react-i18next'
 import type { BuildingCheckLookupResponse, FoundAddress, SolarPotential } from '../api/types.ts'
 import { formatNumber } from '../i18n/formatNumber.ts'
-import { ExternalLink } from './ExternalLink.tsx'
+import { ExternalLink } from '../ExternalLink.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import { SolarNote } from './SolarNote.tsx'
 import { SourceNote } from './SourceNote.tsx'

@@ -4,6 +4,10 @@ import { configDefaults, defineConfig } from 'vitest/config'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // The app and the page with the data sources (#162).
+    rolldownOptions: { input: ['index.html', 'sources.html'] },
+  },
   server: {
     // The API of `docker compose up db api` (plan for #73, decision 6).
     proxy: { '/api': 'http://localhost:8080' },
