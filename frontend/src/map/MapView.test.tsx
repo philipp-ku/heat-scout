@@ -753,6 +753,20 @@ describe('MapView messages', () => {
       act(() => map.fire('idle'))
     }
 
+    function tileId(x: number) {
+      return { z: 14, x, y: 5371 }
+    }
+
+    function failTile(map: FakeMap, x: number): void {
+      const tile = { tileID: { canonical: tileId(x) } }
+      act(() => map.fire('error', { sourceId: HEAT_SUPPLY_SOURCE_ID, tile, error: new Error('503') }))
+    }
+
+    /** One request for all of these tiles. */
+    function refreshOf(...columns: number[]) {
+      return { sourceId: HEAT_SUPPLY_SOURCE_ID, tiles: columns.map(tileId) }
+    }
+
     it('given no error, when the user moves the map, then the tiles are not loaded again', () => {
       const map = renderLoadedMap()
 
@@ -783,20 +797,15 @@ describe('MapView messages', () => {
 
     it('given tiles that failed, when the user moves the map, then only these tiles are requested again', () => {
       const map = renderLoadedMap()
-      const failTile = (x: number) => {
-        const tile = { tileID: { canonical: { z: 14, x, y: 5371 } } }
-        act(() => map.fire('error', { sourceId: HEAT_SUPPLY_SOURCE_ID, tile, error: new Error('503') }))
-      }
-      failTile(8801)
-      failTile(8802)
+      failTile(map, 8801)
+      failTile(map, 8802)
 
       endMove(map)
-      const tiles = [8801, 8802].map((x) => ({ z: 14, x, y: 5371 }))
-      expect(map.tileRefreshes).toEqual([{ sourceId: HEAT_SUPPLY_SOURCE_ID, tiles }])
+      expect(map.tileRefreshes).toEqual([refreshOf(8801, 8802)])
       expect(map.sourceReloads).toEqual([])
       expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
 
-      failTile(8802)
+      failTile(map, 8802)
       endMove(map)
       expect(map.tileRefreshes[1]?.tiles).toEqual([{ z: 14, x: 8802, y: 5371 }])
       becomeIdle(map)
@@ -824,6 +833,116 @@ describe('MapView messages', () => {
 
       becomeIdle(map)
 
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+    })
+
+    it('given a tile that failed after the movement, when the map becomes idle, then it is requested once more and the message disappears', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+      endMove(map)
+      failTile(map, 8802)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801)])
+
+      becomeIdle(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802)])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      becomeIdle(map)
+      expect(map.tileRefreshes).toHaveLength(2)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('given several tiles that failed after the movement, when the map becomes idle, then one request contains all of them', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+      endMove(map)
+      failTile(map, 8802)
+      failTile(map, 8803)
+
+      becomeIdle(map)
+
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802, 8803)])
+    })
+
+    it('given an additional attempt that fails, when the map becomes idle, then the message stays and only the next movement requests the tile', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+      endMove(map)
+      failTile(map, 8802)
+      becomeIdle(map)
+      failTile(map, 8802)
+
+      becomeIdle(map)
+      becomeIdle(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802)])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      endMove(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802), refreshOf(8802)])
+    })
+
+    it('given a tile that failed again after the movement, when the map becomes idle, then it is not requested again', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+      endMove(map)
+      failTile(map, 8801)
+
+      becomeIdle(map)
+
+      expect(map.tileRefreshes).toEqual([refreshOf(8801)])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+    })
+
+    it('given one tile that failed again and one that failed late, when the late one loads, then the message stays for the other one', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+      endMove(map)
+      failTile(map, 8801)
+      failTile(map, 8802)
+
+      becomeIdle(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802)])
+
+      becomeIdle(map)
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      endMove(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801), refreshOf(8802), refreshOf(8801)])
+    })
+
+    it('given a tile that failed without a movement, when the map becomes idle, then it is not requested again', () => {
+      const map = renderLoadedMap()
+      failTile(map, 8801)
+
+      becomeIdle(map)
+
+      expect(map.tileRefreshes).toEqual([])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+    })
+
+    it('given no failure before the movement, when a tile fails after it, then it is only requested again by the next movement', () => {
+      const map = renderLoadedMap()
+      endMove(map)
+      failTile(map, 8801)
+
+      becomeIdle(map)
+      expect(map.tileRefreshes).toEqual([])
+      expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
+
+      endMove(map)
+      expect(map.tileRefreshes).toEqual([refreshOf(8801)])
+    })
+
+    it('given a description of the tiles that failed after the movement, when the map becomes idle, then it is not requested again', () => {
+      const map = renderLoadedMap()
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+      endMove(map)
+      failSource(map, HEAT_SUPPLY_SOURCE_ID)
+
+      becomeIdle(map)
+
+      expect(map.sourceReloads).toEqual([RELOAD])
+      expect(map.tileRefreshes).toEqual([])
       expect(screen.getByRole('alert')).toHaveTextContent(ERROR_MESSAGE)
     })
 
