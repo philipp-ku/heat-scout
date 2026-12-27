@@ -267,6 +267,7 @@ class OpenApiContractTest {
                         "city",
                         "heatPumpGroundSource",
                         "heatPumpAirSource",
+                        "heatingMix",
                         "buildingType",
                         "buildingAge",
                         "geothermalPermission",
@@ -275,6 +276,16 @@ class OpenApiContractTest {
                         "heatPumpHint");
         assertThat(schemas.path("HeatPumpPotentialResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "buildingSharePercent", "relation", "source");
+        assertThat(schemas.path("HeatingMixResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder(
+                        "status",
+                        "heatNetworkPercent",
+                        "electricPercent",
+                        "biogenicPercent",
+                        "fossilPercent",
+                        "unknownPercent",
+                        "relation",
+                        "source");
         assertThat(schemas.path("BuildingTypeResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("status", "category", "relation", "source");
         assertThat(schemas.path("BuildingAgeResponse").path("properties").propertyNames())
@@ -478,6 +489,37 @@ class OpenApiContractTest {
         assertThat(enumerations(generated))
                 .contains(List.of(
                         "UP_TO_25", "FROM_25_TO_30", "FROM_30_TO_35", "FROM_35_TO_40", "FROM_40_TO_45", "ABOVE_45"));
+    }
+
+    /** #111 AC4, US-304 AC3: absent for Berlin, and without a value there is only the status. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheHeatingMix_thenOnlyItsStatusIsRequired() {
+        JsonNode schemas = generated.path("components").path("schemas");
+        JsonNode heatingMix = schemas.path("HeatingMixResponse");
+
+        assertThat(requiredOf(schemas.path("BuildingCheckLookupResponse"))).doesNotContain("heatingMix");
+        assertThat(requiredOf(heatingMix)).containsExactly("status");
+        for (String share : List.of(
+                "heatNetworkPercent", "electricPercent", "biogenicPercent", "fossilPercent", "unknownPercent")) {
+            assertThat(heatingMix.path("properties").path(share).path("type").asString())
+                    .as(share)
+                    .isEqualTo("integer");
+        }
+    }
+
+    /** US-304 AC2, #111 AC2: a client must not read the shares as those of the building or scale them to 100. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheHeatingMix_thenItSaysWhatTheSharesMean() {
+        String description = generated
+                .path("components")
+                .path("schemas")
+                .path("HeatingMixResponse")
+                .path("description")
+                .asString();
+
+        assertThat(description).as("area, not building").containsPattern("(?i)area[^.]*\\bnot\\b[^.]*building");
+        assertThat(description).as("unknown is a value").containsPattern("(?i)unknown[^.]*\\bvalue\\b");
+        assertThat(description).as("sum").containsPattern("(?i)\\b(sum|add up)\\b[^.]*\\b100\\b");
     }
 
     /** #71 criterion 6: the four result kinds of the address search are documented. */

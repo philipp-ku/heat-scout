@@ -176,8 +176,9 @@ Local stack (in the repository root, `docker-compose.yml`):
   import run of one source (`berlin`, `berlin-addresses`,
   `berlin-buildings`, `berlin-geothermal-permission`,
   `berlin-ground-source-yield`, `berlin-solar-potential`, `hamburg`,
-  `hamburg-addresses`, `hamburg-heat-pump-potential` or
-  `hamburg-solar-potential`); runs of different sources may run in parallel
+  `hamburg-addresses`, `hamburg-heat-pump-potential`, `hamburg-heating-mix`
+  or `hamburg-solar-potential`); runs of different sources may run in
+  parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;
   builds the api and import images, starts db and api, runs one import
   per source in parallel, prints the exit status per source and exits

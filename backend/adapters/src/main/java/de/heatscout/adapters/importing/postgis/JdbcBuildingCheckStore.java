@@ -5,6 +5,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.usecases.importing.BuildingCheckStore;
@@ -54,6 +56,12 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static final String INSERT_GROUND_SOURCE_YIELD = """
             INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
             VALUES (?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_HEATING_MIX = """
+            INSERT INTO heating_mix
+                (area_id, heat_network_percent, electric_percent, biogenic_percent, fossil_percent, unknown_percent)
+            VALUES (?, ?, ?, ?, ?, ?)
             """;
 
     /** Has no row if the data set has no active version. */
@@ -152,6 +160,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR, Types.VARCHAR);
         DetailRows groundSourceYields =
                 new DetailRows(INSERT_GROUND_SOURCE_YIELD, Types.VARCHAR, Types.INTEGER, Types.INTEGER);
+        DetailRows heatingMixes = new DetailRows(
+                INSERT_HEATING_MIX, Types.SMALLINT, Types.SMALLINT, Types.SMALLINT, Types.SMALLINT, Types.SMALLINT);
         for (int i = 0; i < areas.size(); i++) {
             long areaId = areaIds.get(i);
             switch (areas.get(i).area().fact()) {
@@ -168,6 +178,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                             nameOrNull(groundSourceYield.yieldClass()),
                             groundSourceYield.boreholeDepthMetres(),
                             groundSourceYield.operatingHoursPerYear());
+                case HeatingMix heatingMix -> addHeatingMix(heatingMixes, areaId, heatingMix);
             }
         }
         potentials.insert();
@@ -176,6 +187,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         geothermalPermissions.insert();
         solarPotentials.insert();
         groundSourceYields.insert();
+        heatingMixes.insert();
     }
 
     private static void addSolarPotential(DetailRows rows, long areaId, SolarPotential solar) {
@@ -188,6 +200,17 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 solar.monument().orElse(null),
                 solar.calculatorUrl().map(URI::toString).orElse(null),
                 nameOrNull(solar.note()));
+    }
+
+    private static void addHeatingMix(DetailRows rows, long areaId, HeatingMix heatingMix) {
+        Optional<HeatingShares> shares = heatingMix.shares();
+        rows.add(
+                areaId,
+                shares.map(HeatingShares::heatNetworkPercent).orElse(null),
+                shares.map(HeatingShares::electricPercent).orElse(null),
+                shares.map(HeatingShares::biogenicPercent).orElse(null),
+                shares.map(HeatingShares::fossilPercent).orElse(null),
+                shares.map(HeatingShares::unknownPercent).orElse(null));
     }
 
     private static Integer valueOrNull(OptionalInt value) {

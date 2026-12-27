@@ -7,8 +7,10 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.BUILDINGS;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_HEATING_MIX_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEATING_MIX;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.SOLAR_POTENTIAL;
 import static de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures.BERLIN_SRID;
@@ -38,6 +40,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
@@ -92,6 +96,11 @@ class JdbcBuildingCheckCandidatesTest {
     private static final BuildingCheckFact FROM_30_TO_35 =
             new GroundSourceYield(Optional.of(GroundSourceYieldClass.FROM_30_TO_35), 100, 2400);
     private static final BuildingCheckFact NO_YIELD_CLASS = new GroundSourceYield(Optional.empty(), 100, 2400);
+    /** Five different shares, so that swapped columns are noticed. */
+    private static final BuildingCheckFact FIVE_SHARES =
+            new HeatingMix(Optional.of(new HeatingShares(35, 21, 4, 30, 10)));
+
+    private static final BuildingCheckFact NO_SHARES = new HeatingMix(Optional.empty());
     private static final BuildingCheckFact GROUND_64 =
             new HeatPumpPotential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64));
     private static final BuildingCheckFact AIR_81 = new HeatPumpPotential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81));
@@ -380,6 +389,70 @@ class JdbcBuildingCheckCandidatesTest {
                         new FactCandidate(FROM_30_TO_35, KEY_1, true, 0.0, BERLIN_YIELD_SOURCE));
     }
 
+    // --- heating mix, #110 ---
+
+    /** No information and 100 percent unknown are kept apart. */
+    static Stream<BuildingCheckFact> heatingMixFacts() {
+        return Stream.of(FIVE_SHARES, new HeatingMix(Optional.of(new HeatingShares(0, 0, 0, 0, 100))), NO_SHARES);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("heatingMixFacts")
+    void given_a_heating_mix_when_querying_inside_its_area_then_it_is_returned_with_its_source(BuildingCheckFact fact) {
+        insertHamburg(insertHeatingMixVersion(), fact);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, HAMBURG_HEATING_MIX_SOURCE));
+    }
+
+    @ParameterizedTest(name = "{0} m outside: {1} candidates")
+    @CsvSource({"9.5, 1", "10.5, 0"})
+    void given_a_heating_mix_area_nearby_when_querying_outside_then_it_is_returned_only_within_ten_metres(
+            double distanceMetres, int expectedCandidates) {
+        insertHamburg(insertHeatingMixVersion(), FIVE_SHARES);
+
+        List<FactCandidate> result = candidates.within(
+                location(HAMBURG_MIN_X + 200 + distanceMetres, HAMBURG_MIN_Y + 100, HAMBURG_SRID),
+                City.HAMBURG,
+                TEN_METRES);
+
+        assertThat(result).hasSize(expectedCandidates).allSatisfy(candidate -> {
+            assertThat(candidate.fact()).isEqualTo(FIVE_SHARES);
+            assertThat(candidate.containsLocation()).isFalse();
+            assertThat(candidate.distanceMetres()).isCloseTo(distanceMetres, within(DISTANCE_TOLERANCE_METRES));
+        });
+    }
+
+    /** The containing area stays without shares; those of the neighbour belong only to the neighbour. */
+    @Test
+    void given_an_area_without_shares_when_querying_near_a_neighbour_then_it_does_not_get_those_of_the_neighbour() {
+        long versionId = insertHeatingMixVersion();
+        insertHamburg(versionId, NO_SHARES);
+        String neighbour = square(HAMBURG_MIN_X + 200, HAMBURG_MIN_Y, 200);
+        fixtures.insertArea(versionId, City.HAMBURG, KEY_2, FIVE_SHARES, neighbour, HAMBURG_SRID);
+
+        List<FactCandidate> result = candidates.within(
+                location(HAMBURG_MIN_X + 195, HAMBURG_MIN_Y + 100, HAMBURG_SRID), City.HAMBURG, TEN_METRES);
+
+        assertThat(result)
+                .extracting(FactCandidate::areaKey, FactCandidate::fact, FactCandidate::containsLocation)
+                .containsExactlyInAnyOrder(tuple(KEY_1, NO_SHARES, true), tuple(KEY_2, FIVE_SHARES, false));
+    }
+
+    @Test
+    void given_a_heating_mix_next_to_a_heat_pump_potential_when_querying_then_each_has_its_own_source() {
+        insertHamburg(fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE"), GROUND_64);
+        insertHamburg(insertHeatingMixVersion(), FIVE_SHARES);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result)
+                .containsExactlyInAnyOrder(
+                        new FactCandidate(GROUND_64, KEY_1, true, 0.0, HAMBURG_SOURCE),
+                        new FactCandidate(FIVE_SHARES, KEY_1, true, 0.0, HAMBURG_HEATING_MIX_SOURCE));
+    }
+
     // --- metadata of the data version ---
 
     /** Attribution present and absent are checked with every fact above; here both for the same source. */
@@ -575,6 +648,10 @@ class JdbcBuildingCheckCandidatesTest {
 
     private long insertYieldVersion() {
         return fixtures.insertVersion(BERLIN_YIELD_SOURCE, GROUND_SOURCE_YIELD, "ACTIVE");
+    }
+
+    private long insertHeatingMixVersion() {
+        return fixtures.insertVersion(HAMBURG_HEATING_MIX_SOURCE, HEATING_MIX, "ACTIVE");
     }
 
     private void insertActiveBerlin(String areaKey, BuildingCheckFact fact, String wkt) {

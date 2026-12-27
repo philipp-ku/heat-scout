@@ -4,12 +4,14 @@ import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_GE
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.BERLIN_YIELD_SOURCE;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_HEATING_MIX_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.HAMBURG_SOURCE;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.age;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.airSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundSource;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.groundYield;
+import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.heatingMix;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.permission;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solar;
 import static de.heatscout.domain.buildingcheck.BuildingCheckTestFacts.solarWithNote;
@@ -302,6 +304,35 @@ class BuildingCheckResultTest {
                 .contains(HeatPumpHintReason.BUILDING_AGE_UNKNOWN);
         assertThat(new BuildingCheckResult(City.BERLIN, List.of(groundSourceYield)).heatPumpHint())
                 .contains(HeatPumpHintReason.BUILDING_TYPE_UNKNOWN);
+    }
+
+    // --- heating mix (#111) ---
+
+    /** US-304 AC1: the heating mix stands next to the heat pump potentials. */
+    @Test
+    void given_Hamburg_with_a_heating_mix_when_created_then_it_is_found_by_its_kind() {
+        LookedUpFact heatingMix = lookedUpHeatingMix();
+
+        BuildingCheckResult result =
+                new BuildingCheckResult(City.HAMBURG, List.of(GROUND_SOURCE, AIR_SOURCE, heatingMix));
+
+        assertThat(result.factOf(BuildingCheckKind.HEATING_MIX)).contains(heatingMix);
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE)).contains(GROUND_SOURCE);
+        assertThat(result.factOf(BuildingCheckKind.HEAT_PUMP_AIR_SOURCE)).contains(AIR_SOURCE);
+    }
+
+    /** #111 AC4. */
+    @Test
+    void given_Berlin_with_a_heating_mix_when_created_then_it_fails() {
+        LookedUpFact heatingMix = lookedUpHeatingMix();
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new BuildingCheckResult(City.BERLIN, List.of(BUILDING_TYPE, heatingMix)))
+                .withMessageContaining("HEATING_MIX");
+    }
+
+    private static LookedUpFact lookedUpHeatingMix() {
+        return new LookedUpFact(heatingMix(), FactRelation.CONTAINS, HAMBURG_HEATING_MIX_SOURCE);
     }
 
     private static LookedUpFact groundSourceYield(GroundSourceYieldClass yieldClass) {

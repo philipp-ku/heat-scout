@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the building check facts at a location
-         * @description Returns the solar potential for both cities, the heat pump potential for Hamburg, and the predominant building type and age, the geothermal permission, the ground-source yield and a heat pump suitability hint for Berlin. The hint is derived from type and age only, no other fact changes it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. The ground-source yield is also given where geothermal use is not permitted and does not imply a permission. The solar potential describes the single building that contains the location; if none or more than one contains it, there is no information. Every other value describes an area: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
+         * @description Returns the solar potential for both cities, the heat pump potential and the heating mix for Hamburg, and the predominant building type and age, the geothermal permission, the ground-source yield and a heat pump suitability hint for Berlin. The hint is derived from type and age only, no other fact changes it; it is always present for BERLIN and never for HAMBURG, and it is orientation, not advice. No value of the geothermal permission is a permit: the water authority decides every case. The ground-source yield is also given where geothermal use is not permitted and does not imply a permission. The heating mix gives the shares of the buildings of the area per type of heating. The solar potential describes the single building that contains the location; if none or more than one contains it, there is no information. Every other value describes an area: the area containing the location, or the nearest area within the boundary tolerance. Every value has its source, license and data date. NO_INFORMATION is a regular status of a fact, not an error; a location outside the given city has it for every fact. The location is sent only in the request body and is neither logged nor stored.
          */
         post: operations["lookUpBuildingCheck"];
         delete?: never;
@@ -193,6 +193,8 @@ export interface components {
             heatPumpGroundSource?: components["schemas"]["HeatPumpPotentialResponse"];
             /** @description Heat pump suitability hint derived from buildingType and buildingAge; only for BERLIN and always present there. */
             heatPumpHint?: components["schemas"]["HeatPumpHintResponse"];
+            /** @description How the buildings of the area are heated, not the single building; only for HAMBURG. */
+            heatingMix?: components["schemas"]["HeatingMixResponse"];
             /** @description Solar potential of the building that contains the location, not of an area; for BERLIN and HAMBURG. */
             solarPotential?: components["schemas"]["SolarPotentialResponse"];
         };
@@ -370,6 +372,46 @@ export interface components {
              * @enum {string}
              */
             result: "INSIDE" | "NEAREST" | "NO_INFORMATION";
+        };
+        /** @description How the buildings of the area at the location are heated, as shares of the buildings per type of heating. The shares describe the whole area, not the building at the location. An unknown heating is a value of the source, not missing information. The shares are given as delivered and may add up to slightly more or less than 100. The values come mostly from the 2022 census. */
+        HeatingMixResponse: {
+            /**
+             * Format: int32
+             * @description Share of the buildings heated with biogenic fuels such as wood, pellets or biomethane, in whole percent (0 to 100). 0 is a value.
+             */
+            biogenicPercent?: number;
+            /**
+             * Format: int32
+             * @description Share of the buildings heated with electricity, in whole percent (0 to 100). It includes heat pumps and night storage heaters, so it is not the share of heat pumps. 0 is a value.
+             */
+            electricPercent?: number;
+            /**
+             * Format: int32
+             * @description Share of the buildings heated with natural gas, oil or coal, in whole percent (0 to 100). 0 is a value.
+             */
+            fossilPercent?: number;
+            /**
+             * Format: int32
+             * @description Share of the buildings connected to a heat network or a building network, in whole percent (0 to 100). 0 is a value.
+             */
+            heatNetworkPercent?: number;
+            /**
+             * @description CONTAINS: the area of the value contains the location. NEAREST: no area contains the location, the value is that of the nearest area within the boundary tolerance.
+             * @enum {string}
+             */
+            relation?: "CONTAINS" | "NEAREST";
+            /** @description Source of the value. */
+            source?: components["schemas"]["FactSourceResponse"];
+            /**
+             * @description AVAILABLE: the fact has a value. NO_INFORMATION: there is no value for the location; all other fields are omitted.
+             * @enum {string}
+             */
+            status: "AVAILABLE" | "NO_INFORMATION";
+            /**
+             * Format: int32
+             * @description Share of the buildings whose heating the source does not know, in whole percent (0 to 100). 0 and 100 are values.
+             */
+            unknownPercent?: number;
         };
         /** @description Heat supply area of a lookup result with its outlook statements. */
         LookedUpAreaResponse: {

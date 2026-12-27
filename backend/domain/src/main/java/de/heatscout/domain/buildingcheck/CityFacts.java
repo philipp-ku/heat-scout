@@ -21,6 +21,7 @@ public final class CityFacts {
                         EnumSet.of(
                                 BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE,
                                 BuildingCheckKind.HEAT_PUMP_AIR_SOURCE,
+                                BuildingCheckKind.HEATING_MIX,
                                 BuildingCheckKind.SOLAR_POTENTIAL);
                     case BERLIN ->
                         EnumSet.of(

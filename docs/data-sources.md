@@ -28,13 +28,13 @@ in code. CRS and layer names below were taken from each service's
 | Owner | Freie und Hansestadt Hamburg; service operated by LGV Hamburg |
 | URL | `https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp` |
 | Service type | OGC WFS 2.0.0 / 1.1.0 |
-| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0) |
-| Attribution text | Not required by the license. Voluntary credit: see [Q-008](open-questions.md). |
+| License | Datenlizenz Deutschland – Zero – Version 2.0 (dl-de/zero-2-0), <https://www.govdata.de/dl-de/zero-2-0> (from the `Fees` element of the capabilities) |
+| Attribution text | **Voluntary:** "Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg" (not required by the license; publisher and title of the dataset, decided by the developer on 2026-12-25, see [Q-008](open-questions.md)) |
 | CRS | Default `EPSG:25832`; also offered: `EPSG:25833`, `EPSG:4326`, `EPSG:4258`, `EPSG:31467`, `EPSG:3857`, `EPSG:3044`, `EPSG:3034`, `EPSG:3035` |
-| Layers used | None yet. Planned for US-304: `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category) |
-| Metadata | MetaVer dataset record `d88d258f-60d4-4b6d-ae02-22448cb2cdba` |
+| Layers used | `de.hh.up:aktuelle_waermeversorgung_kwp` (current heat supply, no area category), used by the import of the heating mix since #110 and shown since #111 (US-304); attributes `gebietseinheit` (key), `waermenetzgebundene_gebaeude`, `gebaeude_waermeversorgung_elektrisch`, `gebaeude_waermeversorgung_biogen`, `gebaeude_waermeversorgung_fossil`, `gebaeude_waermeversorgung_unbekannt`, `geom` |
+| Metadata | MetaVer dataset record `d88d258f-60d4-4b6d-ae02-22448cb2cdba`, <https://metaver.de/trefferanzeige?docuuid=d88d258f-60d4-4b6d-ae02-22448cb2cdba> (checked 2026-12-25) |
 | Update frequency | As needed (ISO metadata `asNeeded`); publication 2025-08-01, revision 2026-06-18. See [R-004](open-questions.md#r-004-q-004-update-frequency). |
-| Notes | Shows the current state only; planned areas are in DS-HH-04. Granularity: area units `gebietseinheit` (`BG` + 5 digits), 26,150 features (2026-12-12), aggregated for data protection. Building counts per heating type are percentages. Attribute list: [R-009](open-questions.md#r-009-q-009-attributes-of-ds-hh-01). Output formats include GeoJSON. |
+| Notes | Shows the current state only; planned areas are in DS-HH-04. Granularity: area units `gebietseinheit` (`BG` + 5 digits), 26,150 features (2026-12-12), aggregated for data protection. Building counts per heating type are percentages. Read completely on 2026-12-25: the five shares are integers and add up to exactly 100 for 26,143 area units and are absent for the other 7, which are stored without shares; keys are unique and every feature has a geometry, whose coordinates are identical to those of DS-HH-03. The sum may differ from 100 by a configurable tolerance, which is 0.0 for now. The import requests only the listed attributes (about 55 MB of GML instead of 115 MB), so the network operator and contact data are not read. According to the [glossary of the Hamburg heat portal](https://www.hamburg.de/resource/blob/1202120/2e6d205fc48b5f7d1e87c1c74ed516b6/glossar-waermeportal-data.pdf) (section 1.3, page 5, read 2026-12-26), the data come mostly from the census 2022, and each share groups several kinds of heating, so "electric" contains heat pumps and night storage heaters. Attribute list and content of the groups: [R-009](open-questions.md#r-009-q-009-attributes-of-ds-hh-01). Output formats include GeoJSON. |
 
 ## DS-HH-02: Hamburg geothermal potential WFS (municipal heat planning)
 

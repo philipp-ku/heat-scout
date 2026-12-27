@@ -14,6 +14,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
@@ -31,6 +33,7 @@ final class BuildingCheckTestFacts {
             URI.create("https://www.govdata.de/dl-de/by-2-0"));
     static final DataDate DATA_DATE = new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE);
     static final FactSource HAMBURG_SOURCE = source("DS-HH-03");
+    static final FactSource HAMBURG_HEATING_MIX_SOURCE = source("DS-HH-01");
     static final FactSource BERLIN_SOURCE = source("DS-BER-01");
     static final FactSource BERLIN_GEOTHERMAL_SOURCE = source("DS-BER-03");
     static final FactSource BERLIN_SOLAR_SOURCE = source("DS-BER-04");
@@ -93,6 +96,11 @@ final class BuildingCheckTestFacts {
 
     static BuildingCheckFact groundYieldWithoutValue() {
         return new GroundSourceYield(Optional.empty(), 100, 2400);
+    }
+
+    /** Heating mix of an area with five different shares. */
+    static BuildingCheckFact heatingMix() {
+        return new HeatingMix(Optional.of(new HeatingShares(35, 21, 4, 30, 10)));
     }
 
     static FactCandidate contained(BuildingCheckFact fact, String areaKey, FactSource source) {

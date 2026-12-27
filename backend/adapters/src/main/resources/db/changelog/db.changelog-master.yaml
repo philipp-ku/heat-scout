@@ -51,5 +51,8 @@ databaseChangeLog:
       file: 0016-ground-source-yield.sql
       relativeToChangelogFile: true
   - include:
+      file: 0017-heating-mix.sql
+      relativeToChangelogFile: true
+  - include:
       file: 0018-hamburg-solar-potential.sql
       relativeToChangelogFile: true

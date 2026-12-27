@@ -7,16 +7,19 @@ import de.heatscout.domain.shared.buildingcheck.BuildingCheckKind;
 import de.heatscout.domain.shared.heatsupply.City;
 import org.junit.jupiter.api.Test;
 
-/** Kinds of facts that exist for a city (#104, #114, #141, #142, #147, ADR-0015 decision 3), in a fixed order. */
+/** Kinds of facts that exist for a city (#104, #111, #114, #141, #142, #147, ADR-0015 decision 3), in a fixed order. */
 class CityFactsTest {
 
+    /** US-304 AC1: the heating mix exists for Hamburg; #111 AC4: not for Berlin, see the test below. */
     @Test
-    void given_Hamburg_when_asking_for_the_kinds_then_they_are_the_heat_pump_types_and_the_solar_potential() {
+    void
+            given_Hamburg_when_asking_for_the_kinds_then_they_are_the_heat_pump_types_the_heating_mix_and_the_solar_potential() {
         assertThat(CityFacts.kindsOf(City.HAMBURG))
                 .containsExactly(
                         BuildingCheckKind.HEAT_PUMP_GROUND_SOURCE,
                         BuildingCheckKind.HEAT_PUMP_AIR_SOURCE,
-                        BuildingCheckKind.SOLAR_POTENTIAL);
+                        BuildingCheckKind.SOLAR_POTENTIAL,
+                        BuildingCheckKind.HEATING_MIX);
     }
 
     @Test

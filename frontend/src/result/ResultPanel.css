@@ -59,6 +59,39 @@
   margin-top: 0.25rem;
 }
 
+.heating-mix {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The name wraps in its own column, so it never covers the percentage. */
+.heating-mix__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+}
+
+.heating-mix__name {
+  overflow-wrap: break-word;
+}
+
+.heating-mix__bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e6e9ed;
+}
+
+.heating-mix__fill {
+  display: block;
+  height: 100%;
+  background: #4a6a8a;
+}
+
 .result-panel__note {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;

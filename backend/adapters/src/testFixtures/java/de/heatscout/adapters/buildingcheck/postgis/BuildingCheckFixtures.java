@@ -10,6 +10,8 @@ import de.heatscout.domain.shared.buildingcheck.BuildingType;
 import de.heatscout.domain.shared.buildingcheck.GeothermalPermission;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -39,6 +41,9 @@ public final class BuildingCheckFixtures {
 
     /** Data set of the Berlin ground-source yield. */
     public static final String GROUND_SOURCE_YIELD = "GROUND_SOURCE_YIELD";
+
+    /** Data set of the Hamburg heating mix. */
+    public static final String HEATING_MIX = "HEATING_MIX";
 
     /** Data set of the Hamburg heat pump potential. */
     public static final String HEAT_PUMP_POTENTIAL = "HEAT_PUMP_POTENTIAL";
@@ -101,6 +106,14 @@ public final class BuildingCheckFixtures {
             Optional.of("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"),
             new DataDate(LocalDate.of(2026, 12, 24), DataDateKind.IMPORT_DATE));
 
+    /** Hamburg source of the heating mix with a voluntary attribution. */
+    public static final FactSource HAMBURG_HEATING_MIX_SOURCE = new FactSource(
+            "DS-HH-01",
+            BERLIN_SOURCE.license(),
+            Optional.of("Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"
+                    + " / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+
     private static final String INSERT_VERSION = """
             INSERT INTO data_version (source_id, data_set, status, activated_at, license_id, license_name, license_url,
                                       attribution_text, data_date, data_date_kind)
@@ -122,6 +135,12 @@ public final class BuildingCheckFixtures {
     private static final String INSERT_YIELD = """
             INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
             VALUES (?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_HEATING_MIX = """
+            INSERT INTO heating_mix (area_id, heat_network_percent, electric_percent, biogenic_percent, fossil_percent,
+                                     unknown_percent)
+            VALUES (?, ?, ?, ?, ?, ?)
             """;
 
     private final DataSource dataSource;
@@ -219,6 +238,7 @@ public final class BuildingCheckFixtures {
                         Types.VARCHAR);
             case SolarPotential solar -> insertSolarPotential(connection, areaId, solar);
             case GroundSourceYield groundSourceYield -> insertYield(connection, areaId, groundSourceYield);
+            case HeatingMix heatingMix -> insertHeatingMix(connection, areaId, heatingMix);
         }
     }
 
@@ -230,6 +250,20 @@ public final class BuildingCheckFixtures {
                     2, groundSourceYield.yieldClass().map(Enum::name).orElse(null));
             statement.setInt(3, groundSourceYield.boreholeDepthMetres());
             statement.setInt(4, groundSourceYield.operatingHoursPerYear());
+            statement.executeUpdate();
+        }
+    }
+
+    private static void insertHeatingMix(Connection connection, long areaId, HeatingMix heatingMix)
+            throws SQLException {
+        Optional<HeatingShares> shares = heatingMix.shares();
+        try (PreparedStatement statement = connection.prepareStatement(INSERT_HEATING_MIX)) {
+            statement.setLong(1, areaId);
+            statement.setObject(2, shares.map(HeatingShares::heatNetworkPercent).orElse(null), Types.SMALLINT);
+            statement.setObject(3, shares.map(HeatingShares::electricPercent).orElse(null), Types.SMALLINT);
+            statement.setObject(4, shares.map(HeatingShares::biogenicPercent).orElse(null), Types.SMALLINT);
+            statement.setObject(5, shares.map(HeatingShares::fossilPercent).orElse(null), Types.SMALLINT);
+            statement.setObject(6, shares.map(HeatingShares::unknownPercent).orElse(null), Types.SMALLINT);
             statement.executeUpdate();
         }
     }

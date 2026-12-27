@@ -16,6 +16,8 @@ const GEOTHERMAL_RECORD = 'd4edbb04-512a-4079-9b14-bf6388b23fb9'
 
 const SOLAR_RECORD = 'd721672d-e309-4fcf-8159-92e405637d1a'
 
+const HEATING_MIX_RECORD = 'd88d258f-60d4-4b6d-ae02-22448cb2cdba'
+
 const GROUND_YIELD_RECORD = '0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519'
 
 /** The section of one source in docs/data-sources.md. */
@@ -78,6 +80,15 @@ describe('datasetUrlOf', () => {
 
   it('given DS-BER-05, when its dataset is compared with docs/data-sources.md, then it is the documented page', () => {
     expect(documentedRow('DS-BER-05', 'Metadata')).toContain(`<${datasetUrlOf('DS-BER-05')}>`)
+  })
+
+  // Not part of SOURCES, because its license is dl-de/zero-2-0.
+  it('#111: given DS-HH-01, when its dataset is requested, then it is its MetaVer record', () => {
+    expect(datasetUrlOf('DS-HH-01')).toBe(`https://metaver.de/trefferanzeige?docuuid=${HEATING_MIX_RECORD}`)
+  })
+
+  it('#111: given DS-HH-01, when its dataset is compared with docs/data-sources.md, then it is the documented page', () => {
+    expect(documentedRow('DS-HH-01', 'Metadata')).toContain(`<${datasetUrlOf('DS-HH-01')}>`)
   })
 
   it('given an unknown source, when its dataset is requested, then there is none', () => {

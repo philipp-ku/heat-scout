@@ -18,6 +18,7 @@ const DATASET_PAGES = {
   'DS-BER-03': berlinGeoportalPage('d4edbb04-512a-4079-9b14-bf6388b23fb9'),
   'DS-BER-04': berlinGeoportalPage('d721672d-e309-4fcf-8159-92e405637d1a'),
   'DS-BER-05': berlinGeoportalPage('0f6b8dd9-8cf9-3d5c-8af5-a1d4911ad519'),
+  'DS-HH-01': metaVerPage('d88d258f-60d4-4b6d-ae02-22448cb2cdba'),
   'DS-HH-03': metaVerPage('d4a3dd14-92ef-43ed-8f0d-7ffd2a807cae'),
   'DS-HH-04': metaVerPage('a530d3f6-5bf5-44b2-bb9f-be8c03e3c2b0'),
   'DS-HH-05': metaVerPage('965FE8FF-6A47-403D-B252-C545DCC2A7E0'),

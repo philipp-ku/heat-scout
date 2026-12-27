@@ -44,6 +44,26 @@ export const en = {
       NEARBY: 'Adjacent area',
     },
   },
+  // Existing heating in the area of a Hamburg address (US-304). "Electric" also contains night storage heaters, so no
+  // text may present it as the share of heat pumps.
+  heatingMix: {
+    title: 'How buildings in the area of your address are heated',
+    introduction: 'Share of the buildings by type of heating:',
+    type: {
+      heatNetwork: 'Heat network',
+      fossil: 'Natural gas, oil or coal',
+      electric: 'Electricity, for example heat pump or night storage heater',
+      biogenic: 'Wood, pellets or biomethane',
+      unknown: 'Heating not known',
+    },
+    share: '{{percent}}\u00a0%',
+    note:
+      'The values describe the existing heating in the whole area, not your building and not the heat plan. They come mostly from the 2022 census. Things may have changed since then.',
+    allUnknown: 'For this area, the data do not say how the buildings are heated.',
+    noInformation: 'No information is available.',
+    nearestHint: 'Your address is not in any area of these data. The values of the nearest area are shown.',
+    failed: 'The information on current heating is currently unavailable. Please try again later.',
+  },
   // Potential of heat pumps in the area of a Hamburg address (US-301).
   heatPump: {
     title: 'Heat pumps in the area of your address',

@@ -68,27 +68,19 @@ public class ImportConfiguration {
             @Qualifier("importBerlinGroundSourceYield") ImportBuildingCheck berlinGroundSourceYield,
             @Qualifier("importBerlinSolarPotential") ImportBuildingCheck berlinSolarPotential,
             @Qualifier("importHamburgHeatPumpPotential") ImportBuildingCheck hamburgHeatPumpPotential,
+            @Qualifier("importHamburgHeatingMix") ImportBuildingCheck hamburgHeatingMix,
             @Qualifier("importHamburgSolarPotential") ImportBuildingCheck hamburgSolarPotential) {
-        return new ImportSourceSelection(Map.of(
-                ImportSourceNames.BERLIN,
-                berlin,
-                ImportSourceNames.BERLIN_ADDRESSES,
-                berlinAddresses,
-                ImportSourceNames.BERLIN_BUILDINGS,
-                berlinBuildings,
-                ImportSourceNames.BERLIN_GEOTHERMAL_PERMISSION,
-                berlinGeothermalPermission,
-                ImportSourceNames.BERLIN_GROUND_SOURCE_YIELD,
-                berlinGroundSourceYield,
-                ImportSourceNames.BERLIN_SOLAR_POTENTIAL,
-                berlinSolarPotential,
-                ImportSourceNames.HAMBURG,
-                hamburg,
-                ImportSourceNames.HAMBURG_ADDRESSES,
-                hamburgAddresses,
-                ImportSourceNames.HAMBURG_HEAT_PUMP_POTENTIAL,
-                hamburgHeatPumpPotential,
-                ImportSourceNames.HAMBURG_SOLAR_POTENTIAL,
-                hamburgSolarPotential));
+        return new ImportSourceSelection(Map.ofEntries(
+                Map.entry(ImportSourceNames.BERLIN, berlin),
+                Map.entry(ImportSourceNames.BERLIN_ADDRESSES, berlinAddresses),
+                Map.entry(ImportSourceNames.BERLIN_BUILDINGS, berlinBuildings),
+                Map.entry(ImportSourceNames.BERLIN_GEOTHERMAL_PERMISSION, berlinGeothermalPermission),
+                Map.entry(ImportSourceNames.BERLIN_GROUND_SOURCE_YIELD, berlinGroundSourceYield),
+                Map.entry(ImportSourceNames.BERLIN_SOLAR_POTENTIAL, berlinSolarPotential),
+                Map.entry(ImportSourceNames.HAMBURG, hamburg),
+                Map.entry(ImportSourceNames.HAMBURG_ADDRESSES, hamburgAddresses),
+                Map.entry(ImportSourceNames.HAMBURG_HEAT_PUMP_POTENTIAL, hamburgHeatPumpPotential),
+                Map.entry(ImportSourceNames.HAMBURG_HEATING_MIX, hamburgHeatingMix),
+                Map.entry(ImportSourceNames.HAMBURG_SOLAR_POTENTIAL, hamburgSolarPotential)));
     }
 }
