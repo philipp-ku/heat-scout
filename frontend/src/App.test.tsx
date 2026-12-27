@@ -1152,4 +1152,32 @@ describe('App with the disclaimer', () => {
     expect(screen.getByText('The result is currently unavailable. Please try again later.')).toBeInTheDocument()
     expectDisclaimerAtEndOfCard(container)
   })
+
+  /** The link to the data sources is shown once and not in the part that scrolls. */
+  function expectSourcesLink(): void {
+    const link = screen.getByRole('link', { name: 'Data sources' })
+    expect(link).toBeVisible()
+    expect(link).toHaveAttribute('href', '/sources.html')
+    expect(link.closest('.app-card')).not.toBeNull()
+    expect(link.closest('.result-panel')).toBeNull()
+  }
+
+  it('#162 AC1: given the start page, when it is shown, then the link to the data sources is visible', () => {
+    render(<App />)
+
+    expectSourcesLink()
+  })
+
+  it.each([
+    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: BUILDINGS },
+    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMPS },
+  ])('#162 AC1: given a $city address, when its result is shown, then the link to the data sources is visible', async ({ address, search, section }) => {
+    answerWith(() => json(search))
+    render(<App />)
+
+    await select(address)
+
+    expect(screen.getByRole('region', { name: section })).toBeInTheDocument()
+    expectSourcesLink()
+  })
 })
