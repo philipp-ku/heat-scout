@@ -1,7 +1,9 @@
 {
-  "$schema": "./node_modules/knip/schema.json",
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  // Generated from api/openapi.json (ADR-0013); exports types that the app does not use.
   "ignore": ["src/api/schema.d.ts"],
   "ignoreIssues": {
+    // The fake offers the same names as maplibre-gl, so one class has several export names.
     "src/test/fakeMaplibre.ts": ["duplicates"]
   }
 }
