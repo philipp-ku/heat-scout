@@ -1044,3 +1044,112 @@ describe('App with a click on the map', () => {
     expect(window.history).toHaveLength(historyLength)
   })
 })
+
+// US-501, #161. The texts in both languages are covered in Disclaimer.test.tsx.
+describe('App with the disclaimer', () => {
+  const DISCLAIMER = 'HeatScout is for orientation only and does not replace professional advice.'
+
+  let user: UserEvent
+
+  function json(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  /** Answers the search with the given response, and both lookups for an address with a result or an error. */
+  function answerWith(search: () => Response, lookupStatus = 200): void {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (url, init) => {
+        const body: unknown = JSON.parse(String(init?.body))
+        if (url === BUILDING_CHECK_URL) {
+          return json(buildingCheckAnswer(body), lookupStatus)
+        }
+        if (url === LOOKUP_URL) {
+          const { location } = body as Pick<FoundAddress, 'location'>
+          return json(location.coordinates[0] < 11 ? hamburgInsideResponse : berlinInsideResponse, lookupStatus)
+        }
+        return search()
+      }),
+    )
+  }
+
+  async function searchFor(text: string): Promise<void> {
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), text)
+    await passDebounce()
+  }
+
+  async function select({ formatted }: FoundAddress): Promise<void> {
+    await searchFor(formatted)
+    await user.click(screen.getByRole('option', { name: formatted }))
+    await flushPromises()
+  }
+
+  /** The disclaimer is shown once, at the end of the address card and not in the part that scrolls. */
+  function expectDisclaimerAtEndOfCard(container: HTMLElement): void {
+    const disclaimers = screen.getAllByText(DISCLAIMER)
+    expect(disclaimers).toHaveLength(1)
+    expect(disclaimers[0].closest('.result-panel')).toBeNull()
+    expect(container.querySelector('.app-card')?.lastElementChild).toBe(disclaimers[0])
+  }
+
+  beforeEach(() => {
+    resetFakeMaps()
+    vi.useFakeTimers()
+    user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('AC1: given the start page, when it is shown, then the disclaimer is at the end of the address card', () => {
+    const { container } = render(<App />)
+
+    expectDisclaimerAtEndOfCard(container)
+  })
+
+  it.each([
+    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: BUILDINGS },
+    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMPS },
+  ])('AC2: given a $city address, when its result is shown, then the disclaimer is below the scrolling result', async ({ address, search, section }) => {
+    answerWith(() => json(search))
+    const { container } = render(<App />)
+
+    await select(address)
+
+    expect(screen.getByRole('region', { name: section })).toBeInTheDocument()
+    expectDisclaimerAtEndOfCard(container)
+  })
+
+  it.each([
+    {
+      problem: 'an address that is not found',
+      search: () => json(notFoundResponse),
+      message: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',
+    },
+    {
+      problem: 'an unavailable search',
+      search: () => json({ title: 'Problem', status: 500 }, 500),
+      message: 'The search is currently unavailable. Please try again later.',
+    },
+  ])('AC3: given $problem, when the message is shown, then the disclaimer is still at the end of the card', async ({ search, message }) => {
+    answerWith(search)
+    const { container } = render(<App />)
+
+    await searchFor('Xyzweg 99')
+
+    expect(screen.getByText(message)).toBeInTheDocument()
+    expectDisclaimerAtEndOfCard(container)
+  })
+
+  it('AC3: given failed lookups, when the messages are shown, then the disclaimer is still at the end of the card', async () => {
+    answerWith(() => json(candidatesResponse), 500)
+    const { container } = render(<App />)
+
+    await select(torstrasse11)
+
+    expect(screen.getByText('The result is currently unavailable. Please try again later.')).toBeInTheDocument()
+    expectDisclaimerAtEndOfCard(container)
+  })
+})

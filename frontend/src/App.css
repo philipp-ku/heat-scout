@@ -41,6 +41,17 @@
   align-self: start;
 }
 
+/* Stays visible below the result, which scrolls on its own. */
+.disclaimer {
+  flex: none;
+  margin: 0.5rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid #d0d0d0;
+  color: #444;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
 .map-panel {
   grid-area: panel;
   place-self: end;
@@ -71,5 +82,22 @@
 
   .map-panel {
     width: min(26rem, 100%);
+  }
+}
+
+/* On phones in landscape, a wide card with a disclaimer of one line leaves room for the result. */
+@media (max-width: 50rem) and (max-height: 30rem) {
+  .app-card {
+    width: 100%;
+  }
+
+  .app-card .result-panel {
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+  }
+
+  .disclaimer {
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
   }
 }
