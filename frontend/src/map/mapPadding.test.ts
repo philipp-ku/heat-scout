@@ -5,8 +5,9 @@ const ADDRESS_CARD_RIGHT_EDGE_PX = 432 // 1rem margin and 26rem width, see App.c
 const ADDRESS_CARD_HEIGHT_SHARE = 0.45
 const STACKED_CARD_MARGIN_PX = 8
 const MARKER_HEIGHT_PX = 41
-// Measured in the browser. The panels include the credits and the gap below them.
-const SEARCH_CARD_PX = 102
+// Measured in the browser. The panels include the credits and the gap below them, the search card
+// includes the disclaimer (#161) but not its margins.
+const SEARCH_CARD_PX = 133
 const CLOSED_PANEL_ON_PHONES_PX = 266
 const CLOSED_PANEL_IN_LANDSCAPE_PX = 256
 const OPEN_PANEL_PX = 440
@@ -95,7 +96,7 @@ describe('freeMapPadding', () => {
   it.each(STACKED_VIEWPORTS)('given a stacked viewport of $width x $height without a result, when the padding is read, then only the search field and the panel are kept free', (viewport) => {
     const { top, bottom, left } = freeMapPadding(viewport, false)
 
-    expect(top).toBeGreaterThanOrEqual(SEARCH_CARD_PX)
+    expect(top).toBeGreaterThanOrEqual(STACKED_CARD_MARGIN_PX + SEARCH_CARD_PX + MARKER_HEIGHT_PX)
     // Room for a marker and a gap at most.
     expect(top).toBeLessThanOrEqual(SEARCH_CARD_PX + MARKER_HEIGHT_PX + 2 * STACKED_CARD_MARGIN_PX)
     expect(bottom).toBeGreaterThanOrEqual(CLOSED_PANEL_ON_PHONES_PX)
