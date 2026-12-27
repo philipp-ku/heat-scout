@@ -6,6 +6,8 @@ plugins {
 
 dependencies {
     implementation(project(":adapters"))
+    // Exception to declaring every directly used library (#139): the starters are meant to bring Spring, Jackson and the
+    // Swagger model classes.
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.spring.boot.starter.jdbc)

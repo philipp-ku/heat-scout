@@ -39,7 +39,7 @@ export function potentialOf(
 
 export const HEATING_MIX_ATTRIBUTION = `${HAMBURG_ATTRIBUTION} / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg`
 
-export const heatingMixSource: FactSource = {
+const heatingMixSource: FactSource = {
   sourceId: 'DS-HH-01',
   attributionText: HEATING_MIX_ATTRIBUTION,
   licenseName: 'Datenlizenz Deutschland – Zero – Version 2.0',

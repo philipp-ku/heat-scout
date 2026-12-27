@@ -17,8 +17,9 @@ dependencies {
     testImplementation(libs.jts.core)
     testImplementation(libs.hibernate.core)
 
-    // Spring Boot annotations, referenced only by the test coverage fixtures.
+    // Spring Boot and JSpecify annotations, referenced only by the test coverage fixtures.
     testImplementation(libs.spring.boot.starter)
+    testImplementation(libs.jspecify)
 }
 
 // The test class check (#34) needs the compiled test classes of the production modules. Their

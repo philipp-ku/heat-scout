@@ -1,5 +1,5 @@
-# Frontend CI: lint, type check, tests, production build and browser tests
-# for frontend/ (ADR-0007). Runs only when the frontend changes.
+# Frontend CI: lint, unused code, type check, tests, production build and
+# browser tests for frontend/ (ADR-0007). Runs only when the frontend changes.
 name: Frontend
 
 on:
@@ -50,6 +50,10 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      # #139: also fails for an imported package that package.json does not declare.
+      - name: Unused code and dependencies
+        run: npm run knip
 
       - name: Type check
         run: npm run typecheck

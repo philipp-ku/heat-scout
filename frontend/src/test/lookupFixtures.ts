@@ -11,7 +11,7 @@ export const unterDenLinden1Location: GeoJsonPoint = { type: 'Point', coordinate
 export const rathausmarkt1Location: GeoJsonPoint = { type: 'Point', coordinates: [9.9925, 53.5503] }
 
 /** Berlin years of the planning horizon: 2025 is the status quo, 2030 to 2045 are base years. */
-export const PLANNING_YEARS = [2025, 2030, 2035, 2040, 2045] as const
+const PLANNING_YEARS = [2025, 2030, 2035, 2040, 2045] as const
 
 function berlinStatement(referenceYear: number, fields: Omit<SupplyStatement, 'kind' | 'referenceYear'>): SupplyStatement {
   return { kind: referenceYear === 2025 ? 'STATUS_QUO' : 'BASE_YEAR', referenceYear, ...fields }
@@ -99,7 +99,7 @@ export const berlinBoundaryResponse: HeatSupplyAreaLookupResponse = {
 }
 
 // Built: no area contains the address; the nearest area within the tolerance is returned.
-export const berlinNearestArea: LookedUpArea = { ...unterDenLindenArea, relation: 'NEAREST' }
+const berlinNearestArea: LookedUpArea = { ...unterDenLindenArea, relation: 'NEAREST' }
 
 export const berlinNearestResponse: HeatSupplyAreaLookupResponse = {
   result: 'NEAREST',

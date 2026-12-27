@@ -5,7 +5,7 @@ import type { AddressSearchResponse } from '../api/types.ts'
 const DEBOUNCE_MS = 300
 const MIN_QUERY_LENGTH = 3
 
-export type SuggestionStatus = 'idle' | 'loading' | 'answer' | 'invalid' | 'failed'
+type SuggestionStatus = 'idle' | 'loading' | 'answer' | 'invalid' | 'failed'
 
 export interface AddressSuggestions {
   readonly status: SuggestionStatus
