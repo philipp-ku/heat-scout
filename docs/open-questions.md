@@ -216,6 +216,24 @@ without geometry for the statistics) of `de.hh.up:aktuelle_waermeversorgung_kwp`
   `BG17111`, `BG22721`, `BG22724`, `BG22792`, `BG22793`, `BG26178`); an
   earlier version of this note said that their sum is 0 (corrected on
   2026-12-25, #110).
+- The [glossary of the Hamburg heat portal](https://www.hamburg.de/resource/blob/1202120/2e6d205fc48b5f7d1e87c1c74ed516b6/glossar-waermeportal-data.pdf)
+  (section 1.3, page 5, read 2026-12-26) documents what the service does not:
+  the data come mostly from the census 2022 ("ZENSUS 2022"), and the shares
+  group these kinds of heating:
+
+  | Group | Content |
+  |---|---|
+  | Heat network | for example a heat network or a building network |
+  | Electric | heat pump, night storage heater |
+  | Biogenic | wood pellets, biomethane, fireplace |
+  | Fossil | natural gas, oil, coal |
+  | Unknown | no information about the energy source |
+
+  Even 100 % in one group does not tell the specific energy source. The
+  electric share must therefore not be read as a share of heat pumps.
+- The shares do not always match the target scenario (DS-HH-04): compared by
+  area key on 2026-12-26, 150 of 5,908 areas with the value "Vorhandenes
+  Wärmenetz und Wärmenetzverdichtung" have a heat network share of 0 % here.
 - "Unknown" is a value of the source: it is 100 % for 239 features and at
   least 50 % for 860 (2026-12-25).
 - The dataset metadata states that information is aggregated to small

@@ -72,7 +72,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-305, US-306, US-307, ADR-0015, ADR-0016,
+ * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-304, US-305, US-306, US-307, ADR-0015, ADR-0016,
  * ADR-0013): the API runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
  * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
  * sees request body logging (NFR-001, NFR-002).
@@ -121,6 +121,9 @@ class BuildingCheckLookupApiTest {
     private static final double HAMBURG_MIN_X = 566000.0;
 
     private static final double HAMBURG_MIN_Y = 5934000.0;
+    private static final double HAMBURG_SIDE = 200.0;
+    private static final double HAMBURG_EAST_EDGE_X = HAMBURG_MIN_X + HAMBURG_SIDE;
+    private static final String HAMBURG_SQUARE = square(HAMBURG_MIN_X, HAMBURG_MIN_Y, HAMBURG_SIDE);
 
     private static final String VALID_LOCATION = "{\"type\": \"Point\", \"coordinates\": [13.4, 52.5]}";
 
@@ -172,7 +175,8 @@ class BuildingCheckLookupApiTest {
                   },
                   "heatPumpAirSource": {
                     "status": "AVAILABLE", "buildingSharePercent": 0, "relation": "CONTAINS", "source": %1$s
-                  }
+                  },
+                  "heatingMix": { "status": "NO_INFORMATION" }
                 }
                 """.formatted("""
                 {
@@ -330,7 +334,8 @@ class BuildingCheckLookupApiTest {
 
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
-        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertThat(body.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
     }
 
     // --- ground-source yield (#142, US-307) ---
@@ -444,27 +449,113 @@ class BuildingCheckLookupApiTest {
 
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
-        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertThat(body.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
     }
 
     // --- heating mix (#110, US-304) ---
 
-    /** #110 only imports the heating mix; the response gets it with #111. */
+    /** US-304 AC1, #111 AC5: the heating mix has its own source, and the heat pump fields stay the same. */
     @Test
-    void givenAnActiveHeatingMix_whenLookingUp_thenTheResponseIsTheSameAsWithoutIt() throws Exception {
-        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
-        insertHamburg(versionId, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
-        insertHamburg(versionId, potential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81)));
+    void givenAnActiveHeatingMix_whenLookingUp_thenItsSharesAreReturnedAndTheOtherFieldsStayTheSame() throws Exception {
+        insertActivePotentials();
         JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG");
+        insertHamburg(insertHeatingMixVersion("ACTIVE"), heatingMix(35, 25, 0, 30, 10));
 
-        insertHamburg(
-                fixtures.insertVersion(HAMBURG_HEATING_MIX_SOURCE, HEATING_MIX, "ACTIVE"),
-                new HeatingMix(Optional.of(new HeatingShares(35, 21, 4, 30, 10))));
         JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG");
 
-        assertThat(before.propertyNames())
-                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
-        assertThat(after).isEqualTo(before);
+        assertThat(after.path("heatingMix")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "heatNetworkPercent": 35,
+                  "electricPercent": 25,
+                  "biogenicPercent": 0,
+                  "fossilPercent": 30,
+                  "unknownPercent": 10,
+                  "relation": "CONTAINS",
+                  "source": {
+                    "sourceId": "DS-HH-01",
+                    "attributionText": "%s",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-25",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """.formatted(
+                        HAMBURG_HEATING_MIX_SOURCE.attributionText().orElseThrow())));
+        assertThat(before.path("heatPumpAirSource").path("buildingSharePercent").asInt())
+                .isEqualTo(81);
+        for (String field : List.of("city", "heatPumpGroundSource", "heatPumpAirSource")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+    }
+
+    /** US-304 AC3: the shares of the neighbour 2 m away are not shown as the own ones. */
+    @Test
+    void givenAnAreaWithoutSharesNextToOneWithShares_whenLookingUp_thenThereIsNoInformation() throws Exception {
+        long versionId = insertHeatingMixVersion("ACTIVE");
+        insertHamburg(versionId, KEY_2, new HeatingMix(Optional.empty()), HAMBURG_SQUARE);
+        insertHamburg(
+                versionId,
+                KEY_1,
+                heatingMix(35, 25, 0, 30, 10),
+                square(HAMBURG_EAST_EDGE_X + 1, HAMBURG_MIN_Y, HAMBURG_SIDE));
+
+        JsonNode body = lookUpOk(eastOfHamburgSquare(-1), "HAMBURG");
+
+        assertNoInformation(body, "heatingMix");
+    }
+
+    /** #111: the nearest area within 10 m. */
+    @Test
+    void givenLocationInNoHeatingMixAreaButWithin10Metres_whenLookingUp_thenItIsReturnedAsNearest() throws Exception {
+        insertHamburg(insertHeatingMixVersion("ACTIVE"), heatingMix(35, 25, 0, 30, 10));
+
+        JsonNode heatingMix = lookUpOk(eastOfHamburgSquare(6), "HAMBURG").path("heatingMix");
+
+        assertThat(heatingMix.path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(heatingMix.path("relation").asString()).isEqualTo("NEAREST");
+        assertThat(heatingMix.path("heatNetworkPercent").asInt()).isEqualTo(35);
+    }
+
+    /** US-304 AC3. */
+    @Test
+    void givenLocationMoreThan10MetresFromEveryHeatingMixArea_whenLookingUp_thenThereIsNoInformation()
+            throws Exception {
+        insertHamburg(insertHeatingMixVersion("ACTIVE"), heatingMix(35, 25, 0, 30, 10));
+
+        JsonNode body = lookUpOk(eastOfHamburgSquare(11), "HAMBURG");
+
+        assertNoInformation(body, "heatingMix");
+    }
+
+    /** US-304 AC3: a running first import is not visible, and the heat pump potentials are not affected. */
+    @Test
+    void givenNoActiveHeatingMixVersion_whenLookingUp_thenOnlyTheHeatingMixHasNoInformation() throws Exception {
+        insertActivePotentials();
+        insertHamburg(insertHeatingMixVersion("IMPORTING"), heatingMix(35, 25, 0, 30, 10));
+
+        JsonNode body = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        assertNoInformation(body, "heatingMix");
+        assertThat(body.path("heatPumpGroundSource")
+                        .path("buildingSharePercent")
+                        .asInt())
+                .isEqualTo(64);
+        assertThat(body.path("heatPumpAirSource").path("buildingSharePercent").asInt())
+                .isEqualTo(81);
+    }
+
+    /** #111 AC4: Berlin never has the field, even at a location with a heating mix. */
+    @Test
+    void givenTheCityBerlin_whenLookingUpInAHeatingMixArea_thenThereIsNoHeatingMix() throws Exception {
+        insertHamburg(insertHeatingMixVersion("ACTIVE"), heatingMix(35, 25, 0, 30, 10));
+
+        JsonNode body = lookUpOk(insideHamburgSquare(), "BERLIN");
+
+        assertThat(body.path("city").asString()).isEqualTo("BERLIN");
+        assertThat(body.has("heatingMix")).isFalse();
     }
 
     // --- solar potential (#141, US-306) ---
@@ -604,7 +695,8 @@ class BuildingCheckLookupApiTest {
 
         JsonNode body = lookUpOk(insideBuilding(), "HAMBURG");
 
-        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertThat(body.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
     }
 
     // --- missing values ---
@@ -634,10 +726,11 @@ class BuildingCheckLookupApiTest {
         assertNoInformation(body, "buildingAge");
     }
 
-    /** #104 AC3, US-301 AC3, US-302 AC3, US-305 AC4, US-307 AC4: no active version of the data sets. */
+    /** #104 AC3, US-301 AC3, US-302 AC3, US-304 AC3, US-305 AC4, US-307 AC4: no active version of the data sets. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "HAMBURG, heatPumpGroundSource heatPumpAirSource, city heatPumpGroundSource heatPumpAirSource",
+        "HAMBURG, heatPumpGroundSource heatPumpAirSource heatingMix,"
+                + " city heatPumpGroundSource heatPumpAirSource heatingMix",
         "BERLIN, buildingType buildingAge geothermalPermission groundSourceYield solarPotential,"
                 + " city buildingType buildingAge geothermalPermission groundSourceYield solarPotential heatPumpHint"
     })
@@ -681,7 +774,8 @@ class BuildingCheckLookupApiTest {
 
         JsonNode body = lookUpOk(insideBerlinSquare(), "HAMBURG");
 
-        assertThat(body.propertyNames()).containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource");
+        assertThat(body.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
         assertNoInformation(body, "heatPumpGroundSource");
         assertNoInformation(body, "heatPumpAirSource");
     }
@@ -955,9 +1049,27 @@ class BuildingCheckLookupApiTest {
         fixtures.insertArea(versionId, City.BERLIN, areaKey, fact, wkt, BERLIN_SRID);
     }
 
+    private void insertActivePotentials() {
+        long versionId = fixtures.insertVersion(HAMBURG_SOURCE, HEAT_PUMP_POTENTIAL, "ACTIVE");
+        insertHamburg(versionId, potential(HeatPumpType.GROUND_SOURCE, OptionalInt.of(64)));
+        insertHamburg(versionId, potential(HeatPumpType.AIR_SOURCE, OptionalInt.of(81)));
+    }
+
+    private long insertHeatingMixVersion(String status) {
+        return fixtures.insertVersion(HAMBURG_HEATING_MIX_SOURCE, HEATING_MIX, status);
+    }
+
     private void insertHamburg(long versionId, BuildingCheckFact fact) {
-        fixtures.insertArea(
-                versionId, City.HAMBURG, KEY_1, fact, square(HAMBURG_MIN_X, HAMBURG_MIN_Y, 200), HAMBURG_SRID);
+        insertHamburg(versionId, KEY_1, fact, HAMBURG_SQUARE);
+    }
+
+    private void insertHamburg(long versionId, String areaKey, BuildingCheckFact fact, String wkt) {
+        fixtures.insertArea(versionId, City.HAMBURG, areaKey, fact, wkt, HAMBURG_SRID);
+    }
+
+    /** A location at the middle of the east edge of the Hamburg square, moved to the east by the given metres. */
+    private Wgs84Point eastOfHamburgSquare(double metres) {
+        return heatSupplyFixtures.toWgs84(HAMBURG_EAST_EDGE_X + metres, HAMBURG_MIN_Y + HAMBURG_SIDE / 2, HAMBURG_SRID);
     }
 
     private Wgs84Point insideHamburgSquare() {
@@ -978,6 +1090,10 @@ class BuildingCheckLookupApiTest {
 
     private static BuildingCheckFact potential(HeatPumpType type, OptionalInt share) {
         return new HeatPumpPotential(type, share);
+    }
+
+    private static BuildingCheckFact heatingMix(int heatNetwork, int electric, int biogenic, int fossil, int unknown) {
+        return new HeatingMix(Optional.of(new HeatingShares(heatNetwork, electric, biogenic, fossil, unknown)));
     }
 
     private static BuildingCheckFact type(BuildingTypeCategory category) {
