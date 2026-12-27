@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6, #113 criterion 5, #146, #144 criterion 5, #110 criterion 5); that they match the imports wired in the
+ * Unit test of the names of the known sources (#57 criterion 3, #70 criterion 4, #102 criterion 6, #103 criterion 6, #113 criterion 5, #146, #144 criterion 5, #110 criterion 5, #159); that they match the imports wired in the
  * context is checked in {@link ImportApplicationTest}.
  */
 class ImportSourceNamesTest {
@@ -24,7 +24,8 @@ class ImportSourceNamesTest {
                         "hamburg",
                         "hamburg-addresses",
                         "hamburg-heat-pump-potential",
-                        "hamburg-heating-mix");
+                        "hamburg-heating-mix",
+                        "hamburg-solar-potential");
     }
 
     @Test
@@ -65,6 +66,11 @@ class ImportSourceNamesTest {
     @Test
     void given_the_hamburg_heating_mix_source_then_its_name_is_hamburg_heating_mix() {
         assertThat(ImportSourceNames.HAMBURG_HEATING_MIX).isEqualTo("hamburg-heating-mix");
+    }
+
+    @Test
+    void given_the_hamburg_solar_potential_source_then_its_name_is_hamburg_solar_potential() {
+        assertThat(ImportSourceNames.HAMBURG_SOLAR_POTENTIAL).isEqualTo("hamburg-solar-potential");
     }
 
     @Test

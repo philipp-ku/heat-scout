@@ -24,6 +24,7 @@ heatscout:
       hamburg-addresses: 20
       hamburg-heat-pump-potential: 20
       hamburg-heating-mix: 20
+      hamburg-solar-potential: 20
     berlin:
       wfs:
         # Same values as BerlinWfsSettings.defaults() (DS-BER-01).
@@ -93,3 +94,11 @@ heatscout:
         base-url: https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp
         timeout: 5m
         download-directory: ${java.io.tmpdir}
+    hamburg-solar-potential:
+      wfs:
+        # Solar potential of every building (DS-HH-06, #159), about 385,000
+        # buildings; the whole layer comes in one response of about 450 MB.
+        base-url: https://geodienste.hamburg.de/wfs_solarpotenzialanalyse
+        timeout: 20m
+        download-directory: ${java.io.tmpdir}
+        batch-size: 5000

@@ -293,7 +293,7 @@ class BuildingCheckLookupControllerTest {
     /** #141 criteria 1, 4 and 5; the module count and the relation are not part of the API. */
     @Test
     void given_Berlin_with_a_solar_potential_when_posting_then_the_json_has_the_agreed_fields_only() throws Exception {
-        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(82.4, 30, 12.0))));
+        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(12.0, Optional.of(82.4)))));
 
         MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
 
@@ -322,7 +322,7 @@ class BuildingCheckLookupControllerTest {
     @Test
     void given_Berlin_with_a_building_without_suitable_roof_when_posting_then_the_json_has_no_power_and_no_area()
             throws Exception {
-        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(6.0, 0, 0.0))));
+        candidates.result = List.of(solar(true, Optional.of(new SolarCapacity(0.0, Optional.of(6.0)))));
 
         MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
 
@@ -342,7 +342,7 @@ class BuildingCheckLookupControllerTest {
         candidates.result = List.of(
                 contains
                         ? solar(true, Optional.empty())
-                        : solar(false, Optional.of(new SolarCapacity(82.4, 30, 12.0))));
+                        : solar(false, Optional.of(new SolarCapacity(12.0, Optional.of(82.4)))));
 
         MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
 
@@ -543,7 +543,8 @@ class BuildingCheckLookupControllerTest {
         SolarPotential potential = new SolarPotential(
                 capacity,
                 Optional.of(true),
-                Optional.of(URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5")));
+                Optional.of(URI.create("https://solarrechner.berlin.de/solarrechner?g=52.5")),
+                Optional.empty());
         return new FactCandidate(potential, "DEBE01YYA0000001", contains, contains ? 0.0 : 0.5, BERLIN_SOLAR_SOURCE);
     }
 

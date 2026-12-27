@@ -187,7 +187,7 @@ the developer on 2026-12-23). Values see R-011. Hamburg see Q-029.
 - **Priority:** Should
 - **Effort:** L
 - **Depends on:** US-201, US-104, US-105
-- **Data source:** DS-BER-04
+- **Data source:** DS-BER-04, DS-HH-06
 
 As a homeowner I want to see the solar potential of my roof so that I can judge
 whether my own electricity could supply part of a heat pump.
@@ -211,9 +211,15 @@ whether my own electricity could supply part of a heat pump.
    **Then** it is marked as a calculated estimate that does not replace advice,
    source and data date are visible, and a building marked as a monument has a
    note about the monument authority.
+5. **Given** a building whose roof area in the data contradicts its power
+   **When** the result is shown
+   **Then** I see the power without the area and a red link that opens a note
+   with the reason.
 
 **Notes:** Berlin comes first (#141). Hamburg follows with its own source
-(#147), which is added to the data sources there. The assignment of a building
+(#159, #147). If its roof area contradicts the power, the result shows the
+power without the area and a note, decided by the developer on 2026-12-26
+(R-041). The assignment of a building
 needs ADR-0016. Unit, values and measurements see R-039. The solar potential
 does not change the hint level of US-303.
 

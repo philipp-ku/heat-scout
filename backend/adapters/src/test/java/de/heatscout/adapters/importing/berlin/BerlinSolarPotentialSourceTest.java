@@ -111,12 +111,12 @@ class BerlinSolarPotentialSourceTest {
                 .containsExactlyInAnyOrder(
                         building(
                                 "1",
-                                Optional.of(new SolarCapacity(252.0, 100, 40.0)),
+                                Optional.of(new SolarCapacity(40.0, Optional.of(252.0))),
                                 false,
                                 "52.50461641553436,%2013.611919809608327"),
                         building(
                                 "187",
-                                Optional.of(new SolarCapacity(6.0, 0, 0.0)),
+                                Optional.of(new SolarCapacity(0.0, Optional.of(6.0))),
                                 false,
                                 "52.5570496280007,%2013.35522321683048"),
                         building("16271", Optional.empty(), true, "52.52866097816394,%2013.39621742708402"));
@@ -351,7 +351,7 @@ class BerlinSolarPotentialSourceTest {
         return new BuildingCheckArea(
                 City.BERLIN,
                 new SourceReference("DS-BER-04", id),
-                new SolarPotential(capacity, Optional.of(monument), Optional.of(calculatorUrl)));
+                new SolarPotential(capacity, Optional.of(monument), Optional.of(calculatorUrl), Optional.empty()));
     }
 
     private static List<String> keysOf(List<ImportedBuildingCheckArea> batch) {

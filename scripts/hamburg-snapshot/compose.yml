@@ -1,5 +1,5 @@
-# Compose override: both Hamburg imports read a snapshot instead of the live WFS (#93), see
-# docs/hamburg-snapshot.md. Paths are relative to the repository root.
+# Compose override: the Hamburg imports of the supply areas, the addresses and the solar potential
+# read a snapshot instead of the live WFS (#93, #159), see docs/hamburg-snapshot.md. Paths are relative to the repository root.
 #
 #   export HAMBURG_SNAPSHOT_DIR=<snapshot directory>
 #   docker compose -f docker-compose.yml -f scripts/hamburg-snapshot/compose.yml \
@@ -31,6 +31,7 @@ services:
     environment:
       HEATSCOUT_IMPORT_HAMBURG_WFS_BASEURL: http://hamburg-snapshot/wfs_zielszenario_kwp
       HEATSCOUT_IMPORT_HAMBURGADDRESSES_WFS_BASEURL: http://hamburg-snapshot/HH_WFS_DOG
+      HEATSCOUT_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL: http://hamburg-snapshot/wfs_solarpotenzialanalyse
     depends_on:
       hamburg-snapshot:
         condition: service_healthy

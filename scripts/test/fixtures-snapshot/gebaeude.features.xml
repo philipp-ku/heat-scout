@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" timeStamp="2026-12-21T11:25:09Z" xmlns:gml="http://www.opengis.net/gml/3.2" numberMatched="unknown" numberReturned="0">
+  <wfs:member>
+    <de.hh.up:gebaeude xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:buildingid>5001</de.hh.up:buildingid>
+      <de.hh.up:eignung>Eignung 2 (geeignet, hohe Einstrahlung)</de.hh.up:eignung>
+      <de.hh.up:power>12.5</de.hh.up:power>
+      <de.hh.up:pvarea>80.0</de.hh.up:pvarea>
+      <de.hh.up:calcurl_pv>https://hamburg.o.geoplex.de/solar/app?building=5001</de.hh.up:calcurl_pv>
+      <de.hh.up:geom>
+        <gml:Polygon srsName="EPSG:25832"><gml:exterior><gml:LinearRing><gml:posList>565000 5934000 565010 5934000 565010 5934010 565000 5934010 565000 5934000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+      </de.hh.up:geom>
+    </de.hh.up:gebaeude>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:gebaeude xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:buildingid>5002</de.hh.up:buildingid>
+      <de.hh.up:eignung>Eignung 6 (geringe Einstrahlung / weniger geeignet / vor Ort zu prüfen)</de.hh.up:eignung>
+      <de.hh.up:power>0.0</de.hh.up:power>
+      <de.hh.up:pvarea>9.5</de.hh.up:pvarea>
+      <de.hh.up:geom>
+        <gml:Polygon srsName="EPSG:25832"><gml:exterior><gml:LinearRing><gml:posList>565020 5934000 565030 5934000 565030 5934010 565020 5934010 565020 5934000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+      </de.hh.up:geom>
+    </de.hh.up:gebaeude>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:gebaeude xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:buildingid>5003</de.hh.up:buildingid>
+      <de.hh.up:eignung>Eignung 8 (kein Gebäude erkannt (Boden))</de.hh.up:eignung>
+      <de.hh.up:power>0.0</de.hh.up:power>
+      <de.hh.up:pvarea>0.0</de.hh.up:pvarea>
+      <de.hh.up:geom>
+        <gml:Polygon srsName="EPSG:25832"><gml:exterior><gml:LinearRing><gml:posList>565040 5934000 565050 5934000 565050 5934010 565040 5934010 565040 5934000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+      </de.hh.up:geom>
+    </de.hh.up:gebaeude>
+  </wfs:member>
+  <wfs:member>
+    <de.hh.up:gebaeude xmlns:de.hh.up="https://registry.gdi-de.org/id/de.hh.up">
+      <de.hh.up:buildingid>5001</de.hh.up:buildingid>
+      <de.hh.up:eignung>Eignung 2 (geeignet, hohe Einstrahlung)</de.hh.up:eignung>
+      <de.hh.up:power>12.5</de.hh.up:power>
+      <de.hh.up:pvarea>80.0</de.hh.up:pvarea>
+      <de.hh.up:calcurl_pv>https://hamburg.o.geoplex.de/solar/app?building=5001</de.hh.up:calcurl_pv>
+      <de.hh.up:geom>
+        <gml:Polygon srsName="EPSG:25832"><gml:exterior><gml:LinearRing><gml:posList>565060 5934000 565070 5934000 565070 5934010 565060 5934010 565060 5934000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>
+      </de.hh.up:geom>
+    </de.hh.up:gebaeude>
+  </wfs:member>
+</wfs:FeatureCollection>

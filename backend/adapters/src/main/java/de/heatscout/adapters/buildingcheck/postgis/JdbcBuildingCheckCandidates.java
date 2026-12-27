@@ -20,6 +20,7 @@ import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.HeatingMix;
 import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import de.heatscout.usecases.buildingcheck.BuildingCheckCandidates;
@@ -63,8 +64,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    v.data_date, v.data_date_kind,
                    potential.building_share_percent, type.category, age.age_class,
                    permission.permission_type,
-                   solar.suitable_area_m2, solar.module_count, solar.peak_power_kw, solar.monument,
-                   solar.calculator_url,
+                   solar.suitable_area_m2, solar.peak_power_kw, solar.monument,
+                   solar.calculator_url, solar.note,
                    ground.yield_class, ground.borehole_depth_metres, ground.operating_hours_per_year,
                    mix.heat_network_percent, mix.electric_percent, mix.biogenic_percent, mix.fossil_percent,
                    mix.unknown_percent
@@ -126,7 +127,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 new SolarPotential(
                         solarCapacity(row),
                         Optional.ofNullable(row.getObject("monument", Boolean.class)),
-                        Optional.ofNullable(row.getString("calculator_url")).map(URI::create));
+                        Optional.ofNullable(row.getString("calculator_url")).map(URI::create),
+                        Optional.ofNullable(row.getString("note")).map(SolarNote::valueOf));
             case GROUND_SOURCE_YIELD ->
                 new GroundSourceYield(
                         Optional.ofNullable(row.getString("yield_class")).map(GroundSourceYieldClass::valueOf),
@@ -141,13 +143,13 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
         return row.wasNull() ? OptionalInt.empty() : OptionalInt.of(share);
     }
 
-    /** The three numbers are either all present or all missing. */
+    /** The area can be missing next to a power. */
     private static Optional<SolarCapacity> solarCapacity(ResultSet row) throws SQLException {
-        int moduleCount = row.getInt("module_count");
+        double power = row.getDouble("peak_power_kw");
         return row.wasNull()
                 ? Optional.empty()
-                : Optional.of(new SolarCapacity(
-                        row.getDouble("suitable_area_m2"), moduleCount, row.getDouble("peak_power_kw")));
+                : Optional.of(
+                        new SolarCapacity(power, Optional.ofNullable(row.getObject("suitable_area_m2", Double.class))));
     }
 
     /** The five shares are either all present or all missing. */

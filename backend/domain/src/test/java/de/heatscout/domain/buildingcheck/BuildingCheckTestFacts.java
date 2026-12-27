@@ -70,12 +70,12 @@ final class BuildingCheckTestFacts {
 
     /** Solar potential of a building whose roof has space for the given number of modules, 0.4 kWp each. */
     static BuildingCheckFact solar(int moduleCount) {
-        SolarCapacity capacity = new SolarCapacity(2.5 * moduleCount, moduleCount, 0.4 * moduleCount);
-        return new SolarPotential(Optional.of(capacity), Optional.of(false), Optional.empty());
+        SolarCapacity capacity = new SolarCapacity(0.4 * moduleCount, Optional.of(2.5 * moduleCount));
+        return new SolarPotential(Optional.of(capacity), Optional.of(false), Optional.empty(), Optional.empty());
     }
 
     static BuildingCheckFact solarWithoutValue() {
-        return new SolarPotential(Optional.empty(), Optional.of(false), Optional.empty());
+        return new SolarPotential(Optional.empty(), Optional.of(false), Optional.empty(), Optional.empty());
     }
 
     static BuildingCheckFact groundYield(GroundSourceYieldClass yieldClass) {

@@ -33,7 +33,7 @@ class BerlinSolarPotentialValueMapperTest {
             "https://solarrechner.berlin.de/solarrechner?g=52.50461641553436, 13.611919809608327";
     private static final URI GOOD_URI =
             URI.create("https://solarrechner.berlin.de/solarrechner?g=52.50461641553436,%2013.611919809608327");
-    private static final SolarCapacity CAPACITY = new SolarCapacity(252.0, 100, 40.0);
+    private static final SolarCapacity CAPACITY = new SolarCapacity(40.0, Optional.of(252.0));
 
     private final BerlinSolarPotentialValueMapper mapper = new BerlinSolarPotentialValueMapper();
 
@@ -44,7 +44,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(building());
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.of(CAPACITY), Optional.of(false), Optional.of(GOOD_URI)));
+                .isEqualTo(new SolarPotential(
+                        Optional.of(CAPACITY), Optional.of(false), Optional.of(GOOD_URI), Optional.empty()));
         assertThat(reading.anomalies()).isEmpty();
     }
 
@@ -62,7 +63,8 @@ class BerlinSolarPotentialValueMapperTest {
     void given_0_modules_when_mapped_then_the_capacity_is_0_modules_and_there_is_no_anomaly(String area) {
         FactReading reading = mapper.toSolarPotential(buildingWith(Map.of(AREA, area, MODULES, "0", POWER, "0.0")));
 
-        assertThat(potential(reading).capacity()).contains(new SolarCapacity(Double.parseDouble(area), 0, 0.0));
+        assertThat(potential(reading).capacity())
+                .contains(new SolarCapacity(0.0, Optional.of(Double.parseDouble(area))));
         assertThat(reading.anomalies()).isEmpty();
     }
 
@@ -74,7 +76,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(buildingWith(Map.of(AREA, "2.8", MODULES, "-1", POWER, "-0.4")));
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.empty(), Optional.of(false), Optional.of(GOOD_URI)));
+                .isEqualTo(new SolarPotential(
+                        Optional.empty(), Optional.of(false), Optional.of(GOOD_URI), Optional.empty()));
         assertThat(reading.anomalies()).containsExactly(anomaly(MODULES, "-1"), anomaly(POWER, "-0.4"));
     }
 
@@ -99,7 +102,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(buildingWith(attribute, unusable));
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.empty(), Optional.of(false), Optional.of(GOOD_URI)));
+                .isEqualTo(new SolarPotential(
+                        Optional.empty(), Optional.of(false), Optional.of(GOOD_URI), Optional.empty()));
         assertThat(reading.anomalies()).containsExactly(anomaly(attribute, unusable));
     }
 
@@ -110,7 +114,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(buildingWithout(attribute));
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.empty(), Optional.of(false), Optional.of(GOOD_URI)));
+                .isEqualTo(new SolarPotential(
+                        Optional.empty(), Optional.of(false), Optional.of(GOOD_URI), Optional.empty()));
         assertThat(reading.anomalies()).containsExactly(anomaly(attribute, SourceAnomaly.MISSING));
     }
 
@@ -122,7 +127,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(buildingWith(MONUMENT, unusable));
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.of(CAPACITY), Optional.empty(), Optional.of(GOOD_URI)));
+                .isEqualTo(new SolarPotential(
+                        Optional.of(CAPACITY), Optional.empty(), Optional.of(GOOD_URI), Optional.empty()));
         assertThat(reading.anomalies()).containsExactly(anomaly(MONUMENT, unusable));
     }
 
@@ -165,7 +171,8 @@ class BerlinSolarPotentialValueMapperTest {
         FactReading reading = mapper.toSolarPotential(buildingWith(LINK, unusable));
 
         assertThat(reading.fact())
-                .isEqualTo(new SolarPotential(Optional.of(CAPACITY), Optional.of(false), Optional.empty()));
+                .isEqualTo(new SolarPotential(
+                        Optional.of(CAPACITY), Optional.of(false), Optional.empty(), Optional.empty()));
         assertThat(reading.anomalies()).containsExactly(anomaly(LINK, unusable));
     }
 
@@ -183,7 +190,8 @@ class BerlinSolarPotentialValueMapperTest {
     void given_a_building_without_any_attribute_when_mapped_then_everything_is_empty_and_every_field_is_reported() {
         FactReading reading = mapper.toSolarPotential(feature(Map.of()));
 
-        assertThat(reading.fact()).isEqualTo(new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty()));
+        assertThat(reading.fact())
+                .isEqualTo(new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
         assertThat(reading.anomalies())
                 .containsExactlyElementsOf(List.of(AREA, MODULES, POWER, MONUMENT, LINK).stream()
                         .map(attribute -> anomaly(attribute, SourceAnomaly.MISSING))

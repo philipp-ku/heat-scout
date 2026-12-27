@@ -163,6 +163,22 @@ in code. CRS and layer names below were taken from each service's
 | Update frequency | Unknown |
 | Notes | Features follow ISO 19112; the address is also in `iso19112:geographicIdentifier` (for example "Aalheitengraben 14, 22359 Hamburg (OT Volksdorf)"), the point in `iso19112:position` (an XML comment, then a `gml:Point` in EPSG:25832). Output formats GML 3.2.1 and 3.1.1 only. The service declares `ImplementsResultPaging` FALSE (paging is not advertised); every `GetFeature` response carries `numberMatched="unknown"` and `numberReturned="0"`, only `RESULTTYPE=hits` returns the count, so the import fetches the layer with one `GetFeature` (only the needed properties, about 425 MB extrapolated) into a temporary file and checks the parsed count against the hits count (checked 2026-12-20). The import uses the structured fields, not `geographicIdentifier`: in a sample of 30,000 features 142 (0.47 %) identifiers do not follow `<street> <nr><suffix>, <plz> Hamburg (OT <name>)`, some have no street and no postcode (e.g. "33,   Hamburg(OT Allermöhe)"), multi-word suffixes are glued to the number and one names the district "hthbruch" instead of Hausbruch, while the structured fields are complete in all these cases. `regierungsbezirk` is the borough code; its name is only in `dog:Regierungsbezirke` (`regierungsbezirksname_normalisiert` is upper case without umlauts and not usable for display). Suffixes are kept as delivered (single letters, but also `hth`, `haus 3`, `a bahnhof`); their meaning is open, see [Q-024](open-questions.md). 6 live features have `hausnummer` 0 with a suffix (e.g. Rathausmarkt "0pav.2a"); the import skips them as `INVALID`, see [Q-024](open-questions.md). The service also offers streets, postcode areas and districts. Cloud sessions cannot reach the service; a stored snapshot of the responses can replace it for development, see [hamburg-snapshot.md](hamburg-snapshot.md). |
 
+## DS-HH-06: Hamburg solar potential WFS
+
+| Field | Value |
+|---|---|
+| ID | DS-HH-06 |
+| Owner | Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV) |
+| URL | `https://geodienste.hamburg.de/wfs_solarpotenzialanalyse` |
+| Service type | OGC WFS 2.0.0 / 1.1.0 |
+| License | Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0), <https://www.govdata.de/dl-de/by-2-0> (from the `Fees` element of the capabilities and the metadata record) |
+| Attribution text | **Required:** "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)" |
+| CRS | Geometries delivered in `EPSG:25832` |
+| Layers used | `de.hh.up:gebaeude` (solar potential, import with #159 for US-306; one polygon per feature, 384,908 on 2026-12-25), attributes `buildingid` (key), `eignung`, `power`, `pvarea`, `calcurl_pv`, `geom` (GML `Polygon`); names and types from `DescribeFeatureType`, values from the complete layer |
+| Metadata | MetaVer record `57A1D605-A216-4E42-8F2D-BBCF8BF3ADA9`, <https://metaver.de/trefferanzeige?docuuid=57A1D605-A216-4E42-8F2D-BBCF8BF3ADA9> |
+| Update frequency | Not stated; publication 2024-01-01, based on aerial images of spring 2022 (checked 2026-12-25) |
+| Notes | Title of the dataset: "Solarpotenzialflächen Hamburg". The metadata state the power of all suitable roof sides in kWp and the suitable area in m². Values, repeated building ids and areas that contradict the power: [R-041](open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings). The service declares `ImplementsResultPaging` FALSE, so the layer is fetched with one request (about 450 MB of GML); `RESULTTYPE=hits` returns the count. The layer `de.hh.up:dachseiten` with single roof sides is not used. |
+
 ## DS-MAP-01: OpenStreetMap base map (Protomaps basemap)
 
 | Field | Value |

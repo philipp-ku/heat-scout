@@ -92,6 +92,9 @@ Details are maintained in `docs/data-sources.md`.
   - Target scenario WFS `https://geodienste.hamburg.de/wfs_zielszenario_kwp`
     with the planned network expansion (DS-HH-04, dl-de/by-2-0,
     **attribution required**; answers Q-001)
+  - Solar potential WFS
+    `https://geodienste.hamburg.de/wfs_solarpotenzialanalyse` (DS-HH-06,
+    dl-de/by-2-0, **attribution required**)
 - Every new data source must be added to `docs/data-sources.md` with its
   license **before** it is used in code.
 
@@ -173,8 +176,9 @@ Local stack (in the repository root, `docker-compose.yml`):
   import run of one source (`berlin`, `berlin-addresses`,
   `berlin-buildings`, `berlin-geothermal-permission`,
   `berlin-ground-source-yield`, `berlin-solar-potential`, `hamburg`,
-  `hamburg-addresses`, `hamburg-heat-pump-potential` or
-  `hamburg-heating-mix`); runs of different sources may run in parallel
+  `hamburg-addresses`, `hamburg-heat-pump-potential`, `hamburg-heating-mix`
+  or `hamburg-solar-potential`); runs of different sources may run in
+  parallel
 - `./scripts/refresh-all-sources.sh`: refresh all sources with one step;
   builds the api and import images, starts db and api, runs one import
   per source in parallel, prints the exit status per source and exits

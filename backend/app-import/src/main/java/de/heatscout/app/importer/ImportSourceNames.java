@@ -35,6 +35,9 @@ public final class ImportSourceNames {
     /** Name of the Hamburg heating mix source (#110). */
     static final String HAMBURG_HEATING_MIX = "hamburg-heating-mix";
 
+    /** Name of the Hamburg solar potential source (#159). */
+    static final String HAMBURG_SOLAR_POTENTIAL = "hamburg-solar-potential";
+
     /** All known source names in ascending order. */
     public static final List<String> ALL = List.of(
             BERLIN,
@@ -46,7 +49,8 @@ public final class ImportSourceNames {
             HAMBURG,
             HAMBURG_ADDRESSES,
             HAMBURG_HEAT_PUMP_POTENTIAL,
-            HAMBURG_HEATING_MIX);
+            HAMBURG_HEATING_MIX,
+            HAMBURG_SOLAR_POTENTIAL);
 
     private ImportSourceNames() {}
 }

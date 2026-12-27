@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stores the responses of the Hamburg WFS that both Hamburg imports request as a snapshot (#93),
-# see docs/hamburg-snapshot.md.
+# Stores the responses of the Hamburg WFS that the Hamburg imports of the supply areas, the
+# addresses and the solar potential request as a snapshot (#93, #159), see docs/hamburg-snapshot.md.
 #
 # Usage: ./scripts/create-hamburg-snapshot.sh <directory>   (from any directory)
 #   <directory>   the snapshot directory to create; it must not exist, its parent directory must
@@ -18,10 +18,10 @@ set -euo pipefail
 # The responses are handled as bytes; tr of macOS rejects some of them in a UTF-8 locale.
 export LC_ALL=C
 
-# The requests must equal those of HamburgWfsClient, HamburgAddressSource and HamburgBoroughNames
-# in the backend, and scripts/hamburg-snapshot/nginx.conf must know them.
+# The requests must equal those of HamburgWfsClient, HamburgAddressSource, HamburgBoroughNames and
+# HamburgSolarPotentialSource in the backend, and scripts/hamburg-snapshot/nginx.conf must know them.
 readonly WFS_HOST='https://geodienste.hamburg.de'
-readonly LAYERS=(zielszenario hauskoordinaten regierungsbezirke)
+readonly LAYERS=(zielszenario hauskoordinaten regierungsbezirke gebaeude)
 
 # Bash 3.2 has no associative arrays.
 if ((BASH_VERSINFO[0] < 4)); then
@@ -32,22 +32,26 @@ declare -rA BASE_URLS=(
     [zielszenario]="$WFS_HOST/wfs_zielszenario_kwp"
     [hauskoordinaten]="$WFS_HOST/HH_WFS_DOG"
     [regierungsbezirke]="$WFS_HOST/HH_WFS_DOG"
+    [gebaeude]="$WFS_HOST/wfs_solarpotenzialanalyse"
 )
 declare -rA TYPE_NAMES=(
     [zielszenario]='de.hh.up:zielszenario'
     [hauskoordinaten]='dog:Hauskoordinaten'
     [regierungsbezirke]='dog:Regierungsbezirke'
+    [gebaeude]='de.hh.up:gebaeude'
 )
 declare -rA PROPERTY_NAMES=(
     [zielszenario]=''
     [hauskoordinaten]='iso19112:position,dog:hausschluessel,dog:strassenname,dog:hausnummer,dog:hausnummernzusatz,dog:postleitzahl,dog:ortsteilname,dog:regierungsbezirk'
     [regierungsbezirke]='iso19112:geographicIdentifier,dog:regierungsbezirk'
+    [gebaeude]='de.hh.up:buildingid,de.hh.up:eignung,de.hh.up:power,de.hh.up:pvarea,de.hh.up:calcurl_pv,de.hh.up:geom'
 )
 # Longest duration of one request in seconds, like the timeouts of the imports.
 declare -rA MAX_SECONDS=(
     [zielszenario]=300
     [hauskoordinaten]=1200
     [regierungsbezirke]=1200
+    [gebaeude]=1200
 )
 
 # License and attribution texts as documented in docs/data-sources.md.
@@ -55,6 +59,7 @@ readonly LICENSE_ID='dl-de/by-2-0'
 readonly LICENSE_URL='https://www.govdata.de/dl-de/by-2-0'
 readonly TARGET_SCENARIO_ATTRIBUTION='Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft'
 readonly ADDRESSES_ATTRIBUTION='Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung'
+readonly SOLAR_POTENTIAL_ATTRIBUTION='Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)'
 
 declare -A feature_counts=()
 work_dir=''
@@ -201,6 +206,8 @@ print_manifest() {
     print_source_entry DS-HH-04 "$TARGET_SCENARIO_ATTRIBUTION" zielszenario
     printf ',\n'
     print_source_entry DS-HH-05 "$ADDRESSES_ATTRIBUTION" hauskoordinaten regierungsbezirke
+    printf ',\n'
+    print_source_entry DS-HH-06 "$SOLAR_POTENTIAL_ATTRIBUTION" gebaeude
     printf '\n  ]\n}\n'
 }
 

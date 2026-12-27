@@ -8,6 +8,7 @@ import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GEOTHERMAL_PERMISSION;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.GROUND_SOURCE_YIELD;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_HEATING_MIX_SOURCE;
+import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOLAR_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HAMBURG_SOURCE;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEATING_MIX;
 import static de.heatscout.adapters.buildingcheck.postgis.BuildingCheckFixtures.HEAT_PUMP_POTENTIAL;
@@ -39,6 +40,7 @@ import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
 import de.heatscout.domain.shared.buildingcheck.HeatingMix;
 import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
+import de.heatscout.domain.shared.buildingcheck.SolarNote;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
 import java.io.IOException;
@@ -352,7 +354,7 @@ class BuildingCheckLookupApiTest {
             GeothermalPermissionType permission) throws Exception {
         insertActiveTypeAndAge();
         insertBerlin(insertGeothermalVersion("ACTIVE"), KEY_1, permission(permission), BERLIN_SQUARE);
-        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true)), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(true)), BUILDING);
         JsonNode before = lookUpOk(insideBuilding(), "BERLIN");
         insertBerlin(
                 insertYieldVersion("ACTIVE"), KEY_1, groundYield(GroundSourceYieldClass.FROM_30_TO_35), BERLIN_SQUARE);
@@ -566,7 +568,7 @@ class BuildingCheckLookupApiTest {
             throws Exception {
         insertActiveTypeAndAge();
         JsonNode before = lookUpOk(insideBuilding(), "BERLIN");
-        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(true)), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(true)), BUILDING);
 
         JsonNode after = lookUpOk(insideBuilding(), "BERLIN");
 
@@ -599,7 +601,7 @@ class BuildingCheckLookupApiTest {
     @Test
     void givenLocationInsideABuildingWithoutModules_whenLookingUp_thenThereIsNoSuitableRoofAndNoNumber()
             throws Exception {
-        insertActiveBuildings(solar(new SolarCapacity(6.0, 0, 0.0), Optional.of(false)), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(0.0, Optional.of(6.0)), Optional.of(false)), BUILDING);
 
         JsonNode solarPotential = lookUpOk(insideBuilding(), "BERLIN").path("solarPotential");
 
@@ -613,7 +615,7 @@ class BuildingCheckLookupApiTest {
     /** #141 criterion 4: a missing monument value is omitted and not false. */
     @Test
     void givenABuildingWithoutMonumentValue_whenLookingUp_thenOnlyTheMonumentIsOmitted() throws Exception {
-        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.empty()), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.empty()), BUILDING);
 
         JsonNode solarPotential = lookUpOk(insideBuilding(), "BERLIN").path("solarPotential");
 
@@ -632,7 +634,7 @@ class BuildingCheckLookupApiTest {
     void givenLocationOutsideEveryBuildingButWithin10Metres_whenLookingUp_thenOnlyTheSolarPotentialHasNoInformation()
             throws Exception {
         insertActiveBerlin(KEY_1, type(BuildingTypeCategory.DETACHED_HOUSE), BUILDING);
-        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), BUILDING);
 
         JsonNode body = lookUpOk(berlinPoint(BUILDING_EAST_X + 2, BUILDING_Y + 10), "BERLIN");
 
@@ -647,9 +649,10 @@ class BuildingCheckLookupApiTest {
         insertBerlin(
                 versionId,
                 KEY_2,
-                new SolarPotential(Optional.empty(), Optional.of(true), Optional.of(CALCULATOR_URL)),
+                new SolarPotential(Optional.empty(), Optional.of(true), Optional.of(CALCULATOR_URL), Optional.empty()),
                 BUILDING);
-        insertBerlin(versionId, KEY_1, solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), NEIGHBOUR);
+        insertBerlin(
+                versionId, KEY_1, solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), NEIGHBOUR);
 
         JsonNode body = lookUpOk(berlinPoint(BUILDING_EAST_X - 1, BUILDING_Y + 10), "BERLIN");
 
@@ -660,11 +663,11 @@ class BuildingCheckLookupApiTest {
     @Test
     void givenLocationInsideTwoOverlappingBuildings_whenLookingUp_thenThereIsNoInformation() throws Exception {
         long versionId = insertSolarVersion("ACTIVE");
-        insertBerlin(versionId, KEY_1, solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+        insertBerlin(versionId, KEY_1, solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), BUILDING);
         insertBerlin(
                 versionId,
                 KEY_2,
-                solar(new SolarCapacity(2.8, 1, 0.4), Optional.of(false)),
+                solar(new SolarCapacity(0.4, Optional.of(2.8)), Optional.of(false)),
                 square(BUILDING_X + 5, BUILDING_Y, BUILDING_SIDE));
 
         JsonNode body = lookUpOk(insideBuilding(), "BERLIN");
@@ -679,7 +682,7 @@ class BuildingCheckLookupApiTest {
         insertBerlin(
                 insertSolarVersion("IMPORTING"),
                 KEY_1,
-                solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)),
+                solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)),
                 BUILDING);
 
         JsonNode body = lookUpOk(insideBuilding(), "BERLIN");
@@ -691,9 +694,26 @@ class BuildingCheckLookupApiTest {
     /** #141, out of scope: Hamburg never has the field, even at a location with a solar potential. */
     @Test
     void givenTheCityHamburg_whenLookingUpInsideABuilding_thenThereIsNoSolarPotential() throws Exception {
-        insertActiveBuildings(solar(new SolarCapacity(82.4, 30, 12.0), Optional.of(false)), BUILDING);
+        insertActiveBuildings(solar(new SolarCapacity(12.0, Optional.of(82.4)), Optional.of(false)), BUILDING);
 
         JsonNode body = lookUpOk(insideBuilding(), "HAMBURG");
+
+        assertThat(body.propertyNames())
+                .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
+    }
+
+    /** #159, out of scope until #147: stored Hamburg data with a note change nothing in the answer. */
+    @Test
+    void givenAnActiveHamburgSolarVersion_whenLookingUpInHamburg_thenThereIsStillNoSolarPotential() throws Exception {
+        insertHamburg(
+                fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE"),
+                new SolarPotential(
+                        Optional.of(new SolarCapacity(12.5, Optional.empty())),
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(SolarNote.AREA_CONTRADICTS_POWER)));
+
+        JsonNode body = lookUpOk(insideHamburgSquare(), "HAMBURG");
 
         assertThat(body.propertyNames())
                 .containsExactlyInAnyOrder("city", "heatPumpGroundSource", "heatPumpAirSource", "heatingMix");
@@ -1109,7 +1129,7 @@ class BuildingCheckLookupApiTest {
     }
 
     private static BuildingCheckFact solar(SolarCapacity capacity, Optional<Boolean> monument) {
-        return new SolarPotential(Optional.of(capacity), monument, Optional.of(CALCULATOR_URL));
+        return new SolarPotential(Optional.of(capacity), monument, Optional.of(CALCULATOR_URL), Optional.empty());
     }
 
     private static BuildingCheckFact age(BuildingAgeClass ageClass) {

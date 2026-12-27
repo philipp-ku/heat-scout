@@ -1,23 +1,26 @@
 package de.heatscout.domain.shared.buildingcheck;
 
+import java.util.Objects;
+import java.util.Optional;
+
 /**
  * Calculated solar capacity of the roof of one building.
  *
- * @param suitableAreaSquareMetres roof area that is suitable for solar modules in m²; can be above 0 without any module
- * @param moduleCount number of standard modules that fit on the roof; 0 means no suitable roof area
- * @param peakPowerKilowatts possible power in kWp
+ * @param peakPowerKilowatts possible power in kWp; 0 means no suitable roof area
+ * @param suitableAreaSquareMetres roof area that is suitable for solar modules in m²; can be above 0 without any
+ *     power, and is empty if the source gives no usable area
  */
-public record SolarCapacity(double suitableAreaSquareMetres, int moduleCount, double peakPowerKilowatts) {
+public record SolarCapacity(double peakPowerKilowatts, Optional<Double> suitableAreaSquareMetres) {
 
     public SolarCapacity {
-        requireFiniteAndNotNegative(suitableAreaSquareMetres, "suitableAreaSquareMetres");
-        requireFiniteAndNotNegative(moduleCount, "moduleCount");
         requireFiniteAndNotNegative(peakPowerKilowatts, "peakPowerKilowatts");
+        Objects.requireNonNull(suitableAreaSquareMetres, "suitableAreaSquareMetres must not be null");
+        suitableAreaSquareMetres.ifPresent(area -> requireFiniteAndNotNegative(area, "suitableAreaSquareMetres"));
     }
 
-    /** Returns whether the roof has a suitable area, which means at least one module. */
+    /** Returns whether the roof has a suitable area, which means a power above 0. */
     public boolean hasSuitableRoofArea() {
-        return moduleCount > 0;
+        return peakPowerKilowatts > 0;
     }
 
     private static void requireFiniteAndNotNegative(double value, String name) {
