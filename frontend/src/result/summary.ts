@@ -13,7 +13,7 @@ import { statesOf, type SupplyState } from './supplyStates.ts'
 type City = LookedUpArea['city']
 
 /** A state before the latest one: a year label and the texts of the state. */
-export interface EarlierState {
+interface EarlierState {
   readonly label: TextPart
   readonly texts: readonly TextPart[]
 }

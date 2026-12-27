@@ -205,6 +205,8 @@ Frontend (in `frontend/`):
 - `npm ci`: install dependencies
 - `npm run dev`: development server
 - `npm run lint`: oxlint
+- `npm run knip`: unused files, exports and dependencies, and imported
+  packages missing in `package.json`; exceptions are in `knip.jsonc`
 - `npm run typecheck`: TypeScript check
 - `npm test`: Vitest
 - `npm run build`: production build

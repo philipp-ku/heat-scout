@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation(project(":adapters"))
+    // Exception to declaring every directly used library (#139): the starters are meant to bring Spring and SLF4J.
     implementation(libs.spring.boot.starter)
     // Database access without Liquibase: the API owns the schema (#23).
     implementation(libs.spring.boot.starter.jdbc)
