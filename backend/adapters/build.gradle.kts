@@ -10,6 +10,7 @@ plugins {
 dependencies {
     api(project(":use-cases"))
 
+    implementation(libs.geotools.xsd.core)
     implementation(libs.geotools.xsd.gml3)
     implementation(libs.jts.core)
     implementation(platform(libs.spring.boot.dependencies))
@@ -25,6 +26,7 @@ dependencies {
 
     testFixturesApi(platform(libs.spring.boot.dependencies))
     testFixturesApi(libs.testcontainers.postgresql)
+    testFixturesImplementation(libs.testcontainers.core)
     // Decodes vector tiles (#75) for the tests of this module and app-api, which read the geometries as JTS.
     testFixturesApi(libs.jts.core)
     testFixturesImplementation(libs.mapbox.vector.tile)
