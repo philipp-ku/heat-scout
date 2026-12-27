@@ -11,9 +11,9 @@ export interface Viewport {
 const WIDE = { left: rem(28), bottom: rem(27.5), bottomIfLow: rem(16) }
 const STACKED = { top: rem(1), bottom: rem(17.5) }
 // The address card in the stacked layout: with a result up to this share of the height, otherwise
-// only the search field.
+// only the search field and the disclaimer.
 const RESULT_CARD_HEIGHT_SHARE = 0.45
-const SEARCH_CARD_HEIGHT = rem(6)
+const SEARCH_CARD_HEIGHT = rem(8)
 // The panel in the wide layout with the gap next to it, and the credits below the cards.
 const WIDE_PANEL_WIDTH = rem(23)
 const WIDE_CREDITS_HEIGHT = rem(4)

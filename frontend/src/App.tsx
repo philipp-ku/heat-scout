@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FoundAddress } from './api/types.ts'
 import './App.css'
+import { Disclaimer } from './Disclaimer.tsx'
 import { type BaseYear, type City, DEFAULT_CITY, HEAT_PLANS, yearInPlan } from './map/heatPlans.ts'
 import { MapPanel } from './map/MapPanel.tsx'
 import type { MapTarget } from './map/mapTarget.ts'
@@ -46,6 +47,7 @@ export default function App() {
           onEdit={() => setSelectedAddress(undefined)}
         />
         {selectedAddress && <ResultPanel address={selectedAddress} />}
+        <Disclaimer />
       </div>
       <MapPanel
         city={city}

@@ -1,5 +1,6 @@
 // Source catalog of the user interface texts (ADR-0014). It is the only place that defines keys.
 export const en = {
+  disclaimer: 'HeatScout is for orientation only and does not replace professional advice.',
   search: {
     label: 'Address',
     notFound: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',

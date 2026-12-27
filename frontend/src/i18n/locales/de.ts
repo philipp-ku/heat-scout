@@ -1,6 +1,7 @@
 import type { Translation } from './translation.ts'
 
 export const de: Translation = {
+  disclaimer: 'HeatScout dient nur der Orientierung und ersetzt keine fachliche Beratung.',
   search: {
     label: 'Adresse',
     notFound: 'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',

@@ -11,6 +11,8 @@ import { test } from './support/test.ts'
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 const DISCLAIMER = 'HeatScout is for orientation only and does not replace professional advice.'
+// Two lines of text and the space above them.
+const MIN_RESULT_HEIGHT_PX = 48
 const NOT_FOUND = 'Address not found. HeatScout covers only Berlin and Hamburg so far.'
 
 // Every size runs in one project only, because it replaces the viewport of the project.
@@ -101,3 +103,17 @@ for (const { project, width, height, markerFits } of VIEWPORTS) {
     })
   })
 }
+
+test.describe('given a phone in landscape of 667 x 375 px', () => {
+  test.use({ viewport: { width: 667, height: 375 } })
+
+  test('when a long result is shown, then the disclaimer is completely visible and two lines of the result stay readable (AC2, AC4)', async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'runs in the project phone')
+    await page.goto('/')
+    await showLongResult(page)
+
+    await expectDisclaimerInTidyLayout(page)
+    const result = await page.locator('.result-panel').boundingBox()
+    expect(result?.height).toBeGreaterThanOrEqual(MIN_RESULT_HEIGHT_PX)
+  })
+})
