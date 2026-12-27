@@ -23,6 +23,7 @@ heatscout:
       hamburg: 20
       hamburg-addresses: 20
       hamburg-heat-pump-potential: 20
+      hamburg-heating-mix: 20
       hamburg-solar-potential: 20
     berlin:
       wfs:
@@ -81,6 +82,16 @@ heatscout:
         # Ground-source and air-source layer (DS-HH-03, #102); each layer
         # comes in one response of about 77 MB.
         base-url: https://geodienste.hamburg.de/wfs_waermepumpenpotenzial
+        timeout: 5m
+        download-directory: ${java.io.tmpdir}
+    hamburg-heating-mix:
+      # How far the sum of the five shares of an area may be from 100, in
+      # percentage points (0.0-5.0); other areas are stored without shares.
+      share-sum-tolerance: 0.0
+      wfs:
+        # Current heat supply (DS-HH-01, #110); only the seven needed
+        # properties are requested, the response has about 55 MB.
+        base-url: https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp
         timeout: 5m
         download-directory: ${java.io.tmpdir}
     hamburg-solar-potential:

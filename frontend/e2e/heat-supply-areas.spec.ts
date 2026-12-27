@@ -1,5 +1,5 @@
 // US-205 AC1 to AC3, #77: areas in the style of their category, base year and address marker.
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
 import { torstrasse11 } from '../src/test/addressFixtures.ts'
 import { berlinBoundaryResponse } from '../src/test/lookupFixtures.ts'
 import { coveredCorners, shareOfAreaColour, stripesAround } from './support/map.ts'
@@ -115,4 +115,43 @@ for (const { failing, url } of [
     await expect(page.getByRole('alert')).toBeHidden()
     await expect.poll(() => shareOfAreaColour(page, marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
   })
+}
+
+test('given a failed tile answer that arrives after the movement, when the map has moved once, then the areas replace the message', async ({
+  page,
+}) => {
+  const lateTileUrl = `**/api/v1/heat-supply-tiles/**/${tilePathAt(torstrasse11.location.coordinates)}.mvt`
+  const lateRoutes: Route[] = []
+  let isDown = true
+  await page.route('**/api/v1/heat-supply-tiles/**/*.mvt', (route) =>
+    isDown ? route.fulfill({ status: 503 }) : route.fallback(),
+  )
+  // Only the first answer is held back; later requests for the same tile are answered at once.
+  await page.route(lateTileUrl, (route) => (lateRoutes.length === 0 ? void lateRoutes.push(route) : route.fallback()))
+  await page.goto('/')
+  const marker = await selectBerlinAddress(page)
+  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+  await expect.poll(() => lateRoutes.length).toBe(1)
+  const [lateRoute] = lateRoutes
+  const positionBefore = await marker.boundingBox()
+
+  isDown = false
+  await page.locator('.maplibregl-canvas').press('ArrowUp')
+  // With reduced motion the map moves in one step, so the movement has ended when the marker has moved.
+  await expect.poll(() => marker.boundingBox()).not.toEqual(positionBefore)
+  await lateRoute.fulfill({ status: 503 })
+  // The request was still pending: there is no answer if the map has cancelled it in the meantime.
+  expect((await lateRoute.request().response())?.status()).toBe(503)
+
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect.poll(() => shareOfAreaColour(page, marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
+})
+
+/** The tile of the highest zoom level with heat supply areas that contains a position, as z/x/y. */
+function tilePathAt([longitude, latitude]: readonly number[]): string {
+  const zoom = 14
+  const radians = (latitude * Math.PI) / 180
+  const x = Math.floor(((longitude + 180) / 360) * 2 ** zoom)
+  const y = Math.floor(((1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2) * 2 ** zoom)
+  return `${zoom}/${x}/${y}`
 }

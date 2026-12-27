@@ -25,6 +25,7 @@ import de.heatscout.adapters.importing.berlin.BerlinHeatSupplyAreaSource;
 import de.heatscout.adapters.importing.berlin.BerlinSolarPotentialWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgAddressWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgHeatSupplyAreaSource;
+import de.heatscout.adapters.importing.hamburg.HamburgHeatingMixWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsFixtures;
 import de.heatscout.adapters.importing.hamburg.HamburgWfsSettings;
 import de.heatscout.adapters.importing.wfs.WfsStubServer;
@@ -71,7 +72,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146, #144, #159): it runs without a web server against
+ * End-to-end test of the import process (ADR-0008, #25, #52, #51, #58, #59, #60, #69, #70, #102, #103, #113, #146, #144, #110, #159): it runs without a web server against
  * PostGIS and stubbed Berlin and Hamburg WFS. Each run imports the one source selected by {@code
  * --source=<name>}, stores a new active data version with the source metadata of that source and exits with
  * code 0, keeps the previous version and exits with code 1 if the WFS fails, the database is unreachable or the
@@ -106,6 +107,8 @@ class ImportApplicationTest {
     private static final int HAMBURG_ADDRESS_BATCH_SIZE = 2;
     private static final String SOURCE_HAMBURG_HEAT_PUMP_POTENTIAL = "--source=hamburg-heat-pump-potential";
     private static final String HAMBURG_HEAT_PUMP_POTENTIAL_SOURCE_ID = "DS-HH-03";
+    private static final String SOURCE_HAMBURG_HEATING_MIX = "--source=hamburg-heating-mix";
+    private static final String HEATING_MIX_SOURCE_ID = "DS-HH-01";
     private static final String SOURCE_BERLIN_BUILDINGS = "--source=berlin-buildings";
     private static final String HEAT_SUPPLY_AREAS = "HEAT_SUPPLY_AREAS";
     private static final String BUILDINGS = "BUILDINGS";
@@ -149,7 +152,8 @@ class ImportApplicationTest {
     private static final String KNOWN_SOURCES =
             "berlin, berlin-addresses, berlin-buildings, berlin-geothermal-permission,"
                     + " berlin-ground-source-yield, berlin-solar-potential,"
-                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential, hamburg-solar-potential";
+                    + " hamburg, hamburg-addresses, hamburg-heat-pump-potential, hamburg-heating-mix,"
+                    + " hamburg-solar-potential";
     /**
      * Street names and a district of the recorded addresses in every spelling the import produces (source value and
      * normalised search text); none of them may be logged (#69 criterion 5, NFR-001). Bare house
@@ -673,6 +677,7 @@ class ImportApplicationTest {
                         "hamburg",
                         "hamburg-addresses",
                         "hamburg-heat-pump-potential",
+                        "hamburg-heating-mix",
                         "hamburg-solar-potential")
                 .containsExactlyElementsOf(ImportSourceNames.ALL);
         assertThat(output).doesNotContainPattern(CONTEXT_STARTED);
@@ -1853,6 +1858,162 @@ class ImportApplicationTest {
         }
     }
 
+    // --- #110 / US-304: the Hamburg heating mix is its own source hamburg-heating-mix ---
+
+    @Test
+    void givenReachableHeatingMixLayer_whenImportRunsWithSourceHamburgHeatingMix_thenAllAreasAreInTheActiveVersion(
+            CapturedOutput output) throws SQLException {
+        WfsStubServer hamburg = hamburgWfs();
+
+        int exitCode = runHeatingMixImport(hamburg, wfsAnswering(HeatingMixResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(HEATING_MIX_SOURCE_ID);
+        assertThat(heatingMixAreasOf(versionId)).isEqualTo(HeatingMixResponses.EXPECTED_AREAS);
+        assertThat(singleString(
+                        "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
+                                + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
+                                + " AND ST_X(ST_Centroid(geom)) BETWEEN 9.7 AND 10.4"
+                                + " AND ST_Y(ST_Centroid(geom)) BETWEEN 53.3 AND 53.8",
+                        versionId))
+                .as("valid multipolygons in EPSG:4326 inside Hamburg")
+                .isEqualTo("5");
+        assertThat(output)
+                .contains("areas {HEATING_MIX=5}")
+                .contains("missing values {HEATING_MIX=2}")
+                .contains("anomalies {sum of building shares=1}");
+        assertThat(hamburg.requests())
+                .as("requests to the Hamburg target scenario WFS")
+                .isEmpty();
+        assertThat(totalVersionCount()).as("data versions of all sources").isEqualTo(1);
+    }
+
+    @Test
+    void givenSourceHamburgHeatingMix_whenImportRuns_thenOnlyTheSevenNeededPropertiesOfTheLayerAreRequested() {
+        WfsStubServer heatingMix = wfsAnswering(HeatingMixResponses.responder());
+
+        int exitCode = runHeatingMixImport(hamburgWfs(), heatingMix);
+
+        assertThat(exitCode).isZero();
+        assertThat(heatingMix.requests()).hasSize(2).allSatisfy(request -> {
+            assertThat(request.parameter("TYPENAMES")).isEqualTo(HamburgHeatingMixWfsFixtures.TYPE_NAME);
+            assertThat(request.parameter("PROPERTYNAME").split(","))
+                    .hasSize(7)
+                    .contains("de.hh.up:gebietseinheit", "de.hh.up:geom")
+                    .allMatch(name -> !name.contains("waermenetzbetreiber"));
+        });
+    }
+
+    @Test
+    void givenSourceHamburgHeatingMix_whenImportRuns_thenTheVersionHoldsDataSetLicenseCreditAndImportDate()
+            throws SQLException {
+        LocalDate before = LocalDate.now(BERLIN_ZONE);
+
+        int exitCode = runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responder()));
+
+        LocalDate after = LocalDate.now(BERLIN_ZONE);
+        assertThat(exitCode).isZero();
+        long versionId = activeVersionId(HEATING_MIX_SOURCE_ID);
+        assertThat(singleString(
+                        "SELECT concat_ws('|', data_set, license_id, license_name, license_url,"
+                                + " coalesce(attribution_text, '-'), data_date_kind) FROM data_version WHERE id = ?",
+                        versionId))
+                .isEqualTo("HEATING_MIX|dl-de/zero-2-0|Datenlizenz Deutschland – Zero – Version 2.0"
+                        + "|https://www.govdata.de/dl-de/zero-2-0"
+                        + "|Freie und Hansestadt Hamburg, Behörde für Umwelt, Klima, Energie und Agrarwirtschaft"
+                        + " / Aktuelle Wärmeversorgung - kommunale Wärmeplanung Hamburg"
+                        + "|IMPORT_DATE");
+        assertThat(dataDateOf(versionId)).isBetween(before, after);
+    }
+
+    @Test
+    void givenAnActiveHeatingMixVersion_whenTheImportRunsAgain_thenTheNewVersionIsActiveAndTheOldOneSuperseded()
+            throws SQLException {
+        assertThat(runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(HEATING_MIX_SOURCE_ID);
+
+        int exitCode = runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responder()));
+
+        assertThat(exitCode).isZero();
+        long current = activeVersionId(HEATING_MIX_SOURCE_ID);
+        assertThat(current).isNotEqualTo(previous);
+        assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
+        assertThat(heatingMixAreasOf(current)).isEqualTo(HeatingMixResponses.EXPECTED_AREAS);
+    }
+
+    @Test
+    void givenAnActiveHeatingMixVersion_whenTheFeaturesAnswerHttp500_thenExitCodeIsOneAndThePreviousVersionStaysActive(
+            CapturedOutput output) throws SQLException {
+        assertThat(runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(HEATING_MIX_SOURCE_ID);
+
+        int exitCode =
+                runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responderWithFailingFeatures()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(output).contains("Import failed").contains(HEATING_MIX_SOURCE_ID);
+        assertThat(activeVersionId(HEATING_MIX_SOURCE_ID)).isEqualTo(previous);
+        assertThat(versionCount(HEATING_MIX_SOURCE_ID))
+                .as("data versions after the failed run (the active one and the failed one without areas)")
+                .isEqualTo(2);
+        assertThat(heatingMixAreasOf(failedVersionId(HEATING_MIX_SOURCE_ID))).isEmpty();
+        assertThat(heatingMixAreasOf(previous)).isEqualTo(HeatingMixResponses.EXPECTED_AREAS);
+    }
+
+    /** Three of five areas are a drop of 40 %, more than the default limit of 20 %. */
+    @Test
+    void givenAnActiveHeatingMixVersion_whenTheWfsReturnsAnImplausibleDrop_thenExitCodeIsOneAndTheOldVersionStays()
+            throws SQLException {
+        assertThat(runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responder())))
+                .isZero();
+        long previous = activeVersionId(HEATING_MIX_SOURCE_ID);
+
+        int exitCode =
+                runHeatingMixImport(hamburgWfs(), wfsAnswering(HeatingMixResponses.responderWithThreeOfFiveAreas()));
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(activeVersionId(HEATING_MIX_SOURCE_ID)).isEqualTo(previous);
+        assertThat(heatingMixAreasOf(previous)).isEqualTo(HeatingMixResponses.EXPECTED_AREAS);
+        assertThat(singleLong(
+                        "SELECT count(*) FROM data_version WHERE source_id = ? AND status = 'FAILED'",
+                        HEATING_MIX_SOURCE_ID))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void givenNoHeatingMixProperties_whenTheContextStarts_thenTheyHaveTheDefaultsOfThePlan() {
+        try (ConfigurableApplicationContext context = startContext()) {
+            HamburgHeatingMixWfsProperties properties = context.getBean(HamburgHeatingMixWfsProperties.class);
+
+            assertThat(properties.baseUrl())
+                    .isEqualTo(URI.create("https://geodienste.hamburg.de/wfs_aktuelle_waermeversorgung_kwp"));
+            assertThat(properties.timeout()).isEqualTo(Duration.ofMinutes(5));
+            assertThat(properties.downloadDirectory()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+            assertThat(context.getBean(HamburgHeatingMixProperties.class).shareSumTolerance())
+                    .isEqualTo(0.0);
+            assertThat(context.getBean(ImportPlausibilityProperties.class).maxAreaDropPercent())
+                    .containsEntry("hamburg-heating-mix", 20);
+        }
+    }
+
+    /** BG00003 has the sum 99: no information by default, stored with a tolerance of one percentage point. */
+    @Test
+    void givenAConfiguredShareSumTolerance_whenTheHeatingMixImportRuns_thenSharesWithinItAreStored(
+            CapturedOutput output) throws SQLException {
+        int exitCode = runHeatingMixImport(
+                hamburgWfs(),
+                wfsAnswering(HeatingMixResponses.responder()),
+                "--heatscout.import.hamburg-heating-mix.share-sum-tolerance=1.0");
+
+        assertThat(exitCode).isZero();
+        assertThat(heatingMixAreasOf(activeVersionId(HEATING_MIX_SOURCE_ID)))
+                .hasSize(HeatingMixResponses.EXPECTED_AREAS.size())
+                .contains("HAMBURG|BG00003|HEATING_MIX|0|21|0|77|1");
+        assertThat(output).contains("missing values {HEATING_MIX=1}").doesNotContain("sum of building shares");
+    }
+
     // --- context: wiring of both sources (#51) ---
 
     @Test
@@ -1884,6 +2045,7 @@ class ImportApplicationTest {
                             "hamburg",
                             "hamburg-addresses",
                             "hamburg-heat-pump-potential",
+                            "hamburg-heating-mix",
                             "hamburg-solar-potential");
             assertThat(selection.sourceNames())
                     .as("wired sources match the names checked before the context starts")
@@ -2082,6 +2244,16 @@ class ImportApplicationTest {
                 SOURCE_BERLIN_GROUND_SOURCE_YIELD);
     }
 
+    /** Runs the import of the Hamburg heating mix against the given stub. */
+    private int runHeatingMixImport(WfsStubServer hamburg, WfsStubServer heatingMix, String... furtherArguments) {
+        List<String> arguments = new ArrayList<>(List.of(
+                "--heatscout.import.hamburg-heating-mix.wfs.base-url=" + heatingMix.baseUrl(),
+                "--heatscout.import.hamburg-heating-mix.wfs.download-directory=" + hamburgDownloadDirectory,
+                SOURCE_HAMBURG_HEATING_MIX));
+        arguments.addAll(List.of(furtherArguments));
+        return runImport(berlinWfs(), hamburg, arguments.toArray(String[]::new));
+    }
+
     /** Points the Hamburg address source at the given stub; the source argument is not part of it. */
     private List<String> hamburgAddressArguments(WfsStubServer addresses) {
         return List.of(
@@ -2261,6 +2433,20 @@ class ImportApplicationTest {
                         + " y.borehole_depth_metres, y.operating_hours_per_year)"
                         + " FROM building_check_area a JOIN ground_source_yield y ON y.area_id = a.id"
                         + " WHERE a.data_version_id = ? ORDER BY a.area_key::int",
+                versionId);
+    }
+
+    /**
+     * Every heating mix area as {@code city|key|kind|heat network|electric|biogenic|fossil|unknown}, sorted; a missing
+     * share is {@code -}.
+     */
+    private static List<String> heatingMixAreasOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.city, a.area_key, a.kind, coalesce(m.heat_network_percent::text, '-'),"
+                        + " coalesce(m.electric_percent::text, '-'), coalesce(m.biogenic_percent::text, '-'),"
+                        + " coalesce(m.fossil_percent::text, '-'), coalesce(m.unknown_percent::text, '-'))"
+                        + " FROM building_check_area a JOIN heating_mix m ON m.area_id = a.id"
+                        + " WHERE a.data_version_id = ? ORDER BY a.area_key",
                 versionId);
     }
 

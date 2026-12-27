@@ -32,6 +32,9 @@ public final class ImportSourceNames {
     /** Name of the Hamburg heat pump potential source (#102). */
     static final String HAMBURG_HEAT_PUMP_POTENTIAL = "hamburg-heat-pump-potential";
 
+    /** Name of the Hamburg heating mix source (#110). */
+    static final String HAMBURG_HEATING_MIX = "hamburg-heating-mix";
+
     /** Name of the Hamburg solar potential source (#159). */
     static final String HAMBURG_SOLAR_POTENTIAL = "hamburg-solar-potential";
 
@@ -46,6 +49,7 @@ public final class ImportSourceNames {
             HAMBURG,
             HAMBURG_ADDRESSES,
             HAMBURG_HEAT_PUMP_POTENTIAL,
+            HAMBURG_HEATING_MIX,
             HAMBURG_SOLAR_POTENTIAL);
 
     private ImportSourceNames() {}

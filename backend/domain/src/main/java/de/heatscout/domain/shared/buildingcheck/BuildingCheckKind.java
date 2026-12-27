@@ -8,7 +8,8 @@ public enum BuildingCheckKind {
     BUILDING_AGE,
     GEOTHERMAL_PERMISSION,
     SOLAR_POTENTIAL,
-    GROUND_SOURCE_YIELD;
+    GROUND_SOURCE_YIELD,
+    HEATING_MIX;
 
     /** Returns whether a fact of this kind describes a single building and not an area (ADR-0016). */
     public boolean describesSingleBuilding() {
@@ -19,7 +20,8 @@ public enum BuildingCheckKind {
                     BUILDING_TYPE,
                     BUILDING_AGE,
                     GEOTHERMAL_PERMISSION,
-                    GROUND_SOURCE_YIELD -> false;
+                    GROUND_SOURCE_YIELD,
+                    HEATING_MIX -> false;
         };
     }
 }

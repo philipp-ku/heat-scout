@@ -22,6 +22,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -115,6 +117,20 @@ class BuildingCheckResponseMapperTest {
             DataDateKind.IMPORT_DATE);
     private static final GroundSourceYieldResponse NO_YIELD =
             new GroundSourceYieldResponse(FactStatus.NO_INFORMATION, null, null, null, null, null);
+    private static final FactSource HAMBURG_HEATING_MIX_SOURCE = new FactSource(
+            "DS-HH-01",
+            BERLIN_SOURCE.license(),
+            Optional.of("Freie und Hansestadt Hamburg / Aktuelle Wärmeversorgung"),
+            new DataDate(LocalDate.of(2026, 12, 25), DataDateKind.IMPORT_DATE));
+    private static final FactSourceResponse HAMBURG_HEATING_MIX_SOURCE_RESPONSE = new FactSourceResponse(
+            "DS-HH-01",
+            "Freie und Hansestadt Hamburg / Aktuelle Wärmeversorgung",
+            "Datenlizenz Deutschland – Zero – Version 2.0",
+            "https://www.govdata.de/dl-de/zero-2-0",
+            LocalDate.of(2026, 12, 25),
+            DataDateKind.IMPORT_DATE);
+    private static final HeatingMixResponse NO_HEATING_MIX =
+            new HeatingMixResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
     private static final HeatPumpPotentialResponse NO_POTENTIAL =
             new HeatPumpPotentialResponse(FactStatus.NO_INFORMATION, null, null, null);
 
@@ -133,6 +149,7 @@ class BuildingCheckResponseMapperTest {
                                 FactStatus.AVAILABLE, 64, FactRelation.CONTAINS, HAMBURG_SOURCE_RESPONSE),
                         new HeatPumpPotentialResponse(
                                 FactStatus.AVAILABLE, 81, FactRelation.NEAREST, HAMBURG_SOURCE_RESPONSE),
+                        NO_HEATING_MIX,
                         null,
                         null,
                         null,
@@ -150,6 +167,7 @@ class BuildingCheckResponseMapperTest {
         assertThat(response)
                 .isEqualTo(new BuildingCheckLookupResponse(
                         City.BERLIN,
+                        null,
                         null,
                         null,
                         new BuildingTypeResponse(
@@ -182,7 +200,7 @@ class BuildingCheckResponseMapperTest {
     void given_no_facts_in_Hamburg_when_mapping_then_both_heat_pump_types_are_no_information() {
         assertThat(mapper.toResponse(hamburg()))
                 .isEqualTo(new BuildingCheckLookupResponse(
-                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, null, null, null, null, null, null));
+                        City.HAMBURG, NO_POTENTIAL, NO_POTENTIAL, NO_HEATING_MIX, null, null, null, null, null, null));
     }
 
     @Test
@@ -190,6 +208,7 @@ class BuildingCheckResponseMapperTest {
         assertThat(mapper.toResponse(berlin()))
                 .isEqualTo(new BuildingCheckLookupResponse(
                         City.BERLIN,
+                        null,
                         null,
                         null,
                         new BuildingTypeResponse(FactStatus.NO_INFORMATION, null, null, null),
@@ -431,6 +450,67 @@ class BuildingCheckResponseMapperTest {
                 .usingRecursiveComparison()
                 .ignoringFields("groundSourceYield")
                 .isEqualTo(without);
+    }
+
+    /**
+     * US-304 AC1, #111 AC5: five different shares show that none is swapped; 0 and 100 percent unknown are values; a sum
+     * of 99 is not corrected.
+     */
+    @ParameterizedTest(name = "heat network {0}, electric {1}, biogenic {2}, fossil {3}, unknown {4}")
+    @CsvSource({"35, 21, 4, 30, 10", "0, 0, 0, 100, 0", "0, 0, 0, 0, 100", "33, 33, 33, 0, 0"})
+    void given_heating_shares_when_mapping_then_each_reaches_its_own_field_as_delivered(
+            int heatNetwork, int electric, int biogenic, int fossil, int unknown) {
+        HeatingShares shares = new HeatingShares(heatNetwork, electric, biogenic, fossil, unknown);
+
+        BuildingCheckLookupResponse response = mapper.toResponse(hamburg(heatingMix(shares, FactRelation.CONTAINS)));
+
+        assertThat(response.heatingMix())
+                .isEqualTo(new HeatingMixResponse(
+                        FactStatus.AVAILABLE,
+                        heatNetwork,
+                        electric,
+                        biogenic,
+                        fossil,
+                        unknown,
+                        FactRelation.CONTAINS,
+                        HAMBURG_HEATING_MIX_SOURCE_RESPONSE));
+    }
+
+    /** #111: each fact has its own relation and source, and the heat pump potentials stay the same. */
+    @Test
+    void given_a_heating_mix_of_the_nearest_area_when_mapping_then_only_its_field_changes() {
+        LookedUpFact groundSource = potential(HeatPumpType.GROUND_SOURCE, 64, FactRelation.CONTAINS);
+        LookedUpFact airSource = potential(HeatPumpType.AIR_SOURCE, 81, FactRelation.CONTAINS);
+        LookedUpFact heatingMix = heatingMix(new HeatingShares(35, 21, 4, 30, 10), FactRelation.NEAREST);
+
+        BuildingCheckLookupResponse without = mapper.toResponse(hamburg(groundSource, airSource));
+        BuildingCheckLookupResponse with = mapper.toResponse(hamburg(groundSource, airSource, heatingMix));
+
+        assertThat(with.heatingMix().relation()).isEqualTo(FactRelation.NEAREST);
+        assertThat(with.heatingMix().source()).isEqualTo(HAMBURG_HEATING_MIX_SOURCE_RESPONSE);
+        assertThat(with).usingRecursiveComparison().ignoringFields("heatingMix").isEqualTo(without);
+    }
+
+    /** US-304 AC3. */
+    @Test
+    void given_Hamburg_without_a_heating_mix_when_mapping_then_it_has_only_the_status() {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(hamburg(potential(HeatPumpType.GROUND_SOURCE, 64, FactRelation.CONTAINS)));
+
+        assertThat(response.heatingMix()).isEqualTo(NO_HEATING_MIX);
+    }
+
+    /** #111 AC4. */
+    @Test
+    void given_Berlin_when_mapping_then_there_is_no_heating_mix() {
+        BuildingCheckLookupResponse response =
+                mapper.toResponse(berlin(type(BuildingTypeCategory.DETACHED_HOUSE, FactRelation.CONTAINS)));
+
+        assertThat(response.heatingMix()).isNull();
+    }
+
+    private static LookedUpFact heatingMix(HeatingShares shares, FactRelation relation) {
+        return new LookedUpFact(new HeatingMix(Optional.of(shares)), relation, HAMBURG_HEATING_MIX_SOURCE);
     }
 
     private static LookedUpFact groundYield(FactRelation relation) {

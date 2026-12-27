@@ -24,6 +24,8 @@ import de.heatscout.domain.shared.buildingcheck.GroundSourceYield;
 import de.heatscout.domain.shared.buildingcheck.GroundSourceYieldClass;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpPotential;
 import de.heatscout.domain.shared.buildingcheck.HeatPumpType;
+import de.heatscout.domain.shared.buildingcheck.HeatingMix;
+import de.heatscout.domain.shared.buildingcheck.HeatingShares;
 import de.heatscout.domain.shared.buildingcheck.SolarCapacity;
 import de.heatscout.domain.shared.buildingcheck.SolarPotential;
 import de.heatscout.domain.shared.heatsupply.City;
@@ -88,6 +90,9 @@ class BuildingCheckLookupControllerTest {
 
     private static final FactSource BERLIN_YIELD_SOURCE =
             new FactSource("DS-BER-05", BERLIN_SOURCE.license(), Optional.of("Geoportal Berlin"), DATA_DATE);
+
+    private static final FactSource HAMBURG_HEATING_MIX_SOURCE =
+            new FactSource("DS-HH-01", BERLIN_SOURCE.license(), Optional.of("Freie und Hansestadt Hamburg"), DATA_DATE);
 
     private final FakeCandidates candidates = new FakeCandidates();
     private final BuildingCheckLookupController controller =
@@ -169,7 +174,8 @@ class BuildingCheckLookupControllerTest {
                       "dataDateKind": "IMPORT_DATE"
                     }
                   },
-                  "heatPumpAirSource": { "status": "NO_INFORMATION" }
+                  "heatPumpAirSource": { "status": "NO_INFORMATION" },
+                  "heatingMix": { "status": "NO_INFORMATION" }
                 }
                 """));
     }
@@ -416,6 +422,58 @@ class BuildingCheckLookupControllerTest {
         assertThat(jsonOf(response).has("groundSourceYield")).isFalse();
     }
 
+    /** US-304 AC1, #111 AC5: also a share of 0 is in the JSON. */
+    @Test
+    void given_Hamburg_with_a_heating_mix_when_posting_then_the_json_has_all_shares_relation_and_source()
+            throws Exception {
+        candidates.result = List.of(heatingMix(Optional.of(new HeatingShares(35, 25, 0, 30, 10)), true));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("heatingMix")).isEqualTo(json.readTree("""
+                {
+                  "status": "AVAILABLE",
+                  "heatNetworkPercent": 35,
+                  "electricPercent": 25,
+                  "biogenicPercent": 0,
+                  "fossilPercent": 30,
+                  "unknownPercent": 10,
+                  "relation": "CONTAINS",
+                  "source": {
+                    "sourceId": "DS-HH-01",
+                    "attributionText": "Freie und Hansestadt Hamburg",
+                    "licenseName": "Datenlizenz Deutschland – Zero – Version 2.0",
+                    "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0",
+                    "dataDate": "2026-12-24",
+                    "dataDateKind": "IMPORT_DATE"
+                  }
+                }
+                """));
+    }
+
+    /** US-304 AC3: the area of the location has no shares; those of the neighbour are not used. */
+    @Test
+    void given_Hamburg_with_an_area_without_shares_when_posting_then_the_json_has_only_the_status() throws Exception {
+        candidates.result = List.of(
+                heatingMix(Optional.empty(), true),
+                heatingMix(Optional.of(new HeatingShares(35, 25, 0, 30, 10)), false));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).path("heatingMix")).isEqualTo(json.readTree("{ \"status\": \"NO_INFORMATION\" }"));
+    }
+
+    /** #111 AC4: the field is omitted and not {@code null}. */
+    @Test
+    void given_Berlin_when_posting_then_the_json_has_no_heating_mix() throws Exception {
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"BERLIN\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(jsonOf(response).has("heatingMix")).isFalse();
+    }
+
     @ParameterizedTest(name = "city {0}")
     @ValueSource(strings = {"\"MUNICH\"", "\"Berlin\"", "\"hamburg\"", "\"0\"", "0", "1"})
     void given_an_unknown_city_another_case_or_a_number_when_posting_then_it_is_a_400_without_the_value(String city)
@@ -501,6 +559,15 @@ class BuildingCheckLookupControllerTest {
                 contains,
                 contains ? 0.0 : 0.5,
                 BERLIN_YIELD_SOURCE);
+    }
+
+    private static FactCandidate heatingMix(Optional<HeatingShares> shares, boolean contains) {
+        return new FactCandidate(
+                new HeatingMix(shares),
+                contains ? "1002" : "1001",
+                contains,
+                contains ? 0.0 : 0.5,
+                HAMBURG_HEATING_MIX_SOURCE);
     }
 
     /** Fake port: returns the given candidates and records the arguments of the calls. */
