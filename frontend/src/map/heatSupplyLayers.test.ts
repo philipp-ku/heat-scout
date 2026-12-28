@@ -15,7 +15,7 @@ import {
 import type { BaseYear, City } from './heatPlans.ts'
 import { HEAT_SUPPLY_SOURCE_ID, heatSupplyLayers, heatSupplySource } from './heatSupplyLayers.ts'
 
-const ORIGIN = 'https://heatscout.example'
+const ORIGIN = 'https://myheatplan.example'
 const BERLIN_YEARS = [2025, 2030, 2035, 2040, 2045] as const
 
 const EXISTING = solid('#a50f3c', 0.75)

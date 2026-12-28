@@ -6,7 +6,7 @@ import { SUPPORTED_LANGUAGES } from '../i18n/languages.ts'
 import { isBuildingOutline, outlineStyles } from '../test/heatSupplyMap.ts'
 import { baseMapStyle } from './baseMapStyle.ts'
 
-const ORIGIN = 'https://heatscout.example'
+const ORIGIN = 'https://myheatplan.example'
 
 const GLYPH_RANGES = ['0-255', '256-511', '512-767', '768-1023', '1024-1279', '7680-7935', '8192-8447']
 

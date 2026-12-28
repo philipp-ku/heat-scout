@@ -213,15 +213,15 @@ assert_not_in_snapshot() {
 # --- criterion 3: the override points the imports to the replay ---
 
 @test "given the override, when the configuration is read, then the Hamburg base URLs of the snapshot point to the replay" {
-    run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURG_WFS_BASEURL'
+    run query_override 'config.services.import.environment.MYHEATPLAN_IMPORT_HAMBURG_WFS_BASEURL'
     assert_success
     assert_output 'http://hamburg-snapshot/wfs_zielszenario_kwp'
 
-    run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURGADDRESSES_WFS_BASEURL'
+    run query_override 'config.services.import.environment.MYHEATPLAN_IMPORT_HAMBURGADDRESSES_WFS_BASEURL'
     assert_success
     assert_output 'http://hamburg-snapshot/HH_WFS_DOG'
 
-    run query_override 'config.services.import.environment.HEATSCOUT_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL'
+    run query_override 'config.services.import.environment.MYHEATPLAN_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL'
     assert_success
     assert_output 'http://hamburg-snapshot/wfs_solarpotenzialanalyse'
 }
@@ -270,5 +270,5 @@ assert_not_in_snapshot() {
     assert_success
     assert_output --partial 'SPRING_DATASOURCE_URL'
     refute_output --partial 'hamburg-snapshot'
-    refute_output --regexp 'HEATSCOUT_IMPORT_HAMBURG'
+    refute_output --regexp 'MYHEATPLAN_IMPORT_HAMBURG'
 }

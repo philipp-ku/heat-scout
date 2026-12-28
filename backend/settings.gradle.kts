@@ -1,4 +1,4 @@
-rootProject.name = "heat-scout-backend"
+rootProject.name = "myheatplan-backend"
 
 pluginManagement {
     includeBuild("build-logic")

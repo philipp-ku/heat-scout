@@ -1,8 +1,8 @@
 // Depends on use-cases and domain. Shares the PostGIS Testcontainers setup with
 // other modules through test fixtures.
 plugins {
-    id("heatscout.java-conventions")
-    id("heatscout.jacoco-conventions")
+    id("myheatplan.java-conventions")
+    id("myheatplan.jacoco-conventions")
     `java-library`
     `java-test-fixtures`
 }

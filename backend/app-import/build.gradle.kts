@@ -1,7 +1,7 @@
 // Spring Boot entry point: import process, runs and exits, no web server (ADR-0008).
 plugins {
-    id("heatscout.spring-boot-application")
-    id("heatscout.jacoco-conventions")
+    id("myheatplan.spring-boot-application")
+    id("myheatplan.jacoco-conventions")
 }
 
 dependencies {

@@ -167,7 +167,7 @@ assert_failed_snapshot() {
     # shellcheck disable=SC2016 # JavaScript template strings
     run node -e '
         const read = (file) => require("node:fs").readFileSync(process.argv[1] + "/backend/" + file, "utf8")
-        const java = (name) => read("adapters/src/main/java/de/heatscout/adapters/importing/hamburg/" + name + ".java")
+        const java = (name) => read("adapters/src/main/java/de/myheatplan/adapters/importing/hamburg/" + name + ".java")
         const constant = (source, name) => source.match(new RegExp(` ${name} = "([^"]*)";`))[1]
         const propertyNames = (source) =>
           source.match(/ PROPERTY_NAMES = List\.of\(([^;]*)\);/)[1].split(",").map((term) =>

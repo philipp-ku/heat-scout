@@ -8,9 +8,9 @@ RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon :app-api:bootJar :app-import:bootJar
 
 FROM eclipse-temurin:25-jre AS runtime
-RUN groupadd --system heatscout && useradd --system --gid heatscout heatscout
+RUN groupadd --system myheatplan && useradd --system --gid myheatplan myheatplan
 WORKDIR /app
-USER heatscout
+USER myheatplan
 
 FROM runtime AS api
 # Liquibase sends product usage analytics to liquibase.com by default; opt out.

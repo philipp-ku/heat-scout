@@ -11,9 +11,8 @@ groups come later, see the [vision](vision.md).
 ## Name
 
 The product is called **MyHeatPlan**, written as one word with three capital
-letters. It replaces the working title HeatScout. Technical names such as the
-Java packages and the containers follow with #180, the name of the repository
-after that.
+letters. It replaces the working title HeatScout. Technical names are written
+`myheatplan`.
 
 The name was checked on 2026-12-28:
 

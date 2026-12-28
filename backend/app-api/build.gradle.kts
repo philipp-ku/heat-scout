@@ -1,7 +1,7 @@
 // Spring Boot entry point: API process (ADR-0008).
 plugins {
-    id("heatscout.spring-boot-application")
-    id("heatscout.jacoco-conventions")
+    id("myheatplan.spring-boot-application")
+    id("myheatplan.jacoco-conventions")
 }
 
 dependencies {
@@ -38,5 +38,5 @@ tasks.test {
     inputs.files(rootProject.file("../api/openapi.json"))
         .withPropertyName("openApiDocument")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    systemProperty("heatscout.openapi.update", providers.gradleProperty("updateOpenApi").isPresent.toString())
+    systemProperty("myheatplan.openapi.update", providers.gradleProperty("updateOpenApi").isPresent.toString())
 }
