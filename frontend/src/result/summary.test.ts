@@ -362,8 +362,8 @@ describe('summaryOf', () => {
       {
         name: 'a constant Berlin area with an existing network',
         area: unterDenLindenArea,
-        en: 'According to the heat plan this applies from 2025 to 2045. The heat plan does not say whether your building is connected.',
-        de: 'Laut Wärmeplan gilt das von 2025 bis 2045. Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
+        en: 'According to the heat plan this applies from 2025 to 2045. The heat plan does not say whether the building is connected.',
+        de: 'Laut Wärmeplan gilt das von 2025 bis 2045. Ob das Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
       },
       {
         name: 'a decentralised Hamburg area',

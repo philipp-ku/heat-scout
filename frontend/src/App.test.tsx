@@ -33,8 +33,8 @@ import { advanceTime, flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
 const BUILDING_CHECK_URL = '/api/v1/building-check/lookup'
-const HEAT_PUMPS = 'Heat pumps in the area of your address'
-const BUILDINGS = 'Buildings in your block'
+const HEAT_PUMPS = 'Heat pumps in this area'
+const BUILDINGS = 'Buildings in this block'
 const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
@@ -518,10 +518,10 @@ describe('App with the result panel', () => {
     ).toBeInTheDocument()
     expect(
       within(berlinPanel).getByText(
-        'Laut Wärmeplan gilt das von 2025 bis 2045. Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
+        'Laut Wärmeplan gilt das von 2025 bis 2045. Ob das Gebäude angeschlossen ist, sagt der Wärmeplan nicht.',
       ),
     ).toBeInTheDocument()
-    expect(within(berlinPanel).getByRole('article')).toHaveAccessibleName('Gebiet Ihrer Adresse')
+    expect(within(berlinPanel).getByRole('article')).toHaveAccessibleName('Gebiet dieser Adresse')
 
     await user.clear(input)
     await user.type(input, 'Jungfernstieg 1')
@@ -537,7 +537,7 @@ describe('App with the result panel', () => {
     ).toBeInTheDocument()
     expect(
       within(hamburgPanel).getByText(
-        'Ob Ihr Gebäude angeschlossen ist, sagt der Wärmeplan nicht. ' +
+        'Ob das Gebäude angeschlossen ist, sagt der Wärmeplan nicht. ' +
           'Der Hamburger Wärmeplan beschreibt nur das Zieljahr 2040. Für andere Jahre macht er keine Aussage.',
       ),
     ).toBeInTheDocument()
@@ -553,20 +553,20 @@ describe('App with the result panel', () => {
     await user.keyboard('{Enter}')
     await flushPromises()
 
-    const section = screen.getByRole('region', { name: 'Wärmepumpen im Gebiet Ihrer Adresse' })
+    const section = screen.getByRole('region', { name: 'Wärmepumpen in diesem Gebiet' })
     const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
       element.textContent?.replace(/\s+/g, ' ').trim(),
     )
     expect(texts).toEqual([
-      'Wärmepumpen im Gebiet Ihrer Adresse',
+      'Wärmepumpen in diesem Gebiet',
       'Erdwärmepumpe',
       '64 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden.',
       'Luftwärmepumpe',
       '100 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden. ' +
         'Das ist in den meisten Gebieten Hamburgs so.',
-      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für Ihr Gebäude. ' +
+      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für das einzelne Gebäude. ' +
         'Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
-        'Ob sie zu Ihrem Gebäude passt, klärt ein Fachbetrieb.',
+        'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
       `Quelle: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
     ])
   })
@@ -612,12 +612,12 @@ describe('App with the result panel', () => {
 
     await selectTorstrasse11(screen.getByRole('combobox', { name: 'Adresse' }))
 
-    const section = screen.getByRole('region', { name: 'Gebäude in Ihrem Baublock' })
+    const section = screen.getByRole('region', { name: 'Gebäude in diesem Baublock' })
     const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
       element.textContent?.replace(/\s+/g, ' ').trim(),
     )
     expect(texts.slice(0, -1)).toEqual([
-      'Gebäude in Ihrem Baublock',
+      'Gebäude in diesem Baublock',
       'Gebäudetyp',
       'Überwiegend große Mehrfamilienhäuser',
       'Baujahr der Wohngebäude',
@@ -625,12 +625,12 @@ describe('App with the result panel', () => {
       'Einschätzung für eine Wärmepumpe',
       'Möglich, aber meist aufwendiger',
       'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist möglich, ' +
-        'braucht aber meist mehr Planung. Lassen Sie den Einzelfall prüfen.',
+        'braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
       'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
       'Diese Einschätzung dient der Orientierung und ist keine Beratung. ' +
         'HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
-      'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. ' +
-        'Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.',
+      'Die Angaben beschreiben den ganzen Baublock. ' +
+        'Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.',
     ])
     const source = texts.at(-1)
     expect(source).toContain(`Quelle: ${BERLIN_ATTRIBUTION}, `)

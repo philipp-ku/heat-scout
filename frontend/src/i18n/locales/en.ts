@@ -62,10 +62,10 @@ export const en = {
     loading: 'Loading…',
     failed: 'The result is currently unavailable. Please try again later.',
     noInformation: 'The heat plan has no information for this location.',
-    boundaryHint: 'Your address is on an area boundary. The adjacent areas are therefore shown as well.',
-    nearestHint: 'Your address is not in any area of the heat plan. The nearest area is shown.',
+    boundaryHint: 'This address is on an area boundary. The adjacent areas are therefore shown as well.',
+    nearestHint: 'This address is not in any area of the heat plan. The nearest area is shown.',
     relation: {
-      CONTAINS: 'Area of your address',
+      CONTAINS: 'Area of this address',
       NEAREST: 'Nearest area',
       NEARBY: 'Adjacent area',
     },
@@ -73,7 +73,7 @@ export const en = {
   // Existing heating in the area of a Hamburg address (US-304). "Electric" also contains night storage heaters, so no
   // text may present it as the share of heat pumps.
   heatingMix: {
-    title: 'How buildings in the area of your address are heated',
+    title: 'How buildings in this area are heated',
     introduction: 'Share of the buildings by type of heating:',
     type: {
       heatNetwork: 'Heat network',
@@ -84,15 +84,15 @@ export const en = {
     },
     share: '{{percent}}\u00a0%',
     note:
-      'The values describe the existing heating in the whole area, not your building and not the heat plan. They come mostly from the 2022 census. Things may have changed since then.',
+      'The values describe the existing heating in the whole area, not the single building and not the heat plan. They come mostly from the 2022 census. Things may have changed since then.',
     allUnknown: 'For this area, the data do not say how the buildings are heated.',
     noInformation: 'No information is available.',
-    nearestHint: 'Your address is not in any area of these data. The values of the nearest area are shown.',
+    nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
     failed: 'The information on current heating is currently unavailable. Please try again later.',
   },
   // Potential of heat pumps in the area of a Hamburg address (US-301).
   heatPump: {
-    title: 'Heat pumps in the area of your address',
+    title: 'Heat pumps in this area',
     type: {
       GROUND_SOURCE: 'Ground-source heat pump',
       AIR_SOURCE: 'Air-source heat pump',
@@ -101,14 +101,14 @@ export const en = {
     // Only for 100 % of the air-source heat pumps: 83 % of the areas had it on 2026-12-24.
     usualInHamburg: 'This is the case in most areas of Hamburg.',
     noInformation: 'No information is available.',
-    nearestHint: 'Your address is not in any area of these data. The values of the nearest area are shown.',
+    nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
     note:
-      'The values are a theoretical estimate for the whole area, not for your building. A heat pump may be possible even if the value is low. A specialist can tell you whether it suits your building.',
+      'The values are a theoretical estimate for the whole area, not for the single building. A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.',
     failed: 'The information on heat pumps is currently unavailable. Please try again later.',
   },
   // Buildings in the block of a Berlin address (US-302). Type and age only rephrase the source values.
   building: {
-    title: 'Buildings in your block',
+    title: 'Buildings in this block',
     typeTitle: 'Building type',
     type: {
       DETACHED_HOUSE: 'Mostly single-family houses',
@@ -133,9 +133,9 @@ export const en = {
       NO_RESIDENTIAL_BUILDINGS: 'The data list no residential buildings here.',
     },
     noInformation: 'No information is available.',
-    nearestHint: 'Your address is not in any block of these data. The value is that of the nearest block.',
+    nearestHint: 'This address is not in any block of these data. The value is that of the nearest block.',
     note:
-      'The information describes the whole block, not your building. Your building may be of a different type or age.',
+      'The information describes the whole block. Single buildings may be of a different type or age.',
     failed: 'The information on the buildings is currently unavailable. Please try again later.',
   },
   // Heat pump hint at a Berlin address (US-303). Levels and reasons follow the rules of R-013.
@@ -172,7 +172,7 @@ export const en = {
   },
   // Geothermal use at a Berlin address (US-305). No text may say that a permit exists.
   geothermal: {
-    title: 'Geothermal energy at your address',
+    title: 'Geothermal energy at this address',
     permission: {
       NOT_PERMITTED:
         "<strong>According to the city's data, geothermal use is not permitted here.</strong> The address is in a water protection area, so a ground-source heat pump is not an option. Air-source heat pumps are not affected by this.",
@@ -185,7 +185,7 @@ export const en = {
       WATER: 'The data list this place as water. No information about geothermal use is available.',
     },
     noInformation: 'No information is available.',
-    nearestHint: 'Your address is not in any area of these data. The nearest area is shown.',
+    nearestHint: 'This address is not in any area of these data. The nearest area is shown.',
     note: 'This information is for orientation and is not a permit. The water authority decides every case.',
     permitLink: 'Information from the city about the permit',
     failed: 'The information on geothermal use is currently unavailable. Please try again later.',
@@ -228,7 +228,7 @@ export const en = {
       'The value is for the whole building, even if it has several house numbers. Garages and outbuildings are not included.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
     noInformation:
-      'No information is available for your address, for example because no building can be assigned to it with certainty.',
+      'No information is available for this address, for example because no building can be assigned to it with certainty.',
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
     estimate: 'This is a calculated estimate. It does not replace advice or an inspection of the roof.',
@@ -280,7 +280,7 @@ export const en = {
     },
     note: {
       validity: 'According to the heat plan this applies from {{from}} to {{until}}.',
-      connection: 'The heat plan does not say whether your building is connected.',
+      connection: 'The heat plan does not say whether the building is connected.',
       hamburgTarget:
         'The Hamburg heat plan only describes the target year {{year}}. It makes no statement for other years.',
     },

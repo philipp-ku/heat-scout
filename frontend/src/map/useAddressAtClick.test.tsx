@@ -284,7 +284,7 @@ describe('AC5: no address', () => {
     answerWith({ kind: 'failed' })
     await clickAndWait(map)
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Die Adresse konnte nicht ermittelt werden. Bitte versuchen Sie es später noch einmal.',
+      'Die Adresse konnte nicht ermittelt werden. Bitte später noch einmal versuchen.',
     )
   })
 

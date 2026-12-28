@@ -987,7 +987,7 @@ describe('MapView messages', () => {
     })
     const map = renderLoadedMap()
     zoomOut(map)
-    expect(screen.getByRole('status')).toHaveTextContent('Bitte zoomen Sie näher heran, um die Wärmegebiete zu sehen.')
+    expect(screen.getByRole('status')).toHaveTextContent('Bitte näher heranzoomen, um die Wärmegebiete zu sehen.')
 
     failSource(map, HEAT_SUPPLY_SOURCE_ID)
 

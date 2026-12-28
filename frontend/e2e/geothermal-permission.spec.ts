@@ -35,7 +35,7 @@ const CASES: readonly { permission: GeothermalPermissionType; statement: string;
 ]
 
 function geothermalSection(page: Page): Locator {
-  return page.getByRole('region', { name: 'Geothermal energy at your address' })
+  return page.getByRole('region', { name: 'Geothermal energy at this address' })
 }
 
 async function selectBerlinAddress(

@@ -118,7 +118,7 @@ test('#140 AC1, AC2: given a Hamburg address, when the user selects the Berlin p
   await searchField.fill('Jungfernstieg 1')
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
   const marker = page.getByLabel('Selected address')
-  const results = page.getByRole('region', { name: /Heat supply at this address|Heat pumps in the area/ })
+  const results = page.getByRole('region', { name: /Heat supply at this address|Heat pumps in this area/ })
   await expect(marker).toBeVisible()
   await expect(results).toHaveCount(2)
 

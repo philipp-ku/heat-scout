@@ -15,15 +15,15 @@ import {
 } from '../test/buildingCheckFixtures.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 
-const TITLE = 'Heat pumps in the area of your address'
+const TITLE = 'Heat pumps in this area'
 const GROUND_SOURCE = 'Ground-source heat pump'
 const AIR_SOURCE = 'Air-source heat pump'
 const MOST_AREAS = 'This is the case in most areas of Hamburg.'
 const NO_INFORMATION = 'No information is available.'
-const NEAREST_HINT = 'Your address is not in any area of these data. The values of the nearest area are shown.'
+const NEAREST_HINT = 'This address is not in any area of these data. The values of the nearest area are shown.'
 const NOTE =
-  'The values are a theoretical estimate for the whole area, not for your building. ' +
-  'A heat pump may be possible even if the value is low. A specialist can tell you whether it suits your building.'
+  'The values are a theoretical estimate for the whole area, not for the single building. ' +
+  'A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.'
 const SOURCE = `Source: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Dataset, data modified. Data retrieved on 24 December 2026.`
 const LOADING = 'Loading…'
 const FAILED = 'The information on heat pumps is currently unavailable. Please try again later.'
@@ -168,7 +168,7 @@ describe('HeatPumpSection', () => {
   })
 
   describe('AC7: German', () => {
-    const TITLE_DE = 'Wärmepumpen im Gebiet Ihrer Adresse'
+    const TITLE_DE = 'Wärmepumpen in diesem Gebiet'
 
     beforeEach(async () => {
       await act(async () => {
@@ -180,14 +180,14 @@ describe('HeatPumpSection', () => {
       await renderAnswer(hamburgPotentials(potentialOf(64, { relation: 'NEAREST' }), noPotential))
 
       expect(shownTexts(TITLE_DE)).toEqual([
-        'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
+        'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
         'Erdwärmepumpe',
         '64 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden.',
         'Luftwärmepumpe',
         'Dazu liegen keine Informationen vor.',
-        'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für Ihr Gebäude. ' +
+        'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für das einzelne Gebäude. ' +
           'Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
-          'Ob sie zu Ihrem Gebäude passt, klärt ein Fachbetrieb.',
+          'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
         `Quelle: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
       ])
     })
@@ -197,7 +197,7 @@ describe('HeatPumpSection', () => {
 
       expect(
         await screen.findByText(
-          'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+          'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
         ),
       ).toBeInTheDocument()
     })

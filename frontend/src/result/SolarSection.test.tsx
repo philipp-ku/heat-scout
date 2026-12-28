@@ -36,7 +36,7 @@ const TEXTS = {
       'Garages and outbuildings are not included.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
     noInformation:
-      'No information is available for your address, for example because no building can be assigned to it with certainty.',
+      'No information is available for this address, for example because no building can be assigned to it with certainty.',
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
     estimate: 'This is a calculated estimate. It does not replace advice or an inspection of the roof.',
@@ -63,10 +63,10 @@ const TEXTS = {
       'Garagen und Nebengebäude sind nicht enthalten.',
     noSuitableRoof: 'Die Daten nennen für dieses Gebäude keine geeignete Dachfläche.',
     noInformation:
-      'Zu Ihrer Adresse liegen keine Informationen vor, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt.',
+      'Zu dieser Adresse liegen keine Informationen vor, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt.',
     monument:
-      'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Klären Sie eine Solaranlage vorab mit der Denkmalbehörde.',
-    estimate: 'Das ist eine berechnete Schätzung. Sie ersetzt keine Beratung und keine Prüfung des Dachs.',
+      'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Eine Solaranlage sollte vorab mit der Denkmalbehörde geklärt werden.',
+    estimate: 'Diese berechnete Schätzung ersetzt keine Beratung und keine Prüfung des Dachs.',
     link: 'Im Solarrechner der Stadt Berlin weiterrechnen',
     source: `Quelle: ${SOLAR_ATTRIBUTION}, dl-de/zero-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 25.12.2026.`,
     hamburgLink: 'Im Solarrechner der Stadt Hamburg weiterrechnen',
@@ -76,7 +76,7 @@ const TEXTS = {
       'Die Stadt nennt für dieses Gebäude eine Dachfläche, die nicht zur möglichen Leistung passt. ' +
       'Deshalb zeigen wir die Fläche nicht an. Die Leistung in kWp steht so in den Daten der Stadt.',
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+    failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
 } as const
 
