@@ -96,8 +96,8 @@ call. The project files are in `/mnt/project-files`.
    seconds and about 2 minutes), on 2026-12-27 the last one (under 6 minutes).
    The `build` step needs direct access to the
    Maven repositories. In a Claude cloud session, containers cannot use the proxy of
-   the session without extra settings; build the images `heat-scout-api` and
-   `heat-scout-import` with `hamburg-snapshot/build-cloud-images.sh` from the
+   the session without extra settings; build the images `myheatplan-api` and
+   `myheatplan-import` with `hamburg-snapshot/build-cloud-images.sh` from the
    project files instead.
 
 3. Stop the containers; the database keeps its data:

@@ -1,6 +1,6 @@
 // ArchUnit rules for layers and feature slices (ADR-0008). Contains test code only.
 plugins {
-    id("heatscout.java-conventions")
+    id("myheatplan.java-conventions")
 }
 
 dependencies {
@@ -23,7 +23,7 @@ dependencies {
 }
 
 // The test class check (#34) needs the compiled test classes of the production modules. Their
-// directories are passed to the test JVM in the system property heatscout.testClassDirs.
+// directories are passed to the test JVM in the system property myheatplan.testClassDirs.
 val productionModules = listOf(":domain", ":use-cases", ":adapters", ":app-api", ":app-import")
 
 fun testSourceSet(path: String) = project(path).extensions.getByType<SourceSetContainer>()["test"]
@@ -45,7 +45,7 @@ class TestClassDirsArgumentProvider(
     @get:InputFiles @get:Classpath val testClassDirs: FileCollection,
 ) : CommandLineArgumentProvider {
     override fun asArguments() =
-        listOf("-Dheatscout.testClassDirs=" + testClassDirs.joinToString(File.pathSeparator))
+        listOf("-Dmyheatplan.testClassDirs=" + testClassDirs.joinToString(File.pathSeparator))
 }
 
 tasks.named<Test>("test") {

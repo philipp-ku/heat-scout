@@ -1,7 +1,7 @@
 // Depends on domain only.
 plugins {
-    id("heatscout.java-conventions")
-    id("heatscout.jacoco-conventions")
+    id("myheatplan.java-conventions")
+    id("myheatplan.jacoco-conventions")
     `java-library`
 }
 

@@ -7,6 +7,9 @@
 #   docker compose --profile import run --rm import --list-sources    # list all sources
 #   ./scripts/refresh-all-sources.sh                 # import all sources in parallel
 
+# Fixed, so that images and volumes do not depend on the name of the folder.
+name: myheatplan
+
 services:
   db:
     # Same image as the Testcontainers setup in backend/adapters
@@ -16,9 +19,9 @@ services:
     # runs them through emulation (Rosetta in Docker Desktop).
     platform: linux/amd64
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-heatscout}
-      POSTGRES_USER: ${POSTGRES_USER:-heatscout}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+      POSTGRES_DB: ${POSTGRES_DB:-myheatplan}
+      POSTGRES_USER: ${POSTGRES_USER:-myheatplan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-myheatplan}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -34,12 +37,12 @@ services:
       context: backend
       target: api
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-heatscout}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-heatscout}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-myheatplan}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-myheatplan}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-myheatplan}
       # Address at which the browser opens the app: the Vite dev server, which
       # proxies /api. Set it if you use another address; tile URLs contain it.
-      HEATSCOUT_PUBLIC_BASE_URL: ${HEATSCOUT_PUBLIC_BASE_URL:-http://localhost:5173}
+      MYHEATPLAN_PUBLIC_BASE_URL: ${MYHEATPLAN_PUBLIC_BASE_URL:-http://localhost:5173}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -60,9 +63,9 @@ services:
       target: import
     profiles: [import]
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-heatscout}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-heatscout}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-heatscout}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-myheatplan}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-myheatplan}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-myheatplan}
     # The API owns the schema and migrates it at startup (#23), so the
     # import waits until the API is healthy.
     depends_on:

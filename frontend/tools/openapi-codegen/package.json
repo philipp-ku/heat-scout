@@ -1,5 +1,5 @@
 {
-  "name": "heat-scout-openapi-codegen",
+  "name": "myheatplan-openapi-codegen",
   "private": true,
   "version": "0.1.0",
   "description": "Generates frontend/src/api/schema.d.ts from api/openapi.json (ADR-0013). Separate package because openapi-typescript needs TypeScript 5.",

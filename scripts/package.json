@@ -1,5 +1,5 @@
 {
-  "name": "heatscout-scripts",
+  "name": "myheatplan-scripts",
   "private": true,
   "description": "Test tooling for the shell scripts in this directory (Bats).",
   "scripts": {

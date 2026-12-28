@@ -29,9 +29,9 @@ services:
 
   import:
     environment:
-      HEATSCOUT_IMPORT_HAMBURG_WFS_BASEURL: http://hamburg-snapshot/wfs_zielszenario_kwp
-      HEATSCOUT_IMPORT_HAMBURGADDRESSES_WFS_BASEURL: http://hamburg-snapshot/HH_WFS_DOG
-      HEATSCOUT_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL: http://hamburg-snapshot/wfs_solarpotenzialanalyse
+      MYHEATPLAN_IMPORT_HAMBURG_WFS_BASEURL: http://hamburg-snapshot/wfs_zielszenario_kwp
+      MYHEATPLAN_IMPORT_HAMBURGADDRESSES_WFS_BASEURL: http://hamburg-snapshot/HH_WFS_DOG
+      MYHEATPLAN_IMPORT_HAMBURGSOLARPOTENTIAL_WFS_BASEURL: http://hamburg-snapshot/wfs_solarpotenzialanalyse
     depends_on:
       hamburg-snapshot:
         condition: service_healthy

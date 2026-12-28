@@ -1,6 +1,7 @@
 # Master changelog of the MyHeatPlan schema (ADR-0010). The API applies it at
 # startup; the import process never runs migrations (#23, ADR-0008).
 # Applied changesets are never edited; every change is a new numbered file.
+# Their author is "heatscout" up to 0018, the former name; new ones use "myheatplan".
 databaseChangeLog:
   - include:
       file: 0001-postgis-extension.sql
