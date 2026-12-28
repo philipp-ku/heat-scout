@@ -10,10 +10,10 @@ import { test } from './support/test.ts'
 // The map jumps to the address, so the tests do not wait for the flight.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-const DISCLAIMER = 'HeatScout is for orientation only and does not replace professional advice.'
+const DISCLAIMER = 'MyHeatPlan is for orientation only and does not replace professional advice.'
 // Two lines of text and the space above them.
 const MIN_RESULT_HEIGHT_PX = 48
-const NOT_FOUND = 'Address not found. HeatScout covers only Berlin and Hamburg so far.'
+const NOT_FOUND = 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.'
 
 // Every size runs in one project only, because it replaces the viewport of the project.
 // On the smallest page, the gap between the cards was lower than the marker already before #161: the

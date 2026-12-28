@@ -12,8 +12,8 @@ describe('Disclaimer', () => {
   })
 
   it.each([
-    { language: 'en', text: 'HeatScout is for orientation only and does not replace professional advice.', link: 'Data sources' },
-    { language: 'de', text: 'HeatScout dient nur der Orientierung und ersetzt keine fachliche Beratung.', link: 'Datenquellen' },
+    { language: 'en', text: 'MyHeatPlan is for orientation only and does not replace professional advice.', link: 'Data sources' },
+    { language: 'de', text: 'MyHeatPlan dient nur der Orientierung und ersetzt keine fachliche Beratung.', link: 'Datenquellen' },
   ])('AC5: given the language $language, when the disclaimer is shown, then it is one paragraph in this language', async ({ language, text, link }) => {
     await act(async () => {
       await i18n.changeLanguage(language)

@@ -35,13 +35,13 @@ describe('i18n', () => {
       { key: 'search.label', en: 'Address', de: 'Adresse' },
       {
         key: 'search.notFound',
-        en: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',
-        de: 'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+        en: 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.',
+        de: 'Adresse nicht gefunden. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
       },
       {
         key: 'search.outsideCoverage',
-        en: 'This address is outside Berlin and Hamburg. HeatScout covers only these two cities so far.',
-        de: 'Diese Adresse liegt außerhalb von Berlin und Hamburg. HeatScout deckt bisher nur diese beiden Städte ab.',
+        en: 'This address is outside Berlin and Hamburg. MyHeatPlan covers only these two cities so far.',
+        de: 'Diese Adresse liegt außerhalb von Berlin und Hamburg. MyHeatPlan deckt bisher nur diese beiden Städte ab.',
       },
       {
         key: 'search.invalidInput',

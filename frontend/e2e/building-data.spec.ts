@@ -35,7 +35,7 @@ const HINT_CASES: readonly { name: string; response: BuildingCheckLookupResponse
         'needs more planning. Have the individual case checked.',
       'A connection to the existing heat network may also be an alternative.',
       'This assessment is for orientation and is not advice. ' +
-        'HeatScout derives it from building type and construction period with its own rules.',
+        'MyHeatPlan derives it from building type and construction period with its own rules.',
     ],
   },
   {

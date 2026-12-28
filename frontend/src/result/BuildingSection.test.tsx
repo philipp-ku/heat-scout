@@ -99,7 +99,7 @@ const EXISTING_NETWORK = 'A connection to the existing heat network may also be 
 const PLANNED_NETWORK = 'A connection to the planned heat network may also be an alternative.'
 const ORIENTATION =
   'This assessment is for orientation and is not advice. ' +
-  'HeatScout derives it from building type and construction period with its own rules.'
+  'MyHeatPlan derives it from building type and construction period with its own rules.'
 
 const TITLE_DE = 'Gebäude in diesem Baublock'
 const TYPE_DE = 'Gebäudetyp'

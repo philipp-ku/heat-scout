@@ -123,7 +123,7 @@ const PAGES: readonly ExpectedPage[] = [
     language: 'en',
     backLink: 'Back to the map',
     heading: 'Data sources',
-    intro: 'HeatScout shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    intro: 'MyHeatPlan shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
     credit: 'Credit',
     license: 'License',
     dataset: 'Dataset',
@@ -145,7 +145,7 @@ const PAGES: readonly ExpectedPage[] = [
     language: 'de',
     backLink: 'Zurück zur Karte',
     heading: 'Datenquellen',
-    intro: 'HeatScout zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
+    intro: 'MyHeatPlan zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
     credit: 'Quellenvermerk',
     license: 'Lizenz',
     dataset: 'Datensatz',
@@ -184,7 +184,7 @@ describe.each(PAGES)('SourcesPage in the language $language', (expected) => {
     const main = screen.getByRole('main')
 
     expect(main).toHaveClass('sources-page')
-    expect(document.title).toBe(`${expected.heading} – HeatScout`)
+    expect(document.title).toBe(`${expected.heading} – MyHeatPlan`)
     expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent(expected.heading)
     expect(within(main).getByText(expected.intro)).toBeInTheDocument()
   })

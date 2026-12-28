@@ -28,7 +28,7 @@ const PHONE = { width: 375, height: 700 }
 const POINT: FakePoint = { x: 700, y: 250 }
 const OTHER_POINT: FakePoint = { x: 850, y: 300 }
 
-const NO_ADDRESS = 'There is no address near this place. HeatScout covers only Berlin and Hamburg so far.'
+const NO_ADDRESS = 'There is no address near this place. MyHeatPlan covers only Berlin and Hamburg so far.'
 const FAILED = 'The address could not be determined. Please try again later.'
 const TILES_FAILED = 'The heat supply areas could not be loaded.'
 
@@ -278,7 +278,7 @@ describe('AC5: no address', () => {
     answerWith({ kind: 'answer', response: noneNearbyResponse })
     await clickAndWait(map)
     expect(screen.getByRole('status')).toHaveTextContent(
-      'In der Nähe dieses Ortes gibt es keine Adresse. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+      'In der Nähe dieses Ortes gibt es keine Adresse. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
     )
 
     answerWith({ kind: 'failed' })

@@ -345,8 +345,8 @@ describe('summaryOf', () => {
       {
         name: 'an unknown value',
         area: constantBerlinArea(UNKNOWN),
-        en: 'HeatScout does not know the value the heat plan gives for this area.',
-        de: 'Die Angabe des Wärmeplans für dieses Gebiet ist HeatScout nicht bekannt.',
+        en: 'MyHeatPlan does not know the value the heat plan gives for this area.',
+        de: 'Die Angabe des Wärmeplans für dieses Gebiet ist MyHeatPlan nicht bekannt.',
       },
       {
         name: 'decentralised supply from 2035 on',

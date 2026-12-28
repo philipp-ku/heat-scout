@@ -539,7 +539,7 @@ class OpenApiContractTest {
     @Test
     void givenGeneratedDocument_whenInspectingInfoAndServers_thenTheyAreStable() {
         assertThat(generated.path("openapi").asString()).startsWith("3.1");
-        assertThat(generated.path("info").path("title").asString()).isEqualTo("HeatScout API");
+        assertThat(generated.path("info").path("title").asString()).isEqualTo("MyHeatPlan API");
         assertThat(generated.path("info").path("version").asString()).isEqualTo("v1");
         assertThat(generated.path("servers")).hasSize(1);
         assertThat(generated.path("servers").get(0).path("url").asString()).isEqualTo("/");

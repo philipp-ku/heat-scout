@@ -68,7 +68,7 @@ test('given a selected address, when the user opens the sources page, then it op
 test('given the address of the sources page, when it is opened directly, then neither the API nor the map is requested (AC4)', async ({ page }) => {
   const { requests, mapLibrary } = await loadedBy(page, SOURCES_PAGE, pageHeading(page, 'Data sources'))
 
-  await expect(page).toHaveTitle('Data sources – HeatScout')
+  await expect(page).toHaveTitle('Data sources – MyHeatPlan')
   expect(requests.filter((url) => /\/api\/|\/basemap\/|maplibre/.test(url))).toEqual([])
   expect(mapLibrary).toEqual([])
 })
@@ -88,7 +88,7 @@ test.describe('given German as language of the browser', () => {
 
     await expect(pageHeading(page, 'Datenquellen')).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-    await expect(page).toHaveTitle('Datenquellen – HeatScout')
+    await expect(page).toHaveTitle('Datenquellen – MyHeatPlan')
     await expect(page.getByRole('region')).toHaveCount(3)
     await expect(page.getByRole('region', { name: 'Karte' })).toBeVisible()
   })
