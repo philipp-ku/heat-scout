@@ -43,7 +43,7 @@ const REASONS: Readonly<Record<HeatPumpHintReason, ReasonCase>> = {
       de:
         'Überwiegend Einfamilien- oder Reihenhäuser, vor 1979 oder in verschiedenen Jahren gebaut: ' +
         'Eine Wärmepumpe ist hier meist eine realistische Möglichkeit. ' +
-        'Lassen Sie zuerst Heizkörper und Vorlauftemperatur prüfen.',
+        'Heizkörper und Vorlauftemperatur sollten zuerst geprüft werden.',
     },
   },
   APARTMENTS_FROM_1979: {
@@ -63,7 +63,7 @@ const REASONS: Readonly<Record<HeatPumpHintReason, ReasonCase>> = {
         'needs more planning. Have the individual case checked.',
       de:
         'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: ' +
-        'Eine Wärmepumpe ist möglich, braucht aber meist mehr Planung. Lassen Sie den Einzelfall prüfen.',
+        'Eine Wärmepumpe ist möglich, braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
     },
   },
   NON_RESIDENTIAL_BUILDINGS: {

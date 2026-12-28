@@ -45,15 +45,15 @@ const lookUpMock = vi.mocked(lookUpHeatSupplyArea)
 const buildingCheckMock = vi.mocked(lookUpBuildingCheck)
 
 const PANEL_NAME = 'Heat supply at this address'
-const HEAT_PUMP_NAME = 'Heat pumps in the area of your address'
-const HEATING_MIX_NAME = 'How buildings in the area of your address are heated'
-const BUILDINGS_NAME = 'Buildings in your block'
+const HEAT_PUMP_NAME = 'Heat pumps in this area'
+const HEATING_MIX_NAME = 'How buildings in this area are heated'
+const BUILDINGS_NAME = 'Buildings in this block'
 const SOLAR_NAME = 'Solar power from the roof'
-const LABEL_CONTAINS = 'Area of your address'
+const LABEL_CONTAINS = 'Area of this address'
 const LABEL_NEAREST = 'Nearest area'
 const LABEL_NEARBY = 'Adjacent area'
-const BOUNDARY_HINT = 'Your address is on an area boundary. The adjacent areas are therefore shown as well.'
-const NEAREST_HINT = 'Your address is not in any area of the heat plan. The nearest area is shown.'
+const BOUNDARY_HINT = 'This address is on an area boundary. The adjacent areas are therefore shown as well.'
+const NEAREST_HINT = 'This address is not in any area of the heat plan. The nearest area is shown.'
 const NO_INFORMATION_TEXT = 'The heat plan has no information for this location.'
 const LOADING_TEXT = 'Loading…'
 const FAILED_TEXT = 'The result is currently unavailable. Please try again later.'
@@ -62,7 +62,7 @@ const HAMBURG_EXISTING =
   'There is already a heat network in this area (district heating, local heating or low-temperature local heating).'
 const DECENTRALISED = 'No heat network is intended here. Each building has its own heating.'
 const VALIDITY_NOTE = 'According to the heat plan this applies from 2025 to 2045.'
-const CONNECTION_NOTE = 'The heat plan does not say whether your building is connected.'
+const CONNECTION_NOTE = 'The heat plan does not say whether the building is connected.'
 const HAMBURG_NOTE =
   'The Hamburg heat plan only describes the target year 2040. It makes no statement for other years.'
 
@@ -120,7 +120,7 @@ describe('ResultPanel', () => {
   })
 
   describe('AC1: category in plain language', () => {
-    it('given an INSIDE answer for Berlin, when the panel is shown, then the area is labelled "Area of your address" and says that a heat network already exists', async () => {
+    it('given an INSIDE answer for Berlin, when the panel is shown, then the area is labelled "Area of this address" and says that a heat network already exists', async () => {
       const [area] = await renderAreas(berlinInsideResponse)
 
       expect(area).toHaveAccessibleName(LABEL_CONTAINS)
@@ -446,7 +446,7 @@ describe('ResultPanel', () => {
 
   // The criteria numbers below are those of #114.
   describe('#114: geothermal section and shared building check', () => {
-    const GEOTHERMAL_NAME = 'Geothermal energy at your address'
+    const GEOTHERMAL_NAME = 'Geothermal energy at this address'
     const GEOTHERMAL_VALUE = 'At least the first borehole must be supervised by a geologist.'
     const NOT_PERMITTED_VALUE = 'Air-source heat pumps are not affected by this.'
     const GEOTHERMAL_FAILED = 'The information on geothermal use is currently unavailable. Please try again later.'
@@ -578,13 +578,13 @@ describe('ResultPanel', () => {
         renderPanel()
 
         expect(
-          await within(sectionNamed('Erdwärme an Ihrer Adresse')).findByText(
-            'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+          await within(sectionNamed('Erdwärme an dieser Adresse')).findByText(
+            'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
           ),
         ).toBeInTheDocument()
         expect(
-          within(sectionNamed('Gebäude in Ihrem Baublock')).getByText(
-            'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+          within(sectionNamed('Gebäude in diesem Baublock')).getByText(
+            'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
           ),
         ).toBeInTheDocument()
       } finally {
@@ -610,7 +610,7 @@ describe('ResultPanel', () => {
       'This assessment is for orientation and is not advice. ' +
       'HeatScout derives it from building type and construction period with its own rules.'
     const BLOCK_NOTE =
-      'The information describes the whole block, not your building. Your building may be of a different type or age.'
+      'The information describes the whole block. Single buildings may be of a different type or age.'
     const PLANNED_LEAD = 'A new heat network is planned. Connection expected between 2030 and 2035.'
     const ANY_HINT_TEXT = /assessment|heat network may also be an alternative/i
 
@@ -769,7 +769,7 @@ describe('ResultPanel', () => {
       expect(sectionTitles()).toEqual([
         PANEL_NAME,
         BUILDINGS_NAME,
-        'Geothermal energy at your address',
+        'Geothermal energy at this address',
         SOLAR_NAME,
       ])
       expect(buildingCheckMock).toHaveBeenCalledTimes(1)
@@ -875,7 +875,7 @@ describe('ResultPanel', () => {
 
   // The criteria numbers below are those of US-307.
   describe('#142: ground-source yield', () => {
-    const GEOTHERMAL_NAME = 'Geothermal energy at your address'
+    const GEOTHERMAL_NAME = 'Geothermal energy at this address'
     const YIELD_TITLE = 'Heat from the ground'
     const YIELD_VALUE = 'Over 30 to 35 watts per metre of borehole'
     const ANY_YIELD_TEXT = /heat from the ground|watts? per metre|Geothermisches Potenzial/i

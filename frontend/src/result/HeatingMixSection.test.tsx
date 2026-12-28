@@ -12,7 +12,7 @@ import {
 } from '../test/buildingCheckFixtures.ts'
 import { HeatingMixSection } from './HeatingMixSection.tsx'
 
-const TITLE = 'How buildings in the area of your address are heated'
+const TITLE = 'How buildings in this area are heated'
 const INTRO = 'Share of the buildings by type of heating:'
 const HEAT_NETWORK = 'Heat network'
 const FOSSIL = 'Natural gas, oil or coal'
@@ -20,11 +20,11 @@ const ELECTRIC = 'Electricity, for example heat pump or night storage heater'
 const BIOGENIC = 'Wood, pellets or biomethane'
 const UNKNOWN = 'Heating not known'
 const NOTE =
-  'The values describe the existing heating in the whole area, not your building and not the heat plan. ' +
+  'The values describe the existing heating in the whole area, not the single building and not the heat plan. ' +
   'They come mostly from the 2022 census. Things may have changed since then.'
 const ALL_UNKNOWN = 'For this area, the data do not say how the buildings are heated.'
 const NO_INFORMATION = 'No information is available.'
-const NEAREST_HINT = 'Your address is not in any area of these data. The values of the nearest area are shown.'
+const NEAREST_HINT = 'This address is not in any area of these data. The values of the nearest area are shown.'
 const SOURCE = `Source: ${HEATING_MIX_ATTRIBUTION}, dl-de/zero-2-0, Dataset, data modified. Data retrieved on 26 December 2026.`
 const LOADING = 'Loading…'
 const FAILED = 'The information on current heating is currently unavailable. Please try again later.'
@@ -227,7 +227,7 @@ describe('HeatingMixSection', () => {
   })
 
   describe('AC6: German', () => {
-    const TITLE_DE = 'So wird im Gebiet Ihrer Adresse geheizt'
+    const TITLE_DE = 'So wird in diesem Gebiet geheizt'
     const SOURCE_DE = `Quelle: ${HEATING_MIX_ATTRIBUTION}, dl-de/zero-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 26.12.2026.`
 
     beforeEach(async () => {
@@ -248,15 +248,15 @@ describe('HeatingMixSection', () => {
 
       expectTexts(
         [
-          'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
+          'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
           'Anteil der Gebäude nach Art der Heizung:',
           'Erdgas, Heizöl oder Kohle 59 %',
           'Wärmenetz 24 %',
           'Strom, zum Beispiel Wärmepumpe oder Nachtspeicherheizung 9 %',
           'Holz, Pellets oder Biomethan 3 %',
           'Heizung nicht bekannt 5 %',
-          'Die Werte beschreiben den Bestand im ganzen Gebiet, nicht Ihr Gebäude und nicht den Wärmeplan. ' +
-            'Sie stammen überwiegend aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
+          'Die Werte beschreiben den Bestand im ganzen Gebiet, nicht das einzelne Gebäude und nicht den Wärmeplan. ' +
+            'Die meisten Werte stammen aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
           SOURCE_DE,
         ],
         TITLE_DE,
@@ -284,7 +284,7 @@ describe('HeatingMixSection', () => {
       render(<HeatingMixSection lookup={{ status: 'failed' }} />)
 
       expectTexts(
-        ['Die Angaben zur heutigen Heizung sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.'],
+        ['Die Angaben zur heutigen Heizung sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.'],
         TITLE_DE,
       )
     })

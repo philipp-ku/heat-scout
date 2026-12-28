@@ -85,7 +85,7 @@ const VALUES: Readonly<Record<GeothermalPermissionType, ValueCase>> = {
         statement: PERMITTED.de,
         details:
           'Alle Bohrungen müssen geologisch begleitet werden. ' +
-          'Ihre Abdichtung muss automatisch überwacht und dokumentiert werden.',
+          'Die Abdichtung der Bohrungen muss automatisch überwacht und dokumentiert werden.',
       },
     },
     note: true,
@@ -105,9 +105,9 @@ const CASES = (Object.keys(VALUES) as GeothermalPermissionType[]).map((value) =>
 
 const TEXTS = {
   en: {
-    title: 'Geothermal energy at your address',
+    title: 'Geothermal energy at this address',
     noInformation: 'No information is available.',
-    nearestHint: 'Your address is not in any area of these data. The nearest area is shown.',
+    nearestHint: 'This address is not in any area of these data. The nearest area is shown.',
     note: 'This information is for orientation and is not a permit. The water authority decides every case.',
     link: 'Information from the city about the permit',
     source: `Source: ${GEOTHERMAL_ATTRIBUTION}, dl-de/zero-2-0, Dataset, data modified. Data retrieved on 25 December 2026.`,
@@ -115,14 +115,14 @@ const TEXTS = {
     failed: 'The information on geothermal use is currently unavailable. Please try again later.',
   },
   de: {
-    title: 'Erdwärme an Ihrer Adresse',
+    title: 'Erdwärme an dieser Adresse',
     noInformation: 'Dazu liegen keine Informationen vor.',
-    nearestHint: 'Ihre Adresse liegt in keinem Gebiet dieser Daten. Angezeigt wird das nächstgelegene Gebiet.',
+    nearestHint: 'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt wird das nächstgelegene Gebiet.',
     note: 'Die Angabe dient der Orientierung und ist keine Erlaubnis. Über jeden Fall entscheidet die Wasserbehörde.',
     link: 'Informationen der Stadt zur Erlaubnis',
     source: `Quelle: ${GEOTHERMAL_ATTRIBUTION}, dl-de/zero-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 25.12.2026.`,
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+    failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
 } as const
 

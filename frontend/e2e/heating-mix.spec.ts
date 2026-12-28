@@ -12,14 +12,14 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 const ENGLISH = {
   locale: 'en-US',
-  title: 'How buildings in the area of your address are heated',
+  title: 'How buildings in this area are heated',
   address: 'Address',
   map: 'Map view',
   electric: 'Electricity, for example heat pump or night storage heater',
 }
 const GERMAN = {
   locale: 'de-DE',
-  title: 'So wird im Gebiet Ihrer Adresse geheizt',
+  title: 'So wird in diesem Gebiet geheizt',
   address: 'Adresse',
   map: 'Kartenansicht',
   electric: 'Strom, zum Beispiel Wärmepumpe oder Nachtspeicherheizung',
@@ -114,7 +114,7 @@ test('given a Hamburg address (AC1), when the user scrolls the result, then the 
 
   await expect(heatingMixSection(page).getByRole('link', { name: 'Dataset' })).toBeInViewport({ ratio: 0.99 })
   const sourceBox = await source.boundingBox()
-  const heatPumps = await page.getByRole('region', { name: 'Heat pumps in the area of your address' }).boundingBox()
+  const heatPumps = await page.getByRole('region', { name: 'Heat pumps in this area' }).boundingBox()
   expect(heatPumps?.y).toBeGreaterThan((sourceBox?.y ?? Infinity) + (sourceBox?.height ?? 0))
 })
 

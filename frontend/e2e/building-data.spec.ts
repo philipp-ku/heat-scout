@@ -20,7 +20,7 @@ import { test } from './support/test.ts'
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 function buildingSection(page: Page): Locator {
-  return page.getByRole('region', { name: 'Buildings in your block' })
+  return page.getByRole('region', { name: 'Buildings in this block' })
 }
 
 // The heat supply fixture has an existing heat network at the address.

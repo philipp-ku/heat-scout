@@ -63,15 +63,15 @@ const AGE_TEXTS: Readonly<Record<AgeClass, Texts>> = {
 const TYPE_CASES = (Object.keys(TYPE_TEXTS) as BuildingCategory[]).map((value) => ({ value, ...TYPE_TEXTS[value] }))
 const AGE_CASES = (Object.keys(AGE_TEXTS) as AgeClass[]).map((value) => ({ value, ...AGE_TEXTS[value] }))
 
-const TITLE = 'Buildings in your block'
+const TITLE = 'Buildings in this block'
 const TYPE = 'Building type'
 const AGE = 'Construction period of the residential buildings'
 const TYPE_VALUE = TYPE_TEXTS.LARGE_APARTMENT_BUILDING.en
 const AGE_VALUE = AGE_TEXTS.FROM_1949_TO_1978.en
 const NO_INFORMATION = 'No information is available.'
-const NEAREST_HINT = 'Your address is not in any block of these data. The value is that of the nearest block.'
+const NEAREST_HINT = 'This address is not in any block of these data. The value is that of the nearest block.'
 const NOTE =
-  'The information describes the whole block, not your building. Your building may be of a different type or age.'
+  'The information describes the whole block. Single buildings may be of a different type or age.'
 const LOADING = 'Loading…'
 const FAILED = 'The information on the buildings is currently unavailable. Please try again later.'
 
@@ -101,12 +101,12 @@ const ORIENTATION =
   'This assessment is for orientation and is not advice. ' +
   'HeatScout derives it from building type and construction period with its own rules.'
 
-const TITLE_DE = 'Gebäude in Ihrem Baublock'
+const TITLE_DE = 'Gebäude in diesem Baublock'
 const TYPE_DE = 'Gebäudetyp'
 const AGE_DE = 'Baujahr der Wohngebäude'
 const NOTE_DE =
-  'Die Angaben beschreiben den ganzen Baublock, nicht Ihr Gebäude. ' +
-  'Ihr Gebäude kann einen anderen Typ oder ein anderes Baujahr haben.'
+  'Die Angaben beschreiben den ganzen Baublock. ' +
+  'Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.'
 
 /** Stands for a source note in the shown texts; its content has tests of its own. */
 const SOURCE = '(source)'
@@ -421,7 +421,7 @@ describe('BuildingSection', () => {
         'Dazu liegen keine Informationen vor.',
         AGE_DE,
         AGE_TEXTS.SINCE_2020.de,
-        'Ihre Adresse liegt in keinem Block dieser Daten. Der Wert gilt für den nächstgelegenen Block.',
+        'Diese Adresse liegt in keinem Block dieser Daten. Der Wert gilt für den nächstgelegenen Block.',
         NOTE_DE,
         SOURCE,
       ])
@@ -432,7 +432,7 @@ describe('BuildingSection', () => {
 
       expect(
         await screen.findByText(
-          'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
+          'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
         ),
       ).toBeInTheDocument()
     })

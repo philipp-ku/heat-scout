@@ -11,7 +11,7 @@ import { test } from './support/test.ts'
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 function heatPumpSection(page: Page): Locator {
-  return page.getByRole('region', { name: 'Heat pumps in the area of your address' })
+  return page.getByRole('region', { name: 'Heat pumps in this area' })
 }
 
 async function selectHamburgAddress(page: Page): Promise<void> {
