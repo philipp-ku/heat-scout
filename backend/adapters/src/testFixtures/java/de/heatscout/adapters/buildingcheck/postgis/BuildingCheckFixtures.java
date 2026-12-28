@@ -27,7 +27,7 @@ import javax.sql.DataSource;
 
 /**
  * Test support: writes data versions of the building check with their license, attribution and data date, and areas
- * with their fact, into the HeatScout schema through plain JDBC. Geometries are given as WKT in the source CRS and
+ * with their fact, into the MyHeatPlan schema through plain JDBC. Geometries are given as WKT in the source CRS and
  * transformed to EPSG:4326, as the import does (ADR-0005). Points, WKT helpers, status changes and the clean-up come
  * from {@link de.heatscout.adapters.search.postgis.HeatSupplyAreaFixtures}. Not production code.
  */

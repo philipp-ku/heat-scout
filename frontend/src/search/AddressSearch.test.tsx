@@ -21,9 +21,9 @@ vi.mock('../api/searchAddress.ts', () => ({ searchAddress: vi.fn() }))
 
 const searchAddressMock = vi.mocked(searchAddress)
 
-const NOT_FOUND_TEXT = 'Address not found. HeatScout covers only Berlin and Hamburg so far.'
+const NOT_FOUND_TEXT = 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.'
 const OUTSIDE_COVERAGE_TEXT =
-  'This address is outside Berlin and Hamburg. HeatScout covers only these two cities so far.'
+  'This address is outside Berlin and Hamburg. MyHeatPlan covers only these two cities so far.'
 const INVALID_INPUT_TEXT = 'Please enter a street and house number.'
 const UNAVAILABLE_TEXT = 'The search is currently unavailable. Please try again later.'
 

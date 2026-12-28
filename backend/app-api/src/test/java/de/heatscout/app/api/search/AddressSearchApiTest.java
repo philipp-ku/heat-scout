@@ -45,7 +45,7 @@ import tools.jackson.databind.node.ObjectNode;
  * candidate pool 50). The active address versions of both cities are written with the search text of
  * {@code AddressSearchText.of}, as the import does, so the search text has no city name; city words of the query filter
  * the candidates (decision 4 as changed on 2026-12-22). The typed text is sent only in the POST body, never in the URL.
- * Web, JDBC and HeatScout loggers run at DEBUG, so the
+ * Web, JDBC and MyHeatPlan loggers run at DEBUG, so the
  * log capture test also sees request and response body logging (NFR-001, NFR-002).
  */
 @Testcontainers

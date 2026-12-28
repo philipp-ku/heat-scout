@@ -608,7 +608,7 @@ describe('ResultPanel', () => {
     const PLANNED_NETWORK = 'A connection to the planned heat network may also be an alternative.'
     const ORIENTATION =
       'This assessment is for orientation and is not advice. ' +
-      'HeatScout derives it from building type and construction period with its own rules.'
+      'MyHeatPlan derives it from building type and construction period with its own rules.'
     const BLOCK_NOTE =
       'The information describes the whole block. Single buildings may be of a different type or age.'
     const PLANNED_LEAD = 'A new heat network is planned. Connection expected between 2030 and 2035.'

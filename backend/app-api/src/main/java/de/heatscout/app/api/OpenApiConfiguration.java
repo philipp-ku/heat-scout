@@ -17,7 +17,7 @@ public class OpenApiConfiguration {
     @Bean
     OpenAPI heatScoutOpenApi() {
         return new OpenAPI()
-                .info(new Info().title("HeatScout API").version("v1"))
+                .info(new Info().title("MyHeatPlan API").version("v1"))
                 .servers(List.of(new Server().url("/")));
     }
 }

@@ -80,9 +80,9 @@ the page, in my browser tabs and on my home screen.
    **When** it reaches the logo
    **Then** it reads the name MyHeatPlan.
 
-**Notes:** Symbol and versions of the logo see [brand.md](../brand.md) and Q-037. The current
-`favicon.svg` is a purple placeholder without a relation to MyHeatPlan. The logo
-must not resemble a coat of arms or the logo of a city.
+**Notes:** Symbol and versions of the logo see [brand.md](../brand.md) and
+Q-037. The current `favicon.svg` is a purple placeholder without a relation to
+MyHeatPlan. The logo must not resemble a coat of arms or the logo of a city.
 
 ### US-703: Use one visual style in the whole app
 
@@ -111,10 +111,10 @@ around easily and the app seems trustworthy.
    **Then** no control can be mistaken for a category of the legend.
 
 **Notes:** NFR-008. Colours and typeface see [brand.md](../brand.md) and Q-038.
-The prototype has a light appearance only; dark mode is not part of this story. Today the
-colours are repeated in several style sheets. Fonts are hosted by MyHeatPlan,
-not loaded from another provider. A CSS framework or component library would
-need an ADR first.
+The prototype has a light appearance only; dark mode is not part of this story.
+Today the colours are repeated in several style sheets. Fonts are hosted by
+MyHeatPlan, not loaded from another provider. A CSS framework or component
+library would need an ADR first.
 
 ### US-704: Understand at first sight what MyHeatPlan does
 

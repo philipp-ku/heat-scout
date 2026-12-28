@@ -2,7 +2,7 @@
 
 ## Goal
 
-Help homeowners decide on their next heating system: HeatScout combines the
+Help homeowners decide on their next heating system: MyHeatPlan combines the
 data it already has for the address with answers of the user about the house
 and ends with an assessment of which kinds of heating suit the house.
 
@@ -44,7 +44,7 @@ assessment fits my house and not only the area around it.
 2. **Given** any question
    **When** I do not know the answer
    **Then** I can choose "I don't know" and continue.
-3. **Given** a question for which HeatScout has area data, such as the building
+3. **Given** a question for which MyHeatPlan has area data, such as the building
    age in Berlin
    **When** the question is shown
    **Then** the area value is shown as a hint, marked as describing the area,
@@ -138,7 +138,7 @@ decision helper without giving away data about my house.
    **Then** I see in plain language what happens to my answers.
 2. **Given** a finished or cancelled questionnaire without a contact request
    **When** I leave the app
-   **Then** HeatScout has stored neither my answers nor my address.
+   **Then** MyHeatPlan has stored neither my answers nor my address.
 3. **Given** any use of the decision helper
    **When** requests are logged
    **Then** neither answers nor addresses appear in the logs (NFR-002).

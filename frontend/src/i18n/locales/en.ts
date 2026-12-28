@@ -1,11 +1,11 @@
 // Source catalog of the user interface texts (ADR-0014). It is the only place that defines keys.
 export const en = {
-  disclaimer: 'HeatScout is for orientation only and does not replace professional advice.',
+  disclaimer: 'MyHeatPlan is for orientation only and does not replace professional advice.',
   // The page with all data sources (US-502). Its title is also the text of the link to it.
   sourcesPage: {
     title: 'Data sources',
     back: 'Back to the map',
-    introduction: 'HeatScout shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    introduction: 'MyHeatPlan shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
     credit: 'Credit:',
     license: 'License:',
     group: {
@@ -28,8 +28,8 @@ export const en = {
   },
   search: {
     label: 'Address',
-    notFound: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',
-    outsideCoverage: 'This address is outside Berlin and Hamburg. HeatScout covers only these two cities so far.',
+    notFound: 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.',
+    outsideCoverage: 'This address is outside Berlin and Hamburg. MyHeatPlan covers only these two cities so far.',
     invalidInput: 'Please enter a street and house number.',
     unavailable: 'The search is currently unavailable. Please try again later.',
   },
@@ -49,7 +49,7 @@ export const en = {
     marker: 'Selected address',
     zoomHint: 'Zoom in to see the heat supply areas.',
     failed: 'The heat supply areas could not be loaded.',
-    noAddressNearby: 'There is no address near this place. HeatScout covers only Berlin and Hamburg so far.',
+    noAddressNearby: 'There is no address near this place. MyHeatPlan covers only Berlin and Hamburg so far.',
     addressFailed: 'The address could not be determined. Please try again later.',
     period: {
       between: '{{from}}–{{until}}',
@@ -168,7 +168,7 @@ export const en = {
       planned: 'A connection to the planned heat network may also be an alternative.',
     },
     orientation:
-      'This assessment is for orientation and is not advice. HeatScout derives it from building type and construction period with its own rules.',
+      'This assessment is for orientation and is not advice. MyHeatPlan derives it from building type and construction period with its own rules.',
   },
   // Geothermal use at a Berlin address (US-305). No text may say that a permit exists.
   geothermal: {
@@ -276,7 +276,7 @@ export const en = {
       DECENTRALISED: 'No heat network is intended here. Each building has its own heating.',
       NO_RELEVANT_HEAT_DEMAND: 'The heat plan states no relevant heat demand for this area.',
       NO_INFORMATION: 'The heat plan has no information for this area.',
-      UNKNOWN: 'HeatScout does not know the value the heat plan gives for this area.',
+      UNKNOWN: 'MyHeatPlan does not know the value the heat plan gives for this area.',
     },
     note: {
       validity: 'According to the heat plan this applies from {{from}} to {{until}}.',

@@ -10,7 +10,7 @@ export function SourcesPage() {
   const title = t('sourcesPage.title')
 
   useEffect(() => {
-    document.title = `${title} – HeatScout`
+    document.title = `${title} – MyHeatPlan`
   }, [title])
 
   return (

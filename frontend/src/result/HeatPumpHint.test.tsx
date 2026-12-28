@@ -106,10 +106,10 @@ const NETWORK: Readonly<Record<HeatNetworkOption, Texts>> = {
 const ORIENTATION: Texts = {
   en:
     'This assessment is for orientation and is not advice. ' +
-    'HeatScout derives it from building type and construction period with its own rules.',
+    'MyHeatPlan derives it from building type and construction period with its own rules.',
   de:
     'Diese Einschätzung dient der Orientierung und ist keine Beratung. ' +
-    'HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
+    'MyHeatPlan leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
 }
 
 const HEAT_NETWORKS = ['existing', 'planned', undefined] as const

@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { textsOf } from '../test/catalogTexts.ts'
 import { de } from './locales/de.ts'
 import { en } from './locales/en.ts'
 
 // \b knows only ASCII letters, so the word limits are written with Unicode letters.
 const GERMAN_ADDRESS = /(?<!\p{L})(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)(?!\p{L})/u
 const ENGLISH_ADDRESS = /(?<!\p{L})(?:you|yours?|yourself)(?!\p{L})/iu
-
-interface CatalogText {
-  key: string
-  text: string
-}
-
-function textsOf(node: unknown, key = ''): CatalogText[] {
-  if (typeof node === 'string') {
-    return [{ key, text: node }]
-  }
-  if (typeof node !== 'object' || node === null) {
-    throw new Error(`Unexpected value in the catalog at "${key}"`)
-  }
-  return Object.entries(node).flatMap(([name, child]) => textsOf(child, key === '' ? name : `${key}.${name}`))
-}
 
 function findDirectAddress(catalog: unknown, address: RegExp): string[] {
   return textsOf(catalog)

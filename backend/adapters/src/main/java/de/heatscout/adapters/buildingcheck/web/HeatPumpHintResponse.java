@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(
-        description = "Hint on how suitable the area at the location is for heat pumps, derived by HeatScout from"
+        description = "Hint on how suitable the area at the location is for heat pumps, derived by MyHeatPlan from"
                 + " buildingType and buildingAge of the same response. It is orientation, not advice, and describes the"
                 + " area, not the single building.")
 public record HeatPumpHintResponse(

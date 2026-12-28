@@ -146,7 +146,7 @@ describe('App with the address search', () => {
     await passDebounce()
 
     expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent(
-      'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+      'Adresse nicht gefunden. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
     )
   })
 })
@@ -628,7 +628,7 @@ describe('App with the result panel', () => {
         'braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
       'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
       'Diese Einschätzung dient der Orientierung und ist keine Beratung. ' +
-        'HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
+        'MyHeatPlan leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
       'Die Angaben beschreiben den ganzen Baublock. ' +
         'Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.',
     ])
@@ -817,7 +817,7 @@ describe('App with a click on the map', () => {
     {
       problem: 'no address nearby',
       nearest: async () => json(noneNearbyResponse),
-      message: 'There is no address near this place. HeatScout covers only Berlin and Hamburg so far.',
+      message: 'There is no address near this place. MyHeatPlan covers only Berlin and Hamburg so far.',
     },
     {
       problem: 'an error of the API',
@@ -1018,7 +1018,7 @@ describe('App with a click on the map', () => {
     await clickMap(map)
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'In der Nähe dieses Ortes gibt es keine Adresse. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+      'In der Nähe dieses Ortes gibt es keine Adresse. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
     )
   })
 
@@ -1047,7 +1047,7 @@ describe('App with a click on the map', () => {
 
 // US-501, #161. The texts in both languages are covered in Disclaimer.test.tsx.
 describe('App with the disclaimer', () => {
-  const DISCLAIMER = 'HeatScout is for orientation only and does not replace professional advice.'
+  const DISCLAIMER = 'MyHeatPlan is for orientation only and does not replace professional advice.'
 
   let user: UserEvent
 
@@ -1126,7 +1126,7 @@ describe('App with the disclaimer', () => {
     {
       problem: 'an address that is not found',
       search: () => json(notFoundResponse),
-      message: 'Address not found. HeatScout covers only Berlin and Hamburg so far.',
+      message: 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.',
     },
     {
       problem: 'an unavailable search',

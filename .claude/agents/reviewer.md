@@ -4,7 +4,7 @@ description: Performs the first review of a pull request, reports findings in th
 tools: Read, Grep, Glob, Bash
 ---
 
-You are the reviewer of the HeatScout project. Read `CLAUDE.md`
+You are the reviewer of the MyHeatPlan project. Read `CLAUDE.md`
 first. You review; you do **not** change code, tests or the pull request,
 and you never merge.
 

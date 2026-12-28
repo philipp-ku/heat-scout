@@ -14,7 +14,7 @@ import java.util.Optional;
 import javax.sql.DataSource;
 
 /**
- * Test support: writes data versions, heat supply areas and their statements into the HeatScout schema through
+ * Test support: writes data versions, heat supply areas and their statements into the MyHeatPlan schema through
  * plain JDBC. Geometries are given as WKT in the source CRS (EPSG:25833 for Berlin, EPSG:25832 for Hamburg) and
  * transformed to EPSG:4326 with {@code ST_Transform}, as the import does (ADR-0005). Lookup locations are
  * transformed the same way, so a point "1 m outside an edge" is measured in the source CRS. Not production code.
