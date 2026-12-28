@@ -88,6 +88,7 @@ imported again.
 | Document | Content |
 |---|---|
 | [docs/vision.md](docs/vision.md) | Product vision, target users, scope |
+| [docs/brand.md](docs/brand.md) | Name, claim, logo, colours and typeface |
 | [docs/requirements/](docs/requirements/README.md) | Epics and user stories |
 | [docs/nfr.md](docs/nfr.md) | Non-functional requirements |
 | [docs/data-sources.md](docs/data-sources.md) | Data sources and licenses |

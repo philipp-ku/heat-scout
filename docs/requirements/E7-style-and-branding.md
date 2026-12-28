@@ -2,7 +2,7 @@
 
 ## Goal
 
-HeatScout is recognisable as a product of its own: it has a clear promise, a
+MyHeatPlan is recognisable as a product of its own: it has a clear promise, a
 logo, one visual style and one voice. Homeowners understand at first sight what
 the app does and trust what it shows.
 
@@ -32,7 +32,7 @@ the app does and trust what it shows.
 - **Depends on:** none
 - **Data source:** none
 
-As a product owner I want the name, promise and character of HeatScout to be
+As a product owner I want the name, promise and character of MyHeatPlan to be
 written down so that logo, style and texts follow the same idea.
 
 **Acceptance criteria**
@@ -41,19 +41,19 @@ written down so that logo, style and texts follow the same idea.
    **When** they are written down
    **Then** `docs/brand.md` names the target users, the promise, a short claim
    in English and German and the character of the brand.
-2. **Given** the name HeatScout
+2. **Given** the name MyHeatPlan
    **When** the brand basics are accepted
    **Then** the result of a check for existing trademarks and domains is
-   recorded, and the developer has confirmed or changed the name.
+   recorded, and the developer has confirmed the name.
 3. **Given** the promise and the claim
    **When** they are worded
    **Then** they promise orientation, not advice, and do not give the
-   impression that HeatScout is an official service of a city.
+   impression that MyHeatPlan is an official service of a city.
 
-**Notes:** Name see Q-035, promise and character see Q-036. The target users
-come from the [vision](../vision.md).
+**Notes:** Decided on 2026-12-28, see [brand.md](../brand.md), Q-035 and Q-036.
+The target users come from the [vision](../vision.md).
 
-### US-702: Recognise HeatScout by its logo
+### US-702: Recognise MyHeatPlan by its logo
 
 - **Epic:** E7 Style and branding
 - **Priority:** Should
@@ -61,7 +61,7 @@ come from the [vision](../vision.md).
 - **Depends on:** US-701
 - **Data source:** none
 
-As a user I want HeatScout to have its own logo so that I recognise the app in
+As a user I want MyHeatPlan to have its own logo so that I recognise the app in
 the page, in my browser tabs and on my home screen.
 
 **Acceptance criteria**
@@ -71,17 +71,17 @@ the page, in my browser tabs and on my home screen.
    **Then** the logo is visible and covers neither the search nor the credits
    of the map.
 2. **Given** a browser tab, a bookmark or a phone home screen
-   **When** HeatScout is shown there
+   **When** MyHeatPlan is shown there
    **Then** its icon is the symbol of the logo and is recognisable at 16 pixels.
 3. **Given** a light, a dark or a single-colour background
    **When** the logo is used on it
    **Then** there is a version of the logo for it.
 4. **Given** a screen reader
    **When** it reaches the logo
-   **Then** it reads the name HeatScout.
+   **Then** it reads the name MyHeatPlan.
 
-**Notes:** Who designs the logo and which symbol it uses see Q-037. The current
-`favicon.svg` is a purple placeholder without a relation to HeatScout. The logo
+**Notes:** Symbol and versions of the logo see [brand.md](../brand.md) and Q-037. The current
+`favicon.svg` is a purple placeholder without a relation to MyHeatPlan. The logo
 must not resemble a coat of arms or the logo of a city.
 
 ### US-703: Use one visual style in the whole app
@@ -110,12 +110,13 @@ around easily and the app seems trustworthy.
    **When** the brand colours are shown next to them
    **Then** no control can be mistaken for a category of the legend.
 
-**Notes:** NFR-008. Colours, typeface and dark mode see Q-038. Today the
-colours are repeated in several style sheets. Fonts are hosted by HeatScout,
+**Notes:** NFR-008. Colours and typeface see [brand.md](../brand.md) and Q-038.
+The prototype has a light appearance only; dark mode is not part of this story. Today the
+colours are repeated in several style sheets. Fonts are hosted by MyHeatPlan,
 not loaded from another provider. A CSS framework or component library would
 need an ADR first.
 
-### US-704: Understand at first sight what HeatScout does
+### US-704: Understand at first sight what MyHeatPlan does
 
 - **Epic:** E7 Style and branding
 - **Priority:** Should
@@ -123,7 +124,7 @@ need an ADR first.
 - **Depends on:** US-701, US-702, US-501
 - **Data source:** none
 
-As a first-time visitor I want to see at once what HeatScout offers me so that
+As a first-time visitor I want to see at once what MyHeatPlan offers me so that
 I know why I should enter my address.
 
 **Acceptance criteria**
@@ -172,7 +173,7 @@ consistent so that I understand them and trust them.
 
 **Notes:** Catalogs see ADR-0014. Terms see the [glossary](../glossary.md).
 
-### US-706: Recognise HeatScout in shared links
+### US-706: Recognise MyHeatPlan in shared links
 
 - **Epic:** E7 Style and branding
 - **Priority:** Could
@@ -180,17 +181,17 @@ consistent so that I understand them and trust them.
 - **Depends on:** US-701, US-702, US-703
 - **Data source:** none
 
-As a user I want a shared link to HeatScout to show what it is so that the
+As a user I want a shared link to MyHeatPlan to show what it is so that the
 people I send it to know what to expect and trust the link.
 
 **Acceptance criteria**
 
-1. **Given** a link to HeatScout in a messenger or social network
+1. **Given** a link to MyHeatPlan in a messenger or social network
    **When** its preview is shown
    **Then** it has the name, the claim and a preview image in the brand style.
 2. **Given** the page in a browser tab or a search result
    **When** its title and description are shown
-   **Then** they say what HeatScout does.
+   **Then** they say what MyHeatPlan does.
 3. **Given** a searched address
    **When** the link is shared
    **Then** neither the link nor its preview contains the address.

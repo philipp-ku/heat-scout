@@ -23,6 +23,8 @@ a referral to qualified installers.
   Texts in all languages do not address the user directly but use neutral
   wording (e.g. "diese Adresse", not "Ihre Adresse"), decided by the
   developer on 2026-12-28 and enforced by `neutralWording.test.ts`.
+  English imperatives without a pronoun are allowed (e.g. "Please try
+  again later.").
 
 ## Status
 
@@ -119,6 +121,7 @@ Details are maintained in `docs/data-sources.md`.
 - Non-functional requirements: `docs/nfr.md`
 - Open questions: `docs/open-questions.md` with IDs `Q-xxx`
 - Product vision: `docs/vision.md`
+- Brand basics (name, claim, logo, colours, typeface): `docs/brand.md`
 - Stories will later be turned into GitHub issues by a script, so keep
   the format strict.
 
