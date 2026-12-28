@@ -9,6 +9,10 @@ import { test } from './support/test.ts'
 const EXISTING = [0xa5, 0x0f, 0x3c] as const
 const PLANNED = [0xef, 0x6c, 0x1a] as const
 
+const TILE_DESCRIPTION_URL = '**/api/v1/heat-supply-tiles/tilejson.json'
+/** Long enough for the map to become idle and to send a further request. */
+const OBSERVATION_PERIOD_MS = 2_000
+
 const MOST_OF_THE_MAP = 0.6
 const HATCHED_STRIPES = 4
 
@@ -146,6 +150,85 @@ test('given a failed tile answer that arrives after the movement, when the map h
   await expect(page.getByRole('alert')).toBeHidden()
   await expect.poll(() => shareOfAreaColour(page, marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
 })
+
+test('given a failed description of the tiles that arrives after the movement, when the map has moved once, then the areas replace the message', async ({
+  page,
+}) => {
+  const api = await moveMapWhileDescriptionIsPending(page)
+
+  api.recover()
+  await api.failPendingDescription()
+
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect.poll(() => shareOfAreaColour(page, api.marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
+})
+
+test('given a description of the tiles that fails late and once more, when the map does not move, then it is not requested again until the next movement', async ({
+  page,
+}) => {
+  const api = await moveMapWhileDescriptionIsPending(page)
+
+  await api.failPendingDescription()
+
+  await expect.poll(() => api.requestCount()).toBe(3)
+  await page.waitForTimeout(OBSERVATION_PERIOD_MS)
+  expect(api.requestCount()).toBe(3)
+  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+
+  api.recover()
+  await page.locator('.maplibregl-canvas').press('ArrowUp')
+
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect.poll(() => shareOfAreaColour(page, api.marker, PLANNED)).toBeGreaterThan(MOST_OF_THE_MAP)
+})
+
+interface PendingDescription {
+  readonly marker: Locator
+  requestCount(): number
+  /** Later requests for the description are answered by the API. */
+  recover(): void
+  failPendingDescription(): Promise<void>
+}
+
+/**
+ * The first request for the description of the tiles fails at once. Selecting an address starts the
+ * second one, and the map moves once more while its answer is held back. Later requests fail until the
+ * API has recovered.
+ */
+async function moveMapWhileDescriptionIsPending(page: Page): Promise<PendingDescription> {
+  const routes: Route[] = []
+  let isDown = true
+  await page.route(TILE_DESCRIPTION_URL, async (route) => {
+    routes.push(route)
+    if (routes.length !== 2) {
+      await (isDown ? route.fulfill({ status: 503 }) : route.fallback())
+    }
+  })
+  await page.goto('/')
+  // Without this, the first request could still be pending when the address is selected.
+  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+  const marker = await selectBerlinAddress(page)
+  await expect.poll(() => routes.length).toBe(2)
+  const pendingRoute = routes[1]
+  const positionBefore = await marker.boundingBox()
+
+  await page.locator('.maplibregl-canvas').press('ArrowUp')
+  // With reduced motion the map moves in one step, so the movement has ended when the marker has moved.
+  await expect.poll(() => marker.boundingBox()).not.toEqual(positionBefore)
+
+  return {
+    marker,
+    requestCount: () => routes.length,
+    recover: () => {
+      isDown = false
+    },
+    failPendingDescription: async () => {
+      await pendingRoute.fulfill({ status: 503 })
+      // The request was still pending: there is no answer if the map has cancelled it in the meantime.
+      expect((await pendingRoute.request().response())?.status()).toBe(503)
+    },
+  }
+}
 
 /** The tile of the highest zoom level with heat supply areas that contains a position, as z/x/y. */
 function tilePathAt([longitude, latitude]: readonly number[]): string {
