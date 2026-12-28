@@ -12,8 +12,8 @@ groups come later, see the [vision](vision.md).
 
 The product is called **MyHeatPlan**, written as one word with three capital
 letters. It replaces the working title HeatScout. Technical names such as the
-repository, the Java packages and the containers keep `heat-scout` or
-`heatscout`.
+Java packages and the containers follow with #180, the name of the repository
+after that.
 
 The name was checked on 2026-12-28:
 
