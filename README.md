@@ -1,11 +1,11 @@
-# HeatScout
+# MyHeatPlan
 
-HeatScout is a web app that shows municipal heat plans (*kommunale Wärmepläne*)
+MyHeatPlan is a web app that shows municipal heat plans (*kommunale Wärmepläne*)
 on a map. A user enters an address and sees whether district heating or a heat
 network is planned there and from when, plus heat pump suitability and a
 referral to qualified installers.
 
-HeatScout gives orientation only, not advice.
+MyHeatPlan gives orientation only, not advice.
 
 ## Status
 

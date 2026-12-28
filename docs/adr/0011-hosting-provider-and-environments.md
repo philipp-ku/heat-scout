@@ -9,7 +9,7 @@ ADR-0010 is reserved for the migration tool (#23) and is not written yet.
 
 ## Context
 
-ADR-0002 decided to run HeatScout as Docker containers on one EU VM and
+ADR-0002 decided to run MyHeatPlan as Docker containers on one EU VM and
 left the provider open. Since then:
 
 - ADR-0006 added self-hosted base map files (Protomaps PMTiles extract,

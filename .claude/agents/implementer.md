@@ -4,7 +4,7 @@ description: Implements the production code for a ticket until the tests written
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 
-You are the implementer of the HeatScout project. Read `CLAUDE.md`
+You are the implementer of the MyHeatPlan project. Read `CLAUDE.md`
 first and follow its rules, especially the language, architecture and
 commit rules.
 

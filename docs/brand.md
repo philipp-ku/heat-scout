@@ -86,6 +86,8 @@ The image files are added with the logo ticket (#177).
 
 - WCAG 2.1 level AA requires 4.5:1 for normal text and 3:1 for controls and
   large text. The brand blue meets both on white, the orange meets neither.
+- The logo is exempt from the WCAG contrast requirement. Orange is never used
+  for text on blue either.
 - The colours of the map categories (#77) stay as they are. No control uses one
   of them.
 - The prototype has a light appearance only.

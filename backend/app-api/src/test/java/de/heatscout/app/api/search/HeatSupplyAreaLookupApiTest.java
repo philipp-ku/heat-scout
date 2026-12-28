@@ -47,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * End-to-end test of {@code POST /api/v1/heat-supply-areas/lookup} (#72, US-202, US-203, ADR-0013): the API runs
  * against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Locations are
- * sent only in the POST body, never in the URL. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture
+ * sent only in the POST body, never in the URL. Web, JDBC and MyHeatPlan loggers run at DEBUG, so the log capture
  * test also sees request body logging (NFR-001, NFR-002).
  */
 @Testcontainers

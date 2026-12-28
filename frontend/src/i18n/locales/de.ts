@@ -1,11 +1,11 @@
 import type { Translation } from './translation.ts'
 
 export const de: Translation = {
-  disclaimer: 'HeatScout dient nur der Orientierung und ersetzt keine fachliche Beratung.',
+  disclaimer: 'MyHeatPlan dient nur der Orientierung und ersetzt keine fachliche Beratung.',
   sourcesPage: {
     title: 'Datenquellen',
     back: 'Zurück zur Karte',
-    introduction: 'HeatScout zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
+    introduction: 'MyHeatPlan zeigt Daten der Städte Berlin und Hamburg. Wir haben die Daten für die Anzeige bearbeitet.',
     credit: 'Quellenvermerk:',
     license: 'Lizenz:',
     group: {
@@ -28,9 +28,9 @@ export const de: Translation = {
   },
   search: {
     label: 'Adresse',
-    notFound: 'Adresse nicht gefunden. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+    notFound: 'Adresse nicht gefunden. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
     outsideCoverage:
-      'Diese Adresse liegt außerhalb von Berlin und Hamburg. HeatScout deckt bisher nur diese beiden Städte ab.',
+      'Diese Adresse liegt außerhalb von Berlin und Hamburg. MyHeatPlan deckt bisher nur diese beiden Städte ab.',
     invalidInput: 'Bitte Straße und Hausnummer eingeben.',
     unavailable: 'Die Suche ist gerade nicht erreichbar. Bitte später noch einmal versuchen.',
   },
@@ -50,7 +50,7 @@ export const de: Translation = {
     marker: 'Ausgewählte Adresse',
     zoomHint: 'Bitte näher heranzoomen, um die Wärmegebiete zu sehen.',
     failed: 'Die Wärmegebiete konnten nicht geladen werden.',
-    noAddressNearby: 'In der Nähe dieses Ortes gibt es keine Adresse. HeatScout deckt bisher nur Berlin und Hamburg ab.',
+    noAddressNearby: 'In der Nähe dieses Ortes gibt es keine Adresse. MyHeatPlan deckt bisher nur Berlin und Hamburg ab.',
     addressFailed: 'Die Adresse konnte nicht ermittelt werden. Bitte später noch einmal versuchen.',
     period: {
       between: '{{from}}–{{until}}',
@@ -164,7 +164,7 @@ export const de: Translation = {
       planned: 'Auch ein Anschluss an das geplante Wärmenetz kann eine Alternative sein.',
     },
     orientation:
-      'Diese Einschätzung dient der Orientierung und ist keine Beratung. HeatScout leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
+      'Diese Einschätzung dient der Orientierung und ist keine Beratung. MyHeatPlan leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
   },
   geothermal: {
     title: 'Erdwärme an dieser Adresse',
@@ -265,7 +265,7 @@ export const de: Translation = {
       DECENTRALISED: 'Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude heizt selbst.',
       NO_RELEVANT_HEAT_DEMAND: 'Für dieses Gebiet nennt der Wärmeplan keinen relevanten Wärmebedarf.',
       NO_INFORMATION: 'Für dieses Gebiet enthält der Wärmeplan keine Angabe.',
-      UNKNOWN: 'Die Angabe des Wärmeplans für dieses Gebiet ist HeatScout nicht bekannt.',
+      UNKNOWN: 'Die Angabe des Wärmeplans für dieses Gebiet ist MyHeatPlan nicht bekannt.',
     },
     note: {
       validity: 'Laut Wärmeplan gilt das von {{from}} bis {{until}}.',

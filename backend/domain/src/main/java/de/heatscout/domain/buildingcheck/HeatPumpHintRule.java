@@ -7,7 +7,7 @@ import java.util.Optional;
 
 /**
  * Rules B1 to B7 of the heat pump hint for Berlin (US-303, R-013). Assigning building types and ages to levels, the
- * boundary at 1979 and treating mixed ages as older are an own assumption of HeatScout, not a statement of the source.
+ * boundary at 1979 and treating mixed ages as older are an own assumption of MyHeatPlan, not a statement of the source.
  */
 public final class HeatPumpHintRule {
 

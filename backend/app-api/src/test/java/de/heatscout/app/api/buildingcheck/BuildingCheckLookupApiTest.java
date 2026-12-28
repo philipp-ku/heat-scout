@@ -76,7 +76,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * End-to-end test of {@code POST /api/v1/building-check/lookup} (#104, US-301, US-302, US-304, US-305, US-306, US-307, ADR-0015, ADR-0016,
  * ADR-0013): the API runs against PostGIS with the default configuration (tolerance 10 m) and areas built in the source CRS. Location
- * and city are sent only in the POST body. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also
+ * and city are sent only in the POST body. Web, JDBC and MyHeatPlan loggers run at DEBUG, so the log capture test also
  * sees request body logging (NFR-001, NFR-002).
  */
 @Testcontainers

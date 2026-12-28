@@ -28,7 +28,7 @@ public final class PostgisSchema {
 
     private PostgisSchema() {}
 
-    /** Creates the HeatScout schema in the given (running) container. */
+    /** Creates the MyHeatPlan schema in the given (running) container. */
     public static void apply(PostgreSQLContainer container) {
         try (Connection connection = DriverManager.getConnection(
                         container.getJdbcUrl(), container.getUsername(), container.getPassword());

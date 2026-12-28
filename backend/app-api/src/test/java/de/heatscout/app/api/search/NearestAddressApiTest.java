@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * End-to-end test of {@code POST /api/v1/addresses/nearest} (#123, US-206, ADR-0013): the API runs against PostGIS
  * with the Liquibase schema and the default configuration (maximum distance 50 m). The point is sent only in the POST
- * body, never in the URL. Web, JDBC and HeatScout loggers run at DEBUG, so the log capture test also sees request and
+ * body, never in the URL. Web, JDBC and MyHeatPlan loggers run at DEBUG, so the log capture test also sees request and
  * response body logging (NFR-001, NFR-002).
  */
 @Testcontainers

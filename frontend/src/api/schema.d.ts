@@ -324,7 +324,7 @@ export interface components {
              */
             yieldClass?: "UP_TO_25" | "FROM_25_TO_30" | "FROM_30_TO_35" | "FROM_35_TO_40" | "FROM_40_TO_45" | "ABOVE_45";
         };
-        /** @description Hint on how suitable the area at the location is for heat pumps, derived by HeatScout from buildingType and buildingAge of the same response. It is orientation, not advice, and describes the area, not the single building. */
+        /** @description Hint on how suitable the area at the location is for heat pumps, derived by MyHeatPlan from buildingType and buildingAge of the same response. It is orientation, not advice, and describes the area, not the single building. */
         HeatPumpHintResponse: {
             /**
              * @description GOOD_CONDITIONS: a heat pump is usually a realistic option here. POSSIBLE: possible, but the building needs a closer look. MORE_COMPLEX: more effort is likely and needs an individual check. Omitted if the data do not support a statement; this does not mean that a heat pump is unsuitable.
