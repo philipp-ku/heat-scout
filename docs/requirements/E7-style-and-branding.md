@@ -161,8 +161,8 @@ consistent so that I understand them and trust them.
    in English and German, and one preferred term per technical term.
 2. **Given** the message catalogs
    **When** the rules are applied
-   **Then** all existing English and German texts follow them, and German texts
-   address the user formally ("Sie").
+   **Then** all existing English and German texts follow them and use neutral
+   wording without addressing the user directly.
 3. **Given** a text about the heat plan
    **When** its wording is changed
    **Then** its meaning stays true to the source data.
