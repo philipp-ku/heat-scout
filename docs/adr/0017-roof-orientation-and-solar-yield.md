@@ -31,10 +31,13 @@ Berlin comes from.
 - Orientation, not advice: no accuracy that the data do not have.
 - No address or location leaves the system (ADR-0013).
 - The values fit the power that US-306 shows.
-- As little new code and stored data as possible. One person develops the app
-  alone and has to test, understand and maintain every addition. A solution that
-  extends the existing solar import and lookup is therefore better than one that
-  needs its own tables and queries.
+- Added value over the published data. Code that turns the raw data into an
+  answer the cities do not give raises the value of the app and is worth its
+  effort (stated by the developer on 2026-12-29).
+- No code or stored data without such a value. One person develops the app
+  alone and has to test, understand and maintain every addition. Between
+  solutions with the same value for the user, the one that extends the existing
+  solar import and lookup is better than one with its own tables and queries.
 
 ## Considered options
 
@@ -62,7 +65,10 @@ Yield for Berlin:
 ### Option 2: every roof side
 
 - Pro: roof sides could be drawn on the map.
-- Con: about 2.4 million more rows with geometry for a display nobody asked for.
+- Pro: a base for later features with an added value, such as choosing single
+  roof sides for a calculation.
+- Con: about 2.4 million more rows with geometry, while US-308 shows the user
+  nothing more than with option 1.
 
 ### Option 3: data set of its own
 
@@ -72,6 +78,7 @@ Yield for Berlin:
 
 ### Option A: static PVGIS table
 
+- Pro: gives Berlin a yield that the city does not publish.
 - Pro: values for Berlin, no request at runtime, easy to test.
 - Con: one more source with a license and an attribution (Q-042).
 - Con: does not include the shading of the single roof.
@@ -90,11 +97,18 @@ Yield for Berlin:
 ### Option D: flat rate
 
 - Pro: simplest.
-- Con: ignores the angles, which are the reason for the story.
+- Con: ignores the angles, which are the reason for the story, and adds hardly
+  any value to the power that the app already shows.
 
 ## Decision
 
 Proposed: option 1 for the storage and option A for the yield in Berlin.
+
+The added value is in the calculation: a yield for Berlin, a rating that is
+comparable in both cities, and a range. The effort goes there. Storing every
+roof side would add effort but no value for US-308. If a later story uses single
+sides, a new ADR can add them; the cities' services deliver them again with the
+next import.
 
 - **Stored per building:** compass direction and slope of the largest suitable
   roof side (no direction for a flat side), the yield per kWp of this side, the
