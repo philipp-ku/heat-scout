@@ -189,6 +189,14 @@ describe.each(PAGES)('SourcesPage in the language $language', (expected) => {
     expect(within(main).getByText(expected.intro)).toBeInTheDocument()
   })
 
+  it('US-702 AC1, AC5: when the page is shown, then the logo with the name is there exactly once, above the heading', () => {
+    const name = screen.getByText('MyHeatPlan')
+
+    expect(document.querySelectorAll('.brand')).toHaveLength(1)
+    expect(name.closest('.brand')).not.toBeNull()
+    expect(name.compareDocumentPosition(screen.getByRole('heading', { level: 1 }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('AC2, AC6: when the page is shown, then the groups are Berlin, Hamburg and the map', () => {
     const names = screen.getAllByRole('region').map((group) => within(group).getByRole('heading', { level: 2 }).textContent)
 

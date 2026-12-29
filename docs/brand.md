@@ -68,13 +68,14 @@ orange H stands between its legs: M for "My", H for "Heat". The M is blue.
 
 The logo comes in these versions:
 
-| Version | Use |
-|---|---|
-| Blue M, orange H | Light backgrounds |
-| White M, orange H | Dark backgrounds |
-| Single colour | Backgrounds or prints with one colour |
+| Version | Use | File |
+|---|---|---|
+| Blue M, orange H | Light backgrounds | [`logo-light.svg`](brand/logo-light.svg) |
+| White M, orange H | Dark backgrounds | [`logo-dark.svg`](brand/logo-dark.svg) |
+| Single colour | Backgrounds or prints with one colour | [`logo-single-colour.svg`](brand/logo-single-colour.svg) |
 
-The image files are added with the logo ticket (#177).
+The icons for the browser tab and the home screen are in `frontend/public/`. The
+home screen icons show the white M and the orange H on a brand blue background.
 
 ## Colours
 

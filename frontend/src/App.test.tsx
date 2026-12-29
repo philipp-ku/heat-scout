@@ -79,6 +79,13 @@ describe('App', () => {
     expect(fakeMaps).toHaveLength(1)
     expect(fakeMaps[0].options.container).toBe(screen.getByTestId('map'))
   })
+
+  it('US-702 AC1, AC5: given the app, when it renders, then the address card shows the logo with the name exactly once', () => {
+    const { container } = render(<App />)
+
+    expect(container.querySelectorAll('.brand')).toHaveLength(1)
+    expect(container.querySelector('.app-card')).toContainElement(screen.getByText('MyHeatPlan'))
+  })
 })
 
 // The search is tested through the app at the network boundary: global fetch is replaced, no real

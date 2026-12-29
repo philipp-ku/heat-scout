@@ -4,6 +4,8 @@
 
 .address-search__label {
   display: block;
+  /* Leaves the rest of the row to the logo in the stacked layout. */
+  width: fit-content;
   margin-bottom: var(--space-4);
   font-weight: 600;
 }
