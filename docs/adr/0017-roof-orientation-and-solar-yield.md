@@ -1,6 +1,6 @@
 # ADR-0017: Roof orientation and solar yield
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** Philipp
 - **Related:** #191, #192, #193, #194, US-306, US-308, Q-042, R-042, ADR-0008,
@@ -102,7 +102,8 @@ Yield for Berlin:
 
 ## Decision
 
-Proposed: option 1 for the storage and option A for the yield in Berlin.
+Chosen: option 1 for the storage and option A for the yield in Berlin, accepted
+by the developer on 2026-12-29.
 
 The added value is in the calculation: a yield for Berlin, a rating that is
 comparable in both cities, and a range. The effort goes there. Storing every
