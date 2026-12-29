@@ -64,6 +64,7 @@ export const de: Translation = {
     },
   },
   result: {
+    heading: 'Ergebnis für {{address}}',
     title: 'Wärmeversorgung',
     loading: 'Wird geladen …',
     failed: 'Das Ergebnis ist gerade nicht erreichbar. Bitte später noch einmal versuchen.',
