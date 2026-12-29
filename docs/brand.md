@@ -59,7 +59,45 @@ heating systems.
 - English imperatives without a pronoun are allowed, e.g. "Please try again
   later."
 
-US-705 adds detailed writing rules.
+### Writing rules
+
+These rules apply to all texts of the user interface in every language (US-705).
+
+| Rule | Good | Not like this |
+|---|---|---|
+| Address nobody directly and do not say "we". | EN: "MyHeatPlan shows …"; DE: „MyHeatPlan zeigt …“ | EN: "We show you …"; DE: „Wir zeigen Ihnen …“ |
+| Give the answer first, then the limitation. | EN: "Possible, but usually more complex"; DE: „Möglich, aber meist aufwendiger“ | EN: "After a review of the data, it could …"; DE: „Nach Prüfung der Daten könnte …“ |
+| Write short sentences with one thought each. | EN: "A new heat network is planned."; DE: „Ein neues Wärmenetz ist geplant.“ | EN: "The construction of a new heat network is planned."; DE: „Der Neubau eines Wärmenetzes ist geplant.“ |
+| Use a technical term only if it is needed, and explain it. | EN: "temperature of the heating water (flow temperature)"; DE: „Temperatur des Heizwassers (Vorlauftemperatur)“ | EN: "flow temperature"; DE: „Vorlauftemperatur“ |
+| Stay calm: no advertising, no pressure, no exclamation mark. | EN: "A heat pump is possible."; DE: „Eine Wärmepumpe ist möglich.“ | EN: "Switch to a heat pump now!"; DE: „Jetzt zur Wärmepumpe wechseln!“ |
+| Say only what the data support. | EN: "According to the heat plan …"; DE: „Laut Wärmeplan …“ | EN: "District heating is coming here."; DE: „Hier kommt Fernwärme.“ |
+| Error messages say what happened and what helps now. | EN: "… could not be loaded. Please try again later."; DE: „… konnten nicht geladen werden. Bitte später noch einmal versuchen.“ | EN: "Error 503"; DE: „Fehler 503“ |
+
+### Preferred terms
+
+The user interface uses one term for one thing:
+
+| English | German | Replaced terms |
+|---|---|---|
+| heat network (general term); district heating only if it is meant | Wärmenetz (Oberbegriff); Fernwärme nur, wenn sie gemeint ist | – |
+| area | Gebiet | EN: heat supply area; DE: Wärmegebiet |
+| block | Baublock | DE: Block |
+| separate heating per building | eigene Heizung je Gebäude | EN: decentralised supply; DE: dezentrale Versorgung, „heizt selbst“ |
+| no information | keine Angabe | DE: keine Informationen, keine Angaben |
+| permit | Erlaubnis | EN: permission; DE: Genehmigung |
+| construction period | Baujahr | EN: building age; DE: Baualter |
+| specialist company | Fachbetrieb | EN: specialist |
+| could not be loaded | konnte nicht geladen werden | EN: unavailable; DE: nicht erreichbar, nicht verfügbar |
+
+### Automatic checks
+
+Tests check part of these rules in the English and the German catalog. The other
+rules are checked in the review.
+
+- `frontend/src/i18n/writingRules.test.ts`: no "we", no exclamation mark, most of
+  the replaced terms, and a "Please" or „Bitte“ in every error message whose key
+  ends in `failed`, `Failed` or `unavailable`.
+- `frontend/src/i18n/neutralWording.test.ts`: no direct address of the user.
 
 ## Logo
 

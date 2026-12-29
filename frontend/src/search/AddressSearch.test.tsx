@@ -25,7 +25,7 @@ const NOT_FOUND_TEXT = 'Address not found. MyHeatPlan covers only Berlin and Ham
 const OUTSIDE_COVERAGE_TEXT =
   'This address is outside Berlin and Hamburg. MyHeatPlan covers only these two cities so far.'
 const INVALID_INPUT_TEXT = 'Please enter a street and house number.'
-const UNAVAILABLE_TEXT = 'The search is currently unavailable. Please try again later.'
+const UNAVAILABLE_TEXT = 'The search is not working at the moment. Please try again later.'
 
 let user: UserEvent
 let onSelect: ReturnType<typeof vi.fn<(address: FoundAddress) => void>>

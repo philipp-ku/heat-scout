@@ -119,8 +119,8 @@ describe('describeStatement', () => {
       { value: statement({ category: 'HEAT_NETWORK_POSSIBLE' }), en: 'Heat network possible', de: 'Wärmenetz möglich' },
       {
         value: statement({ category: 'DECENTRALISED' }),
-        en: 'Decentralised supply (each building has its own heating)',
-        de: 'Dezentrale Versorgung (jedes Gebäude heizt selbst)',
+        en: 'Separate heating per building',
+        de: 'Eigene Heizung je Gebäude',
       },
       {
         value: statement({ category: 'NO_RELEVANT_HEAT_DEMAND' }),
@@ -160,8 +160,8 @@ describe('describeStatement', () => {
       },
       {
         qualifier: 'EQUALLY_SUITED_FOR_DECENTRALISED',
-        en: 'Equally suited for a heat network and decentralised supply',
-        de: 'Für Wärmenetz und dezentrale Versorgung gleich gut geeignet',
+        en: 'Heat network and separate heating per building equally suitable',
+        de: 'Wärmenetz und eigene Heizung je Gebäude gleich gut geeignet',
       },
     ] as const)('given qualifier $qualifier, when translated, then English is "$en" and German is "$de"', async ({ qualifier, en, de }) => {
       const [, qualifierPart] = describeStatement(statement({ category: 'HEAT_NETWORK_POSSIBLE', qualifier }))

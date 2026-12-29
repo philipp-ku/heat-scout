@@ -43,7 +43,7 @@ test('given a Hamburg address, when the details are opened, then the cards and t
 
   await openDetails(heatPumpSection(page))
 
-  await expect(heatPumpSection(page).getByText('A specialist can assess whether it suits the building.')).toBeVisible()
+  await expect(heatPumpSection(page).getByText('A specialist company can assess whether it suits the building.')).toBeVisible()
   await expectTidyLayout(page)
 })
 

@@ -38,7 +38,7 @@ const TYPE_TEXTS: Readonly<Record<BuildingCategory, Texts>> = {
   },
   UNKNOWN: { en: 'building type unknown according to the data', de: 'Gebäudetyp laut Daten unbekannt' },
 }
-const NO_TYPE: Texts = { en: 'no information on the building type', de: 'keine Informationen zum Gebäudetyp' }
+const NO_TYPE: Texts = { en: 'no information on the building type', de: 'keine Angabe zum Gebäudetyp' }
 
 const AGE_TEXTS: Readonly<Record<AgeClass, Texts>> = {
   BEFORE_1919: { en: 'residential buildings mostly before 1919', de: 'Wohngebäude überwiegend vor 1919' },
@@ -58,7 +58,7 @@ const AGE_TEXTS: Readonly<Record<AgeClass, Texts>> = {
     de: 'laut Daten keine Wohngebäude',
   },
 }
-const NO_AGE: Texts = { en: 'no information on the construction period', de: 'keine Informationen zum Baujahr' }
+const NO_AGE: Texts = { en: 'no information on the construction period', de: 'keine Angabe zum Baujahr' }
 
 const LEVEL_TEXTS: Readonly<Record<HeatPumpHintLevel, Texts>> = {
   GOOD_CONDITIONS: { en: 'Good conditions', de: 'Gute Voraussetzungen' },
@@ -86,11 +86,11 @@ const REASONS: Readonly<Record<HeatPumpHintReason, ReasonCase>> = {
     texts: {
       en:
         'For single-family and terraced houses built before 1979 or in various years, a heat pump is usually a ' +
-        'realistic option. Have the radiators and the flow temperature checked first.',
+        'realistic option. Have the radiators and the temperature of the heating water (flow temperature) checked first.',
       de:
         'Bei Einfamilien- und Reihenhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ' +
         'ist eine Wärmepumpe meist eine realistische Möglichkeit. ' +
-        'Heizkörper und Vorlauftemperatur sollten zuerst geprüft werden.',
+        'Zuerst sollten die Heizkörper und die Temperatur des Heizwassers (Vorlauftemperatur) geprüft werden.',
     },
   },
   APARTMENTS_FROM_1979: {
@@ -152,11 +152,11 @@ const TEXTS = {
     ownRules:
       'MyHeatPlan derives this assessment from building type and construction period with its own rules. ' +
       'Single buildings in the block may differ.',
-    nearest: 'This address is not in any block of these data. The information is for the nearest block.',
+    nearest: 'The data have no information for this address itself. The information is for the nearest block.',
     nearestType: 'The building type is that of the nearest block.',
     nearestAge: 'The construction period is that of the nearest block.',
     loading: 'Loading…',
-    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+    failed: 'The information on heat pumps could not be loaded. Please try again later.',
   },
   de: {
     title: 'Wärmepumpe',
@@ -165,11 +165,11 @@ const TEXTS = {
     ownRules:
       'MyHeatPlan leitet die Einschätzung nach eigenen Regeln aus Gebäudetyp und Baujahr ab. ' +
       'Einzelne Gebäude im Baublock können abweichen.',
-    nearest: 'Diese Adresse liegt in keinem Block dieser Daten. Die Angaben gelten für den nächstgelegenen Block.',
-    nearestType: 'Der Gebäudetyp gilt für den nächstgelegenen Block.',
-    nearestAge: 'Das Baujahr gilt für den nächstgelegenen Block.',
+    nearest: 'Für diese Adresse selbst enthalten die Daten keine Angabe. Die Angaben gelten für den nächstgelegenen Baublock.',
+    nearestType: 'Der Gebäudetyp gilt für den nächstgelegenen Baublock.',
+    nearestAge: 'Das Baujahr gilt für den nächstgelegenen Baublock.',
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+    failed: 'Die Angaben zu Wärmepumpen konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
 } as const
 
@@ -319,7 +319,7 @@ describe('BuildingSection', () => {
       )
     })
 
-    it('given a failed lookup, when the section is shown, then it only says that the information is unavailable', () => {
+    it('given a failed lookup, when the section is shown, then it only says that the information could not be loaded', () => {
       render(<BuildingSection lookup={{ status: 'failed' }} heatNetwork={undefined} />)
 
       expect(shown(language)).toEqual({ visible: texts.failed, details: undefined })

@@ -33,7 +33,7 @@ const TEXTS = {
       'It does not replace an inspection of the roof.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
     noInformation:
-      'No information is available for this address, for example because no building can be assigned to it with certainty.',
+      'The data have no information for this address, for example because no building can be assigned to it with certainty. A specialist company can answer questions.',
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
     estimate: 'This is a calculated estimate. It does not replace an inspection of the roof.',
@@ -41,9 +41,9 @@ const TEXTS = {
     hamburgLink: 'Continue in the solar calculator of the city of Hamburg',
     note:
       'The city states a roof area for this building that does not match the possible power. ' +
-      'We therefore do not show the area. The power in kWp is as stated in the data of the city.',
+      'The area is therefore not shown here. The power in kWp is as stated in the data of the city.',
     loading: 'Loading…',
-    failed: 'The information on the solar potential is currently unavailable. Please try again later.',
+    failed: 'The information on the solar potential could not be loaded. Please try again later.',
   },
   de: {
     title: 'Solarstrom vom Dach',
@@ -57,7 +57,7 @@ const TEXTS = {
       'Er ersetzt keine Prüfung des Dachs.',
     noSuitableRoof: 'Die Daten nennen für dieses Gebäude keine geeignete Dachfläche.',
     noInformation:
-      'Zu dieser Adresse liegen keine Informationen vor, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt.',
+      'Zu dieser Adresse enthalten die Daten keine Angabe, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt. Auskunft gibt ein Fachbetrieb.',
     monument:
       'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Eine Solaranlage sollte vorab mit der Denkmalbehörde geklärt werden.',
     estimate: 'Diese berechnete Schätzung ersetzt keine Prüfung des Dachs.',
@@ -65,9 +65,9 @@ const TEXTS = {
     hamburgLink: 'Im Solarrechner der Stadt Hamburg weiterrechnen',
     note:
       'Die Stadt nennt für dieses Gebäude eine Dachfläche, die nicht zur möglichen Leistung passt. ' +
-      'Deshalb zeigen wir die Fläche nicht an. Die Leistung in kWp steht so in den Daten der Stadt.',
+      'Deshalb wird die Fläche hier nicht angezeigt. Die Leistung in kWp steht so in den Daten der Stadt.',
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+    failed: 'Die Angaben zum Solarpotenzial konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
 } as const
 
@@ -213,7 +213,7 @@ describe('SolarSection', () => {
     })
   })
 
-  it('AC3: given an answer without the field, when the section is shown, then it says that no information is available', () => {
+  it('AC3: given an answer without the field, when the section is shown, then it says that the data have no information', () => {
     renderAnswer({ city: 'BERLIN' })
 
     expect(shown()).toEqual({ visible: TEXTS.en.noInformation, details: undefined })

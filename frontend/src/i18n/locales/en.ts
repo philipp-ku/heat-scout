@@ -11,7 +11,7 @@ export const en = {
   sourcesPage: {
     title: 'Data sources',
     back: 'Back to the map',
-    introduction: 'MyHeatPlan shows data of the cities of Berlin and Hamburg. We have modified the data for display.',
+    introduction: 'MyHeatPlan shows data of the cities of Berlin and Hamburg. The data have been modified for display.',
     credit: 'Credit:',
     license: 'License:',
     group: {
@@ -20,13 +20,13 @@ export const en = {
       MAP: 'Map',
     },
     content: {
-      heatPlanAndBuildings: 'Heat plan, building type and building age',
+      heatPlanAndBuildings: 'Heat plan, building type and construction period',
       heatPlan: 'Heat plan',
       addresses: 'Addresses',
-      geothermalPermission: 'Permission for geothermal energy',
+      geothermalPermission: 'Permit for geothermal energy',
       solar: 'Solar power from the roof',
       groundYield: 'Heat from the ground',
-      heatingMix: 'Types of heating',
+      heatingMix: 'Heating today',
       heatPumpPotential: 'Heat pump potential',
       baseMap: 'Background map',
     },
@@ -37,7 +37,7 @@ export const en = {
     notFound: 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.',
     outsideCoverage: 'This address is outside Berlin and Hamburg. MyHeatPlan covers only these two cities so far.',
     invalidInput: 'Please enter a street and house number.',
-    unavailable: 'The search is currently unavailable. Please try again later.',
+    unavailable: 'The search is not working at the moment. Please try again later.',
   },
   map: {
     attribution: {
@@ -53,8 +53,8 @@ export const en = {
     year: 'Year',
     legend: 'Legend',
     marker: 'Selected address',
-    zoomHint: 'Zoom in to see the heat supply areas.',
-    failed: 'The heat supply areas could not be loaded.',
+    zoomHint: 'Please zoom in to see the areas of the heat plan.',
+    failed: 'The areas of the heat plan could not be loaded. Please move the map or try again later.',
     noAddressNearby: 'There is no address near this place. MyHeatPlan covers only Berlin and Hamburg so far.',
     addressFailed: 'The address could not be determined. Please try again later.',
     period: {
@@ -67,8 +67,8 @@ export const en = {
     heading: 'Result for {{address}}',
     title: 'Heat supply',
     loading: 'Loading…',
-    failed: 'The result is currently unavailable. Please try again later.',
-    noInformation: 'The heat plan has no information for this location.',
+    failed: 'The information on the heat supply could not be loaded. Please try again later.',
+    noInformation: 'The heat plan has no information for this place. The map shows the areas nearby.',
     boundaryHint: 'This address is on an area boundary. The adjacent areas are therefore shown as well.',
     nearestHint: 'This address is not in any area of the heat plan. The nearest area is shown.',
     relation: {
@@ -96,9 +96,9 @@ export const en = {
     note:
       'The values describe the existing heating, not the heat plan and not the single building. They come mostly from the 2022 census. Things may have changed since then.',
     allUnknown: 'For this area, the data do not say how the buildings are heated.',
-    noInformation: 'No information is available.',
-    nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
-    failed: 'The information on current heating is currently unavailable. Please try again later.',
+    noInformation: 'The data have no information on this.',
+    nearestHint: 'The data have no information for this address itself. The values are for the nearest area.',
+    failed: 'The information on heating today could not be loaded. Please try again later.',
   },
   // Title and error of the heat pump section in both cities; the other texts are the potential in the area of a Hamburg
   // address (US-301).
@@ -113,10 +113,11 @@ export const en = {
     // Only for 100 % of the air-source heat pumps: 83 % of the areas had it on 2026-12-24.
     usualInHamburg: 'For air-source heat pumps, 100\u00a0% applies in most areas of Hamburg.',
     note:
-      'The value is not about the single building. A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.',
-    noInformation: 'No information is available.',
-    nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
-    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+      'The value is not about the single building. A heat pump may be possible even if the value is low. A specialist company can assess whether it suits the building.',
+    noInformation:
+      'The data have no information on this. A specialist company can assess whether a heat pump suits the building.',
+    nearestHint: 'The data have no information for this address itself. The values are for the nearest area.',
+    failed: 'The information on heat pumps could not be loaded. Please try again later.',
   },
   // Buildings in the block of a Berlin address (US-302). Type and age only rephrase the source values.
   building: {
@@ -147,7 +148,7 @@ export const en = {
     noAge: 'no information on the construction period',
     // "all" also stands for a single shown value.
     nearestHint: {
-      all: 'This address is not in any block of these data. The information is for the nearest block.',
+      all: 'The data have no information for this address itself. The information is for the nearest block.',
       type: 'The building type is that of the nearest block.',
       age: 'The construction period is that of the nearest block.',
     },
@@ -164,7 +165,7 @@ export const en = {
       HOUSES_FROM_1979:
         'For single-family and terraced houses built from 1979 on, a heat pump is usually a realistic option.',
       HOUSES_OLDER_OR_MIXED_AGE:
-        'For single-family and terraced houses built before 1979 or in various years, a heat pump is usually a realistic option. Have the radiators and the flow temperature checked first.',
+        'For single-family and terraced houses built before 1979 or in various years, a heat pump is usually a realistic option. Have the radiators and the temperature of the heating water (flow temperature) checked first.',
       APARTMENTS_FROM_1979:
         'For apartment buildings built from 1979 on, a heat pump is possible, but the building needs a closer look.',
       APARTMENTS_OLDER_OR_MIXED_AGE:
@@ -199,12 +200,12 @@ export const en = {
         'All boreholes must be supervised by a geologist. Their sealing must be monitored automatically and documented.',
     },
     authority: 'The water authority decides every case.',
-    water: 'The data list this place as water. No information about geothermal use is available.',
-    noInformation: 'No information is available.',
-    nearestHint: 'This address is not in any area of these data. The nearest area is shown.',
+    water: 'The data list this place as water. They have no information on geothermal energy.',
+    noInformation: 'The data have no information on this. The water authority can answer questions.',
+    nearestHint: 'The data have no information for this address itself. The information is for the nearest area.',
     notAPermit: 'This information is not a permit.',
     permitLink: 'Information from the city about the permit',
-    failed: 'The information on geothermal use is currently unavailable. Please try again later.',
+    failed: 'The information on geothermal energy could not be loaded. Please try again later.',
   },
   // Heat from the ground at a Berlin address (US-307), shown only where geothermal use can be permitted. The lower
   // bounds are exclusive.
@@ -226,7 +227,7 @@ export const en = {
       'The higher the value, the fewer metres of borehole are needed. For most addresses in Berlin it is between 30 and 40.',
     basis:
       'Basis: two boreholes of 100 metres each, for heating and hot water, borehole data from 2018. The permitted drilling depth may be lower. The value does not replace planning by a specialist company.',
-    noInformation: 'No information is available.',
+    noInformation: 'The data have no information on this.',
   },
   // Solar potential of the building at the address (US-306), calculated by the city. The unit kWp is documented for
   // Hamburg (R-041) and inferred for Berlin (R-039).
@@ -242,13 +243,13 @@ export const en = {
     // One text for every note code of the API.
     note: {
       AREA_CONTRADICTS_POWER:
-        'The city states a roof area for this building that does not match the possible power. We therefore do not show the area. The power in kWp is as stated in the data of the city.',
+        'The city states a roof area for this building that does not match the possible power. The area is therefore not shown here. The power in kWp is as stated in the data of the city.',
     },
     building:
       'The value covers all house numbers of the building, but no garages and outbuildings. It does not replace an inspection of the roof.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
     noInformation:
-      'No information is available for this address, for example because no building can be assigned to it with certainty.',
+      'The data have no information for this address, for example because no building can be assigned to it with certainty. A specialist company can answer questions.',
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
     estimate: 'This is a calculated estimate. It does not replace an inspection of the roof.',
@@ -256,7 +257,7 @@ export const en = {
       BERLIN: 'Continue in the solar calculator of the city of Berlin',
       HAMBURG: 'Continue in the solar calculator of the city of Hamburg',
     },
-    failed: 'The information on the solar potential is currently unavailable. Please try again later.',
+    failed: 'The information on the solar potential could not be loaded. Please try again later.',
   },
   // Source of a shown value; its other parts are the texts of map.attribution.
   source: {
@@ -318,7 +319,7 @@ export const en = {
     HEAT_NETWORK_EXISTING: 'Heat network exists',
     HEAT_NETWORK_PLANNED: 'Heat network planned',
     HEAT_NETWORK_POSSIBLE: 'Heat network possible',
-    DECENTRALISED: 'Decentralised supply (each building has its own heating)',
+    DECENTRALISED: 'Separate heating per building',
     NO_RELEVANT_HEAT_DEMAND: 'No relevant heat demand',
     NO_INFORMATION: 'No information',
     UNKNOWN: 'Unknown value in the source data',
@@ -327,7 +328,7 @@ export const en = {
     HIGH_SUITABILITY: 'Review area with high suitability for a heat network',
     SUITABILITY_GIVEN: 'Review area, suitable for a heat network',
     OWN_INITIATIVE_REQUIRED: 'Heat network expansion only with own initiative',
-    EQUALLY_SUITED_FOR_DECENTRALISED: 'Equally suited for a heat network and decentralised supply',
+    EQUALLY_SUITED_FOR_DECENTRALISED: 'Heat network and separate heating per building equally suitable',
   },
   period: {
     between: 'Connection expected between {{from}} and {{until}}',

@@ -637,8 +637,8 @@ describe('MapView with a location', () => {
 })
 
 describe('MapView messages', () => {
-  const ZOOM_HINT = 'Zoom in to see the heat supply areas.'
-  const ERROR_MESSAGE = 'The heat supply areas could not be loaded.'
+  const ZOOM_HINT = 'Please zoom in to see the areas of the heat plan.'
+  const ERROR_MESSAGE = 'The areas of the heat plan could not be loaded. Please move the map or try again later.'
 
   beforeEach(() => {
     resetFakeMaps()
@@ -987,10 +987,10 @@ describe('MapView messages', () => {
     })
     const map = renderLoadedMap()
     zoomOut(map)
-    expect(screen.getByRole('status')).toHaveTextContent('Bitte näher heranzoomen, um die Wärmegebiete zu sehen.')
+    expect(screen.getByRole('status')).toHaveTextContent('Bitte näher heranzoomen, um die Gebiete des Wärmeplans zu sehen.')
 
     failSource(map, HEAT_SUPPLY_SOURCE_ID)
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Die Wärmegebiete konnten nicht geladen werden.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Die Gebiete des Wärmeplans konnten nicht geladen werden. Bitte die Karte bewegen oder es später noch einmal versuchen.')
   })
 })

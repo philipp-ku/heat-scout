@@ -1164,7 +1164,7 @@ describe('App with the disclaimer', () => {
     {
       problem: 'an unavailable search',
       search: () => json({ title: 'Problem', status: 500 }, 500),
-      message: 'The search is currently unavailable. Please try again later.',
+      message: 'The search is not working at the moment. Please try again later.',
     },
   ])('AC3: given $problem, when the message is shown, then the disclaimer is still at the end of the card', async ({ search, message }) => {
     answerWith(search)
@@ -1182,7 +1182,7 @@ describe('App with the disclaimer', () => {
 
     await select(torstrasse11)
 
-    expect(screen.getByText('The result is currently unavailable. Please try again later.')).toBeInTheDocument()
+    expect(screen.getByText('The information on the heat supply could not be loaded. Please try again later.')).toBeInTheDocument()
     expectDisclaimerAtEndOfCard(container)
   })
 

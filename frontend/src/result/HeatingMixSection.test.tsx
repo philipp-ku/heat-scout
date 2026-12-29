@@ -28,9 +28,9 @@ const TEXTS = {
       'The values describe the existing heating, not the heat plan and not the single building. ' +
       'They come mostly from the 2022 census. Things may have changed since then.',
     allUnknown: 'For this area, the data do not say how the buildings are heated.',
-    noInformation: 'No information is available.',
-    nearest: 'This address is not in any area of these data. The values of the nearest area are shown.',
-    failed: 'The information on current heating is currently unavailable. Please try again later.',
+    noInformation: 'The data have no information on this.',
+    nearest: 'The data have no information for this address itself. The values are for the nearest area.',
+    failed: 'The information on heating today could not be loaded. Please try again later.',
   },
   de: {
     title: 'Heizungen heute',
@@ -45,10 +45,10 @@ const TEXTS = {
       'Die Werte beschreiben den Bestand, nicht den Wärmeplan und nicht das einzelne Gebäude. ' +
       'Die meisten stammen aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
     allUnknown: 'Für dieses Gebiet ist in den Daten nicht bekannt, wie die Gebäude heizen.',
-    noInformation: 'Dazu liegen keine Informationen vor.',
+    noInformation: 'Dazu enthalten die Daten keine Angabe.',
     nearest:
-      'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
-    failed: 'Die Angaben zur heutigen Heizung sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+      'Für diese Adresse selbst enthalten die Daten keine Angabe. Die Werte gelten für das nächstgelegene Gebiet.',
+    failed: 'Die Angaben zu den Heizungen heute konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
 } as const
 
@@ -148,14 +148,14 @@ describe('HeatingMixSection', () => {
       expect(withoutSentence(shown(language).visible, texts.nearest)).toBe(`100 % ${texts.fossil} ${texts.limits}`)
     })
 
-    it('given a failed lookup, when the section is shown, then it only says that the information is unavailable', () => {
+    it('given a failed lookup, when the section is shown, then it only says that the information could not be loaded', () => {
       render(<HeatingMixSection lookup={{ status: 'failed' }} />)
 
       expect(shown(language)).toEqual({ visible: texts.failed, details: undefined })
     })
   })
 
-  it('AC3: given an answer without the field, when the section is shown, then it says that no information is available', () => {
+  it('AC3: given an answer without the field, when the section is shown, then it says that the data have no information', () => {
     renderAnswer({ city: 'HAMBURG' })
 
     expect(shown()).toEqual({ visible: TEXTS.en.noInformation, details: undefined })

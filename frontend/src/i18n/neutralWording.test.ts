@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { textsOf } from '../test/catalogTexts.ts'
+import { findTexts, textsOf } from '../test/catalogTexts.ts'
 import { de } from './locales/de.ts'
 import { en } from './locales/en.ts'
 
@@ -7,18 +7,12 @@ import { en } from './locales/en.ts'
 const GERMAN_ADDRESS = /(?<!\p{L})(?:Sie|Ihnen|Ihr(?:e[mnrs]?)?)(?!\p{L})/u
 const ENGLISH_ADDRESS = /(?<!\p{L})(?:you|yours?|yourself)(?!\p{L})/iu
 
-function findDirectAddress(catalog: unknown, address: RegExp): string[] {
-  return textsOf(catalog)
-    .filter(({ text }) => address.test(text))
-    .map(({ key, text }) => `${key}: ${text}`)
-}
-
 describe('neutral wording of the catalogs (US-705)', () => {
   it.each([
     { language: 'German', catalog: de, address: GERMAN_ADDRESS },
     { language: 'English', catalog: en, address: ENGLISH_ADDRESS },
   ])('given the $language catalog, when all texts are checked, then none addresses the user directly', ({ catalog, address }) => {
-    const found = findDirectAddress(catalog, address)
+    const found = findTexts(catalog, address)
 
     expect(found, `Texts that address the user directly:\n${found.join('\n')}`).toEqual([])
   })
@@ -36,7 +30,7 @@ describe('neutral wording of the catalogs (US-705)', () => {
   it('given a nested text with a direct address, when the catalog is checked, then the finding names key path and text', () => {
     const catalog = { search: { label: 'Adresse', hint: { empty: 'Bitte geben Sie etwas ein.' } } }
 
-    expect(findDirectAddress(catalog, GERMAN_ADDRESS)).toEqual(['search.hint.empty: Bitte geben Sie etwas ein.'])
+    expect(findTexts(catalog, GERMAN_ADDRESS)).toEqual(['search.hint.empty: Bitte geben Sie etwas ein.'])
   })
 
   it.each([

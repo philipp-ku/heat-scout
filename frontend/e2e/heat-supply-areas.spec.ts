@@ -111,7 +111,7 @@ for (const { failing, url } of [
     await page.route(url, (route) => (isDown ? route.fulfill({ status: 503 }) : route.fallback()))
     await page.goto('/')
     const marker = await selectBerlinAddress(page)
-    await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+    await expect(page.getByRole('alert')).toHaveText('The areas of the heat plan could not be loaded. Please move the map or try again later.')
 
     isDown = false
     await page.locator('.maplibregl-canvas').press('ArrowUp')
@@ -134,7 +134,7 @@ test('given a failed tile answer that arrives after the movement, when the map h
   await page.route(lateTileUrl, (route) => (lateRoutes.length === 0 ? void lateRoutes.push(route) : route.fallback()))
   await page.goto('/')
   const marker = await selectBerlinAddress(page)
-  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+  await expect(page.getByRole('alert')).toHaveText('The areas of the heat plan could not be loaded. Please move the map or try again later.')
   await expect.poll(() => lateRoutes.length).toBe(1)
   const [lateRoute] = lateRoutes
   const positionBefore = await marker.boundingBox()
@@ -173,7 +173,7 @@ test('given a description of the tiles that fails late and once more, when the m
   await expect.poll(() => api.requestCount()).toBe(3)
   await page.waitForTimeout(OBSERVATION_PERIOD_MS)
   expect(api.requestCount()).toBe(3)
-  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+  await expect(page.getByRole('alert')).toHaveText('The areas of the heat plan could not be loaded. Please move the map or try again later.')
 
   api.recover()
   await page.locator('.maplibregl-canvas').press('ArrowUp')
@@ -206,7 +206,7 @@ async function moveMapWhileDescriptionIsPending(page: Page): Promise<PendingDesc
   })
   await page.goto('/')
   // Without this, the first request could still be pending when the address is selected.
-  await expect(page.getByRole('alert')).toHaveText('The heat supply areas could not be loaded.')
+  await expect(page.getByRole('alert')).toHaveText('The areas of the heat plan could not be loaded. Please move the map or try again later.')
   const marker = await selectBerlinAddress(page)
   await expect.poll(() => routes.length).toBe(2)
   const pendingRoute = routes[1]

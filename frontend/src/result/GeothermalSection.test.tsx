@@ -67,7 +67,7 @@ const VALUES: Readonly<Record<GeothermalPermissionType, ValueCase>> = {
         answer: PERMITTED.en,
         limits: `At least the first borehole must be supervised by a geologist. ${AUTHORITY.en}`,
       },
-      de: { answer: PERMITTED.de, limits: `Mindestens die erste Bohrung muss geologisch begleitet werden. ${AUTHORITY.de}` },
+      de: { answer: PERMITTED.de, limits: `Mindestens die erste Bohrung muss von einer Fachperson für Geologie begleitet werden. ${AUTHORITY.de}` },
     },
     canBePermitted: true,
   },
@@ -82,7 +82,7 @@ const VALUES: Readonly<Record<GeothermalPermissionType, ValueCase>> = {
       de: {
         answer: PERMITTED.de,
         limits:
-          'Alle Bohrungen müssen geologisch begleitet werden. ' +
+          'Alle Bohrungen müssen von einer Fachperson für Geologie begleitet werden. ' +
           `Die Abdichtung der Bohrungen muss automatisch überwacht und dokumentiert werden. ${AUTHORITY.de}`,
       },
     },
@@ -90,8 +90,8 @@ const VALUES: Readonly<Record<GeothermalPermissionType, ValueCase>> = {
   },
   WATER: {
     texts: {
-      en: { limits: 'The data list this place as water. No information about geothermal use is available.' },
-      de: { limits: 'Die Daten führen diesen Ort als Gewässer. Zur Erdwärme liegen keine Informationen vor.' },
+      en: { limits: 'The data list this place as water. They have no information on geothermal energy.' },
+      de: { limits: 'Die Daten führen diesen Ort als Gewässer. Zur Erdwärme enthalten sie keine Angabe.' },
     },
     canBePermitted: false,
   },
@@ -104,8 +104,9 @@ const HIDDEN_CASES = CASES.filter(({ canBePermitted }) => !canBePermitted)
 const TEXTS = {
   en: {
     title: 'Geothermal energy',
-    noInformation: 'No information is available.',
-    nearestHint: 'This address is not in any area of these data. The nearest area is shown.',
+    noInformation: 'The data have no information on this. The water authority can answer questions.',
+    noYield: 'The data have no information on this.',
+    nearestHint: 'The data have no information for this address itself. The information is for the nearest area.',
     notAPermit: 'This information is not a permit.',
     link: 'Information from the city about the permit',
     yieldTitle: 'Heat from the ground',
@@ -117,12 +118,13 @@ const TEXTS = {
       'Basis: two boreholes of 100 metres each, for heating and hot water, borehole data from 2018. ' +
       'The permitted drilling depth may be lower. The value does not replace planning by a specialist company.',
     loading: 'Loading…',
-    failed: 'The information on geothermal use is currently unavailable. Please try again later.',
+    failed: 'The information on geothermal energy could not be loaded. Please try again later.',
   },
   de: {
     title: 'Erdwärme',
-    noInformation: 'Dazu liegen keine Informationen vor.',
-    nearestHint: 'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt wird das nächstgelegene Gebiet.',
+    noInformation: 'Dazu enthalten die Daten keine Angabe. Auskunft gibt die Wasserbehörde.',
+    noYield: 'Dazu enthalten die Daten keine Angabe.',
+    nearestHint: 'Für diese Adresse selbst enthalten die Daten keine Angabe. Die Angabe gilt für das nächstgelegene Gebiet.',
     notAPermit: 'Die Angabe ist keine Erlaubnis.',
     link: 'Informationen der Stadt zur Erlaubnis',
     yieldTitle: 'Wärme aus dem Boden',
@@ -134,7 +136,7 @@ const TEXTS = {
       'Grundlage: zwei Bohrungen von je 100 Metern, für Heizung und Warmwasser, Bohrdaten von 2018. ' +
       'Die zulässige Bohrtiefe kann geringer sein. Der Wert ersetzt keine Planung durch einen Fachbetrieb.',
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+    failed: 'Die Angaben zur Erdwärme konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
 } as const
 
@@ -174,8 +176,8 @@ function visibleText({ texts }: ValueCase, language: Language): string {
 
 /** The details if there is no yield: its heading, that there is no information, the limit and the link. */
 function noYieldDetails(language: Language): string {
-  const { yieldTitle, noInformation, notAPermit, link } = TEXTS[language]
-  return `${yieldTitle} ${noInformation} ${notAPermit} ${link}`
+  const { yieldTitle, noYield, notAPermit, link } = TEXTS[language]
+  return `${yieldTitle} ${noYield} ${notAPermit} ${link}`
 }
 
 function yieldDetails(yieldClass: GroundSourceYieldClass, language: Language): string {
@@ -303,7 +305,7 @@ describe('GeothermalSection', () => {
     expect(shown().details).toBe(noYieldDetails('en'))
   })
 
-  it('AC6: given an answer without the field, when the section is shown, then it says that no information is available', () => {
+  it('AC6: given an answer without the field, when the section is shown, then it says that the data have no information', () => {
     renderAnswer({ city: 'BERLIN' })
 
     expect(shown()).toEqual({ visible: TEXTS.en.noInformation, details: undefined })

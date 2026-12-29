@@ -30,7 +30,7 @@ const OTHER_POINT: FakePoint = { x: 850, y: 300 }
 
 const NO_ADDRESS = 'There is no address near this place. MyHeatPlan covers only Berlin and Hamburg so far.'
 const FAILED = 'The address could not be determined. Please try again later.'
-const TILES_FAILED = 'The heat supply areas could not be loaded.'
+const TILES_FAILED = 'The areas of the heat plan could not be loaded. Please move the map or try again later.'
 
 type NearestOutcome = PostOutcome<NearestAddressResponse>
 
