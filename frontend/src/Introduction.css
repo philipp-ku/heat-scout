@@ -1,0 +1,45 @@
+/* The limits of the media queries are those of App.css and map/layout.ts. */
+.introduction {
+  flex: none;
+  margin-top: var(--space-12);
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--color-line);
+}
+
+.introduction__claim {
+  margin: 0;
+  font-size: var(--font-size-title);
+}
+
+/* Each sentence of the claim has its own line. */
+.introduction__claim > span {
+  display: block;
+}
+
+.introduction__text {
+  margin: var(--space-4) 0 0;
+}
+
+@media (max-width: 50rem) {
+  .introduction__claim {
+    font-size: var(--font-size-body);
+  }
+
+  .introduction__text {
+    font-size: var(--font-size-note);
+  }
+}
+
+/* Leaves room for the map and its panel. map/mapPadding.ts depends on this. */
+@media (max-width: 50rem) and (max-height: 40rem) {
+  .introduction__text {
+    display: none;
+  }
+}
+
+/* In windows this low, the address search and the map panel need the whole height. */
+@media (max-height: 30rem) {
+  .introduction {
+    display: none;
+  }
+}

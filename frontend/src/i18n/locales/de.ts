@@ -2,6 +2,11 @@ import type { Translation } from './translation.ts'
 
 export const de: Translation = {
   disclaimer: 'MyHeatPlan dient nur der Orientierung und ersetzt keine fachliche Beratung.',
+  introduction: {
+    question: 'Fernwärme oder Wärmepumpe?',
+    answer: 'Der Wärmeplan auf einen Blick.',
+    text: 'MyHeatPlan zeigt für Adressen in Berlin und Hamburg, ob und ab wann ein Wärmenetz geplant ist und was zu Wärmepumpen bekannt ist.',
+  },
   sourcesPage: {
     title: 'Datenquellen',
     back: 'Zurück zur Karte',

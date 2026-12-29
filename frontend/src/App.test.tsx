@@ -255,6 +255,40 @@ describe('App with the result panel', () => {
     expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
   })
 
+  describe('and the introduction (US-704)', () => {
+    const CLAIM = 'District heating or heat pump? The heat plan at a glance.'
+
+    it('AC1: given the start page, when no address is selected, then the introduction with the only main heading is between search field and disclaimer', () => {
+      const { container } = render(<App />)
+
+      const heading = screen.getByRole('heading', { level: 1 })
+      expect(heading).toHaveAccessibleName(CLAIM)
+      const card = container.querySelector('.app-card')!
+      const order = [...card.querySelectorAll('.brand, [role="combobox"], .introduction, .disclaimer')]
+      expect(order).toEqual([
+        container.querySelector('.brand'),
+        screen.getByRole('combobox', { name: 'Address' }),
+        heading.closest('.introduction'),
+        container.querySelector('.disclaimer'),
+      ])
+    })
+
+    it.each([
+      { action: 'edits the address', removeAddress: () => user.type(screen.getByRole('combobox', { name: 'Address' }), '{Backspace}') },
+      { action: 'selects the other heat plan', removeAddress: () => user.selectOptions(screen.getByRole('combobox', { name: 'Heat plan' }), 'Hamburg') },
+    ])('AC3: given a selected address, when the user $action, then the introduction, hidden until then, is back', async ({ removeAddress }) => {
+      const { container } = render(<App />)
+      await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
+      expect(container.querySelector('.introduction')).toBeNull()
+      expect(screen.getByText('MyHeatPlan')).toBeInTheDocument()
+
+      await removeAddress()
+
+      expect(screen.getByRole('heading', { level: 1, name: CLAIM })).toBeInTheDocument()
+      expect(screen.getByText('MyHeatPlan')).toBeInTheDocument()
+    })
+  })
+
   describe('and the map', () => {
     function loadMap(): void {
       act(() => fakeMaps[0].finishLoading())

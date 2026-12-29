@@ -3,6 +3,7 @@ import type { FoundAddress } from './api/types.ts'
 import './App.css'
 import { Brand } from './brand/Brand.tsx'
 import { Disclaimer } from './Disclaimer.tsx'
+import { Introduction } from './Introduction.tsx'
 import { type BaseYear, type City, DEFAULT_CITY, HEAT_PLANS, yearInPlan } from './map/heatPlans.ts'
 import { MapPanel } from './map/MapPanel.tsx'
 import type { MapTarget } from './map/mapTarget.ts'
@@ -48,7 +49,7 @@ export default function App() {
           onSelect={(address) => selectAddress(address, 'address')}
           onEdit={() => setSelectedAddress(undefined)}
         />
-        {selectedAddress && <ResultPanel address={selectedAddress} />}
+        {selectedAddress ? <ResultPanel address={selectedAddress} /> : <Introduction />}
         <Disclaimer />
       </div>
       <MapPanel
