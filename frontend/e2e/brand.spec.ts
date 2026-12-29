@@ -41,7 +41,7 @@ async function openStartView(page: Page): Promise<void> {
 async function selectAddress(page: Page): Promise<void> {
   await searchField(page).fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
-  await expect(page.getByRole('region', { name: 'Heat supply at this address' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Heat supply' })).toBeVisible()
 }
 
 /** The typeface changes the size of the texts, so positions are stable only once it is loaded. */

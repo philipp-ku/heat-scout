@@ -50,7 +50,7 @@ test('given a selected address, when the user opens the sources page, then it op
   const search = page.getByRole('combobox', { name: 'Address' })
   await search.fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
-  const result = page.getByRole('region', { name: 'Heat supply at this address' })
+  const result = page.getByRole('region', { name: 'Heat supply' })
   await expect(result).toBeVisible()
   await expect(sourcesLink(page)).toBeInViewport({ ratio: 0.99 })
 

@@ -30,7 +30,7 @@ async function openAddressResult(page: Page): Promise<Locator> {
   await openStartView(page)
   await searchField(page).fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
-  await expect(page.getByRole('region', { name: 'Heat supply at this address' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Heat supply' })).toBeVisible()
   return page.locator('.area-summary__lead').first()
 }
 

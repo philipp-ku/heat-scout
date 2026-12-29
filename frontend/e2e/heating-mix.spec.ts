@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
 import { HEATING_MIX_ATTRIBUTION, hamburgHeatingMix, heatingMixOf } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
-import { overlaps } from './support/layout.ts'
+import { expectTidyLayout, openDetails, scrollTo, sectionOf, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -12,14 +12,14 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
 const ENGLISH = {
   locale: 'en-US',
-  title: 'How buildings in this area are heated',
+  title: 'Heating today',
   address: 'Address',
   map: 'Map view',
   electric: 'Electricity, for example heat pump or night storage heater',
 }
 const GERMAN = {
   locale: 'de-DE',
-  title: 'So wird in diesem Gebiet geheizt',
+  title: 'Heizungen heute',
   address: 'Adresse',
   map: 'Kartenansicht',
   electric: 'Strom, zum Beispiel Wärmepumpe oder Nachtspeicherheizung',
@@ -38,15 +38,17 @@ const response = hamburgHeatingMix(
 const SHOWN_SHARES = [58, 24, 10, 3, 5]
 
 function heatingMixSection(page: Page, name = ENGLISH.title): Locator {
-  return page.getByRole('region', { name })
+  return sectionOf(page, name)
 }
 
+/** Selects a Hamburg address and opens the details with the bars. */
 async function selectHamburgAddress(page: Page, { title, address } = ENGLISH): Promise<void> {
   await page.route('**/api/v1/heat-supply-areas/lookup', (route) => route.fulfill({ json: hamburgInsideResponse }))
   await page.route('**/api/v1/building-check/lookup', (route) => route.fulfill({ json: response }))
   await page.goto('/')
   await page.getByRole('combobox', { name: address }).fill('Jungfernstieg 1')
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
+  await openDetails(heatingMixSection(page, title))
   await expect(heatingMixSection(page, title).getByRole('listitem')).toHaveCount(SHOWN_SHARES.length)
 }
 
@@ -101,21 +103,18 @@ function layoutOf(row: Locator): Promise<RowLayout> {
   })
 }
 
-test('given a Hamburg address (AC1), when the user scrolls the result, then the heating mix can be read to its source and the heat pumps follow', async ({ page }) => {
+test('given a Hamburg address (AC1), when the user scrolls the result, then the opened heating mix can be read to its note, the heat pumps follow and the source is listed', async ({ page }) => {
   await selectHamburgAddress(page)
-  const source = heatingMixSection(page).getByText(HEATING_MIX_ATTRIBUTION)
+  const note = heatingMixSection(page).getByText('They come mostly from the 2022 census.')
 
-  await page.locator('.result-panel').hover()
-  // The heat pump section follows, so the end of the result is not the end of this section.
-  await expect(async () => {
-    await page.mouse.wheel(0, 100)
-    await expect(source).toBeInViewport({ ratio: 0.99, timeout: 200 })
-  }).toPass({ intervals: [50] })
+  await scrollTo(page, note)
 
-  await expect(heatingMixSection(page).getByRole('link', { name: 'Dataset' })).toBeInViewport({ ratio: 0.99 })
-  const sourceBox = await source.boundingBox()
-  const heatPumps = await page.getByRole('region', { name: 'Heat pumps in this area' }).boundingBox()
-  expect(heatPumps?.y).toBeGreaterThan((sourceBox?.y ?? Infinity) + (sourceBox?.height ?? 0))
+  const noteBox = await note.boundingBox()
+  const heatPumps = await sectionOf(page, 'Heat pump').boundingBox()
+  expect(heatPumps?.y).toBeGreaterThan((noteBox?.y ?? Infinity) + (noteBox?.height ?? 0))
+  const source = sourcesOf(page).locator('.source-note', { hasText: HEATING_MIX_ATTRIBUTION })
+  await scrollTo(page, source)
+  await expect(source.getByRole('link', { name: 'Dataset' })).toBeInViewport({ ratio: 0.9 })
 })
 
 for (const language of [ENGLISH, GERMAN]) {
@@ -125,19 +124,7 @@ for (const language of [ENGLISH, GERMAN]) {
     test('when the heating mix of a Hamburg address is shown, then the cards and the credits do not overlap and nothing scrolls sideways', async ({ page }) => {
       await selectHamburgAddress(page, language)
 
-      expect(
-        await overlaps({
-          result: page.locator('.app-card'),
-          map: page.getByRole('region', { name: language.map }),
-          credits: page.locator('.maplibregl-ctrl-attrib'),
-        }),
-      ).toEqual([])
-      for (const selector of ['.result-panel', 'html']) {
-        const hiddenWidth = await page
-          .locator(selector)
-          .evaluate((element) => element.scrollWidth - element.clientWidth)
-        expect(hiddenWidth, selector).toBe(0)
-      }
+      await expectTidyLayout(page, language.map)
     })
 
     test('when the heating mix of a Hamburg address is shown, then every percentage stands in one line and no name covers it', async ({ page }) => {
@@ -188,6 +175,6 @@ test('given a Berlin address (AC4), when the result is shown, then there is no h
   await page.getByRole('combobox', { name: 'Address' }).fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
 
-  await expect(page.getByText('Mostly large apartment buildings')).toBeAttached()
+  await expect(page.getByText('mostly large apartment buildings')).toBeAttached()
   await expect(heatingMixSection(page)).toHaveCount(0)
 })

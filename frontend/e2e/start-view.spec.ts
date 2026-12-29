@@ -93,7 +93,7 @@ for (const { project, viewport, introduction, hidden } of VIEWPORTS) {
 
       await suggestion.click()
 
-      await expect(page.getByRole('region', { name: 'Heat supply at this address' })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Heat supply' })).toBeVisible()
       await expect(page.locator('.introduction')).toHaveCount(0)
       await expect(page.locator('.brand')).toBeInViewport({ ratio: 0.99 })
       expect(await edgesOf(searchField(page))).toEqual(before)
