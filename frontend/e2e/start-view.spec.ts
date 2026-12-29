@@ -21,12 +21,13 @@ const PHONE = { width: 375, height: 667 }
 const SMALL_PHONE = { width: 320, height: 568 }
 
 // Every size runs in one project only, because it replaces the viewport of the project.
+// The lower the page, the less it shows of the introduction.
 const VIEWPORTS = [
-  { project: 'desktop', viewport: { width: 1280, height: 800 }, showsText: true },
-  { project: 'phone', viewport: PHONE, showsText: true },
-  { project: 'phone', viewport: SMALL_PHONE, showsText: false },
-  { project: 'phone', viewport: { width: 667, height: 375 }, showsText: false },
-] as const
+  { project: 'desktop', viewport: { width: 1280, height: 800 }, introduction: 'claim and sentence', hidden: [] },
+  { project: 'phone', viewport: PHONE, introduction: 'claim and sentence', hidden: [] },
+  { project: 'phone', viewport: SMALL_PHONE, introduction: 'only the claim', hidden: [TEXT] },
+  { project: 'phone', viewport: { width: 667, height: 375 }, introduction: 'nothing', hidden: [QUESTION, ANSWER, TEXT] },
+]
 
 function addressCard(page: Page): Locator {
   return page.locator('.app-card')
@@ -44,13 +45,14 @@ function searchField(page: Page): Locator {
   return page.getByRole('combobox', { name: 'Address' })
 }
 
+/** Also finds the claim while the page is too low to show it. */
 function claim(page: Page): Locator {
-  return page.getByRole('heading', { level: 1, name: `${QUESTION} ${ANSWER}` })
+  return page.getByRole('heading', { level: 1, name: `${QUESTION} ${ANSWER}`, includeHidden: true })
 }
 
 async function openStartView(page: Page): Promise<void> {
   await page.goto('/')
-  await expect(claim(page)).toBeVisible()
+  await expect(claim(page)).toBeAttached()
   await expect(credits(page)).toBeVisible()
   // The typeface changes the size of the texts, so positions are stable only once it is loaded.
   await page.evaluate(async () => {
@@ -65,7 +67,7 @@ async function edgesOf(element: Locator): Promise<{ top: number; bottom: number 
   })
 }
 
-for (const { project, viewport, showsText } of VIEWPORTS) {
+for (const { project, viewport, introduction, hidden } of VIEWPORTS) {
   test.describe(`given a page of ${viewport.width} x ${viewport.height} px`, () => {
     test.use({ viewport })
 
@@ -74,9 +76,9 @@ for (const { project, viewport, showsText } of VIEWPORTS) {
       await openStartView(page)
     })
 
-    test(`when the start view is shown, then search field and claim are visible ${showsText ? 'with' : 'without'} the sentence and nothing is cut off or covered (AC1, AC2)`, async ({ page }) => {
+    test(`when the start view is shown, then the search field is visible, the introduction shows ${introduction} and nothing is cut off or covered (AC1, AC2)`, async ({ page }) => {
       await expect(searchField(page)).toBeInViewport({ ratio: 0.99 })
-      expect(await hiddenTexts(addressCard(page))).toEqual(showsText ? [] : [TEXT])
+      expect(await hiddenTexts(addressCard(page))).toEqual(hidden)
       expect(await hiddenTexts(credits(page))).toEqual([])
       expect(await addressCard(page).evaluate(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)).toBe(0)
       expect(await overlaps({ address: addressCard(page), map: mapPanel(page), credits: credits(page) })).toEqual([])
@@ -87,7 +89,7 @@ for (const { project, viewport, showsText } of VIEWPORTS) {
       await searchField(page).fill('Torstr 1')
       const suggestion = page.getByRole('option', { name: torstrasse11.formatted })
       await expect(suggestion).toBeVisible()
-      await expect(claim(page)).toBeVisible()
+      await expect(claim(page)).toBeVisible({ visible: !hidden.includes(QUESTION) })
 
       await suggestion.click()
 

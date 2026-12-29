@@ -25,13 +25,13 @@ const POINTS: Readonly<Record<string, Points>> = {
     start: { x: 864, y: 200 },
     free: { x: 700, y: 250 },
     otherFree: { x: 800, y: 300 },
-    underResultCard: { x: 200, y: 300 },
+    underResultCard: { x: 200, y: 400 },
   },
   phone: {
     start: { x: 187, y: 286 },
     free: { x: 150, y: 400 },
     otherFree: { x: 220, y: 390 },
-    underResultCard: { x: 187, y: 200 },
+    underResultCard: { x: 187, y: 300 },
   },
 }
 
