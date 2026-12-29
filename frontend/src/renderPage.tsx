@@ -1,3 +1,6 @@
+import '@fontsource-variable/source-sans-3/wght.css'
+import './styles/tokens.css'
+import './styles/base.css'
 import { type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { detectLanguage } from './i18n/detectLanguage.ts'

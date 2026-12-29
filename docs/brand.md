@@ -90,10 +90,13 @@ The image files are added with the logo ticket (#177).
 - The colours of the map categories (#77) stay as they are. No control uses one
   of them.
 - The prototype has a light appearance only.
+- The app takes its colours, font sizes and spacing from
+  `frontend/src/styles/tokens.css`.
 
 ## Typeface
 
 All texts use **Source Sans 3**, licensed under the SIL Open Font License 1.1.
-The app serves the font itself and does not load it from another provider. The
-typeface looks smaller than others at the same size, so the font sizes are
-checked when it is introduced (#176).
+The app serves the font itself, with its licence text in
+`frontend/public/licenses/source-sans-3.txt`, and does not load it from another
+provider. The typeface looks smaller than others at the same size, so the font
+sizes are slightly larger than usual (#176).

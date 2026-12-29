@@ -4,46 +4,42 @@
 
 .address-search__label {
   display: block;
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-4);
   font-weight: 600;
 }
 
 .address-search__input {
   box-sizing: border-box;
   width: 100%;
-  padding: 0.5rem;
-  border: 1px solid #767676;
-  border-radius: 0.25rem;
+  padding: var(--space-8);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  color: inherit;
   font: inherit;
-}
-
-.address-search__input:focus-visible {
-  outline: 3px solid #005fcc;
-  outline-offset: 1px;
 }
 
 .address-search__options {
   max-height: 50vh;
-  margin: 0.25rem 0 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
 .address-search__option {
-  padding: 0.5rem;
-  border-radius: 0.25rem;
+  padding: var(--space-8);
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 
 .address-search__option:hover {
-  background: #eef3fb;
+  background: var(--color-hover);
 }
 
 .address-search__option[aria-selected='true'] {
-  outline: 2px solid #005fcc;
+  outline: 2px solid var(--color-brand);
   outline-offset: -2px;
-  background: #dbe7f8;
+  background: var(--color-selected);
 }
 
 .address-search__message {
@@ -51,5 +47,5 @@
 }
 
 .address-search__message:not(:empty) {
-  margin-top: 0.5rem;
+  margin-top: var(--space-8);
 }
