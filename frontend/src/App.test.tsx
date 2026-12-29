@@ -279,15 +279,16 @@ describe('App with the result panel', () => {
     it.each([
       { action: 'edits the address', removeAddress: () => user.type(screen.getByRole('combobox', { name: 'Address' }), '{Backspace}') },
       { action: 'selects the other heat plan', removeAddress: () => user.selectOptions(screen.getByRole('combobox', { name: 'Heat plan' }), 'Hamburg') },
-    ])('AC3: given a selected address, when the user $action, then the introduction, hidden until then, is back', async ({ removeAddress }) => {
+    ])('AC3: given a selected address, when the user $action, then the introduction, hidden until then, is back and the claim replaces the result heading as the only main heading (#187 AC1, AC3)', async ({ removeAddress }) => {
       const { container } = render(<App />)
       await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
       expect(container.querySelector('.introduction')).toBeNull()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(`Result for ${torstrasse11.formatted}`)
       expect(screen.getByText('MyHeatPlan')).toBeInTheDocument()
 
       await removeAddress()
 
-      expect(screen.getByRole('heading', { level: 1, name: CLAIM })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName(CLAIM)
       expect(screen.getByText('MyHeatPlan')).toBeInTheDocument()
     })
   })

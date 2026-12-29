@@ -231,3 +231,15 @@ test('given opened rows, when another address is selected, then all rows of its 
   await expect(page.locator('.result-panel details')).toHaveCount(BERLIN.sections.length)
   await expect(page.locator('.result-panel details[open]')).toHaveCount(0)
 })
+
+test('#187 AC1, AC2: given a selected address, when the result is shown, then its only main heading names the address and takes no visible space', async ({ page }) => {
+  await selectAddress(page, BERLIN)
+
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveCount(1)
+  await expect(heading).toHaveAccessibleName(`Result for ${torstrasse11.formatted}`)
+  const box = await heading.boundingBox()
+  expect(box?.width).toBeLessThanOrEqual(1)
+  expect(box?.height).toBeLessThanOrEqual(1)
+  await expectTidyLayout(page)
+})

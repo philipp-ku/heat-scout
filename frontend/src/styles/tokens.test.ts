@@ -43,6 +43,12 @@ describe('central style definition (US-703)', () => {
     expect(usedProperties(css).filter((name) => !defined.includes(name))).toEqual([])
   })
 
+  it('#187 AC4: given the tokens, when all style sheets are read, then every token is used', () => {
+    const used = new Set(Object.values(styleSheets).flatMap(usedProperties))
+
+    expect([...tokens.keys()].filter((name) => name.startsWith('--') && !used.has(name))).toEqual([])
+  })
+
   it.each([
     { foreground: '--color-text', background: '--color-surface', minimum: 4.5 },
     { foreground: '--color-text', background: '--color-hover', minimum: 4.5 },
@@ -51,13 +57,12 @@ describe('central style definition (US-703)', () => {
     { foreground: '--color-on-brand', background: '--color-brand', minimum: 4.5 },
     // Links; the keyboard focus has the same colours and needs only 3:1.
     { foreground: '--color-brand', background: '--color-surface', minimum: 4.5 },
-    { foreground: '--color-warning', background: '--color-surface', minimum: 4.5 },
     { foreground: '--color-control-border', background: '--color-surface', minimum: 3 },
   ])('given $foreground on $background, when compared, then the contrast is at least $minimum:1 (AC4)', ({ foreground, background, minimum }) => {
     expect(contrastRatio(rgbOf(foreground), rgbOf(background))).toBeGreaterThanOrEqual(minimum)
   })
 
-  it.each(['--color-brand', '--color-on-brand', '--color-control-border', '--color-hover', '--color-selected', '--color-warning'])(
+  it.each(['--color-brand', '--color-on-brand', '--color-control-border', '--color-hover', '--color-selected'])(
     'given the control colour %s, when compared with the map categories, then none has the same colour (AC5)',
     (token) => {
       const mapColours = Object.values(CATEGORY_STYLES).flatMap((style) => (style.kind === 'solid' ? [rgbOf(style.color)] : []))

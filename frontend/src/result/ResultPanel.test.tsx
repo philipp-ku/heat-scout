@@ -1124,6 +1124,77 @@ describe('ResultPanel', () => {
     })
   })
 
+  describe('#187: main heading of the result', () => {
+    /** The only main heading; fails if there is none or more than one. */
+    function mainHeading(): HTMLElement {
+      return screen.getByRole('heading', { level: 1 })
+    }
+
+    it.each([
+      {
+        state: 'loading',
+        heatSupply: deferred<LookupOutcome>().promise,
+        buildingCheck: deferred<PostOutcome<BuildingCheckLookupResponse>>().promise,
+        shownText: LOADING_TEXT,
+      },
+      {
+        state: 'failed',
+        heatSupply: Promise.resolve({ kind: 'failed' } as const),
+        buildingCheck: Promise.resolve({ kind: 'failed' } as const),
+        shownText: FAILED_TEXT,
+      },
+      {
+        state: 'answer',
+        heatSupply: Promise.resolve({ kind: 'answer', response: berlinInsideResponse } as const),
+        buildingCheck: Promise.resolve({ kind: 'answer', response: berlinBuildingCheckResponse } as const),
+        shownText: BERLIN_EXISTING,
+      },
+    ])('given the state $state (AC1, AC2), when the result is shown, then a visually hidden main heading directly before the scrolling area names the address', async ({ heatSupply, buildingCheck, shownText }) => {
+      lookUpMock.mockReturnValue(heatSupply)
+      buildingCheckMock.mockReturnValue(buildingCheck)
+
+      const { container } = renderPanel()
+
+      expect(await within(panel()).findByText(shownText)).toBeInTheDocument()
+      const heading = mainHeading()
+      expect(heading).toHaveTextContent(/^Result for Torstraße 1, 10119 Berlin$/)
+      expect(heading).toHaveClass('visually-hidden')
+      const scrollingArea = container.querySelector<HTMLElement>('.result-panel')
+      expect(heading.nextElementSibling).toBe(scrollingArea)
+      expect(scrollingArea).toContainElement(screen.getAllByRole('region')[0])
+    })
+
+    it('given a shown result (AC1), when another address is chosen, then the main heading names the new address', async () => {
+      answerWith(berlinInsideResponse)
+      const { rerender } = renderPanel()
+      await screen.findByRole('article')
+      expect(mainHeading()).toHaveTextContent(/^Result for Torstraße 1, 10119 Berlin$/)
+
+      rerender(<ResultPanel address={jungfernstieg1} />)
+
+      expect(mainHeading()).toHaveTextContent(/^Result for Jungfernstieg 1, 20095 Hamburg$/)
+      await screen.findByRole('article')
+    })
+
+    it('given German (AC1), when the result is shown, then the main heading is German', async () => {
+      await act(async () => {
+        await i18n.changeLanguage('de')
+      })
+      answerWith(berlinInsideResponse)
+
+      try {
+        renderPanel()
+        await screen.findByRole('article')
+
+        expect(mainHeading()).toHaveTextContent(/^Ergebnis für Torstraße 1, 10119 Berlin$/)
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en')
+        })
+      }
+    })
+  })
+
   describe('accessibility', () => {
     it('given an answer, when the panel is shown, then it is a region labelled by its heading that holds the areas', async () => {
       const areas = await renderAreas(berlinInsideResponse)
