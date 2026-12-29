@@ -294,5 +294,6 @@ specialist company is worthwhile.
 
 **Notes:** Rating and yield were chosen by the developer on 2026-12-29. Storage,
 calculation, rating limits and range: ADR-0017. Hamburg comes first, because
-the city publishes the yield (#192, #193). Berlin follows (#194) and needs the
-answer to Q-042. Measurements see R-042.
+the city publishes the yield (#192, #193); this part does not depend on Q-042.
+Berlin follows (#194) and needs the answer to Q-042. Criterion 3 applies to
+Berlin only, the others to both cities. Measurements see R-042.

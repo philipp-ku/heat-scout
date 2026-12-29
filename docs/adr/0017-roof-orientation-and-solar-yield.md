@@ -98,10 +98,25 @@ Proposed: option 1 for the storage and option A for the yield in Berlin.
   yield per kWp of the building weighted by power, and for Berlin whether this
   side is mostly shaded (more than half of its area in
   `verschattung_meist_anteil`). All values may be missing without affecting US-306.
-- **Largest suitable side:** the side with the most power. For equal power the
-  one with the higher yield. Below 10° a side is flat.
-- **Suitable sides:** Hamburg classes 1 to 3. In Berlin all sides with a power,
-  because the power that the app shows includes them.
+- **Largest suitable side:** the suitable side with the most power. For equal
+  power the one with the higher yield. Below 10° or without a slope a side is
+  flat.
+- **Suitable sides:** Hamburg classes 1 to 3
+  ([R-041](../open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings)).
+  In Berlin classes 1 and 2. If a Berlin building has only sides of class 0 with
+  a power, the largest of them is used, so that the shown power still gets a
+  rating.
+- **Yield per kWp of the building:** weighted over the sides that the shown
+  power contains. These are classes 1 to 3 in Hamburg and all sides with a power
+  in Berlin, including class 0. The cities differ here because their building
+  values do.
+- **Hamburg yield attribute:** `ertkwp_ka` for sides with `aufstd` 1 (mounting
+  frame recommended, nearly all flat sides), `ertkwp_k` for all others. The
+  published yearly yield of a side with a frame equals its power ×
+  `ertkwp_ka` in the median, which supports the inferred meaning of the names.
+- **Flat sides in Berlin:** the mean of the table values for east and west at a
+  slope of 10°, as for modules on frames in both directions. This is a cautious
+  choice: a frame facing south yields more.
 - **Yearly yield:** power of the building × its yield per kWp. It is shown as a
   range of ±15 %, rounded to 100 kWh. The range is an estimate and not a
   measured error.
@@ -109,7 +124,9 @@ Proposed: option 1 for the storage and option A for the yield in Berlin.
   side of the same city without shading: very good from 90 %, good from 75 %,
   otherwise less good. A flat side is not rated by direction; the text says that
   modules can be aligned. The rating is derived in the backend domain, like the
-  hint of ADR-0015.
+  hint of ADR-0015. The limits are a choice and not a standard; in the Berlin
+  sample of R-042 they put 23 %, 69 % and 8 % of the buildings into the three
+  groups.
 - **Table for Berlin:** created once, committed with the parameters of its
   creation, and used by the import. Its use depends on a clear license (Q-042).
   If the license does not allow it, this part needs a new decision.

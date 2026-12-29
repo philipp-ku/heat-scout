@@ -648,7 +648,8 @@ sample of 60,000 sides.
   roofs with a slope of 30° to 45° it falls by about 1 % per percent of shading.
 - `aufstd` is 1 for nearly all sides below 10° and marks a recommended mounting
   frame. `ertkwp_ka` is the yield with this frame. The meaning of the suffixes
-  is an inference from the metadata, which describe both variants.
+  is an inference from the metadata, which describe both variants. In the median, the yearly yield
+  `ertkwha_ka` of a side with a frame equals `power` × `ertkwp_ka`.
 - For the first 40,000 buildings of the layer, the sum of the suitable sides
   differs from the power of the building for about 40 %, by more than 1 % and
   0.15 kWp. For half of all buildings the ratio is between 0.99 and 1.04.
