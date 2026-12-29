@@ -286,7 +286,7 @@ describe('summaryOf', () => {
         name: 'a planned new network from 2030',
         area: constantBerlinArea({ ...PLANNED, networkKind: 'NEW_HEAT_NETWORK', expectedPeriod: { from: 2030 } }),
         en: 'A new heat network is planned. Connection expected from 2030.',
-        de: 'Der Neubau eines Wärmenetzes ist geplant. Anschluss erwartet ab 2030.',
+        de: 'Ein neues Wärmenetz ist geplant. Anschluss erwartet ab 2030.',
       },
       {
         name: 'a planned network until 2030',
@@ -328,7 +328,7 @@ describe('summaryOf', () => {
         name: 'decentralised supply',
         area: constantBerlinArea(DECENTRALISED),
         en: 'No heat network is intended here. Each building has its own heating.',
-        de: 'Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude heizt selbst.',
+        de: 'Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude hat eine eigene Heizung.',
       },
       {
         name: 'no relevant heat demand',
@@ -352,7 +352,7 @@ describe('summaryOf', () => {
         name: 'decentralised supply from 2035 on',
         area: changedIn2035To(DECENTRALISED),
         en: 'From 2035: No heat network is intended here. Each building has its own heating.',
-        de: 'Ab 2035: Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude heizt selbst.',
+        de: 'Ab 2035: Hier ist kein Wärmenetz vorgesehen. Jedes Gebäude hat eine eigene Heizung.',
       },
     ])('given $name, when the lead is translated, then it is complete in English and German', async ({ area, en, de }) => {
       await expectTexts(summaryOf(area).lead, en, de)

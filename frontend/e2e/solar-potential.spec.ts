@@ -27,7 +27,7 @@ const CALCULATOR_LINK = 'Continue in the solar calculator of the city of Berlin'
 const HAMBURG_CALCULATOR_LINK = 'Continue in the solar calculator of the city of Hamburg'
 const NOTE = 'The city states a roof area for this building that does not match the possible power.'
 const NO_INFORMATION =
-  'No information is available for this address, for example because no building can be assigned to it with certainty.'
+  'The data have no information for this address, for example because no building can be assigned to it with certainty. A specialist company can answer questions.'
 
 interface Case {
   readonly name: string

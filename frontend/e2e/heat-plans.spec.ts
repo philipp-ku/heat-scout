@@ -12,7 +12,7 @@ const HAMBURG_COLOUR = [0xa5, 0x0f, 0x3c] as const
 const MOST_OF_THE_MAP = 0.6
 // Hatched areas have about 30 stripes, the base map around the middle of Hamburg up to 12.
 const HATCHED_STRIPES = 20
-const ZOOM_HINT = 'Zoom in to see the heat supply areas.'
+const ZOOM_HINT = 'Please zoom in to see the areas of the heat plan.'
 
 // The map jumps to its target, so the tests do not wait for the flight.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })

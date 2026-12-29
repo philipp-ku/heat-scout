@@ -11,7 +11,7 @@ const LEGEND_TEXTS = [
   'Heat network exists',
   'Heat network planned',
   'Heat network possible',
-  'Decentralised supply (each building has its own heating)',
+  'Separate heating per building',
   'No relevant heat demand',
   'No information',
   'Unknown value in the source data',
@@ -21,7 +21,7 @@ const LEGEND_COLORS = [
   { text: 'Heat network exists', rgb: '165, 15, 60' },
   { text: 'Heat network planned', rgb: '239, 108, 26' },
   { text: 'Heat network possible', rgb: '244, 194, 13' },
-  { text: 'Decentralised supply (each building has its own heating)', rgb: '91, 75, 181' },
+  { text: 'Separate heating per building', rgb: '91, 75, 181' },
 ]
 
 function renderPanel({ city = 'BERLIN', baseYear = 2040 }: { city?: City; baseYear?: BaseYear } = {}) {

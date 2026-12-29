@@ -27,28 +27,28 @@ const TEXTS = {
     mostAreas: 'For air-source heat pumps, 100 % applies in most areas of Hamburg.',
     note:
       'The value is not about the single building. A heat pump may be possible even if the value is low. ' +
-      'A specialist can assess whether it suits the building.',
-    nearest: 'This address is not in any area of these data. The values of the nearest area are shown.',
-    noInformation: 'No information is available.',
+      'A specialist company can assess whether it suits the building.',
+    nearest: 'The data have no information for this address itself. The values are for the nearest area.',
+    noInformation: 'The data have no information on this. A specialist company can assess whether a heat pump suits the building.',
     loading: 'Loading…',
-    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+    failed: 'The information on heat pumps could not be loaded. Please try again later.',
   },
   de: {
     title: 'Wärmepumpe',
     air: (percent: number) => `Luft: ${percent} % der Gebäude`,
     ground: (percent: number) => `Erdwärme: ${percent} % der Gebäude`,
-    noAir: 'Luft: keine Informationen',
-    noGround: 'Erdwärme: keine Informationen',
+    noAir: 'Luft: keine Angabe',
+    noGround: 'Erdwärme: keine Angabe',
     limits: 'So viele Gebäude im Gebiet könnten theoretisch damit beheizt werden.',
     mostAreas: '100 % bei Luftwärmepumpen gelten in den meisten Gebieten Hamburgs.',
     note:
       'Der Wert gilt nicht für das einzelne Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
       'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
     nearest:
-      'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
-    noInformation: 'Dazu liegen keine Informationen vor.',
+      'Für diese Adresse selbst enthalten die Daten keine Angabe. Die Werte gelten für das nächstgelegene Gebiet.',
+    noInformation: 'Dazu enthalten die Daten keine Angabe. Ob eine Wärmepumpe zum Gebäude passt, klärt ein Fachbetrieb.',
     loading: 'Wird geladen …',
-    failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+    failed: 'Die Angaben zu Wärmepumpen konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
 } as const
 
@@ -142,7 +142,7 @@ describe('HeatPumpSection', () => {
       expect(withoutSentence(shown(language).visible, texts.nearest)).toBe(`${answer} ${texts.limits}`)
     })
 
-    it('AC6: given a failed lookup, when the section is shown, then it only says that the information is unavailable', () => {
+    it('AC6: given a failed lookup, when the section is shown, then it only says that the information could not be loaded', () => {
       render(<HeatPumpSection lookup={{ status: 'failed' }} />)
 
       expect(shown(language)).toEqual({ visible: texts.failed, details: undefined })

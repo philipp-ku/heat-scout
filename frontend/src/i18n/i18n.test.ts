@@ -50,8 +50,8 @@ describe('i18n', () => {
       },
       {
         key: 'search.unavailable',
-        en: 'The search is currently unavailable. Please try again later.',
-        de: 'Die Suche ist gerade nicht erreichbar. Bitte später noch einmal versuchen.',
+        en: 'The search is not working at the moment. Please try again later.',
+        de: 'Die Suche funktioniert gerade nicht. Bitte später noch einmal versuchen.',
       },
     ] as const)('given key $key, when translated, then English and German texts match the catalogs', async ({ key, en, de }) => {
       await initI18n('en')

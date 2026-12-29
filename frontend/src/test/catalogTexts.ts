@@ -13,3 +13,10 @@ export function textsOf(node: unknown, key = ''): CatalogText[] {
   }
   return Object.entries(node).flatMap(([name, child]) => textsOf(child, key === '' ? name : `${key}.${name}`))
 }
+
+/** Finds the texts that match the pattern, each as "key: text". */
+export function findTexts(catalog: unknown, pattern: RegExp): string[] {
+  return textsOf(catalog)
+    .filter(({ text }) => pattern.test(text))
+    .map(({ key, text }) => `${key}: ${text}`)
+}

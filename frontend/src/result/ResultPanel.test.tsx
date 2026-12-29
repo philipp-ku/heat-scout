@@ -59,15 +59,15 @@ const BERLIN_SECTIONS = [PANEL_NAME, HEAT_PUMP_NAME, GEOTHERMAL_NAME, SOLAR_NAME
 const HAMBURG_SECTIONS = [PANEL_NAME, HEATING_MIX_NAME, HEAT_PUMP_NAME, SOLAR_NAME]
 const HAMBURG_HEAT_PUMP_VALUE = /64 % of the buildings/
 const BERLIN_BUILDINGS = /mostly large apartment buildings, residential buildings mostly 1949 to 1978/
-const HEAT_PUMP_FAILED = 'The information on heat pumps is currently unavailable. Please try again later.'
+const HEAT_PUMP_FAILED = 'The information on heat pumps could not be loaded. Please try again later.'
 const LABEL_CONTAINS = 'Area of this address'
 const LABEL_NEAREST = 'Nearest area'
 const LABEL_NEARBY = 'Adjacent area'
 const BOUNDARY_HINT = 'This address is on an area boundary. The adjacent areas are therefore shown as well.'
 const NEAREST_HINT = 'This address is not in any area of the heat plan. The nearest area is shown.'
-const NO_INFORMATION_TEXT = 'The heat plan has no information for this location.'
+const NO_INFORMATION_TEXT = 'The heat plan has no information for this place. The map shows the areas nearby.'
 const LOADING_TEXT = 'Loading…'
-const FAILED_TEXT = 'The result is currently unavailable. Please try again later.'
+const FAILED_TEXT = 'The information on the heat supply could not be loaded. Please try again later.'
 const BERLIN_EXISTING = 'There is already a heat network in this area (district heating).'
 const HAMBURG_EXISTING =
   'There is already a heat network in this area (district heating, local heating or low-temperature local heating).'
@@ -206,7 +206,7 @@ describe('ResultPanel', () => {
   })
 
   describe('AC3: no information', () => {
-    it('given a NO_INFORMATION answer, when the panel is shown, then it says that the heat plan has no information for this location and shows no area', async () => {
+    it('given a NO_INFORMATION answer, when the panel is shown, then it says that the heat plan has no information for this place and shows no area', async () => {
       answerWith(noInformationResponse)
 
       renderPanel()
@@ -298,7 +298,7 @@ describe('ResultPanel', () => {
       expect(screen.queryByText(LOADING_TEXT)).not.toBeInTheDocument()
     })
 
-    it('given the lookup fails, when the panel is shown, then it says that the result is currently unavailable and shows no area', async () => {
+    it('given the lookup fails, when the panel is shown, then it says that the information could not be loaded and shows no area', async () => {
       lookUpMock.mockResolvedValue({ kind: 'failed' })
 
       renderPanel()
@@ -471,7 +471,7 @@ describe('ResultPanel', () => {
   describe('#114: geothermal section and shared building check', () => {
     const GEOTHERMAL_VALUE = 'At least the first borehole must be supervised by a geologist.'
     const NOT_PERMITTED_VALUE = 'Air-source heat pumps are not affected by this.'
-    const GEOTHERMAL_FAILED = 'The information on geothermal use is currently unavailable. Please try again later.'
+    const GEOTHERMAL_FAILED = 'The information on geothermal energy could not be loaded. Please try again later.'
 
     type Outcome = PostOutcome<BuildingCheckLookupResponse>
 
@@ -598,12 +598,12 @@ describe('ResultPanel', () => {
 
         expect(
           await within(sectionNamed('Erdwärme')).findByText(
-            'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+            'Die Angaben zur Erdwärme konnten nicht geladen werden. Bitte später noch einmal versuchen.',
           ),
         ).toBeInTheDocument()
         expect(
           within(sectionNamed('Wärmepumpe')).getByText(
-            'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+            'Die Angaben zu Wärmepumpen konnten nicht geladen werden. Bitte später noch einmal versuchen.',
           ),
         ).toBeInTheDocument()
       } finally {
@@ -755,7 +755,7 @@ describe('ResultPanel', () => {
   describe('#141: solar section', () => {
     const SOLAR_VALUE = 'Up to 12 kWp possible'
     const NO_SUITABLE_ROOF = 'The data show no suitable roof area for this building.'
-    const SOLAR_FAILED = 'The information on the solar potential is currently unavailable. Please try again later.'
+    const SOLAR_FAILED = 'The information on the solar potential could not be loaded. Please try again later.'
 
     type Outcome = PostOutcome<BuildingCheckLookupResponse>
 
@@ -808,7 +808,7 @@ describe('ResultPanel', () => {
 
   // The criteria numbers below are those of #147.
   describe('#147: solar section of Hamburg', () => {
-    const SOLAR_FAILED = 'The information on the solar potential is currently unavailable. Please try again later.'
+    const SOLAR_FAILED = 'The information on the solar potential could not be loaded. Please try again later.'
     const NOTE_TEXT = /does not match the possible power/
 
     function solarSection(): HTMLElement {
@@ -931,7 +931,7 @@ describe('ResultPanel', () => {
   // The criteria numbers below are those of #111.
   describe('#111: heating mix section', () => {
     const FOSSIL = '62 % Natural gas, oil or coal'
-    const HEATING_MIX_FAILED = 'The information on current heating is currently unavailable. Please try again later.'
+    const HEATING_MIX_FAILED = 'The information on heating today could not be loaded. Please try again later.'
 
     function heatingMixSection(): HTMLElement {
       return screen.getByRole('region', { name: HEATING_MIX_NAME })
