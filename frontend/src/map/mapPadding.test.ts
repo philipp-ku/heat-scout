@@ -5,9 +5,11 @@ const ADDRESS_CARD_RIGHT_EDGE_PX = 432 // 1rem margin and 26rem width, see App.c
 const ADDRESS_CARD_HEIGHT_SHARE = 0.45
 const STACKED_CARD_MARGIN_PX = 8
 const MARKER_HEIGHT_PX = 41
-// Measured in the browser. The panels include the credits and the gap below them, the search card
-// includes the disclaimer (#161) but not its margins.
-const SEARCH_CARD_PX = 133
+// Measured in the browser. The panels include the credits and the gap below them, the start card
+// has search field, introduction (#178) and disclaimer (#161), without its margins.
+const START_CARD_PX = 266
+// The same without the sentence of the introduction, which low viewports do not show.
+const LOW_START_CARD_PX = 198
 const CLOSED_PANEL_ON_PHONES_PX = 266
 const CLOSED_PANEL_IN_LANDSCAPE_PX = 256
 const OPEN_PANEL_PX = 440
@@ -93,14 +95,26 @@ describe('freeMapPadding', () => {
     expect(freeMapPadding(viewport, true).left).toBeLessThan(ADDRESS_CARD_RIGHT_EDGE_PX)
   })
 
-  it.each(STACKED_VIEWPORTS)('given a stacked viewport of $width x $height without a result, when the padding is read, then only the search field and the panel are kept free', (viewport) => {
+  it.each(STACKED_VIEWPORTS)('given a stacked viewport of $width x $height without a result, when the padding is read, then only the start card and the panel are kept free', (viewport) => {
     const { top, bottom, left } = freeMapPadding(viewport, false)
 
-    expect(top).toBeGreaterThanOrEqual(STACKED_CARD_MARGIN_PX + SEARCH_CARD_PX + MARKER_HEIGHT_PX)
+    expect(top).toBeGreaterThanOrEqual(STACKED_CARD_MARGIN_PX + START_CARD_PX + MARKER_HEIGHT_PX)
     // Room for a marker and a gap at most.
-    expect(top).toBeLessThanOrEqual(SEARCH_CARD_PX + MARKER_HEIGHT_PX + 2 * STACKED_CARD_MARGIN_PX)
+    expect(top).toBeLessThanOrEqual(START_CARD_PX + MARKER_HEIGHT_PX + 2 * STACKED_CARD_MARGIN_PX)
     expect(bottom).toBeGreaterThanOrEqual(CLOSED_PANEL_ON_PHONES_PX)
     expect(left).toBeLessThan(ADDRESS_CARD_RIGHT_EDGE_PX)
+  })
+
+  // The limit is the one of the media query in the style sheet, 40rem.
+  it.each([
+    { width: 320, height: 568, cardHeight: LOW_START_CARD_PX },
+    { width: 375, height: 640, cardHeight: LOW_START_CARD_PX },
+    { width: 375, height: 641, cardHeight: START_CARD_PX },
+  ])('#178: given $width x $height without a result, when the padding is read, then it fits a start card of $cardHeight px', ({ cardHeight, ...viewport }) => {
+    const { top } = freeMapPadding(viewport, false)
+
+    expect(top).toBeGreaterThanOrEqual(STACKED_CARD_MARGIN_PX + cardHeight)
+    expect(top).toBeLessThan(cardHeight + MARKER_HEIGHT_PX + 4 * STACKED_CARD_MARGIN_PX)
   })
 })
 
