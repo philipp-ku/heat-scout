@@ -278,21 +278,23 @@ specialist company is worthwhile.
 
 1. **Given** an address inside exactly one building with a suitable roof
    **When** the result is shown
-   **Then** I see direction, slope and rating of the largest suitable roof side,
-   or that it is flat, without a direction.
+   **Then** I see all roof sides that the possible power contains, grouped by
+   direction, each group with slope, rating and share of the power, and flat
+   sides without a direction.
 2. **Given** a building with a possible power and a yield per kWp
    **When** the result is shown
    **Then** I see the yearly yield as a range that assumes that all suitable
    areas are covered, marked as a calculated estimate that does not replace a
    check of the roof, with source and data date.
-3. **Given** a Berlin building whose roof is mostly shaded
+3. **Given** a Berlin building with a mostly shaded roof side
    **When** the result is shown
    **Then** I see that the yield can be lower.
 4. **Given** a building without these values
    **When** the result is shown
    **Then** I see the solar potential of US-306 without rating and yield.
 
-**Notes:** Rating and yield were chosen by the developer on 2026-12-29. Storage,
+**Notes:** Rating and yield were chosen by the developer on 2026-12-29, and to show
+all roof sides instead of the largest one. Storage,
 calculation, rating limits and range: ADR-0017. Hamburg comes first, because
 the city publishes the yield (#192, #193); this part does not depend on Q-042.
 Berlin follows (#194) and needs the answer to Q-042. Criterion 3 applies to

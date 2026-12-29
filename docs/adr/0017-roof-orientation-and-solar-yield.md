@@ -1,6 +1,6 @@
 # ADR-0017: Roof orientation and solar yield
 
-- **Status:** Accepted
+- **Status:** Proposed
 - **Date:** 2026-12-29
 - **Deciders:** Philipp
 - **Related:** #191, #192, #193, #194, US-306, US-308, Q-042, R-042, ADR-0008,
@@ -43,9 +43,10 @@ Berlin comes from.
 
 Storage:
 
-1. One summary per building, calculated during the import
-2. Every roof side in a table of its own
-3. A data set of its own with a summary per building
+1. One summary per building with its largest suitable roof side
+2. Every roof side that the shown power contains, without geometry
+3. Every roof side with geometry
+4. A data set of its own
 
 Yield for Berlin:
 
@@ -54,26 +55,33 @@ Yield for Berlin:
 - C. The table derived from the Hamburg data
 - D. A flat rate per kWp
 
-### Option 1: summary per building in the solar import
+### Option 1: summary with the largest side
 
-- Pro: a few nullable columns in `solar_potential`, no new areas, no change to
-  the lookup.
-- Pro: power and yield always belong to the same data version.
-- Con: the solar imports read a second layer and take longer.
-- Con: single roof sides need a new import if they are wanted later.
+- Pro: a few columns in `solar_potential`.
+- Con: hides the other sides. For a roof with an east and a west side of similar
+  size it shows only one of them, and a mean of both would be a wrong direction.
+- Con: another choice of the shown side needs a new import.
 
-### Option 2: every roof side
+### Option 2: every side without geometry, in the solar import
 
-- Pro: roof sides could be drawn on the map.
+- Pro: the app can show the whole roof, and nothing is chosen for the user.
 - Pro: a base for later features with an added value, such as choosing single
   roof sides for a calculation.
-- Con: about 2.4 million more rows with geometry, while US-308 shows the user
-  nothing more than with option 1.
+- Pro: sides and power always belong to the same data version, and the lookup of
+  the building does not change.
+- Con: a detail table with about 1.7 million small rows: 461,518 in Hamburg and
+  an estimated 1.2 million in Berlin.
+- Con: the solar imports read a second layer and take longer.
 
-### Option 3: data set of its own
+### Option 3: every side with geometry
+
+- Pro: roof sides could be drawn on the map.
+- Con: much more data for a display that US-308 does not have.
+
+### Option 4: data set of its own
 
 - Pro: can be imported independently.
-- Con: stores every building geometry twice, and power and yield can come from
+- Con: stores every building geometry twice, and power and sides can come from
   different versions.
 
 ### Option A: static PVGIS table
@@ -102,34 +110,29 @@ Yield for Berlin:
 
 ## Decision
 
-Chosen: option 1 for the storage and option A for the yield in Berlin, accepted
-by the developer on 2026-12-29.
+Proposed: option 2 for the storage and option A for the yield in Berlin. The
+developer asked on 2026-12-29 to show either all roof sides or none, instead of
+only the largest one.
 
-The added value is in the calculation: a yield for Berlin, a rating that is
-comparable in both cities, and a range. The effort goes there. Storing every
-roof side would add effort but no value for US-308. If a later story uses single
-sides, a new ADR can add them; the cities' services deliver them again with the
-next import.
-
-- **Stored per building:** compass direction and slope of the largest suitable
-  roof side (no direction for a flat side), the yield per kWp of this side, the
-  yield per kWp of the building weighted by power, and for Berlin whether this
-  side is mostly shaded (more than half of its area in
-  `verschattung_meist_anteil`). All values may be missing without affecting US-306.
-- **Largest suitable side:** the suitable side with the most power. For equal
-  power the one with the higher yield. Below 10° or without a slope a side is
+- **Sides of a building:** all sides that its shown power contains. These are
+  the sides of the classes 1 to 3 in Hamburg
+  ([R-041](../open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings))
+  and all sides with a power in Berlin, including class 0. The cities differ
+  here because their building values do.
+- **All or none:** if one of these sides has an unusable value, the building gets
+  no sides. US-306 is not affected.
+- **Stored per side:** compass direction (none for a flat side), slope, power,
+  yield per kWp, and for Berlin whether more than half of its area is mostly
+  shaded (`verschattung_meist_anteil`). Below 10° or without a slope a side is
   flat.
-- **Suitable sides:** Hamburg classes 1 to 3
-  ([R-041](../open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings)).
-  In Berlin classes 1 and 2. The city does not document its classes; in the
-  sample of R-042, class 2 is mostly south or flat, class 1 mostly east or west,
-  and class 0 mostly north or too small. If a Berlin building has only sides of class 0 with
-  a power, the largest of them is used, so that the shown power still gets a
-  rating.
-- **Yield per kWp of the building:** weighted over the sides that the shown
-  power contains. These are classes 1 to 3 in Hamburg and all sides with a power
-  in Berlin, including class 0. The cities differ here because their building
-  values do.
+- **Shown:** sides with the same of eight compass directions form one group, and
+  flat sides form a group of their own. Every group is shown with its slope or
+  range of slopes, its rating and its share of the power, the largest share
+  first. The share is used because the power of the sides in Hamburg does not
+  always add up to the power of the building. The grouping is derived in the
+  backend domain.
+- **Yield per kWp of the building:** the mean of all its sides, weighted by
+  power. It is derived and not stored.
 - **Hamburg yield attribute:** `ertkwp_ka` for sides with `aufstd` 1 (mounting
   frame recommended, nearly all flat sides), `ertkwp_k` for all others. The
   published yearly yield of a side with a frame equals its power ×
@@ -140,27 +143,30 @@ next import.
 - **Yearly yield:** power of the building × its yield per kWp. It is shown as a
   range of ±15 %, rounded to 100 kWh. The range is an estimate and not a
   measured error.
-- **Rating:** yield per kWp of the largest side compared with the best placed
-  side of the same city without shading: very good from 90 %, good from 75 %,
-  otherwise less good. A flat side is not rated by direction; the text says that
-  modules can be aligned. The rating is derived in the backend domain, like the
-  hint of ADR-0015. The limits are a choice and not a standard; in the Berlin
-  sample of R-042 they put 23 %, 69 % and 8 % of the buildings into the three
-  groups.
+- **Rating:** every group with a direction gets its own. It compares the yield
+  per kWp of the group, weighted by power, with the best placed side of the same
+  city without shading: very good from 90 %, good from 75 %, otherwise less good.
+  A flat group has no rating; the text says that modules can be aligned. There is
+  no rating of the whole roof: the yearly yield answers that. The rating is
+  derived in the backend domain, like the hint of ADR-0015. The limits are a
+  choice and not a standard.
 - **Table for Berlin:** created once, committed with the parameters of its
   creation, and used by the import. Its use depends on a clear license (Q-042).
   If the license does not allow it, this part needs a new decision.
 
 ## Consequences
 
+- Positive: the user sees the whole roof and no side is chosen by the app.
 - Positive: Hamburg shows values of the city, nothing is calculated there except
-  the weighting.
+  groups and weighting.
 - Positive: request, endpoint and lookup keep their form; the response gets
   optional fields.
 - Negative: the calculated yield for Berlin is too high for shaded roofs. The
-  app says so for roofs that are mostly shaded.
+  app says so if a side is mostly shaded.
 - Negative: the yield assumes that every counted roof side is covered, which is
   rarely the case. The text has to say so.
+- Negative: large buildings have many groups. In the Berlin sample of R-042, 90 %
+  of the buildings have at most four groups, the largest number is eight.
 - Negative: the imports of both cities grow by 1.5 million and 0.9 million
   features to read. #192 and #194 measure duration and memory before the merge.
 - Follow-up work: #192 (import Hamburg), #193 (API and app), #194 (import

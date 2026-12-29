@@ -676,7 +676,11 @@ Median yield of sides without shading, in kWh per kWp and year:
 - The Berlin shares of shaded area cannot be turned into a loss with the
   published data, so a calculated yield is too high for shaded roofs.
 
-**Rating.** Compared with the best placed side in the table (951 kWh per kWp),
-the largest side of these 2,140 buildings reaches at least 90 % for 23 %, 75 %
-to 90 % for 69 %, and less for 8 %. For 41 % the largest side is flat (below
-10° or without a slope); it was counted with 850 kWh per kWp.
+**Sides per building.** In the three squares, 2,141 Berlin buildings have sides
+with a power. If sides with the same of eight compass directions form a group and
+flat sides (below 10° or without a slope) another one, 43 % of the buildings have
+one group, 90 % at most four and the largest number is eight. In the sample of
+60,000 sides, 48,326 have a power, which is about 1.2 million of all Berlin
+sides. Hamburg has 461,518 sides of the classes 1 to 3, all with a power, a slope
+and a yield between 705 and 969 kWh per kWp. 3,505 of the 278,672 Hamburg
+buildings with a power (1.3 %) have no such side.
