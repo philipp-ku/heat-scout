@@ -326,7 +326,7 @@ block segment. Both layers agree for most of the sampled addresses.
 
 Decided by the developer on 2026-12-23 (Berlin) and 2026-12-25 (Hamburg,
 wording of the note in rule B2), see
-[#107](https://github.com/philipp-ku/heat-scout/issues/107).
+[#107](https://github.com/philipp-ku/myheatplan/issues/107).
 
 **Levels**
 
@@ -367,7 +367,7 @@ numbers can differ slightly.
 With the higher of both shares and a threshold of 75, 23,505 of 26,150 area
 units (89.9 %) would have had the best level, so it would hardly tell
 addresses apart (numbers from
-[#107](https://github.com/philipp-ku/heat-scout/issues/107)).
+[#107](https://github.com/philipp-ku/myheatplan/issues/107)).
 
 **Heat network at the address.** An existing or planned heat network does not
 change the level, because it says nothing about technical suitability. It adds
