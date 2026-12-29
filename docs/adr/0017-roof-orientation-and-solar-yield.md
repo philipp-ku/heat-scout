@@ -31,7 +31,10 @@ Berlin comes from.
 - Orientation, not advice: no accuracy that the data do not have.
 - No address or location leaves the system (ADR-0013).
 - The values fit the power that US-306 shows.
-- Little additional data and code for a single developer.
+- As little new code and stored data as possible. One person develops the app
+  alone and has to test, understand and maintain every addition. A solution that
+  extends the existing solar import and lookup is therefore better than one that
+  needs its own tables and queries.
 
 ## Considered options
 
@@ -103,7 +106,9 @@ Proposed: option 1 for the storage and option A for the yield in Berlin.
   flat.
 - **Suitable sides:** Hamburg classes 1 to 3
   ([R-041](../open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings)).
-  In Berlin classes 1 and 2. If a Berlin building has only sides of class 0 with
+  In Berlin classes 1 and 2. The city does not document its classes; in the
+  sample of R-042, class 2 is mostly south or flat, class 1 mostly east or west,
+  and class 0 mostly north or too small. If a Berlin building has only sides of class 0 with
   a power, the largest of them is used, so that the shown power still gets a
   rating.
 - **Yield per kWp of the building:** weighted over the sides that the shown
