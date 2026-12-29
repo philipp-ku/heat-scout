@@ -20,27 +20,31 @@ interface ResultPanelProps {
 
 /** Results for an address: the heat supply, then the facts of the building check for its city and their sources. */
 export function ResultPanel({ address }: ResultPanelProps) {
+  const { t } = useTranslation()
   const heatSupply = useHeatSupplyLookup(address.location)
   const buildingCheck = useBuildingCheckLookup(address)
 
   return (
-    <div className="result-panel">
-      <HeatSupplySection lookup={heatSupply} />
-      {address.city === 'BERLIN' && (
-        <>
-          <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
-          <GeothermalSection lookup={buildingCheck} />
-        </>
-      )}
-      {address.city === 'HAMBURG' && (
-        <>
-          <HeatingMixSection lookup={buildingCheck} />
-          <HeatPumpSection lookup={buildingCheck} />
-        </>
-      )}
-      <SolarSection city={address.city} lookup={buildingCheck} />
-      <ResultSources lookup={buildingCheck} />
-    </div>
+    <>
+      <h1 className="visually-hidden">{t('result.heading', { address: address.formatted })}</h1>
+      <div className="result-panel">
+        <HeatSupplySection lookup={heatSupply} />
+        {address.city === 'BERLIN' && (
+          <>
+            <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
+            <GeothermalSection lookup={buildingCheck} />
+          </>
+        )}
+        {address.city === 'HAMBURG' && (
+          <>
+            <HeatingMixSection lookup={buildingCheck} />
+            <HeatPumpSection lookup={buildingCheck} />
+          </>
+        )}
+        <SolarSection city={address.city} lookup={buildingCheck} />
+        <ResultSources lookup={buildingCheck} />
+      </div>
+    </>
   )
 }
 

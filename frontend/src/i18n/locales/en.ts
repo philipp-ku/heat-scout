@@ -64,6 +64,7 @@ export const en = {
     },
   },
   result: {
+    heading: 'Result for {{address}}',
     title: 'Heat supply',
     loading: 'Loading…',
     failed: 'The result is currently unavailable. Please try again later.',
