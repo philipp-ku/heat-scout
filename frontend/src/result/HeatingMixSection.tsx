@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { BuildingCheckLookupResponse, HeatingMix } from '../api/types.ts'
+import { Answer } from './Answer.tsx'
 import { LookupSection } from './LookupSection.tsx'
-import { SourceNote } from './SourceNote.tsx'
 import type { Lookup } from './useLookup.ts'
 
 // Known types in the order for equal shares.
@@ -23,7 +23,7 @@ export function HeatingMixSection({ lookup }: HeatingMixSectionProps) {
   const { t } = useTranslation()
 
   return (
-    <LookupSection title={t('heatingMix.title')} failedText={t('heatingMix.failed')} lookup={lookup}>
+    <LookupSection title={t('heatingMix.title')} icon="heatingToday" failedText={t('heatingMix.failed')} lookup={lookup}>
       {(response) => <HeatingMixAnswer mix={response.heatingMix} />}
     </LookupSection>
   )
@@ -34,18 +34,29 @@ function HeatingMixAnswer({ mix }: { readonly mix: HeatingMix | undefined }) {
   if (mix?.status !== 'AVAILABLE') {
     return <p className="result-panel__text">{t('heatingMix.noInformation')}</p>
   }
-  const { relation, unknownPercent, source } = mix
+  const nearestHint = mix.relation === 'NEAREST' ? t('heatingMix.nearestHint') : undefined
+  const shares = shownSharesOf(mix)
+  const [largest] = shares
+  if (largest === undefined || largest.type === 'unknown') {
+    return (
+      <>
+        {nearestHint && <p className="result-panel__text">{nearestHint}</p>}
+        <p className="result-panel__text">{t('heatingMix.allUnknown')}</p>
+      </>
+    )
+  }
+  const { percent: unknownPercent } = shareOf(mix, 'unknown')
+  const unknownText =
+    unknownPercent > largest.percent ? t('heatingMix.unknownShare', { percent: unknownPercent }) : undefined
 
   return (
-    <>
-      {relation === 'NEAREST' && <p className="result-panel__text">{t('heatingMix.nearestHint')}</p>}
-      {unknownPercent === 100 ? (
-        <p className="result-panel__text">{t('heatingMix.allUnknown')}</p>
-      ) : (
-        <HeatingShares shares={shownSharesOf(mix)} />
-      )}
-      {source && <SourceNote source={source} />}
-    </>
+    <Answer
+      answer={`${t('heatingMix.share', { percent: largest.percent })} ${t(`heatingMix.type.${largest.type}`)}`}
+      limits={[t('heatingMix.limits'), unknownText, nearestHint]}
+    >
+      <HeatingShares shares={shares} />
+      <p>{t('heatingMix.note')}</p>
+    </Answer>
   )
 }
 
@@ -53,25 +64,21 @@ function HeatingShares({ shares }: { readonly shares: readonly HeatingShare[] })
   const { t } = useTranslation()
 
   return (
-    <>
-      <p className="result-panel__text">{t('heatingMix.introduction')}</p>
-      <ul className="heating-mix">
-        {shares.map(({ type, percent }) => (
-          <li key={type} className="heating-mix__row">
-            <span className="heating-mix__name">{t(`heatingMix.type.${type}`)}</span>
-            <strong>{t('heatingMix.share', { percent })}</strong>
-            <span className="heating-mix__bar" aria-hidden="true">
-              <span className="heating-mix__fill" style={{ width: `${percent}%` }} />
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="result-panel__note">{t('heatingMix.note')}</p>
-    </>
+    <ul className="heating-mix">
+      {shares.map(({ type, percent }) => (
+        <li key={type} className="heating-mix__row">
+          <span className="heating-mix__name">{t(`heatingMix.type.${type}`)}</span>
+          <strong>{t('heatingMix.share', { percent })}</strong>
+          <span className="heating-mix__bar" aria-hidden="true">
+            <span className="heating-mix__fill" style={{ width: `${percent}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
-/** The types that occur in the area: the largest share first, "unknown" always last. */
+/** The types that occur in the area: the largest known share first, "unknown" always last. */
 function shownSharesOf(mix: HeatingMix): HeatingShare[] {
   const known = KNOWN_HEATING_TYPES.map((type) => shareOf(mix, type)).sort((a, b) => b.percent - a.percent)
   return [...known, shareOf(mix, 'unknown')].filter(({ percent }) => percent > 0)

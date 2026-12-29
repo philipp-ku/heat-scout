@@ -1,24 +1,141 @@
 .result-panel {
+  /* Room for the focus outline at the edges of this scrolling area, which would clip it. */
+  --outline-room: var(--space-4);
+
   min-height: 0;
-  margin-top: var(--space-12);
-  padding-top: var(--space-12);
+  margin: var(--space-12) calc(-1 * var(--outline-room)) 0;
+  padding: var(--space-12) var(--outline-room) 0;
   border-top: 1px solid var(--color-line);
+  /* The line ends with the content, not with the room for the outline. */
+  border-image: linear-gradient(
+      to right,
+      transparent var(--outline-room),
+      var(--color-line) var(--outline-room) calc(100% - var(--outline-room)),
+      transparent calc(100% - var(--outline-room))
+    )
+    1;
   overflow-y: auto;
+  scroll-padding-block: var(--outline-room);
 }
 
 .result-panel > section + section {
-  margin-top: var(--space-16);
-  padding-top: var(--space-16);
+  margin-top: var(--space-12);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--color-line);
 }
 
+/* Quiet, because the answers below stand out; only the title of the main answer is larger. */
 .result-panel__title {
-  margin: 0 0 var(--space-8);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-note);
+  font-weight: 400;
+}
+
+.result-panel > section:first-child .result-panel__title {
+  color: inherit;
   font-size: var(--font-size-title);
+  font-weight: 700;
+}
+
+.section-icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: var(--color-brand);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
 }
 
 .result-panel__text {
-  margin: 0 0 var(--space-8);
+  margin: 0;
+}
+
+.result-panel__text + .result-panel__text {
+  margin-top: var(--space-8);
+}
+
+.answer__value,
+.answer__limits,
+.answer__line {
+  display: block;
+}
+
+.answer__value {
+  font-weight: 600;
+}
+
+.answer__limits {
+  margin-top: var(--space-4);
+  font-size: var(--font-size-note);
+}
+
+.answer__line + .answer__line {
+  margin-top: var(--space-4);
+}
+
+.answer__value .answer__line {
+  margin-top: 0;
+}
+
+.answer__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-12);
+  list-style: none;
+  cursor: pointer;
+}
+
+.answer__summary::-webkit-details-marker {
+  display: none;
+}
+
+.answer__summary > * {
+  grid-column: 1;
+}
+
+/* An arrow that points down, and up when the row is open. It turns without an animation. */
+.answer__summary::after {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-right: var(--space-4);
+  border: solid var(--color-brand);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.answer[open] > .answer__summary::after {
+  transform: rotate(-135deg);
+}
+
+.answer__details {
+  margin-top: var(--space-12);
+  font-size: var(--font-size-note);
+}
+
+.answer__details > * {
+  margin-block: 0;
+}
+
+.answer__details > * + * {
+  margin-top: var(--space-8);
+}
+
+.answer__details h3 {
+  font-size: inherit;
+}
+
+.answer__details h3 + p {
+  margin-top: var(--space-4);
 }
 
 .area-result {
@@ -46,24 +163,11 @@
   font-size: var(--font-size-note);
 }
 
-.fact__title {
-  margin: var(--space-12) 0 0;
-  font-size: var(--font-size-body);
-}
-
-.fact__value {
-  margin: var(--space-4) 0 0;
-}
-
-.fact__value + .result-panel__text {
-  margin-top: var(--space-4);
-}
-
 .heating-mix {
   display: grid;
   gap: var(--space-8);
-  margin: 0;
   padding: 0;
+  font-size: var(--font-size-body);
   list-style: none;
 }
 
@@ -92,30 +196,14 @@
   background: var(--color-bar);
 }
 
-.result-panel__note {
-  margin: var(--space-8) 0 0;
-  font-size: var(--font-size-note);
-}
-
-.result-panel__note + .result-panel__text {
-  margin-top: var(--space-8);
-}
-
-/* A button that looks like a link; its red has a contrast of 6.5:1 on the white card. */
-.note-link {
-  display: block;
-  margin: 0 0 var(--space-4);
-  padding: var(--space-4) 0;
-  border: 0;
-  background: none;
-  color: var(--color-warning);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+.result-sources__title {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 .source-note {
-  margin: var(--space-8) 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-small);
   overflow-wrap: break-word;

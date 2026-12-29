@@ -1,10 +1,9 @@
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import type { BuildingCheckLookupResponse, FoundAddress, SolarPotential } from '../api/types.ts'
-import { formatNumber } from '../i18n/formatNumber.ts'
 import { ExternalLink } from '../ExternalLink.tsx'
+import { formatNumber } from '../i18n/formatNumber.ts'
+import { Answer } from './Answer.tsx'
 import { LookupSection } from './LookupSection.tsx'
-import { SolarNote } from './SolarNote.tsx'
-import { SourceNote } from './SourceNote.tsx'
 import type { Lookup } from './useLookup.ts'
 
 interface SolarSectionProps {
@@ -17,7 +16,7 @@ export function SolarSection({ city, lookup }: SolarSectionProps) {
   const { t } = useTranslation()
 
   return (
-    <LookupSection title={t('solar.title')} failedText={t('solar.failed')} lookup={lookup}>
+    <LookupSection title={t('solar.title')} icon="solar" failedText={t('solar.failed')} lookup={lookup}>
       {(response) => <SolarAnswer city={city} potential={response.solarPotential} />}
     </LookupSection>
   )
@@ -33,49 +32,50 @@ function SolarAnswer({ city, potential }: SolarAnswerProps) {
   if (potential?.status !== 'AVAILABLE') {
     return <p className="result-panel__text">{t('solar.noInformation')}</p>
   }
-  const { suitableRoof, monument, calculatorUrl, source } = potential
-
+  if (potential.suitableRoof) {
+    return <RoofCapacity city={city} potential={potential} />
+  }
   return (
     <>
-      {suitableRoof ? (
-        <RoofCapacity potential={potential} />
-      ) : (
-        <p className="result-panel__text">{t('solar.noSuitableRoof')}</p>
-      )}
-      {monument && <p className="result-panel__text">{t('solar.monument')}</p>}
-      <p className="result-panel__note">{t('solar.estimate')}</p>
-      {suitableRoof && calculatorUrl && (
-        <p className="result-panel__note">
-          <ExternalLink url={calculatorUrl}>{t(`solar.calculatorLink.${city}`)}</ExternalLink>
-        </p>
-      )}
-      {source && <SourceNote source={source} />}
+      <p className="result-panel__text">{t('solar.noSuitableRoof')}</p>
+      {potential.monument && <p className="result-panel__text">{t('solar.monument')}</p>}
+      <p className="result-panel__text">{t('solar.estimate')}</p>
     </>
   )
 }
 
-function RoofCapacity({ potential }: { readonly potential: SolarPotential }) {
+interface RoofCapacityProps {
+  readonly city: FoundAddress['city']
+  readonly potential: SolarPotential
+}
+
+function RoofCapacity({ city, potential }: RoofCapacityProps) {
   const { t, i18n } = useTranslation()
-  const { peakPowerKilowatts, suitableAreaSquareMetres, note } = potential
+  const { peakPowerKilowatts: power, suitableAreaSquareMetres: area, monument, note, calculatorUrl } = potential
 
   return (
-    <>
-      {peakPowerKilowatts !== undefined && (
-        <p className="result-panel__text">
-          <Trans
-            i18nKey="solar.power"
-            values={{ power: formatNumber(peakPowerKilowatts, i18n.language, 1) }}
-            components={{ strong: <strong /> }}
-          />
+    <Answer
+      answer={
+        power === undefined
+          ? t('solar.suitableRoof')
+          : t('solar.power', { power: formatNumber(power, i18n.language, 1) })
+      }
+      limits={[
+        area === undefined
+          ? t('solar.wholeBuilding')
+          : t('solar.area', { area: formatNumber(area, i18n.language) }),
+        monument ? t('solar.monument') : undefined,
+      ]}
+    >
+      <p>{t('solar.powerUnit')}</p>
+      {/* A newer backend may send a code without a text. */}
+      {note && i18n.exists(`solar.note.${note}`) && <p>{t(`solar.note.${note}`)}</p>}
+      <p>{t('solar.building')}</p>
+      {calculatorUrl && (
+        <p>
+          <ExternalLink url={calculatorUrl}>{t(`solar.calculatorLink.${city}`)}</ExternalLink>
         </p>
       )}
-      <p className="result-panel__text">
-        {suitableAreaSquareMetres !== undefined &&
-          `${t('solar.area', { area: formatNumber(suitableAreaSquareMetres, i18n.language) })} `}
-        {t('solar.powerUnit')}
-      </p>
-      {note && <SolarNote note={note} />}
-      <p className="result-panel__note">{t('solar.building')}</p>
-    </>
+    </Answer>
   )
 }

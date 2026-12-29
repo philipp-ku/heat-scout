@@ -1,20 +1,19 @@
-import { Trans, useTranslation } from 'react-i18next'
-import type { BuildingCheckLookupResponse, HeatPumpPotential } from '../api/types.ts'
-import { Fact } from './Fact.tsx'
+import { useTranslation } from 'react-i18next'
+import type { BuildingCheckLookupResponse } from '../api/types.ts'
+import { Answer } from './Answer.tsx'
 import { LookupSection } from './LookupSection.tsx'
-import { SourceNotes } from './SourceNotes.tsx'
 import type { Lookup } from './useLookup.ts'
 
 interface HeatPumpSectionProps {
   readonly lookup: Lookup<BuildingCheckLookupResponse>
 }
 
-/** Share of the buildings in the area of an address that heat pumps could theoretically heat. */
+/** Share of the buildings in the area of a Hamburg address that heat pumps could theoretically heat. */
 export function HeatPumpSection({ lookup }: HeatPumpSectionProps) {
   const { t } = useTranslation()
 
   return (
-    <LookupSection title={t('heatPump.title')} failedText={t('heatPump.failed')} lookup={lookup}>
+    <LookupSection title={t('heatPump.title')} icon="heatPump" failedText={t('heatPump.failed')} lookup={lookup}>
       {(response) => <HeatPumpAnswer response={response} />}
     </LookupSection>
   )
@@ -22,44 +21,28 @@ export function HeatPumpSection({ lookup }: HeatPumpSectionProps) {
 
 function HeatPumpAnswer({ response }: { readonly response: BuildingCheckLookupResponse }) {
   const { t } = useTranslation()
-  const { heatPumpGroundSource, heatPumpAirSource } = response
-  const shown = [heatPumpGroundSource, heatPumpAirSource].filter(hasValue)
+  const { heatPumpAirSource, heatPumpGroundSource } = response
+  const airPercent = heatPumpAirSource?.buildingSharePercent
+  const groundPercent = heatPumpGroundSource?.buildingSharePercent
+  if (airPercent === undefined && groundPercent === undefined) {
+    return <p className="result-panel__text">{t('heatPump.noInformation')}</p>
+  }
+  // A potential without information has no relation.
+  const isNearest = [heatPumpAirSource, heatPumpGroundSource].some((potential) => potential?.relation === 'NEAREST')
 
   return (
-    <>
-      {shown.some(({ relation }) => relation === 'NEAREST') && (
-        <p className="result-panel__text">{t('heatPump.nearestHint')}</p>
-      )}
-      <HeatPumpType type="GROUND_SOURCE" potential={heatPumpGroundSource} />
-      <HeatPumpType type="AIR_SOURCE" potential={heatPumpAirSource} />
-      {shown.length > 0 && <p className="result-panel__note">{t('heatPump.note')}</p>}
-      <SourceNotes sources={shown.flatMap(({ source }) => source ?? [])} />
-    </>
-  )
-}
-
-interface HeatPumpTypeProps {
-  readonly type: 'GROUND_SOURCE' | 'AIR_SOURCE'
-  readonly potential: HeatPumpPotential | undefined
-}
-
-function HeatPumpType({ type, potential }: HeatPumpTypeProps) {
-  const { t } = useTranslation()
-  const percent = potential?.buildingSharePercent
-
-  return (
-    <Fact title={t(`heatPump.type.${type}`)}>
-      {percent === undefined ? (
-        t('heatPump.noInformation')
-      ) : (
-        <Trans i18nKey="heatPump.value" values={{ percent }} components={{ strong: <strong /> }} />
-      )}
+    <Answer
+      answer={[
+        airPercent === undefined ? t('heatPump.noAirSource') : t('heatPump.airSource', { percent: airPercent }),
+        groundPercent === undefined
+          ? t('heatPump.noGroundSource')
+          : t('heatPump.groundSource', { percent: groundPercent }),
+      ]}
+      limits={[t('heatPump.limits'), isNearest ? t('heatPump.nearestHint') : undefined]}
+    >
       {/* Without this context, 100 % looks like a special quality of the address. */}
-      {type === 'AIR_SOURCE' && percent === 100 && ` ${t('heatPump.usualInHamburg')}`}
-    </Fact>
+      {airPercent === 100 && <p>{t('heatPump.usualInHamburg')}</p>}
+      <p>{t('heatPump.note')}</p>
+    </Answer>
   )
-}
-
-function hasValue(potential: HeatPumpPotential | undefined): potential is HeatPumpPotential {
-  return potential?.buildingSharePercent !== undefined
 }
