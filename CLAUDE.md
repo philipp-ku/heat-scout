@@ -20,6 +20,8 @@ a referral to qualified installers.
   translations typed against it
   ([ADR-0014](docs/adr/0014-frontend-internationalisation-with-i18next.md)).
   Translation catalogs are the only non-English files of the frontend.
+  German example texts and terms of the user interface are allowed in
+  `docs/brand.md`.
   Texts in all languages do not address the user directly but use neutral
   wording (e.g. "diese Adresse", not "Ihre Adresse"), decided by the
   developer on 2026-12-28 and enforced by `neutralWording.test.ts`.

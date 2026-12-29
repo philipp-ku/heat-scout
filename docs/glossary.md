@@ -2,7 +2,8 @@
 
 German domain terms with their English names in code and documentation.
 German terms appear in code only as official data fields and are mapped to the
-English names at the adapter boundary (see CLAUDE.md).
+English names at the adapter boundary (see CLAUDE.md). The texts of the user
+interface use the preferred terms of [brand.md](brand.md#preferred-terms).
 
 | German term | English name | Description |
 |---|---|---|
