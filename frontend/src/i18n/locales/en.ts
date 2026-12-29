@@ -1,6 +1,12 @@
 // Source catalog of the user interface texts (ADR-0014). It is the only place that defines keys.
 export const en = {
   disclaimer: 'MyHeatPlan is for orientation only and does not replace professional advice.',
+  // The start view (US-704). Question and answer are the claim of docs/brand.md.
+  introduction: {
+    question: 'District heating or heat pump?',
+    answer: 'The heat plan at a glance.',
+    text: 'For addresses in Berlin and Hamburg, MyHeatPlan shows whether and from when a heat network is planned and what is known about heat pumps.',
+  },
   // The page with all data sources (US-502). Its title is also the text of the link to it.
   sourcesPage: {
     title: 'Data sources',
