@@ -1,0 +1,56 @@
+/*
+ * The visual style of all pages (US-703). Other style sheets use these values instead of their own.
+ * The colours of the map categories are in map/categoryStyles.ts.
+ */
+:root {
+  /* The app has no dark appearance; without this, the browser draws dark controls on dark devices. */
+  color-scheme: light;
+
+  --color-brand: #174a8c;
+  --color-on-brand: #fff;
+  --color-text: #1b2430;
+  --color-text-muted: #46505c;
+  --color-surface: #fff;
+  --color-line: #d3d8de;
+  --color-control-border: #6f7a87;
+  --color-hover: #edf2f9;
+  --color-selected: #d9e4f3;
+  --color-warning: #b3261e;
+  --color-track: #e6e9ed;
+  --color-bar: #4a6a8a;
+  --color-swatch-border: #555;
+  /* The land colour of the base map. */
+  --color-map-land: #e2dfda;
+  /* Lies on the map, which shows through a little. */
+  --color-note-background: rgb(255 255 255 / 95%);
+
+  --font-family: 'Source Sans 3 Variable', system-ui, sans-serif;
+
+  /* Source Sans 3 looks smaller than system fonts, so the sizes are slightly larger than usual. */
+  --font-size-small: 0.8125rem;
+  --font-size-note: 0.9375rem;
+  --font-size-body: 1.0625rem;
+  --font-size-title: 1.25rem;
+  --font-size-section: 1.375rem;
+  --font-size-page: 1.625rem;
+
+  /* Compact for the cards on the map, reading for pages with longer texts. */
+  --line-height-compact: 1.25;
+  --line-height-reading: 1.4;
+
+  --radius-card: 0.5rem;
+  --radius-control: 0.25rem;
+
+  /* The number is the size in px at the default font size of the browser. */
+  --space-4: 0.25rem;
+  --space-6: 0.375rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-14: 0.875rem;
+  --space-16: 1rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+
+  --shadow-card: 0 2px 8px rgb(0 0 0 / 25%);
+  --shadow-note: 0 1px 4px rgb(0 0 0 / 25%);
+}
