@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FoundAddress } from './api/types.ts'
 import './App.css'
+import { Brand } from './brand/Brand.tsx'
 import { Disclaimer } from './Disclaimer.tsx'
 import { type BaseYear, type City, DEFAULT_CITY, HEAT_PLANS, yearInPlan } from './map/heatPlans.ts'
 import { MapPanel } from './map/MapPanel.tsx'
@@ -41,6 +42,7 @@ export default function App() {
         onAddressSelect={(address) => selectAddress(address, 'clickedAddress')}
       />
       <div className="app-card">
+        <Brand />
         <AddressSearch
           address={selectedAddress}
           onSelect={(address) => selectAddress(address, 'address')}

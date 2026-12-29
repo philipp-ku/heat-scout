@@ -1,5 +1,6 @@
 import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Brand } from '../brand/Brand.tsx'
 import { ExternalLink } from '../ExternalLink.tsx'
 import { type ListedSource, SOURCE_GROUPS, type SourceGroup } from './sourceGroups.ts'
 import './SourcesPage.css'
@@ -15,6 +16,7 @@ export function SourcesPage() {
 
   return (
     <main className="sources-page">
+      <Brand />
       <a href="/">{t('sourcesPage.back')}</a>
       <h1>{title}</h1>
       <p>{t('sourcesPage.introduction')}</p>

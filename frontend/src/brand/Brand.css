@@ -1,0 +1,33 @@
+/* The pages set the place of the logo; the shape of the symbol is also in docs/brand/. */
+.brand {
+  --symbol-size: 1.75rem;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: fit-content;
+  color: var(--color-brand);
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: var(--line-height-compact);
+  white-space: nowrap;
+}
+
+.brand__symbol {
+  flex: none;
+  width: var(--symbol-size);
+  height: var(--symbol-size);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brand__m {
+  stroke: var(--color-brand);
+  stroke-width: 8;
+}
+
+.brand__h {
+  stroke: var(--color-logo-accent);
+  stroke-width: 7;
+}

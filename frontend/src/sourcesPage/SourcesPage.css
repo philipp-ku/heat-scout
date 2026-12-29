@@ -6,6 +6,10 @@
   overflow-wrap: anywhere;
 }
 
+.sources-page .brand {
+  margin-bottom: var(--space-16);
+}
+
 .sources-page h1 {
   margin: var(--space-16) 0;
   font-size: var(--font-size-page);

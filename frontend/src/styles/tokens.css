@@ -8,6 +8,8 @@
 
   --color-brand: #174a8c;
   --color-on-brand: #fff;
+  /* Only for the logo; its contrast is too low for texts and controls. */
+  --color-logo-accent: #ff9b63;
   --color-text: #1b2430;
   --color-text-muted: #46505c;
   --color-surface: #fff;
