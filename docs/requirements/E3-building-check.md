@@ -47,7 +47,8 @@ an option.
 2. **Given** heat pump potential is shown
    **When** the result is shown
    **Then** the attribution "Freie und Hansestadt Hamburg, Behörde für Umwelt,
-   Klima, Energie und Agrarwirtschaft" is visible next to it (dl-de/by-2-0).
+   Klima, Energie und Agrarwirtschaft" is visible in the sources of the result
+   without opening anything (dl-de/by-2-0).
 3. **Given** a Hamburg address without heat pump potential data, or with data
    for only one type
    **When** the result is shown
@@ -103,9 +104,10 @@ my location so that I know whether it is worth talking to an installer.
 1. **Given** a Berlin address for which the rules of Q-013 give a level
    **When** the result is shown
    **Then** I see the level ("good conditions", "possible" or "more complex")
-   with a short reason, and next to it what it is based on: building type, age
-   class, that they describe the area and not my building, the source and its
-   data date.
+   and next to it what it is based on: building type and age class of the block.
+   The explanations that I can open give a short reason and say that single
+   buildings may differ. The source and its data date are visible in the sources
+   of the result without opening anything.
 2. **Given** the hint
    **When** it is shown
    **Then** it is marked as orientation, not advice (US-501).
@@ -213,8 +215,8 @@ whether my own electricity could supply part of a heat pump.
    note about the monument authority.
 5. **Given** a building whose roof area in the data contradicts its power
    **When** the result is shown
-   **Then** I see the power without the area and a red link that opens a note
-   with the reason.
+   **Then** I see the power without the area, and the explanations that I can
+   open include a note with the reason.
 
 **Notes:** Berlin comes first (#141). Hamburg follows with its own source
 (#159, #147). If its roof area contradicts the power, the result shows the

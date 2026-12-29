@@ -8,6 +8,7 @@ import { heatNetworkOptionOf } from './heatNetworkOption.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
+import { ResultSources } from './ResultSources.tsx'
 import { SolarSection } from './SolarSection.tsx'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
@@ -17,7 +18,7 @@ interface ResultPanelProps {
   readonly address: FoundAddress
 }
 
-/** Results for an address: the heat supply, then the facts of the building check for its city. */
+/** Results for an address: the heat supply, then the facts of the building check for its city and their sources. */
 export function ResultPanel({ address }: ResultPanelProps) {
   const heatSupply = useHeatSupplyLookup(address.location)
   const buildingCheck = useBuildingCheckLookup(address)
@@ -38,6 +39,7 @@ export function ResultPanel({ address }: ResultPanelProps) {
         </>
       )}
       <SolarSection city={address.city} lookup={buildingCheck} />
+      <ResultSources lookup={buildingCheck} />
     </div>
   )
 }
@@ -47,7 +49,7 @@ function HeatSupplySection({ lookup }: { readonly lookup: Lookup<HeatSupplyAreaL
   const { t } = useTranslation()
 
   return (
-    <LookupSection title={t('result.title')} failedText={t('result.failed')} lookup={lookup}>
+    <LookupSection title={t('result.title')} icon="heatSupply" failedText={t('result.failed')} lookup={lookup}>
       {(response) => <HeatSupplyAnswer response={response} />}
     </LookupSection>
   )
@@ -58,12 +60,15 @@ function HeatSupplyAnswer({ response }: { readonly response: HeatSupplyAreaLooku
   if (response.result === 'NO_INFORMATION') {
     return <p className="result-panel__text">{t('result.noInformation')}</p>
   }
+  const { areas } = response
+  const isOnlyOwnArea = areas.length === 1 && areas[0].relation === 'CONTAINS'
+
   return (
     <>
       {response.result === 'NEAREST' && <p className="result-panel__text">{t('result.nearestHint')}</p>}
       {response.boundary && <p className="result-panel__text">{t('result.boundaryHint')}</p>}
-      {response.areas.map((area) => (
-        <AreaResult key={`${area.sourceId}-${area.areaKey}`} area={area} />
+      {areas.map((area) => (
+        <AreaResult key={`${area.sourceId}-${area.areaKey}`} area={area} hidesRelation={isOnlyOwnArea} />
       ))}
     </>
   )

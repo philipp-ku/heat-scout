@@ -64,7 +64,7 @@ export const de: Translation = {
     },
   },
   result: {
-    title: 'Wärmeversorgung an dieser Adresse',
+    title: 'Wärmeversorgung',
     loading: 'Wird geladen …',
     failed: 'Das Ergebnis ist gerade nicht erreichbar. Bitte später noch einmal versuchen.',
     noInformation: 'Für diesen Ort enthält der Wärmeplan keine Angaben.',
@@ -77,8 +77,9 @@ export const de: Translation = {
     },
   },
   heatingMix: {
-    title: 'So wird in diesem Gebiet geheizt',
-    introduction: 'Anteil der Gebäude nach Art der Heizung:',
+    title: 'Heizungen heute',
+    limits: 'Anteil der Gebäude im ganzen Gebiet, meist Stand 2022',
+    unknownShare: 'Bei {{percent}}\u00a0% der Gebäude ist die Heizung nicht bekannt.',
     type: {
       heatNetwork: 'Wärmenetz',
       fossil: 'Erdgas, Heizöl oder Kohle',
@@ -88,7 +89,7 @@ export const de: Translation = {
     },
     share: '{{percent}}\u00a0%',
     note:
-      'Die Werte beschreiben den Bestand im ganzen Gebiet, nicht das einzelne Gebäude und nicht den Wärmeplan. Die meisten Werte stammen aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
+      'Die Werte beschreiben den Bestand, nicht den Wärmeplan und nicht das einzelne Gebäude. Die meisten stammen aus dem Zensus 2022. Seitdem kann sich etwas geändert haben.',
     allUnknown: 'Für dieses Gebiet ist in den Daten nicht bekannt, wie die Gebäude heizen.',
     noInformation: 'Dazu liegen keine Informationen vor.',
     nearestHint:
@@ -96,52 +97,51 @@ export const de: Translation = {
     failed: 'Die Angaben zur heutigen Heizung sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
   heatPump: {
-    title: 'Wärmepumpen in diesem Gebiet',
-    type: {
-      GROUND_SOURCE: 'Erdwärmepumpe',
-      AIR_SOURCE: 'Luftwärmepumpe',
-    },
-    value: '<strong>{{percent}}\u00a0% der Gebäude</strong> in diesem Gebiet könnten theoretisch damit beheizt werden.',
-    usualInHamburg: 'Das ist in den meisten Gebieten Hamburgs so.',
+    title: 'Wärmepumpe',
+    airSource: 'Luft: {{percent}}\u00a0% der Gebäude',
+    groundSource: 'Erdwärme: {{percent}}\u00a0% der Gebäude',
+    noAirSource: 'Luft: keine Informationen',
+    noGroundSource: 'Erdwärme: keine Informationen',
+    limits: 'So viele Gebäude im Gebiet könnten theoretisch damit beheizt werden.',
+    usualInHamburg: '100\u00a0% bei Luftwärmepumpen gelten in den meisten Gebieten Hamburgs.',
+    note:
+      'Der Wert gilt nicht für das einzelne Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
     noInformation: 'Dazu liegen keine Informationen vor.',
     nearestHint:
       'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
-    note:
-      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für das einzelne Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
     failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
   building: {
-    title: 'Gebäude in diesem Baublock',
-    typeTitle: 'Gebäudetyp',
+    block: 'Im Baublock: {{type}}, {{age}}',
     type: {
-      DETACHED_HOUSE: 'Überwiegend Einfamilienhäuser',
-      TERRACED_HOUSE: 'Überwiegend Reihenhäuser',
-      APARTMENT_BUILDING: 'Überwiegend Mehrfamilienhäuser',
-      LARGE_APARTMENT_BUILDING: 'Überwiegend große Mehrfamilienhäuser',
-      NON_RESIDENTIAL_BUILDING: 'Überwiegend Gebäude, die nicht zum Wohnen dienen',
-      UNKNOWN: 'In den Daten ist der Gebäudetyp als unbekannt angegeben.',
+      DETACHED_HOUSE: 'überwiegend Einfamilienhäuser',
+      TERRACED_HOUSE: 'überwiegend Reihenhäuser',
+      APARTMENT_BUILDING: 'überwiegend Mehrfamilienhäuser',
+      LARGE_APARTMENT_BUILDING: 'überwiegend große Mehrfamilienhäuser',
+      NON_RESIDENTIAL_BUILDING: 'überwiegend Gebäude, die nicht zum Wohnen dienen',
+      UNKNOWN: 'Gebäudetyp laut Daten unbekannt',
     },
-    ageTitle: 'Baujahr der Wohngebäude',
+    noType: 'keine Informationen zum Gebäudetyp',
     age: {
-      BEFORE_1919: 'Überwiegend vor 1919',
-      FROM_1919_TO_1948: 'Überwiegend 1919 bis 1948',
-      FROM_1949_TO_1978: 'Überwiegend 1949 bis 1978',
-      FROM_1979_TO_1990: 'Überwiegend 1979 bis 1990',
-      FROM_1991_TO_2000: 'Überwiegend 1991 bis 2000',
-      FROM_2001_TO_2010: 'Überwiegend 2001 bis 2010',
-      FROM_2011_TO_2019: 'Überwiegend 2011 bis 2019',
-      SINCE_2020: 'Überwiegend 2020 oder später',
-      MIXED: 'Verschiedene Baujahre, kein Zeitraum überwiegt',
-      NO_RESIDENTIAL_BUILDINGS: 'Die Daten nennen hier keine Wohngebäude.',
+      BEFORE_1919: 'Wohngebäude überwiegend vor 1919',
+      FROM_1919_TO_1948: 'Wohngebäude überwiegend 1919 bis 1948',
+      FROM_1949_TO_1978: 'Wohngebäude überwiegend 1949 bis 1978',
+      FROM_1979_TO_1990: 'Wohngebäude überwiegend 1979 bis 1990',
+      FROM_1991_TO_2000: 'Wohngebäude überwiegend 1991 bis 2000',
+      FROM_2001_TO_2010: 'Wohngebäude überwiegend 2001 bis 2010',
+      FROM_2011_TO_2019: 'Wohngebäude überwiegend 2011 bis 2019',
+      SINCE_2020: 'Wohngebäude überwiegend 2020 oder später',
+      MIXED: 'Wohngebäude aus verschiedenen Jahren, kein Zeitraum überwiegt',
+      NO_RESIDENTIAL_BUILDINGS: 'laut Daten keine Wohngebäude',
     },
-    noInformation: 'Dazu liegen keine Informationen vor.',
-    nearestHint: 'Diese Adresse liegt in keinem Block dieser Daten. Der Wert gilt für den nächstgelegenen Block.',
-    note:
-      'Die Angaben beschreiben den ganzen Baublock. Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.',
-    failed: 'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+    noAge: 'keine Informationen zum Baujahr',
+    nearestHint: {
+      all: 'Diese Adresse liegt in keinem Block dieser Daten. Die Angaben gelten für den nächstgelegenen Block.',
+      type: 'Der Gebäudetyp gilt für den nächstgelegenen Block.',
+      age: 'Das Baujahr gilt für den nächstgelegenen Block.',
+    },
   },
   heatPumpHint: {
-    title: 'Einschätzung für eine Wärmepumpe',
     level: {
       GOOD_CONDITIONS: 'Gute Voraussetzungen',
       POSSIBLE: 'Möglich, genauere Prüfung nötig',
@@ -150,13 +150,13 @@ export const de: Translation = {
     noLevel: 'Keine Einschätzung möglich',
     reason: {
       HOUSES_FROM_1979:
-        'Überwiegend Einfamilien- oder Reihenhäuser, ab 1979 gebaut: Eine Wärmepumpe ist hier meist eine realistische Möglichkeit.',
+        'Bei Einfamilien- und Reihenhäusern ab 1979 ist eine Wärmepumpe meist eine realistische Möglichkeit.',
       HOUSES_OLDER_OR_MIXED_AGE:
-        'Überwiegend Einfamilien- oder Reihenhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist hier meist eine realistische Möglichkeit. Heizkörper und Vorlauftemperatur sollten zuerst geprüft werden.',
+        'Bei Einfamilien- und Reihenhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ist eine Wärmepumpe meist eine realistische Möglichkeit. Heizkörper und Vorlauftemperatur sollten zuerst geprüft werden.',
       APARTMENTS_FROM_1979:
-        'Überwiegend Mehrfamilienhäuser, ab 1979 gebaut: Eine Wärmepumpe ist möglich, das Gebäude muss aber genauer geprüft werden.',
+        'Bei Mehrfamilienhäusern ab 1979 ist eine Wärmepumpe möglich, das Gebäude muss aber genauer geprüft werden.',
       APARTMENTS_OLDER_OR_MIXED_AGE:
-        'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist möglich, braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
+        'Bei Mehrfamilienhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ist eine Wärmepumpe möglich, braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
       NON_RESIDENTIAL_BUILDINGS:
         'Hier stehen überwiegend Gebäude, die nicht zum Wohnen dienen. Für sie lässt sich aus diesen Daten keine Einschätzung ableiten.',
       BUILDING_TYPE_UNKNOWN: 'Der Gebäudetyp ist nicht bekannt. Ohne ihn ist keine Einschätzung möglich.',
@@ -168,25 +168,26 @@ export const de: Translation = {
       existing: 'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
       planned: 'Auch ein Anschluss an das geplante Wärmenetz kann eine Alternative sein.',
     },
-    orientation:
-      'Diese Einschätzung dient der Orientierung und ist keine Beratung. MyHeatPlan leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
+    ownRules:
+      'MyHeatPlan leitet die Einschätzung nach eigenen Regeln aus Gebäudetyp und Baujahr ab. Einzelne Gebäude im Baublock können abweichen.',
   },
   geothermal: {
-    title: 'Erdwärme an dieser Adresse',
-    permission: {
+    title: 'Erdwärme',
+    canBePermitted: 'Kann grundsätzlich erlaubt werden',
+    notPermitted: 'Nach den Daten der Stadt nicht zulässig',
+    limits: {
       NOT_PERMITTED:
-        '<strong>Nach den Daten der Stadt ist Erdwärme hier nicht zulässig.</strong> Die Adresse liegt in einem Wasserschutzgebiet. Eine Erdwärmepumpe kommt deshalb nicht infrage. Luftwärmepumpen sind davon nicht betroffen.',
-      NO_FURTHER_MEASURES:
-        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Die Daten nennen keine besonderen Auflagen für diesen Ort.',
-      FIRST_BOREHOLE_SUPERVISED:
-        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Mindestens die erste Bohrung muss geologisch begleitet werden.',
+        'Die Adresse liegt in einem Wasserschutzgebiet. Eine Erdwärmepumpe kommt deshalb nicht infrage. Luftwärmepumpen sind davon nicht betroffen.',
+      NO_FURTHER_MEASURES: 'Die Daten nennen keine besonderen Auflagen für diesen Ort.',
+      FIRST_BOREHOLE_SUPERVISED: 'Mindestens die erste Bohrung muss geologisch begleitet werden.',
       ALL_BOREHOLES_SUPERVISED_AND_MONITORED:
-        '<strong>Erdwärme kann hier grundsätzlich erlaubt werden.</strong> Alle Bohrungen müssen geologisch begleitet werden. Die Abdichtung der Bohrungen muss automatisch überwacht und dokumentiert werden.',
-      WATER: 'Die Daten führen diesen Ort als Gewässer. Zur Erdwärme liegen keine Informationen vor.',
+        'Alle Bohrungen müssen geologisch begleitet werden. Die Abdichtung der Bohrungen muss automatisch überwacht und dokumentiert werden.',
     },
+    authority: 'Über jeden Fall entscheidet die Wasserbehörde.',
+    water: 'Die Daten führen diesen Ort als Gewässer. Zur Erdwärme liegen keine Informationen vor.',
     noInformation: 'Dazu liegen keine Informationen vor.',
     nearestHint: 'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt wird das nächstgelegene Gebiet.',
-    note: 'Die Angabe dient der Orientierung und ist keine Erlaubnis. Über jeden Fall entscheidet die Wasserbehörde.',
+    notAPermit: 'Die Angabe ist keine Erlaubnis.',
     permitLink: 'Informationen der Stadt zur Erlaubnis',
     failed: 'Die Angaben zur Erdwärme sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
@@ -200,32 +201,33 @@ export const de: Translation = {
       FROM_40_TO_45: 'Über 40 bis 45 Watt pro Meter Bohrung',
       ABOVE_45: 'Über 45 Watt pro Meter Bohrung',
     },
+    valueWithLimits:
+      '<strong>{{value}}</strong>, berechnet für ein Einfamilienhaus. Für größere Gebäude gilt der Wert nicht.',
     meaning:
-      'Je höher der Wert, desto weniger Bohrmeter sind für dieselbe Wärme nötig. An den meisten Adressen in Berlin liegt er zwischen 30 und 40.',
+      'Je höher der Wert, desto weniger Bohrmeter sind nötig. An den meisten Adressen in Berlin liegt er zwischen 30 und 40.',
     basis:
-      'Berechnet von der Stadt für ein Einfamilienhaus mit zwei Bohrungen von je 100 Metern, für Heizung und Warmwasser. Für größere Gebäude gilt der Wert nicht. Die Bohrdaten sind von 2018.',
-    orientation:
-      'Der Wert dient der Orientierung und ersetzt keine Planung durch einen Fachbetrieb. Die zulässige Bohrtiefe kann geringer sein.',
+      'Grundlage: zwei Bohrungen von je 100 Metern, für Heizung und Warmwasser, Bohrdaten von 2018. Die zulässige Bohrtiefe kann geringer sein. Der Wert ersetzt keine Planung durch einen Fachbetrieb.',
     noInformation: 'Dazu liegen keine Informationen vor.',
   },
   solar: {
     title: 'Solarstrom vom Dach',
-    power: '<strong>Bis zu {{power}}\u00a0kWp möglich</strong>',
-    area: 'Geeignete Dachfläche laut Stadt: rund {{area}}\u00a0m².',
+    power: 'Bis zu {{power}}\u00a0kWp möglich',
+    suitableRoof: 'Geeignete Dachfläche vorhanden',
+    area: 'Geeignete Dachfläche: rund {{area}}\u00a0m², Schätzung für das ganze Gebäude',
+    wholeBuilding: 'Schätzung für das ganze Gebäude',
     powerUnit: 'kWp (Kilowatt-Peak) ist die höchste Leistung der Anlage bei voller Sonne.',
-    noteLink: 'Hinweis',
     note: {
       AREA_CONTRADICTS_POWER:
         'Die Stadt nennt für dieses Gebäude eine Dachfläche, die nicht zur möglichen Leistung passt. Deshalb zeigen wir die Fläche nicht an. Die Leistung in kWp steht so in den Daten der Stadt.',
     },
     building:
-      'Der Wert gilt für das ganze Gebäude, auch wenn es mehrere Hausnummern hat. Garagen und Nebengebäude sind nicht enthalten.',
+      'Der Wert umfasst alle Hausnummern des Gebäudes, aber keine Garagen und Nebengebäude. Er ersetzt keine Prüfung des Dachs.',
     noSuitableRoof: 'Die Daten nennen für dieses Gebäude keine geeignete Dachfläche.',
     noInformation:
       'Zu dieser Adresse liegen keine Informationen vor, zum Beispiel weil sich kein Gebäude sicher zuordnen lässt.',
     monument:
       'In den Daten ist das Gebäude als Denkmal gekennzeichnet. Eine Solaranlage sollte vorab mit der Denkmalbehörde geklärt werden.',
-    estimate: 'Diese berechnete Schätzung ersetzt keine Beratung und keine Prüfung des Dachs.',
+    estimate: 'Diese berechnete Schätzung ersetzt keine Prüfung des Dachs.',
     calculatorLink: {
       BERLIN: 'Im Solarrechner der Stadt Berlin weiterrechnen',
       HAMBURG: 'Im Solarrechner der Stadt Hamburg weiterrechnen',
@@ -233,7 +235,14 @@ export const de: Translation = {
     failed: 'Die Angaben zum Solarpotenzial sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
   },
   source: {
-    label: 'Quelle:',
+    title: 'Quellen',
+    topic: {
+      heatingToday: 'Heizungen heute',
+      heatPump: 'Wärmepumpe',
+      geothermal: 'Erdwärme',
+      groundYield: 'Wärme aus dem Boden',
+      solar: 'Solarstrom',
+    },
     date: {
       IMPORT_DATE: 'Daten abgerufen am {{date}}.',
       REVISION_DATE: 'Datenstand: {{date}}.',

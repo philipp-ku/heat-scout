@@ -125,7 +125,7 @@ test('given the map at street level, when the user clicks two places, then each 
   expect(places).toHaveLength(2)
   await expect(marker(page)).toHaveCount(1)
   await expect(searchField(page)).toHaveValue(torstrasse11.formatted)
-  await expect(page.getByRole('region', { name: 'Heat supply at this address' }).getByRole('article')).toBeAttached()
+  await expect(page.getByRole('region', { name: 'Heat supply' }).getByRole('article')).toBeAttached()
 })
 
 test('given the start view, when the user clicks a place, then the map zooms in there and the second click selects an address', async ({ page }) => {
@@ -202,7 +202,7 @@ test('given a place that the result card would cover, when the user clicks it, t
 
   await page.mouse.click(underResultCard.x, underResultCard.y)
 
-  await expect(page.getByRole('region', { name: 'Heat supply at this address' }).getByRole('article')).toBeAttached()
+  await expect(page.getByRole('region', { name: 'Heat supply' }).getByRole('article')).toBeAttached()
   await expect(marker(page)).toBeVisible()
   await expect.poll(() => coveredCorners(marker(page))).toEqual([])
 })

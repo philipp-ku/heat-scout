@@ -1,51 +1,70 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BuildingCheckLookupResponse, FactSource } from '../api/types.ts'
+import type { BuildingCheckLookupResponse } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
 import {
   bothPotentialsResponse,
-  HAMBURG_ATTRIBUTION,
   hamburgPotentials,
-  heatPumpSource,
   nearestPotentialsResponse,
   noPotential,
   noPotentialsResponse,
   onlyAirSourceResponse,
   potentialOf,
 } from '../test/buildingCheckFixtures.ts'
+import { plainText, shownTextsOf, withoutSentence } from '../test/shownTexts.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 
-const TITLE = 'Heat pumps in this area'
-const GROUND_SOURCE = 'Ground-source heat pump'
-const AIR_SOURCE = 'Air-source heat pump'
-const MOST_AREAS = 'This is the case in most areas of Hamburg.'
-const NO_INFORMATION = 'No information is available.'
-const NEAREST_HINT = 'This address is not in any area of these data. The values of the nearest area are shown.'
-const NOTE =
-  'The values are a theoretical estimate for the whole area, not for the single building. ' +
-  'A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.'
-const SOURCE = `Source: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Dataset, data modified. Data retrieved on 24 December 2026.`
-const LOADING = 'Loading…'
-const FAILED = 'The information on heat pumps is currently unavailable. Please try again later.'
+type Language = 'en' | 'de'
 
-function valueText(percent: number): string {
-  return `${percent} % of the buildings in this area could theoretically be heated with it.`
+const TEXTS = {
+  en: {
+    title: 'Heat pump',
+    air: (percent: number) => `Air-source: ${percent} % of the buildings`,
+    ground: (percent: number) => `Ground-source: ${percent} % of the buildings`,
+    noAir: 'Air-source: no information',
+    noGround: 'Ground-source: no information',
+    limits: 'This share of the buildings in the area could theoretically be heated with it.',
+    mostAreas: 'For air-source heat pumps, 100 % applies in most areas of Hamburg.',
+    note:
+      'The value is not about the single building. A heat pump may be possible even if the value is low. ' +
+      'A specialist can assess whether it suits the building.',
+    nearest: 'This address is not in any area of these data. The values of the nearest area are shown.',
+    noInformation: 'No information is available.',
+    loading: 'Loading…',
+    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+  },
+  de: {
+    title: 'Wärmepumpe',
+    air: (percent: number) => `Luft: ${percent} % der Gebäude`,
+    ground: (percent: number) => `Erdwärme: ${percent} % der Gebäude`,
+    noAir: 'Luft: keine Informationen',
+    noGround: 'Erdwärme: keine Informationen',
+    limits: 'So viele Gebäude im Gebiet könnten theoretisch damit beheizt werden.',
+    mostAreas: '100 % bei Luftwärmepumpen gelten in den meisten Gebieten Hamburgs.',
+    note:
+      'Der Wert gilt nicht für das einzelne Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
+      'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
+    nearest:
+      'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
+    noInformation: 'Dazu liegen keine Informationen vor.',
+    loading: 'Wird geladen …',
+    failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+  },
+} as const
+
+function section(language: Language = 'en'): HTMLElement {
+  return screen.getByRole('region', { name: TEXTS[language].title })
 }
 
-function section(name = TITLE): HTMLElement {
-  return screen.getByRole('region', { name })
+function shown(language: Language = 'en') {
+  return shownTextsOf(section(language))
 }
 
-/** The headings of the types and all paragraphs in the order in which they are read. */
-function shownTexts(name?: string): (string | undefined)[] {
-  return [...section(name).querySelectorAll('h3, p')].map((element) => element.textContent?.replace(/\s+/g, ' ').trim())
-}
-
-async function renderAnswer(response: BuildingCheckLookupResponse): Promise<void> {
+function renderAnswer(response: BuildingCheckLookupResponse): void {
   render(<HeatPumpSection lookup={{ status: 'answer', response }} />)
-  await screen.findAllByRole('heading', { level: 3 })
 }
 
+// The criteria numbers are those of US-301 (#105).
 describe('HeatPumpSection', () => {
   afterEach(async () => {
     await act(async () => {
@@ -53,153 +72,113 @@ describe('HeatPumpSection', () => {
     })
   })
 
-  describe('AC1 to AC3: values, note and source', () => {
-    it('given both values, when the section is shown, then each type has its share of buildings, followed by one note and one source', async () => {
-      await renderAnswer(bothPotentialsResponse)
-
-      expect(shownTexts()).toEqual([
-        GROUND_SOURCE,
-        valueText(64),
-        AIR_SOURCE,
-        `${valueText(100)} ${MOST_AREAS}`,
-        NOTE,
-        SOURCE,
-      ])
-    })
-
-    it('given both values, when the section is shown, then the shares are emphasised', async () => {
-      await renderAnswer(bothPotentialsResponse)
-
-      const emphasised = [...section().querySelectorAll('strong')].map((element) =>
-        element.textContent?.replace(/\s+/g, ' '),
-      )
-      expect(emphasised).toEqual(['64 % of the buildings', '100 % of the buildings'])
-    })
-
-    it('given 0 %, when the section is shown, then it is a value like any other', async () => {
-      await renderAnswer(hamburgPotentials(potentialOf(0), potentialOf(0)))
-
-      expect(shownTexts()).toEqual([GROUND_SOURCE, valueText(0), AIR_SOURCE, valueText(0), NOTE, SOURCE])
-    })
-
-    it('given 100 % for ground-source and 99 % for air-source, when the section is shown, then neither is said to be usual in Hamburg', async () => {
-      await renderAnswer(hamburgPotentials(potentialOf(100), potentialOf(99)))
-
-      expect(shownTexts()).toEqual([GROUND_SOURCE, valueText(100), AIR_SOURCE, valueText(99), NOTE, SOURCE])
-    })
-
-    it.each<{ difference: string; airSource: FactSource; date: string }>([
-      { difference: 'data dates', airSource: { ...heatPumpSource, dataDate: '2026-11-02' }, date: '2 November 2026' },
-      { difference: 'source IDs', airSource: { ...heatPumpSource, sourceId: 'DS-HH-04' }, date: '24 December 2026' },
-    ])('given two values with different $difference, when the section is shown, then each source is shown', async ({ airSource, date }) => {
-      await renderAnswer(hamburgPotentials(potentialOf(64), potentialOf(80, { source: airSource })))
-
-      expect(shownTexts().slice(-3)).toEqual([NOTE, SOURCE, SOURCE.replace('24 December 2026', date)])
-    })
-  })
-
-  describe('AC4: missing values', () => {
-    it('given only the air-source value, when the section is shown, then the other type says that no information is available', async () => {
-      await renderAnswer(onlyAirSourceResponse)
-
-      expect(shownTexts()).toEqual([
-        GROUND_SOURCE,
-        NO_INFORMATION,
-        AIR_SOURCE,
-        `${valueText(100)} ${MOST_AREAS}`,
-        NOTE,
-        SOURCE,
-      ])
-    })
-
-    it('given only the ground-source value, when the section is shown, then the other type says that no information is available', async () => {
-      await renderAnswer(hamburgPotentials(potentialOf(64), noPotential))
-
-      expect(shownTexts()).toEqual([GROUND_SOURCE, valueText(64), AIR_SOURCE, NO_INFORMATION, NOTE, SOURCE])
-    })
-
-    it.each<{ name: string; response: BuildingCheckLookupResponse }>([
-      { name: 'no value', response: noPotentialsResponse },
-      { name: 'an answer without the facts', response: { city: 'HAMBURG' } },
-    ])('given $name, when the section is shown, then both types say so and there is neither note nor source', async ({ response }) => {
-      await renderAnswer(response)
-
-      expect(shownTexts()).toEqual([GROUND_SOURCE, NO_INFORMATION, AIR_SOURCE, NO_INFORMATION])
-    })
-  })
-
-  describe('nearest area', () => {
-    it.each<{ name: string; response: BuildingCheckLookupResponse }>([
-      { name: 'both values', response: nearestPotentialsResponse },
-      { name: 'the only value', response: hamburgPotentials(potentialOf(64, { relation: 'NEAREST' }), noPotential) },
-    ])('given $name of the nearest area, when the section is shown, then one hint above the types says so', async ({ response }) => {
-      await renderAnswer(response)
-
-      const texts = shownTexts()
-      expect(texts.slice(0, 2)).toEqual([NEAREST_HINT, GROUND_SOURCE])
-      expect(texts.filter((text) => text === NEAREST_HINT)).toHaveLength(1)
-    })
-  })
-
-  describe('states', () => {
-    it('given a pending lookup, when the section is shown, then it says "Loading…" in a live region until the answer arrives', async () => {
-      const { rerender } = render(<HeatPumpSection lookup={{ status: 'loading' }} />)
-
-      const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
-      expect(live).toHaveTextContent(LOADING)
-
-      rerender(<HeatPumpSection lookup={{ status: 'answer', response: bothPotentialsResponse }} />)
-      expect(await within(live!).findByRole('heading', { level: 3, name: GROUND_SOURCE })).toBeInTheDocument()
-      expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
-    })
-
-    it('AC6: given a failed lookup, when the section is shown, then it only says that the information is unavailable', async () => {
-      render(<HeatPumpSection lookup={{ status: 'failed' }} />)
-
-      await screen.findByText(FAILED)
-      expect(shownTexts()).toEqual([FAILED])
-    })
-
-    it('given the section, when it is shown, then its heading names it', async () => {
-      await renderAnswer(bothPotentialsResponse)
-
-      expect(within(section()).getByRole('heading', { level: 2, name: TITLE })).toBeInTheDocument()
-    })
-  })
-
-  describe('AC7: German', () => {
-    const TITLE_DE = 'Wärmepumpen in diesem Gebiet'
+  describe.each(['en', 'de'] as const)('given the language %s (AC7)', (language) => {
+    const texts = TEXTS[language]
 
     beforeEach(async () => {
       await act(async () => {
-        await i18n.changeLanguage('de')
+        await i18n.changeLanguage(language)
       })
     })
 
-    it('given a value and a missing one of the nearest area, when the section is shown, then the whole text is German', async () => {
-      await renderAnswer(hamburgPotentials(potentialOf(64, { relation: 'NEAREST' }), noPotential))
+    it.each<{ name: string; response: BuildingCheckLookupResponse; answer: string; details: string }>([
+      {
+        name: 'both values',
+        response: bothPotentialsResponse,
+        answer: `${texts.air(100)} ${texts.ground(64)}`,
+        details: `${texts.mostAreas} ${texts.note}`,
+      },
+      {
+        name: '0 %',
+        response: hamburgPotentials(potentialOf(0), potentialOf(0)),
+        answer: `${texts.air(0)} ${texts.ground(0)}`,
+        details: texts.note,
+      },
+      {
+        name: '100 % for ground-source and 99 % for air-source',
+        response: hamburgPotentials(potentialOf(100), potentialOf(99)),
+        answer: `${texts.air(99)} ${texts.ground(100)}`,
+        details: texts.note,
+      },
+      {
+        name: 'only the air-source value (AC4)',
+        response: onlyAirSourceResponse,
+        answer: `${texts.air(100)} ${texts.noGround}`,
+        details: `${texts.mostAreas} ${texts.note}`,
+      },
+      {
+        name: 'only the ground-source value (AC4)',
+        response: hamburgPotentials(potentialOf(64), noPotential),
+        answer: `${texts.noAir} ${texts.ground(64)}`,
+        details: texts.note,
+      },
+    ])('AC1 to AC3: given $name, when the section is shown, then shares and "theoretically" are visible, and the details explain them', ({ response, answer, details }) => {
+      renderAnswer(response)
 
-      expect(shownTexts(TITLE_DE)).toEqual([
-        'Diese Adresse liegt in keinem Gebiet dieser Daten. Angezeigt werden die Werte des nächstgelegenen Gebiets.',
-        'Erdwärmepumpe',
-        '64 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden.',
-        'Luftwärmepumpe',
-        'Dazu liegen keine Informationen vor.',
-        'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für das einzelne Gebäude. ' +
-          'Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
-          'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
-        `Quelle: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
-      ])
+      expect(shown(language)).toEqual({ visible: `${answer} ${texts.limits}`, details })
     })
 
-    it('given a failed lookup, when the section is shown, then the error is German', async () => {
+    it('AC4: given no value, when the section is shown, then it says once that there is no information, without anything to open', () => {
+      renderAnswer(noPotentialsResponse)
+
+      expect(shown(language)).toEqual({ visible: texts.noInformation, details: undefined })
+    })
+
+    it.each([
+      { name: 'both values', response: nearestPotentialsResponse, answer: `${texts.air(100)} ${texts.ground(64)}` },
+      {
+        name: 'the only value',
+        response: hamburgPotentials(potentialOf(64, { relation: 'NEAREST' }), noPotential),
+        answer: `${texts.noAir} ${texts.ground(64)}`,
+      },
+      {
+        name: 'one of two values',
+        response: hamburgPotentials(potentialOf(64, { relation: 'NEAREST' }), potentialOf(80)),
+        answer: `${texts.air(80)} ${texts.ground(64)}`,
+      },
+    ])('nearest area: given $name of the nearest area, when the section is shown, then one visible hint says so', ({ response, answer }) => {
+      renderAnswer(response)
+
+      expect(withoutSentence(shown(language).visible, texts.nearest)).toBe(`${answer} ${texts.limits}`)
+    })
+
+    it('AC6: given a failed lookup, when the section is shown, then it only says that the information is unavailable', () => {
       render(<HeatPumpSection lookup={{ status: 'failed' }} />)
 
-      expect(
-        await screen.findByText(
-          'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
-        ),
-      ).toBeInTheDocument()
+      expect(shown(language)).toEqual({ visible: texts.failed, details: undefined })
     })
+  })
+
+  it('AC4: given an answer without the facts, when the section is shown, then it says that there is no information', () => {
+    renderAnswer({ city: 'HAMBURG' })
+
+    expect(shown()).toEqual({ visible: TEXTS.en.noInformation, details: undefined })
+  })
+
+  it('given both values, when the section is shown, then the shares are emphasised and keep number and percent sign together', () => {
+    renderAnswer(bothPotentialsResponse)
+
+    const value = section().querySelector('.answer__value')
+    expect(value?.textContent).toContain('100\u00a0%')
+    expect(value?.textContent).toContain('64\u00a0%')
+  })
+
+  it('given a pending lookup, when the answer arrives, then it replaces "Loading…" in the same live region', () => {
+    const { rerender } = render(<HeatPumpSection lookup={{ status: 'loading' }} />)
+    const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
+    expect(live).toHaveTextContent(TEXTS.en.loading)
+
+    rerender(<HeatPumpSection lookup={{ status: 'answer', response: bothPotentialsResponse }} />)
+
+    expect(live && plainText(live)).toContain(TEXTS.en.ground(64))
+    expect(live).not.toHaveTextContent(TEXTS.en.loading)
+  })
+
+  it('#170: given the section, when it is shown, then its heading has the icon of the heat pump and stands outside of the row that opens', () => {
+    renderAnswer(bothPotentialsResponse)
+
+    const heading = within(section()).getByRole('heading', { level: 2, name: TEXTS.en.title })
+    expect(heading.querySelector('.section-icon')).toHaveAttribute('data-icon', 'heatPump')
+    expect(heading.closest('details')).toBeNull()
   })
 })

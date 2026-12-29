@@ -1,4 +1,4 @@
-// US-306, #141 and #147: the solar section at the end of the result of an address.
+// US-306, #141 and #147: the solar section at the end of the result, before the sources, of an address.
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { SolarPotential } from '../src/api/types.ts'
 import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
@@ -17,8 +17,7 @@ import {
   solarPotentialOf,
 } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
-import { textContrast } from './support/contrast.ts'
-import { overlaps } from './support/layout.ts'
+import { expectTidyLayout, openDetails, scrollTo, sectionOf, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -34,8 +33,9 @@ interface Case {
   readonly name: string
   readonly potential: SolarPotential
   readonly statement: string
-  /** The last text of the section. */
-  readonly end: string
+  /** The credit of the source; undefined if no value is shown. */
+  readonly credit?: string
+  /** Only a suitable roof has details, which hold the link. */
   readonly calculatorLinks: number
 }
 
@@ -45,21 +45,20 @@ const CASES: readonly Case[] = [
     name: 'a building with a potential that is a monument',
     potential: solarPotentialOf(1234.5, 8765.4, { monument: true }),
     statement: 'Up to 1,234.5 kWp possible',
-    end: SOLAR_ATTRIBUTION,
+    credit: SOLAR_ATTRIBUTION,
     calculatorLinks: 1,
   },
   {
     name: 'a building without a suitable roof area',
     potential: noSuitableRoof,
     statement: 'The data show no suitable roof area for this building.',
-    end: SOLAR_ATTRIBUTION,
+    credit: SOLAR_ATTRIBUTION,
     calculatorLinks: 0,
   },
   {
     name: 'no assigned building',
     potential: noSolarPotential,
     statement: NO_INFORMATION,
-    end: NO_INFORMATION,
     calculatorLinks: 0,
   },
 ]
@@ -70,34 +69,33 @@ const HAMBURG_CASES: readonly Case[] = [
     name: 'a building with a potential',
     potential: hamburgSolarPotentialOf(1234.5, 8765.4),
     statement: 'Up to 1,234.5 kWp possible',
-    end: HAMBURG_SOLAR_ATTRIBUTION,
+    credit: HAMBURG_SOLAR_ATTRIBUTION,
     calculatorLinks: 1,
   },
   {
     name: 'a building with a note',
     potential: hamburgSolarWithNote,
     statement: 'Up to 12.5 kWp possible',
-    end: HAMBURG_SOLAR_ATTRIBUTION,
+    credit: HAMBURG_SOLAR_ATTRIBUTION,
     calculatorLinks: 1,
   },
   {
     name: 'a building without a suitable roof area',
     potential: noSuitableHamburgRoof,
     statement: 'The data show no suitable roof area for this building.',
-    end: HAMBURG_SOLAR_ATTRIBUTION,
+    credit: HAMBURG_SOLAR_ATTRIBUTION,
     calculatorLinks: 0,
   },
   {
     name: 'no assigned building',
     potential: noSolarPotential,
     statement: NO_INFORMATION,
-    end: NO_INFORMATION,
     calculatorLinks: 0,
   },
 ]
 
 function solarSection(page: Page): Locator {
-  return page.getByRole('region', { name: 'Solar power from the roof' })
+  return sectionOf(page, 'Solar power from the roof')
 }
 
 async function selectBerlinAddress(page: Page, potential: SolarPotential): Promise<void> {
@@ -115,119 +113,88 @@ async function selectHamburgAddress(page: Page, potential: SolarPotential): Prom
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
 }
 
-function noteButton(page: Page): Locator {
-  return solarSection(page).getByRole('button', { name: 'Note' })
-}
-
-/** Neither the cards nor the credits lie on each other, and no part of the page is wider than its place. */
-async function expectNoOverlap(page: Page): Promise<void> {
-  expect(
-    await overlaps({
-      result: page.locator('.app-card'),
-      map: page.getByRole('region', { name: 'Map view' }),
-      credits: page.locator('.maplibregl-ctrl-attrib'),
-    }),
-  ).toEqual([])
-  for (const selector of ['.result-panel', 'html']) {
-    const hiddenWidth = await page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth)
-    expect(hiddenWidth, selector).toBe(0)
-  }
-}
-
-for (const { name, potential, statement, end, calculatorLinks } of CASES) {
-  test(`given a Berlin address with ${name}, when the user scrolls the result, then the solar section can be read to its end`, async ({ page }) => {
+for (const { name, potential, statement, credit, calculatorLinks } of CASES) {
+  test(`given a Berlin address with ${name}, when the user scrolls the result, then statement and source can be read without opening anything`, async ({ page }) => {
     await selectBerlinAddress(page, potential)
-    await expect(solarSection(page).getByText(statement)).toBeAttached()
-    await expect(solarSection(page).getByRole('link', { name: CALCULATOR_LINK })).toHaveCount(calculatorLinks)
 
-    await page.locator('.result-panel').hover()
-    await page.mouse.wheel(0, 5000)
-
-    await expect(solarSection(page).getByText(end)).toBeInViewport({ ratio: 0.99 })
+    await scrollTo(page, solarSection(page).getByText(statement))
+    const notes = sourcesOf(page).locator('.source-note', { hasText: 'Solar power:' })
+    await expect(notes).toHaveCount(credit === undefined ? 0 : 1)
+    if (credit !== undefined) {
+      await expect(notes).toContainText(credit)
+      await scrollTo(page, notes)
+    }
   })
 
-  test(`given a Berlin address with ${name}, when the result is shown, then the cards and the credits do not overlap and nothing scrolls sideways`, async ({ page }) => {
+  test(`given a Berlin address with ${name}, when all details are open, then the cards and the credits do not overlap and nothing scrolls sideways`, async ({ page }) => {
     await selectBerlinAddress(page, potential)
     await expect(solarSection(page).getByText(statement)).toBeAttached()
+    await expect(solarSection(page).locator('details')).toHaveCount(calculatorLinks)
+    if (calculatorLinks > 0) {
+      await openDetails(solarSection(page))
+    }
 
-    await expectNoOverlap(page)
+    await expect(solarSection(page).getByRole('link', { name: CALCULATOR_LINK })).toHaveCount(calculatorLinks)
+    await expectTidyLayout(page)
   })
 }
 
 test('given a Berlin address with a potential, when the user looks at the calculator link, then it leads to the page of the building in a new tab', async ({ page }) => {
   await selectBerlinAddress(page, solarPotentialOf(12, 82.4))
 
+  await openDetails(solarSection(page))
   const link = solarSection(page).getByRole('link', { name: CALCULATOR_LINK })
   await expect(link).toHaveAttribute('href', SOLAR_CALCULATOR_URL)
   await expect(link).toHaveAttribute('target', '_blank')
 })
 
-for (const { name, potential, statement, end, calculatorLinks } of HAMBURG_CASES) {
-  test(`#147: given a Hamburg address with ${name}, when the user scrolls the result, then the solar section can be read to its end`, async ({ page }) => {
+for (const { name, potential, statement, credit, calculatorLinks } of HAMBURG_CASES) {
+  test(`#147: given a Hamburg address with ${name}, when the user scrolls the result, then statement and source can be read without opening anything`, async ({ page }) => {
     await selectHamburgAddress(page, potential)
-    await expect(solarSection(page).getByText(statement)).toBeAttached()
-    await expect(solarSection(page).getByRole('link', { name: HAMBURG_CALCULATOR_LINK })).toHaveCount(calculatorLinks)
 
-    await page.locator('.result-panel').hover()
-    await page.mouse.wheel(0, 5000)
-
-    await expect(solarSection(page).getByText(end)).toBeInViewport({ ratio: 0.99 })
+    await scrollTo(page, solarSection(page).getByText(statement))
+    const notes = sourcesOf(page).locator('.source-note', { hasText: 'Solar power:' })
+    await expect(notes).toHaveCount(credit === undefined ? 0 : 1)
+    if (credit !== undefined) {
+      await expect(notes).toContainText(credit)
+      await scrollTo(page, notes)
+    }
   })
 
-  test(`#147: given a Hamburg address with ${name}, when the result is shown, then the cards and the credits do not overlap and nothing scrolls sideways`, async ({ page }) => {
+  test(`#147: given a Hamburg address with ${name}, when all details are open, then the cards and the credits do not overlap and nothing scrolls sideways`, async ({ page }) => {
     await selectHamburgAddress(page, potential)
     await expect(solarSection(page).getByText(statement)).toBeAttached()
+    await expect(solarSection(page).locator('details')).toHaveCount(calculatorLinks)
+    if (calculatorLinks > 0) {
+      await openDetails(solarSection(page))
+    }
 
-    await expectNoOverlap(page)
+    await expect(solarSection(page).getByRole('link', { name: HAMBURG_CALCULATOR_LINK })).toHaveCount(calculatorLinks)
+    await expectTidyLayout(page)
   })
 }
 
 test('#147: given a Hamburg address with a potential, when the user looks at the calculator link, then it leads to the page of the building in a new tab', async ({ page }) => {
   await selectHamburgAddress(page, hamburgSolarPotentialOf(12, 82.4))
 
+  await openDetails(solarSection(page))
   const link = solarSection(page).getByRole('link', { name: HAMBURG_CALCULATOR_LINK })
   await expect(link).toHaveAttribute('href', HAMBURG_SOLAR_CALCULATOR_URL)
   await expect(link).toHaveAttribute('target', '_blank')
 })
 
-test('#147: given a building with a note, when the user clicks the note link twice, then the note can be read completely and disappears again', async ({ page }) => {
+test('#147: given a building with a note, when the user opens and closes the details, then the note can be read completely and disappears again', async ({ page }) => {
   await selectHamburgAddress(page, hamburgSolarWithNote)
-  await expect(noteButton(page)).toBeAttached()
-  await expect(solarSection(page).getByText(NOTE)).not.toBeVisible()
+  const note = solarSection(page).getByText(NOTE)
+  await expect(solarSection(page).locator('summary')).toBeAttached()
+  await expect(note).not.toBeVisible()
 
-  await noteButton(page).click()
+  await openDetails(solarSection(page))
 
-  await solarSection(page).getByText(NOTE).scrollIntoViewIfNeeded()
-  await expect(solarSection(page).getByText(NOTE)).toBeInViewport({ ratio: 0.99 })
-  await expectNoOverlap(page)
+  await note.scrollIntoViewIfNeeded()
+  await expect(note).toBeInViewport({ ratio: 0.99 })
 
-  await noteButton(page).click()
+  await solarSection(page).locator('summary').click()
 
-  await expect(solarSection(page).getByText(NOTE)).not.toBeVisible()
-})
-
-test('#147: given a building with a note, when the user looks at the note link, then it is red, underlined and has enough contrast', async ({ page }) => {
-  await selectHamburgAddress(page, hamburgSolarWithNote)
-  await expect(noteButton(page)).toBeAttached()
-
-  const { colour, ratio } = await textContrast(noteButton(page))
-
-  const [red, green, blue] = colour
-  expect(red, `red channel of ${colour.join(', ')}`).toBeGreaterThan(2 * Math.max(green, blue))
-  expect(ratio, `contrast of ${colour.join(', ')}`).toBeGreaterThanOrEqual(4.5)
-  await expect(noteButton(page)).toHaveCSS('text-decoration-line', 'underline')
-})
-
-test('#147: given a building with a note, when the user reaches the note link with the keyboard, then the focus is visible', async ({ page }) => {
-  await selectHamburgAddress(page, hamburgSolarWithNote)
-  await expect(noteButton(page)).toBeAttached()
-  await noteButton(page).focus()
-  await page.keyboard.press('Shift+Tab')
-  await expect(noteButton(page)).not.toBeFocused()
-
-  await page.keyboard.press('Tab')
-
-  await expect(noteButton(page)).toBeFocused()
-  await expect(noteButton(page)).not.toHaveCSS('outline-style', 'none')
-  await expect(noteButton(page)).not.toHaveCSS('outline-width', '0px')
+  await expect(note).not.toBeVisible()
 })

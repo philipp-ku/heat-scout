@@ -106,7 +106,7 @@ test('given the Berlin plan and 2025, when the user selects a Hamburg address, t
   await expectOnlyYear2040(page)
   const marker = page.getByLabel('Selected address')
   await expect(marker).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Heat supply at this address' }).getByRole('article')).toBeAttached()
+  await expect(page.getByRole('region', { name: 'Heat supply' }).getByRole('article')).toBeAttached()
   await expect.poll(() => shareOfAreaColour(page, marker, HAMBURG_COLOUR)).toBeGreaterThan(MOST_OF_THE_MAP)
   await expect.poll(() => coveredCorners(marker)).toEqual([])
 })
@@ -118,7 +118,7 @@ test('#140 AC1, AC2: given a Hamburg address, when the user selects the Berlin p
   await searchField.fill('Jungfernstieg 1')
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
   const marker = page.getByLabel('Selected address')
-  const results = page.getByRole('region', { name: /Heat supply at this address|Heat pumps in this area/ })
+  const results = page.getByRole('region', { name: /Heat supply|Heat pump/ })
   await expect(marker).toBeVisible()
   await expect(results).toHaveCount(2)
 

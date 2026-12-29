@@ -1,141 +1,219 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BuildingCheckLookupResponse, FactSource, HeatPumpHint } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, HeatPumpHint } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
 import {
   type AgeClass,
-  BERLIN_ATTRIBUTION,
   berlinBuildingCheckResponse,
   berlinBuildings,
   type BuildingCategory,
   buildingAgeOf,
-  buildingSource,
   buildingTypeOf,
+  type HeatPumpHintLevel,
+  type HeatPumpHintReason,
   noBuildingAge,
   noBuildingType,
   noGeothermalPermission,
   olderApartmentsHint,
   unknownTypeHint,
 } from '../test/buildingCheckFixtures.ts'
+import { plainText, shownTextsOf, withoutSentence } from '../test/shownTexts.ts'
 import { BuildingSection } from './BuildingSection.tsx'
 import type { HeatNetworkOption } from './heatNetworkOption.ts'
 
-interface Texts {
-  readonly en: string
-  readonly de: string
-}
+type Language = 'en' | 'de'
+type Texts = Readonly<Record<Language, string>>
+
+const LANGUAGES = ['en', 'de'] as const
 
 // The records name every value of the API, so a new value without a test breaks the type check.
 const TYPE_TEXTS: Readonly<Record<BuildingCategory, Texts>> = {
-  DETACHED_HOUSE: { en: 'Mostly single-family houses', de: 'Überwiegend Einfamilienhäuser' },
-  TERRACED_HOUSE: { en: 'Mostly terraced houses', de: 'Überwiegend Reihenhäuser' },
-  APARTMENT_BUILDING: { en: 'Mostly apartment buildings', de: 'Überwiegend Mehrfamilienhäuser' },
-  LARGE_APARTMENT_BUILDING: { en: 'Mostly large apartment buildings', de: 'Überwiegend große Mehrfamilienhäuser' },
+  DETACHED_HOUSE: { en: 'mostly single-family houses', de: 'überwiegend Einfamilienhäuser' },
+  TERRACED_HOUSE: { en: 'mostly terraced houses', de: 'überwiegend Reihenhäuser' },
+  APARTMENT_BUILDING: { en: 'mostly apartment buildings', de: 'überwiegend Mehrfamilienhäuser' },
+  LARGE_APARTMENT_BUILDING: { en: 'mostly large apartment buildings', de: 'überwiegend große Mehrfamilienhäuser' },
   NON_RESIDENTIAL_BUILDING: {
-    en: 'Mostly non-residential buildings',
-    de: 'Überwiegend Gebäude, die nicht zum Wohnen dienen',
+    en: 'mostly non-residential buildings',
+    de: 'überwiegend Gebäude, die nicht zum Wohnen dienen',
   },
-  UNKNOWN: {
-    en: 'The data state the building type as unknown.',
-    de: 'In den Daten ist der Gebäudetyp als unbekannt angegeben.',
-  },
+  UNKNOWN: { en: 'building type unknown according to the data', de: 'Gebäudetyp laut Daten unbekannt' },
 }
+const NO_TYPE: Texts = { en: 'no information on the building type', de: 'keine Informationen zum Gebäudetyp' }
 
 const AGE_TEXTS: Readonly<Record<AgeClass, Texts>> = {
-  BEFORE_1919: { en: 'Mostly before 1919', de: 'Überwiegend vor 1919' },
-  FROM_1919_TO_1948: { en: 'Mostly 1919 to 1948', de: 'Überwiegend 1919 bis 1948' },
-  FROM_1949_TO_1978: { en: 'Mostly 1949 to 1978', de: 'Überwiegend 1949 bis 1978' },
-  FROM_1979_TO_1990: { en: 'Mostly 1979 to 1990', de: 'Überwiegend 1979 bis 1990' },
-  FROM_1991_TO_2000: { en: 'Mostly 1991 to 2000', de: 'Überwiegend 1991 bis 2000' },
-  FROM_2001_TO_2010: { en: 'Mostly 2001 to 2010', de: 'Überwiegend 2001 bis 2010' },
-  FROM_2011_TO_2019: { en: 'Mostly 2011 to 2019', de: 'Überwiegend 2011 bis 2019' },
-  SINCE_2020: { en: 'Mostly 2020 or later', de: 'Überwiegend 2020 oder später' },
+  BEFORE_1919: { en: 'residential buildings mostly before 1919', de: 'Wohngebäude überwiegend vor 1919' },
+  FROM_1919_TO_1948: { en: 'residential buildings mostly 1919 to 1948', de: 'Wohngebäude überwiegend 1919 bis 1948' },
+  FROM_1949_TO_1978: { en: 'residential buildings mostly 1949 to 1978', de: 'Wohngebäude überwiegend 1949 bis 1978' },
+  FROM_1979_TO_1990: { en: 'residential buildings mostly 1979 to 1990', de: 'Wohngebäude überwiegend 1979 bis 1990' },
+  FROM_1991_TO_2000: { en: 'residential buildings mostly 1991 to 2000', de: 'Wohngebäude überwiegend 1991 bis 2000' },
+  FROM_2001_TO_2010: { en: 'residential buildings mostly 2001 to 2010', de: 'Wohngebäude überwiegend 2001 bis 2010' },
+  FROM_2011_TO_2019: { en: 'residential buildings mostly 2011 to 2019', de: 'Wohngebäude überwiegend 2011 bis 2019' },
+  SINCE_2020: { en: 'residential buildings mostly 2020 or later', de: 'Wohngebäude überwiegend 2020 oder später' },
   MIXED: {
-    en: 'Various construction years, no period predominates',
-    de: 'Verschiedene Baujahre, kein Zeitraum überwiegt',
+    en: 'residential buildings of various years, no period predominates',
+    de: 'Wohngebäude aus verschiedenen Jahren, kein Zeitraum überwiegt',
   },
   NO_RESIDENTIAL_BUILDINGS: {
-    en: 'The data list no residential buildings here.',
-    de: 'Die Daten nennen hier keine Wohngebäude.',
+    en: 'no residential buildings listed in the data',
+    de: 'laut Daten keine Wohngebäude',
+  },
+}
+const NO_AGE: Texts = { en: 'no information on the construction period', de: 'keine Informationen zum Baujahr' }
+
+const LEVEL_TEXTS: Readonly<Record<HeatPumpHintLevel, Texts>> = {
+  GOOD_CONDITIONS: { en: 'Good conditions', de: 'Gute Voraussetzungen' },
+  POSSIBLE: { en: 'Possible, needs a closer look', de: 'Möglich, genauere Prüfung nötig' },
+  MORE_COMPLEX: { en: 'Possible, but usually more complex', de: 'Möglich, aber meist aufwendiger' },
+}
+const NO_LEVEL: Texts = { en: 'No assessment possible', de: 'Keine Einschätzung möglich' }
+
+interface ReasonCase {
+  /** The level that the API sends with the reason (R-013). */
+  readonly level?: HeatPumpHintLevel
+  readonly texts: Texts
+}
+
+const REASONS: Readonly<Record<HeatPumpHintReason, ReasonCase>> = {
+  HOUSES_FROM_1979: {
+    level: 'GOOD_CONDITIONS',
+    texts: {
+      en: 'For single-family and terraced houses built from 1979 on, a heat pump is usually a realistic option.',
+      de: 'Bei Einfamilien- und Reihenhäusern ab 1979 ist eine Wärmepumpe meist eine realistische Möglichkeit.',
+    },
+  },
+  HOUSES_OLDER_OR_MIXED_AGE: {
+    level: 'GOOD_CONDITIONS',
+    texts: {
+      en:
+        'For single-family and terraced houses built before 1979 or in various years, a heat pump is usually a ' +
+        'realistic option. Have the radiators and the flow temperature checked first.',
+      de:
+        'Bei Einfamilien- und Reihenhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ' +
+        'ist eine Wärmepumpe meist eine realistische Möglichkeit. ' +
+        'Heizkörper und Vorlauftemperatur sollten zuerst geprüft werden.',
+    },
+  },
+  APARTMENTS_FROM_1979: {
+    level: 'POSSIBLE',
+    texts: {
+      en: 'For apartment buildings built from 1979 on, a heat pump is possible, but the building needs a closer look.',
+      de: 'Bei Mehrfamilienhäusern ab 1979 ist eine Wärmepumpe möglich, das Gebäude muss aber genauer geprüft werden.',
+    },
+  },
+  APARTMENTS_OLDER_OR_MIXED_AGE: {
+    level: 'MORE_COMPLEX',
+    texts: {
+      en:
+        'For apartment buildings built before 1979 or in various years, a heat pump is possible, but usually needs ' +
+        'more planning. Have the individual case checked.',
+      de:
+        'Bei Mehrfamilienhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ' +
+        'ist eine Wärmepumpe möglich, braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
+    },
+  },
+  NON_RESIDENTIAL_BUILDINGS: {
+    texts: {
+      en: 'Most buildings here are non-residential. These data do not support an assessment for them.',
+      de:
+        'Hier stehen überwiegend Gebäude, die nicht zum Wohnen dienen. ' +
+        'Für sie lässt sich aus diesen Daten keine Einschätzung ableiten.',
+    },
+  },
+  BUILDING_TYPE_UNKNOWN: {
+    texts: {
+      en: 'The building type is not known. No assessment is possible without it.',
+      de: 'Der Gebäudetyp ist nicht bekannt. Ohne ihn ist keine Einschätzung möglich.',
+    },
+  },
+  BUILDING_AGE_UNKNOWN: {
+    texts: {
+      en: 'The construction period of the residential buildings is not known. No assessment is possible without it.',
+      de: 'Das Baujahr der Wohngebäude ist nicht bekannt. Ohne diese Angabe ist keine Einschätzung möglich.',
+    },
   },
 }
 
-const TYPE_CASES = (Object.keys(TYPE_TEXTS) as BuildingCategory[]).map((value) => ({ value, ...TYPE_TEXTS[value] }))
-const AGE_CASES = (Object.keys(AGE_TEXTS) as AgeClass[]).map((value) => ({ value, ...AGE_TEXTS[value] }))
-
-const TITLE = 'Buildings in this block'
-const TYPE = 'Building type'
-const AGE = 'Construction period of the residential buildings'
-const TYPE_VALUE = TYPE_TEXTS.LARGE_APARTMENT_BUILDING.en
-const AGE_VALUE = AGE_TEXTS.FROM_1949_TO_1978.en
-const NO_INFORMATION = 'No information is available.'
-const NEAREST_HINT = 'This address is not in any block of these data. The value is that of the nearest block.'
-const NOTE =
-  'The information describes the whole block. Single buildings may be of a different type or age.'
-const LOADING = 'Loading…'
-const FAILED = 'The information on the buildings is currently unavailable. Please try again later.'
-
-// The texts of the other levels and reasons are tested with HeatPumpHint.
-const HINT_TITLE = 'Assessment for a heat pump'
-const OLDER_APARTMENTS_HINT = [
-  HINT_TITLE,
-  'Possible, but usually more complex',
-  'Mostly apartment buildings, built before 1979 or in various years: a heat pump is possible, but usually needs ' +
-    'more planning. Have the individual case checked.',
-]
-const UNKNOWN_TYPE_HINT = [
-  HINT_TITLE,
-  'No assessment possible',
-  'The building type is not known. No assessment is possible without it. ' +
-    'This does not mean that a heat pump is unsuitable.',
-]
-const UNKNOWN_AGE_HINT = [
-  HINT_TITLE,
-  'No assessment possible',
-  'The construction period of the residential buildings is not known. No assessment is possible without it. ' +
-    'This does not mean that a heat pump is unsuitable.',
-]
-const EXISTING_NETWORK = 'A connection to the existing heat network may also be an alternative.'
-const PLANNED_NETWORK = 'A connection to the planned heat network may also be an alternative.'
-const ORIENTATION =
-  'This assessment is for orientation and is not advice. ' +
-  'MyHeatPlan derives it from building type and construction period with its own rules.'
-
-const TITLE_DE = 'Gebäude in diesem Baublock'
-const TYPE_DE = 'Gebäudetyp'
-const AGE_DE = 'Baujahr der Wohngebäude'
-const NOTE_DE =
-  'Die Angaben beschreiben den ganzen Baublock. ' +
-  'Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.'
-
-/** Stands for a source note in the shown texts; its content has tests of its own. */
-const SOURCE = '(source)'
-const SOURCE_CODES = /\b(EFH|RH|MFH|GMH|NWG|Unbekannt)\b/
-
-function section(name = TITLE): HTMLElement {
-  return screen.getByRole('region', { name })
+const NETWORK: Readonly<Record<HeatNetworkOption, Texts>> = {
+  existing: {
+    en: 'A connection to the existing heat network may also be an alternative.',
+    de: 'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
+  },
+  planned: {
+    en: 'A connection to the planned heat network may also be an alternative.',
+    de: 'Auch ein Anschluss an das geplante Wärmenetz kann eine Alternative sein.',
+  },
 }
 
-function textsOf(elements: Iterable<Element>): string[] {
-  return [...elements].map((element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim())
+const TEXTS = {
+  en: {
+    title: 'Heat pump',
+    block: 'In this block:',
+    notUnsuitable: 'This does not mean that a heat pump is unsuitable.',
+    ownRules:
+      'MyHeatPlan derives this assessment from building type and construction period with its own rules. ' +
+      'Single buildings in the block may differ.',
+    nearest: 'This address is not in any block of these data. The information is for the nearest block.',
+    nearestType: 'The building type is that of the nearest block.',
+    nearestAge: 'The construction period is that of the nearest block.',
+    loading: 'Loading…',
+    failed: 'The information on heat pumps is currently unavailable. Please try again later.',
+  },
+  de: {
+    title: 'Wärmepumpe',
+    block: 'Im Baublock:',
+    notUnsuitable: 'Das heißt nicht, dass eine Wärmepumpe ungeeignet ist.',
+    ownRules:
+      'MyHeatPlan leitet die Einschätzung nach eigenen Regeln aus Gebäudetyp und Baujahr ab. ' +
+      'Einzelne Gebäude im Baublock können abweichen.',
+    nearest: 'Diese Adresse liegt in keinem Block dieser Daten. Die Angaben gelten für den nächstgelegenen Block.',
+    nearestType: 'Der Gebäudetyp gilt für den nächstgelegenen Block.',
+    nearestAge: 'Das Baujahr gilt für den nächstgelegenen Block.',
+    loading: 'Wird geladen …',
+    failed: 'Die Angaben zu Wärmepumpen sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
+  },
+} as const
+
+const TYPE_CASES = (Object.keys(TYPE_TEXTS) as BuildingCategory[]).map((value) => ({ value }))
+const AGE_CASES = (Object.keys(AGE_TEXTS) as AgeClass[]).map((value) => ({ value }))
+const HINT_CASES = (Object.keys(REASONS) as HeatPumpHintReason[]).map((reason) => {
+  const { level, texts } = REASONS[reason]
+  const hint: HeatPumpHint = level ? { level, reason } : { reason }
+  return { reason, hint, texts }
+})
+const LEVEL_CASES = HINT_CASES.flatMap(({ hint, ...rest }) => (hint.level ? [{ ...rest, hint, level: hint.level }] : []))
+const NO_LEVEL_CASES = HINT_CASES.filter(({ hint }) => hint.level === undefined)
+
+const HEAT_NETWORKS = ['existing', 'planned', undefined] as const
+/** Codes of the source and of the API, which no user should read. */
+const CODES = /\b(EFH|RH|MFH|GMH|NWG|Unbekannt)\b|[A-Z]+_[A-Z0-9]+|\bPOSSIBLE\b/
+
+const LARGE_BUILDINGS = buildingTypeOf('LARGE_APARTMENT_BUILDING')
+const POST_WAR = buildingAgeOf('FROM_1949_TO_1978')
+
+function section(language: Language = 'en'): HTMLElement {
+  return screen.getByRole('region', { name: TEXTS[language].title })
 }
 
-/** The headings of the facts and all paragraphs in the order in which they are read. */
-function shownTexts(name?: string): string[] {
-  return textsOf(section(name).querySelectorAll('h3, p')).map((text) =>
-    /^(Source|Quelle):/.test(text) ? SOURCE : text,
-  )
+function shown(language: Language = 'en') {
+  return shownTextsOf(section(language))
 }
 
-function sourceNotes(): string[] {
-  return textsOf(section().querySelectorAll('p')).filter((text) => text.startsWith('Source:'))
-}
-
-async function renderAnswer(response: BuildingCheckLookupResponse, heatNetwork?: HeatNetworkOption): Promise<void> {
+function renderAnswer(response: BuildingCheckLookupResponse, heatNetwork?: HeatNetworkOption): void {
   render(<BuildingSection lookup={{ status: 'answer', response }} heatNetwork={heatNetwork} />)
-  await screen.findAllByRole('heading', { level: 3 })
 }
 
+/** Renders large apartment buildings of the post-war period with the given hint. */
+function renderHint(hint: HeatPumpHint | undefined, heatNetwork?: HeatNetworkOption): void {
+  renderAnswer(berlinBuildings(LARGE_BUILDINGS, POST_WAR, noGeothermalPermission, hint), heatNetwork)
+}
+
+function blockLine(type: Texts, age: Texts, language: Language): string {
+  return `${TEXTS[language].block} ${type[language]}, ${age[language]}`
+}
+
+const BLOCK = { type: TYPE_TEXTS.LARGE_APARTMENT_BUILDING, age: AGE_TEXTS.FROM_1949_TO_1978 }
+
+// The criteria numbers are those of US-302 (#106) and US-303 (#109).
 describe('BuildingSection', () => {
   afterEach(async () => {
     await act(async () => {
@@ -143,298 +221,190 @@ describe('BuildingSection', () => {
     })
   })
 
-  describe('AC1 and AC3: values in plain language', () => {
-    it.each(TYPE_CASES)('given the building type $value, when the section is shown, then it says "$en" without a source code', async ({ value, en }) => {
-      await renderAnswer(berlinBuildings(buildingTypeOf(value), buildingAgeOf('FROM_1949_TO_1978')))
+  describe.each(LANGUAGES)('given the language %s (#106 AC6, #109 AC6)', (language) => {
+    const texts = TEXTS[language]
 
-      expect(shownTexts()).toEqual([TYPE, en, AGE, AGE_VALUE, NOTE, SOURCE])
-      expect(section()).not.toHaveTextContent(SOURCE_CODES)
-      expect(section()).not.toHaveTextContent(value)
+    beforeEach(async () => {
+      await act(async () => {
+        await i18n.changeLanguage(language)
+      })
     })
 
-    it.each(AGE_CASES)('given the age class $value, when the section is shown, then it says "$en"', async ({ value, en }) => {
-      await renderAnswer(berlinBuildings(buildingTypeOf('LARGE_APARTMENT_BUILDING'), buildingAgeOf(value)))
+    it.each(TYPE_CASES)('#106 AC1, AC2, AC3: given the building type $value, when the section is shown, then the line about the block names it without a code', ({ value }) => {
+      renderAnswer(berlinBuildings(buildingTypeOf(value), POST_WAR, noGeothermalPermission, olderApartmentsHint))
 
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, AGE, en, NOTE, SOURCE])
-      expect(section()).not.toHaveTextContent(value)
-    })
-
-    it('given mostly non-residential buildings with an age class, when the section is shown, then both values are shown as stated and the age names the residential buildings', async () => {
-      await renderAnswer(berlinBuildings(buildingTypeOf('NON_RESIDENTIAL_BUILDING'), buildingAgeOf('BEFORE_1919')))
-
-      expect(shownTexts()).toEqual([
-        'Building type',
-        'Mostly non-residential buildings',
-        'Construction period of the residential buildings',
-        'Mostly before 1919',
-        NOTE,
-        SOURCE,
-      ])
-    })
-
-    it('given an unknown type and no age, when the section is shown, then "unknown" differs from "no information"', async () => {
-      await renderAnswer(berlinBuildings(buildingTypeOf('UNKNOWN'), noBuildingAge))
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_TEXTS.UNKNOWN.en, AGE, NO_INFORMATION, NOTE, SOURCE])
-    })
-  })
-
-  describe('AC2: block, not building', () => {
-    it('given both values, when the section is shown, then one note after them says that they describe the block', async () => {
-      await renderAnswer(berlinBuildingCheckResponse)
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, AGE, AGE_VALUE, ...OLDER_APARTMENTS_HINT, ORIENTATION, NOTE, SOURCE])
-    })
-  })
-
-  describe('AC4: missing values', () => {
-    it('given only the age, when the section is shown, then the type says that no information is available', async () => {
-      await renderAnswer(berlinBuildings(noBuildingType, buildingAgeOf('FROM_1949_TO_1978')))
-
-      expect(shownTexts()).toEqual([TYPE, NO_INFORMATION, AGE, AGE_VALUE, NOTE, SOURCE])
-    })
-
-    it('given only the type, when the section is shown, then the age says that no information is available', async () => {
-      await renderAnswer(berlinBuildings(buildingTypeOf('LARGE_APARTMENT_BUILDING'), noBuildingAge))
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, AGE, NO_INFORMATION, NOTE, SOURCE])
-    })
-
-    it.each<{ name: string; response: BuildingCheckLookupResponse }>([
-      { name: 'no value', response: berlinBuildings(noBuildingType, noBuildingAge) },
-      { name: 'an answer without the facts', response: { city: 'BERLIN' } },
-    ])('given $name, when the section is shown, then both facts say so and there is neither note nor source', async ({ response }) => {
-      await renderAnswer(response)
-
-      expect(shownTexts()).toEqual([TYPE, NO_INFORMATION, AGE, NO_INFORMATION])
-    })
-  })
-
-  describe('nearest block', () => {
-    const nearest = { relation: 'NEAREST' } as const
-
-    it('given only the type of the nearest block, when the section is shown, then the hint follows the type', async () => {
-      await renderAnswer(
-        berlinBuildings(buildingTypeOf('LARGE_APARTMENT_BUILDING', nearest), buildingAgeOf('FROM_1949_TO_1978')),
+      expect(shown(language).visible).toBe(
+        `${LEVEL_TEXTS.MORE_COMPLEX[language]} ${blockLine(TYPE_TEXTS[value], BLOCK.age, language)}`,
       )
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, NEAREST_HINT, AGE, AGE_VALUE, NOTE, SOURCE])
+      expect(section(language)).not.toHaveTextContent(CODES)
+      expect(section(language)).not.toHaveTextContent(value)
     })
 
-    it('given only the age of the nearest block, when the section is shown, then the hint follows the age', async () => {
-      await renderAnswer(
-        berlinBuildings(buildingTypeOf('LARGE_APARTMENT_BUILDING'), buildingAgeOf('FROM_1949_TO_1978', nearest)),
+    it.each(AGE_CASES)('#106 AC1, AC2, AC3: given the age class $value, when the section is shown, then the line about the block names it for the residential buildings', ({ value }) => {
+      renderAnswer(berlinBuildings(LARGE_BUILDINGS, buildingAgeOf(value), noGeothermalPermission, olderApartmentsHint))
+
+      expect(shown(language).visible).toBe(
+        `${LEVEL_TEXTS.MORE_COMPLEX[language]} ${blockLine(BLOCK.type, AGE_TEXTS[value], language)}`,
       )
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, AGE, AGE_VALUE, NEAREST_HINT, NOTE, SOURCE])
+      expect(section(language)).not.toHaveTextContent(value)
     })
 
-    it('given both values of the nearest block, when the section is shown, then the hint follows each value', async () => {
-      await renderAnswer(
+    it.each([
+      { name: 'only the age', type: noBuildingType, age: POST_WAR, texts: { type: NO_TYPE, age: BLOCK.age } },
+      { name: 'only the type', type: LARGE_BUILDINGS, age: noBuildingAge, texts: { type: BLOCK.type, age: NO_AGE } },
+      {
+        name: 'a type stated as unknown and no age',
+        type: buildingTypeOf('UNKNOWN'),
+        age: noBuildingAge,
+        texts: { type: TYPE_TEXTS.UNKNOWN, age: NO_AGE },
+      },
+    ])('#106 AC4: given $name, when the section is shown, then the line about the block says what is missing', ({ type, age, texts: expected }) => {
+      renderAnswer(berlinBuildings(type, age))
+
+      expect(shown(language)).toEqual({
+        visible: `${NO_LEVEL[language]} ${blockLine(expected.type, expected.age, language)}`,
+        details: undefined,
+      })
+    })
+
+    it.each(LEVEL_CASES)('#109 AC1, AC3: given $reason, when the section is shown, then the level is visible and its reason and the own rules of MyHeatPlan are in the details', ({ hint, level, texts: reasonTexts }) => {
+      renderHint(hint)
+
+      expect(shown(language)).toEqual({
+        visible: `${LEVEL_TEXTS[level][language]} ${blockLine(BLOCK.type, BLOCK.age, language)}`,
+        details: `${reasonTexts[language]} ${texts.ownRules}`,
+      })
+      expect(section(language)).not.toHaveTextContent(CODES)
+    })
+
+    it.each(NO_LEVEL_CASES)('#109 AC4: given $reason without a level, when the section is shown, then it says why and that this does not mean unsuitable, without anything to open', ({ hint, texts: reasonTexts }) => {
+      renderHint(hint)
+
+      expect(shown(language)).toEqual({
+        visible: [
+          NO_LEVEL[language],
+          blockLine(BLOCK.type, BLOCK.age, language),
+          reasonTexts[language],
+          texts.notUnsuitable,
+        ].join(' '),
+        details: undefined,
+      })
+      expect(section(language)).not.toHaveTextContent(CODES)
+    })
+
+    it.each(['existing', 'planned'] as const)('#109 AC7: given a level and a heat network that is %s, when the section is shown, then the details name the network after the reason', (heatNetwork) => {
+      renderHint({ level: 'POSSIBLE', reason: 'APARTMENTS_FROM_1979' }, heatNetwork)
+
+      expect(shown(language).details).toBe(
+        [REASONS.APARTMENTS_FROM_1979.texts[language], NETWORK[heatNetwork][language], texts.ownRules].join(' '),
+      )
+    })
+
+    it.each([
+      { name: 'both values', type: 'NEAREST', age: 'NEAREST', hint: texts.nearest },
+      { name: 'only the type', type: 'NEAREST', age: 'CONTAINS', hint: texts.nearestType },
+      { name: 'only the age', type: 'CONTAINS', age: 'NEAREST', hint: texts.nearestAge },
+    ] as const)('nearest block: given $name of the nearest block, when the section is shown, then one visible hint says so', ({ type, age, hint }) => {
+      renderAnswer(
         berlinBuildings(
-          buildingTypeOf('LARGE_APARTMENT_BUILDING', nearest),
-          buildingAgeOf('FROM_1949_TO_1978', nearest),
-        ),
-      )
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, NEAREST_HINT, AGE, AGE_VALUE, NEAREST_HINT, NOTE, SOURCE])
-    })
-  })
-
-  describe('source', () => {
-    it('given two values of the same source, when the section is shown, then attribution, license and data date are shown once', async () => {
-      await renderAnswer(berlinBuildingCheckResponse)
-
-      const notes = sourceNotes()
-      expect(notes).toHaveLength(1)
-      expect(notes[0]).toContain(BERLIN_ATTRIBUTION)
-      expect(notes[0]).toContain('Data retrieved on 25 December 2026.')
-      expect(section().querySelectorAll(`a[href="${buildingSource.licenseUrl}"]`)).toHaveLength(1)
-    })
-
-    it('given two values with different data dates, when the section is shown, then each source is shown', async () => {
-      const olderSource: FactSource = { ...buildingSource, dataDate: '2026-11-02' }
-      await renderAnswer(
-        berlinBuildings(
-          buildingTypeOf('LARGE_APARTMENT_BUILDING'),
-          buildingAgeOf('FROM_1949_TO_1978', { source: olderSource }),
-        ),
-      )
-
-      expect(shownTexts().slice(-3)).toEqual([NOTE, SOURCE, SOURCE])
-      const [first, second] = sourceNotes()
-      expect(first).toContain('Data retrieved on 25 December 2026.')
-      expect(second).toContain('Data retrieved on 2 November 2026.')
-    })
-  })
-
-  // The criteria numbers below are those of #109.
-  describe('#109: heat pump hint', () => {
-    const unknownAgeHint: HeatPumpHint = { reason: 'BUILDING_AGE_UNKNOWN' }
-    const olderApartments = [buildingTypeOf('LARGE_APARTMENT_BUILDING'), buildingAgeOf('FROM_1949_TO_1978')] as const
-
-    it.each<{ heatNetwork: HeatNetworkOption; sentence: string }>([
-      { heatNetwork: 'existing', sentence: EXISTING_NETWORK },
-      { heatNetwork: 'planned', sentence: PLANNED_NETWORK },
-    ])('given a level and a heat network that is $heatNetwork (AC2, AC3, AC7), when the section is shown, then type, age, hint, network, orientation, note and source follow each other', async ({ heatNetwork, sentence }) => {
-      await renderAnswer(berlinBuildingCheckResponse, heatNetwork)
-
-      expect(shownTexts()).toEqual([
-        TYPE,
-        TYPE_VALUE,
-        AGE,
-        AGE_VALUE,
-        ...OLDER_APARTMENTS_HINT,
-        sentence,
-        ORIENTATION,
-        NOTE,
-        SOURCE,
-      ])
-    })
-
-    it('given values of the nearest block (AC2), when the section is shown, then the hint follows both values with their own hints', async () => {
-      const nearest = { relation: 'NEAREST' } as const
-      await renderAnswer(
-        berlinBuildings(
-          buildingTypeOf('LARGE_APARTMENT_BUILDING', nearest),
-          buildingAgeOf('FROM_1949_TO_1978', nearest),
+          buildingTypeOf('LARGE_APARTMENT_BUILDING', { relation: type }),
+          buildingAgeOf('FROM_1949_TO_1978', { relation: age }),
           noGeothermalPermission,
           olderApartmentsHint,
         ),
       )
 
-      expect(shownTexts()).toEqual([
-        TYPE,
-        TYPE_VALUE,
-        NEAREST_HINT,
-        AGE,
-        AGE_VALUE,
-        NEAREST_HINT,
-        ...OLDER_APARTMENTS_HINT,
-        ORIENTATION,
-        NOTE,
-        SOURCE,
-      ])
+      expect(withoutSentence(shown(language).visible, hint)).toBe(
+        `${LEVEL_TEXTS.MORE_COMPLEX[language]} ${blockLine(BLOCK.type, BLOCK.age, language)}`,
+      )
     })
 
-    it.each<{ name: string; response: BuildingCheckLookupResponse; expected: readonly string[] }>([
-      {
-        name: 'a type stated as unknown',
-        response: berlinBuildings(
-          buildingTypeOf('UNKNOWN'),
-          buildingAgeOf('FROM_1949_TO_1978'),
-          noGeothermalPermission,
-          unknownTypeHint,
-        ),
-        expected: [TYPE, TYPE_TEXTS.UNKNOWN.en, AGE, AGE_VALUE, ...UNKNOWN_TYPE_HINT, NOTE, SOURCE],
-      },
-      {
-        name: 'a missing type',
-        response: berlinBuildings(
-          noBuildingType,
-          buildingAgeOf('FROM_1949_TO_1978'),
-          noGeothermalPermission,
-          unknownTypeHint,
-        ),
-        expected: [TYPE, NO_INFORMATION, AGE, AGE_VALUE, ...UNKNOWN_TYPE_HINT, NOTE, SOURCE],
-      },
-      {
-        name: 'a missing age',
-        response: berlinBuildings(
-          buildingTypeOf('LARGE_APARTMENT_BUILDING'),
-          noBuildingAge,
-          noGeothermalPermission,
-          unknownAgeHint,
-        ),
-        expected: [TYPE, TYPE_VALUE, AGE, NO_INFORMATION, ...UNKNOWN_AGE_HINT, NOTE, SOURCE],
-      },
-    ])('given $name (AC2, AC4), when the section is shown, then the reason for the missing level stands between the values and their source', async ({ response, expected }) => {
-      await renderAnswer(response, 'existing')
+    it('given a failed lookup, when the section is shown, then it only says that the information is unavailable', () => {
+      render(<BuildingSection lookup={{ status: 'failed' }} heatNetwork={undefined} />)
 
-      expect(shownTexts()).toEqual(expected)
-      expect(sourceNotes()[0]).toContain('Data retrieved on 25 December 2026.')
-    })
-
-    it('given no value at all (AC4), when the section is shown, then the reason is stated without note and source', async () => {
-      await renderAnswer(berlinBuildings(noBuildingType, noBuildingAge, noGeothermalPermission, unknownTypeHint))
-
-      expect(shownTexts()).toEqual([TYPE, NO_INFORMATION, AGE, NO_INFORMATION, ...UNKNOWN_TYPE_HINT])
-    })
-
-    it('given an answer without a hint, when the section is shown, then there is no hint block, even with a heat network', async () => {
-      await renderAnswer(berlinBuildings(...olderApartments), 'existing')
-
-      expect(shownTexts()).toEqual([TYPE, TYPE_VALUE, AGE, AGE_VALUE, NOTE, SOURCE])
+      expect(shown(language)).toEqual({ visible: texts.failed, details: undefined })
     })
   })
 
-  describe('states', () => {
-    it('given a pending lookup, when the section is shown, then it says "Loading…" in a live region until the answer arrives', async () => {
-      const { rerender } = render(<BuildingSection lookup={{ status: 'loading' }} heatNetwork={undefined} />)
+  it.each([
+    {
+      name: 'the type',
+      response: berlinBuildings(buildingTypeOf('LARGE_APARTMENT_BUILDING', { relation: 'NEAREST' }), noBuildingAge),
+      line: blockLine(BLOCK.type, NO_AGE, 'en'),
+    },
+    {
+      name: 'the age',
+      response: berlinBuildings(noBuildingType, buildingAgeOf('FROM_1949_TO_1978', { relation: 'NEAREST' })),
+      line: blockLine(NO_TYPE, BLOCK.age, 'en'),
+    },
+  ])('nearest block: given $name of the nearest block as the only value, when the section is shown, then the hint is the one for all shown values', ({ response, line }) => {
+    renderAnswer(response)
 
-      const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
-      expect(live).toHaveTextContent(LOADING)
+    expect(withoutSentence(shown().visible, TEXTS.en.nearest)).toBe(`${NO_LEVEL.en} ${line}`)
+  })
 
-      rerender(<BuildingSection lookup={{ status: 'answer', response: berlinBuildingCheckResponse }} heatNetwork={undefined} />)
-      expect(await within(live!).findByRole('heading', { level: 3, name: TYPE })).toBeInTheDocument()
-      expect(screen.queryByText(LOADING)).not.toBeInTheDocument()
-    })
+  it('#109 AC4: given neither type nor age but a reason, when the section is shown, then there is no line about the block', () => {
+    renderAnswer(berlinBuildings(noBuildingType, noBuildingAge, noGeothermalPermission, unknownTypeHint))
 
-    it('given a failed lookup, when the section is shown, then it only says that the information is unavailable', async () => {
-      render(<BuildingSection lookup={{ status: 'failed' }} heatNetwork={undefined} />)
-
-      await screen.findByText(FAILED)
-      expect(shownTexts()).toEqual([FAILED])
-    })
-
-    it('given the section, when it is shown, then its heading names it', async () => {
-      await renderAnswer(berlinBuildingCheckResponse)
-
-      expect(within(section()).getByRole('heading', { level: 2, name: TITLE })).toBeInTheDocument()
+    expect(shown()).toEqual({
+      visible: `${NO_LEVEL.en} ${REASONS.BUILDING_TYPE_UNKNOWN.texts.en} ${TEXTS.en.notUnsuitable}`,
+      details: undefined,
     })
   })
 
-  describe('AC6: German', () => {
-    beforeEach(async () => {
-      await act(async () => {
-        await i18n.changeLanguage('de')
-      })
-    })
+  it.each<{ name: string; response: BuildingCheckLookupResponse }>([
+    { name: 'no value', response: berlinBuildings(noBuildingType, noBuildingAge) },
+    { name: 'an answer without the facts', response: { city: 'BERLIN' } },
+  ])('#106 AC4: given $name and no hint, when the section is shown, then it only says that no assessment is possible', ({ response }) => {
+    renderAnswer(response, 'existing')
 
-    it.each(TYPE_CASES)('given the building type $value, when the section is shown, then it says "$de"', async ({ value, de }) => {
-      await renderAnswer(berlinBuildings(buildingTypeOf(value), buildingAgeOf('MIXED')))
+    expect(shown()).toEqual({ visible: NO_LEVEL.en, details: undefined })
+  })
 
-      expect(shownTexts(TITLE_DE)).toEqual([TYPE_DE, de, AGE_DE, AGE_TEXTS.MIXED.de, NOTE_DE, SOURCE])
-    })
+  it.each(LEVEL_CASES)('#109 AC7: given $reason, when the heat network differs, then the visible level stays the same', ({ hint, level }) => {
+    for (const heatNetwork of HEAT_NETWORKS) {
+      const { unmount } = render(
+        <BuildingSection
+          lookup={{ status: 'answer', response: berlinBuildings(LARGE_BUILDINGS, POST_WAR, noGeothermalPermission, hint) }}
+          heatNetwork={heatNetwork}
+        />,
+      )
+      expect(shown().visible).toBe(`${LEVEL_TEXTS[level].en} ${blockLine(BLOCK.type, BLOCK.age, 'en')}`)
+      unmount()
+    }
+  })
 
-    it.each(AGE_CASES)('given the age class $value, when the section is shown, then it says "$de"', async ({ value, de }) => {
-      await renderAnswer(berlinBuildings(buildingTypeOf('TERRACED_HOUSE'), buildingAgeOf(value)))
+  it.each([...NO_LEVEL_CASES, { reason: 'no hint', hint: undefined }])('#109 AC7: given $reason and a heat network, when the section is shown, then the network is not named', ({ hint }) => {
+    renderHint(hint, 'existing')
 
-      expect(shownTexts(TITLE_DE)).toEqual([TYPE_DE, TYPE_TEXTS.TERRACED_HOUSE.de, AGE_DE, de, NOTE_DE, SOURCE])
-    })
+    expect(shown().visible).toContain(NO_LEVEL.en)
+    expect(section()).not.toHaveTextContent(/heat network/i)
+  })
 
-    it('given a value of the nearest block and a missing one, when the section is shown, then hint and missing value are German', async () => {
-      await renderAnswer(berlinBuildings(noBuildingType, buildingAgeOf('SINCE_2020', { relation: 'NEAREST' })))
+  it.each(LEVEL_CASES)('#109 AC5: given $reason, when the section is shown, then the level is emphasised text without a colour of its own', ({ hint, level }) => {
+    renderHint(hint)
 
-      expect(shownTexts(TITLE_DE)).toEqual([
-        TYPE_DE,
-        'Dazu liegen keine Informationen vor.',
-        AGE_DE,
-        AGE_TEXTS.SINCE_2020.de,
-        'Diese Adresse liegt in keinem Block dieser Daten. Der Wert gilt für den nächstgelegenen Block.',
-        NOTE_DE,
-        SOURCE,
-      ])
-    })
+    const value = section().querySelector('.answer__value')
+    expect(value && plainText(value)).toBe(LEVEL_TEXTS[level].en)
+    expect(section().querySelectorAll('[style]')).toHaveLength(0)
+  })
 
-    it('given a failed lookup, when the section is shown, then the error is German', async () => {
-      render(<BuildingSection lookup={{ status: 'failed' }} heatNetwork={undefined} />)
+  it('given a pending lookup, when the answer arrives, then it replaces "Loading…" in the same live region', () => {
+    const { rerender } = render(<BuildingSection lookup={{ status: 'loading' }} heatNetwork={undefined} />)
+    const live = section().querySelector<HTMLElement>('[aria-live="polite"]')
+    expect(live).toHaveTextContent(TEXTS.en.loading)
 
-      expect(
-        await screen.findByText(
-          'Die Angaben zu den Gebäuden sind derzeit nicht verfügbar. Bitte später noch einmal versuchen.',
-        ),
-      ).toBeInTheDocument()
-    })
+    rerender(<BuildingSection lookup={{ status: 'answer', response: berlinBuildingCheckResponse }} heatNetwork={undefined} />)
+
+    expect(live).toHaveTextContent(LEVEL_TEXTS.MORE_COMPLEX.en)
+    expect(live).not.toHaveTextContent(TEXTS.en.loading)
+  })
+
+  it('#170: given the section, when it is shown, then its heading has the icon of the heat pump and stands outside of the row that opens', () => {
+    renderAnswer(berlinBuildingCheckResponse)
+
+    const heading = within(section()).getByRole('heading', { level: 2, name: TEXTS.en.title })
+    expect(heading.querySelector('.section-icon')).toHaveAttribute('data-icon', 'heatPump')
+    expect(heading.closest('details')).toBeNull()
   })
 })

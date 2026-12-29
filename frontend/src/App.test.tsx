@@ -29,12 +29,16 @@ import { type FakeMap, fakeMaps, type FakePoint, resetFakeMaps } from './test/fa
 import { type AreaProperties, areaFills, berlinTileArea, hamburgTileArea, HATCHED, solid } from './test/heatSupplyMap.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from './test/lookupFixtures.ts'
 import { spyOnConsoleAndStorage } from './test/privacySpies.ts'
+import { plainText, shownTextsOf } from './test/shownTexts.ts'
 import { advanceTime, flushPromises, passDebounce } from './test/timers.ts'
 
 const LOOKUP_URL = '/api/v1/heat-supply-areas/lookup'
 const BUILDING_CHECK_URL = '/api/v1/building-check/lookup'
-const HEAT_PUMPS = 'Heat pumps in this area'
-const BUILDINGS = 'Buildings in this block'
+const HEAT_SUPPLY = 'Heat supply'
+// The section of both cities; its content depends on the city.
+const HEAT_PUMP = 'Heat pump'
+const HAMBURG_HEAT_PUMP_VALUE = /64 % of the buildings/
+const BERLIN_BUILDINGS = /mostly large apartment buildings, residential buildings mostly 1949 to 1978/
 const BERLIN_LEAD = 'There is already a heat network in this area (district heating).'
 
 vi.mock('maplibre-gl', () => import('./test/fakeMaplibre.ts'))
@@ -49,9 +53,8 @@ function buildingCheckAnswer(request: unknown) {
 function expectNoAddress(): void {
   expect(screen.getByRole('combobox', { name: 'Address' })).toHaveValue('')
   expect(fakeMaps[0].markers).toEqual([])
-  expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: BUILDINGS })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: HEAT_SUPPLY })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: HEAT_PUMP })).not.toBeInTheDocument()
 }
 
 describe('App', () => {
@@ -227,7 +230,7 @@ describe('App with the result panel', () => {
   it('given the start page, when no address is selected, then no result panel is shown and no lookup is sent', () => {
     render(<App />)
 
-    expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: HEAT_SUPPLY })).not.toBeInTheDocument()
     expect(lookupCalls()).toHaveLength(0)
   })
 
@@ -237,7 +240,7 @@ describe('App with the result panel', () => {
 
     await selectTorstrasse11(input)
 
-    const panel = screen.getByRole('region', { name: 'Heat supply at this address' })
+    const panel = screen.getByRole('region', { name: HEAT_SUPPLY })
     expect(within(panel).getByText(BERLIN_LEAD)).toBeInTheDocument()
     expect(lookupCalls()).toHaveLength(1)
     const [, init] = lookupCalls()[0]
@@ -248,11 +251,11 @@ describe('App with the result panel', () => {
     render(<App />)
     const input = screen.getByRole('combobox', { name: 'Address' })
     await selectTorstrasse11(input)
-    expect(screen.getByRole('region', { name: 'Heat supply at this address' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: HEAT_SUPPLY })).toBeInTheDocument()
 
     await user.type(input, '{Backspace}')
 
-    expect(screen.queryByRole('region', { name: 'Heat supply at this address' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: HEAT_SUPPLY })).not.toBeInTheDocument()
   })
 
   describe('and the introduction (US-704)', () => {
@@ -389,7 +392,7 @@ describe('App with the result panel', () => {
       await user.click(screen.getByRole('radio', { name: '2030' }))
       await selectTorstrasse11(screen.getByRole('combobox', { name: 'Address' }))
       expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
-      expect(screen.getByRole('region', { name: BUILDINGS })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: HEAT_PUMP })).toBeInTheDocument()
       expect(fakeMaps[0].markers).toHaveLength(1)
 
       await user.selectOptions(planSelector(), 'Hamburg')
@@ -407,7 +410,7 @@ describe('App with the result panel', () => {
       render(<App />)
       loadMap()
       await selectJungfernstieg1()
-      expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: HEAT_PUMP })).toBeInTheDocument()
 
       await user.selectOptions(planSelector(), 'Berlin')
 
@@ -553,7 +556,7 @@ describe('App with the result panel', () => {
 
     await selectTorstrasse11(input)
 
-    const berlinPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
+    const berlinPanel = screen.getByRole('region', { name: 'Wärmeversorgung' })
     expect(
       within(berlinPanel).getByText('In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme).'),
     ).toBeInTheDocument()
@@ -570,7 +573,7 @@ describe('App with the result panel', () => {
     await user.keyboard('{Enter}')
     await flushPromises()
 
-    const hamburgPanel = screen.getByRole('region', { name: 'Wärmeversorgung an dieser Adresse' })
+    const hamburgPanel = screen.getByRole('region', { name: 'Wärmeversorgung' })
     expect(
       within(hamburgPanel).getByText(
         'In diesem Gebiet gibt es bereits ein Wärmenetz (Fernwärme, Nahwärme oder kalte Nahwärme).',
@@ -594,58 +597,56 @@ describe('App with the result panel', () => {
     await user.keyboard('{Enter}')
     await flushPromises()
 
-    const section = screen.getByRole('region', { name: 'Wärmepumpen in diesem Gebiet' })
-    const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
-      element.textContent?.replace(/\s+/g, ' ').trim(),
-    )
-    expect(texts).toEqual([
-      'Wärmepumpen in diesem Gebiet',
-      'Erdwärmepumpe',
-      '64 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden.',
-      'Luftwärmepumpe',
-      '100 % der Gebäude in diesem Gebiet könnten theoretisch damit beheizt werden. ' +
-        'Das ist in den meisten Gebieten Hamburgs so.',
-      'Die Werte sind eine theoretische Einschätzung für das ganze Gebiet, nicht für das einzelne Gebäude. ' +
-        'Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
+    expect(shownTextsOf(screen.getByRole('region', { name: 'Wärmepumpe' }))).toEqual({
+      visible:
+        'Luft: 100 % der Gebäude Erdwärme: 64 % der Gebäude ' +
+        'So viele Gebäude im Gebiet könnten theoretisch damit beheizt werden.',
+      details:
+        '100 % bei Luftwärmepumpen gelten in den meisten Gebieten Hamburgs. ' +
+        'Der Wert gilt nicht für das einzelne Gebäude. Auch bei einem niedrigen Wert kann eine Wärmepumpe möglich sein. ' +
         'Ob sie zum Gebäude passt, klärt ein Fachbetrieb.',
-      `Quelle: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
-    ])
+    })
+    expect(shownTextsOf(screen.getByRole('region', { name: 'Quellen' })).visible).toBe(
+      `Wärmepumpe: ${HAMBURG_ATTRIBUTION}, dl-de/by-2-0, Datensatz, Daten bearbeitet. Daten abgerufen am 24.12.2026.`,
+    )
   })
 
-  it('#105 AC5: given a Hamburg address with its heat pump section, when a Berlin address is selected, then the building section replaces it after one request for Berlin', async () => {
+  it('#105 AC5: given a Hamburg address with its heat pump section, when a Berlin address is selected, then the assessment for Berlin replaces it after one request for Berlin', async () => {
     render(<App />)
     const input = screen.getByRole('combobox', { name: 'Address' })
     await selectJungfernstieg1(input)
-    expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+    expect(screen.getByText(HAMBURG_HEAT_PUMP_VALUE)).toBeInTheDocument()
 
     await user.clear(input)
     await selectTorstrasse11(input)
 
     expect(screen.getByText(BERLIN_LEAD)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: HEAT_PUMPS })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: BUILDINGS })).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: HEAT_PUMP })
+    expect(within(section).getByText(BERLIN_BUILDINGS)).toBeInTheDocument()
+    expect(screen.queryByText(HAMBURG_HEAT_PUMP_VALUE)).not.toBeInTheDocument()
     expect(buildingCheckRequests()).toEqual([
       { location: jungfernstieg1.location, city: 'HAMBURG' },
       { location: torstrasse11.location, city: 'BERLIN' },
     ])
   })
 
-  it('#106 AC5: given a Berlin address with its building section, when a Hamburg address is selected, then the heat pump section replaces it', async () => {
+  it('#106 AC5: given a Berlin address with its buildings and assessment, when a Hamburg address is selected, then the heat pump shares of Hamburg replace them', async () => {
     render(<App />)
     const input = screen.getByRole('combobox', { name: 'Address' })
     await selectTorstrasse11(input)
     expect(
-      within(screen.getByRole('region', { name: BUILDINGS })).getByText('Mostly large apartment buildings'),
+      within(screen.getByRole('region', { name: HEAT_PUMP })).getByText(BERLIN_BUILDINGS),
     ).toBeInTheDocument()
 
     await user.clear(input)
     await selectJungfernstieg1(input)
 
-    expect(screen.queryByRole('region', { name: BUILDINGS })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: HEAT_PUMPS })).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: HEAT_PUMP })
+    expect(within(section).getByText(HAMBURG_HEAT_PUMP_VALUE)).toBeInTheDocument()
+    expect(screen.queryByText(BERLIN_BUILDINGS)).not.toBeInTheDocument()
   })
 
-  it('#106 AC6: given German as language, when a Berlin address is selected, then the complete building section is German', async () => {
+  it('#106 AC6: given German as language, when a Berlin address is selected, then the complete heat pump section and its source are German', async () => {
     await act(async () => {
       await i18n.changeLanguage('de')
     })
@@ -653,30 +654,22 @@ describe('App with the result panel', () => {
 
     await selectTorstrasse11(screen.getByRole('combobox', { name: 'Adresse' }))
 
-    const section = screen.getByRole('region', { name: 'Gebäude in diesem Baublock' })
-    const texts = [...section.querySelectorAll('h2, h3, p')].map((element) =>
-      element.textContent?.replace(/\s+/g, ' ').trim(),
-    )
-    expect(texts.slice(0, -1)).toEqual([
-      'Gebäude in diesem Baublock',
-      'Gebäudetyp',
-      'Überwiegend große Mehrfamilienhäuser',
-      'Baujahr der Wohngebäude',
-      'Überwiegend 1949 bis 1978',
-      'Einschätzung für eine Wärmepumpe',
-      'Möglich, aber meist aufwendiger',
-      'Überwiegend Mehrfamilienhäuser, vor 1979 oder in verschiedenen Jahren gebaut: Eine Wärmepumpe ist möglich, ' +
-        'braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden.',
-      'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein.',
-      'Diese Einschätzung dient der Orientierung und ist keine Beratung. ' +
-        'MyHeatPlan leitet sie nach eigenen Regeln aus Gebäudetyp und Baujahr ab.',
-      'Die Angaben beschreiben den ganzen Baublock. ' +
-        'Einzelne Gebäude können einen anderen Typ oder ein anderes Baujahr haben.',
-    ])
-    const source = texts.at(-1)
-    expect(source).toContain(`Quelle: ${BERLIN_ATTRIBUTION}, `)
+    expect(shownTextsOf(screen.getByRole('region', { name: 'Wärmepumpe' }))).toEqual({
+      visible:
+        'Möglich, aber meist aufwendiger ' +
+        'Im Baublock: überwiegend große Mehrfamilienhäuser, Wohngebäude überwiegend 1949 bis 1978',
+      details:
+        'Bei Mehrfamilienhäusern, die vor 1979 oder in verschiedenen Jahren gebaut wurden, ist eine Wärmepumpe möglich, ' +
+        'braucht aber meist mehr Planung. Der Einzelfall sollte geprüft werden. ' +
+        'Auch ein Anschluss an das vorhandene Wärmenetz kann eine Alternative sein. ' +
+        'MyHeatPlan leitet die Einschätzung nach eigenen Regeln aus Gebäudetyp und Baujahr ab. ' +
+        'Einzelne Gebäude im Baublock können abweichen.',
+    })
+    const sources = screen.getByRole('region', { name: 'Quellen' })
+    const [source] = [...sources.querySelectorAll('.source-note')].map(plainText)
+    expect(source).toContain(`Wärmepumpe: ${BERLIN_ATTRIBUTION}, `)
     expect(source).toContain('Daten abgerufen am 25.12.2026.')
-    expect(section.querySelector(`a[href="${buildingSource.licenseUrl}"]`)).toBeInTheDocument()
+    expect(sources.querySelector(`a[href="${buildingSource.licenseUrl}"]`)).toBeInTheDocument()
   })
 })
 
@@ -685,7 +678,6 @@ describe('App with the result panel', () => {
 describe('App with a click on the map', () => {
   const NEAREST_URL = '/api/v1/addresses/nearest'
   const DOUBLE_CLICK_MS = 300
-  const RESULT = 'Heat supply at this address'
   const PAGE = { width: 1280, height: 800 }
   /** A point of the page that no card covers. */
   const FREE_POINT = { x: 700, y: 250 }
@@ -756,7 +748,7 @@ describe('App with a click on the map', () => {
   function expectSelected(map: FakeMap, address: FoundAddress, lead = BERLIN_LEAD): void {
     expect(searchField()).toHaveValue(address.formatted)
     expect(map.markers.map((marker) => marker.coordinates)).toEqual([address.location.coordinates])
-    expect(within(screen.getByRole('region', { name: RESULT })).getByText(lead)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: HEAT_SUPPLY })).getByText(lead)).toBeInTheDocument()
     expect(requestsTo(LOOKUP_URL).at(-1)).toEqual({ location: address.location })
   }
 
@@ -931,20 +923,19 @@ describe('App with a click on the map', () => {
 
     await selectByClick(map, address)
 
-    const section = screen.getByRole('region', { name: HEAT_PUMPS })
-    expect(within(section).getByText('64 % of the buildings')).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: HEAT_PUMP })
+    expect(within(section).getByText(HAMBURG_HEAT_PUMP_VALUE)).toBeInTheDocument()
     expect(requestsTo(BUILDING_CHECK_URL)).toEqual([{ location: address.location, city: 'HAMBURG' }])
   })
 
-  it('#106: given a clicked address in Berlin, when it is selected, then its building section is shown like for a searched one', async () => {
+  it('#106: given a clicked address in Berlin, when it is selected, then its buildings and assessment are shown like for a searched one', async () => {
     const map = renderAtStreetLevel()
     const address = addressAt(map, FREE_POINT)
 
     await selectByClick(map, address)
 
-    const section = screen.getByRole('region', { name: BUILDINGS })
-    expect(within(section).getByText('Mostly large apartment buildings')).toBeInTheDocument()
-    expect(within(section).getByText('Mostly 1949 to 1978')).toBeInTheDocument()
+    const section = screen.getByRole('region', { name: HEAT_PUMP })
+    expect(within(section).getByText(BERLIN_BUILDINGS)).toBeInTheDocument()
     expect(requestsTo(BUILDING_CHECK_URL)).toEqual([{ location: address.location, city: 'BERLIN' }])
   })
 
@@ -1045,7 +1036,7 @@ describe('App with a click on the map', () => {
 
     expect(searchField()).toHaveValue(torstrasse11.formatted.slice(0, -1))
     expect(map.markers).toEqual([])
-    expect(screen.queryByRole('region', { name: RESULT })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: HEAT_SUPPLY })).not.toBeInTheDocument()
     expect(map.cameraMoves).toEqual([])
   })
 
@@ -1151,8 +1142,8 @@ describe('App with the disclaimer', () => {
   })
 
   it.each([
-    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: BUILDINGS },
-    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMPS },
+    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: HEAT_PUMP },
+    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMP },
   ])('AC2: given a $city address, when its result is shown, then the disclaimer is below the scrolling result', async ({ address, search, section }) => {
     answerWith(() => json(search))
     const { container } = render(<App />)
@@ -1210,8 +1201,8 @@ describe('App with the disclaimer', () => {
   })
 
   it.each([
-    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: BUILDINGS },
-    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMPS },
+    { city: 'Berlin', address: torstrasse11, search: candidatesResponse, section: HEAT_PUMP },
+    { city: 'Hamburg', address: jungfernstieg1, search: matchResponse, section: HEAT_PUMP },
   ])('#162 AC1: given a $city address, when its result is shown, then the link to the data sources is visible', async ({ address, search, section }) => {
     answerWith(() => json(search))
     render(<App />)

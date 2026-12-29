@@ -64,7 +64,7 @@ export const en = {
     },
   },
   result: {
-    title: 'Heat supply at this address',
+    title: 'Heat supply',
     loading: 'Loading…',
     failed: 'The result is currently unavailable. Please try again later.',
     noInformation: 'The heat plan has no information for this location.',
@@ -79,8 +79,11 @@ export const en = {
   // Existing heating in the area of a Hamburg address (US-304). "Electric" also contains night storage heaters, so no
   // text may present it as the share of heat pumps.
   heatingMix: {
-    title: 'How buildings in this area are heated',
-    introduction: 'Share of the buildings by type of heating:',
+    title: 'Heating today',
+    // The visible line next to the answer. It must keep the whole area and the year.
+    limits: 'Share of the buildings in the whole area, mostly as of 2022',
+    // Visible if this share is larger than the one in the answer.
+    unknownShare: 'For {{percent}}\u00a0% of the buildings, the heating is not known.',
     type: {
       heatNetwork: 'Heat network',
       fossil: 'Natural gas, oil or coal',
@@ -90,63 +93,66 @@ export const en = {
     },
     share: '{{percent}}\u00a0%',
     note:
-      'The values describe the existing heating in the whole area, not the single building and not the heat plan. They come mostly from the 2022 census. Things may have changed since then.',
+      'The values describe the existing heating, not the heat plan and not the single building. They come mostly from the 2022 census. Things may have changed since then.',
     allUnknown: 'For this area, the data do not say how the buildings are heated.',
     noInformation: 'No information is available.',
     nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
     failed: 'The information on current heating is currently unavailable. Please try again later.',
   },
-  // Potential of heat pumps in the area of a Hamburg address (US-301).
+  // Title and error of the heat pump section in both cities; the other texts are the potential in the area of a Hamburg
+  // address (US-301).
   heatPump: {
-    title: 'Heat pumps in this area',
-    type: {
-      GROUND_SOURCE: 'Ground-source heat pump',
-      AIR_SOURCE: 'Air-source heat pump',
-    },
-    value: '<strong>{{percent}}\u00a0% of the buildings</strong> in this area could theoretically be heated with it.',
+    title: 'Heat pump',
+    airSource: 'Air-source: {{percent}}\u00a0% of the buildings',
+    groundSource: 'Ground-source: {{percent}}\u00a0% of the buildings',
+    noAirSource: 'Air-source: no information',
+    noGroundSource: 'Ground-source: no information',
+    // The visible line next to the shares. It must keep "in the area" and "theoretically".
+    limits: 'This share of the buildings in the area could theoretically be heated with it.',
     // Only for 100 % of the air-source heat pumps: 83 % of the areas had it on 2026-12-24.
-    usualInHamburg: 'This is the case in most areas of Hamburg.',
+    usualInHamburg: 'For air-source heat pumps, 100\u00a0% applies in most areas of Hamburg.',
+    note:
+      'The value is not about the single building. A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.',
     noInformation: 'No information is available.',
     nearestHint: 'This address is not in any area of these data. The values of the nearest area are shown.',
-    note:
-      'The values are a theoretical estimate for the whole area, not for the single building. A heat pump may be possible even if the value is low. A specialist can assess whether it suits the building.',
     failed: 'The information on heat pumps is currently unavailable. Please try again later.',
   },
   // Buildings in the block of a Berlin address (US-302). Type and age only rephrase the source values.
   building: {
-    title: 'Buildings in this block',
-    typeTitle: 'Building type',
+    // The visible line below the assessment. It must say that the values are those of the block.
+    block: 'In this block: {{type}}, {{age}}',
     type: {
-      DETACHED_HOUSE: 'Mostly single-family houses',
-      TERRACED_HOUSE: 'Mostly terraced houses',
-      APARTMENT_BUILDING: 'Mostly apartment buildings',
-      LARGE_APARTMENT_BUILDING: 'Mostly large apartment buildings',
-      NON_RESIDENTIAL_BUILDING: 'Mostly non-residential buildings',
-      UNKNOWN: 'The data state the building type as unknown.',
+      DETACHED_HOUSE: 'mostly single-family houses',
+      TERRACED_HOUSE: 'mostly terraced houses',
+      APARTMENT_BUILDING: 'mostly apartment buildings',
+      LARGE_APARTMENT_BUILDING: 'mostly large apartment buildings',
+      NON_RESIDENTIAL_BUILDING: 'mostly non-residential buildings',
+      UNKNOWN: 'building type unknown according to the data',
     },
+    noType: 'no information on the building type',
     // The age covers only residential buildings, the type all heated buildings.
-    ageTitle: 'Construction period of the residential buildings',
     age: {
-      BEFORE_1919: 'Mostly before 1919',
-      FROM_1919_TO_1948: 'Mostly 1919 to 1948',
-      FROM_1949_TO_1978: 'Mostly 1949 to 1978',
-      FROM_1979_TO_1990: 'Mostly 1979 to 1990',
-      FROM_1991_TO_2000: 'Mostly 1991 to 2000',
-      FROM_2001_TO_2010: 'Mostly 2001 to 2010',
-      FROM_2011_TO_2019: 'Mostly 2011 to 2019',
-      SINCE_2020: 'Mostly 2020 or later',
-      MIXED: 'Various construction years, no period predominates',
-      NO_RESIDENTIAL_BUILDINGS: 'The data list no residential buildings here.',
+      BEFORE_1919: 'residential buildings mostly before 1919',
+      FROM_1919_TO_1948: 'residential buildings mostly 1919 to 1948',
+      FROM_1949_TO_1978: 'residential buildings mostly 1949 to 1978',
+      FROM_1979_TO_1990: 'residential buildings mostly 1979 to 1990',
+      FROM_1991_TO_2000: 'residential buildings mostly 1991 to 2000',
+      FROM_2001_TO_2010: 'residential buildings mostly 2001 to 2010',
+      FROM_2011_TO_2019: 'residential buildings mostly 2011 to 2019',
+      SINCE_2020: 'residential buildings mostly 2020 or later',
+      MIXED: 'residential buildings of various years, no period predominates',
+      NO_RESIDENTIAL_BUILDINGS: 'no residential buildings listed in the data',
     },
-    noInformation: 'No information is available.',
-    nearestHint: 'This address is not in any block of these data. The value is that of the nearest block.',
-    note:
-      'The information describes the whole block. Single buildings may be of a different type or age.',
-    failed: 'The information on the buildings is currently unavailable. Please try again later.',
+    noAge: 'no information on the construction period',
+    // "all" also stands for a single shown value.
+    nearestHint: {
+      all: 'This address is not in any block of these data. The information is for the nearest block.',
+      type: 'The building type is that of the nearest block.',
+      age: 'The construction period is that of the nearest block.',
+    },
   },
   // Heat pump hint at a Berlin address (US-303). Levels and reasons follow the rules of R-013.
   heatPumpHint: {
-    title: 'Assessment for a heat pump',
     level: {
       GOOD_CONDITIONS: 'Good conditions',
       POSSIBLE: 'Possible, needs a closer look',
@@ -155,13 +161,13 @@ export const en = {
     noLevel: 'No assessment possible',
     reason: {
       HOUSES_FROM_1979:
-        'Mostly single-family or terraced houses, built from 1979 on: a heat pump is usually a realistic option here.',
+        'For single-family and terraced houses built from 1979 on, a heat pump is usually a realistic option.',
       HOUSES_OLDER_OR_MIXED_AGE:
-        'Mostly single-family or terraced houses, built before 1979 or in various years: a heat pump is usually a realistic option here. Have the radiators and the flow temperature checked first.',
+        'For single-family and terraced houses built before 1979 or in various years, a heat pump is usually a realistic option. Have the radiators and the flow temperature checked first.',
       APARTMENTS_FROM_1979:
-        'Mostly apartment buildings, built from 1979 on: a heat pump is possible, but the building needs a closer look.',
+        'For apartment buildings built from 1979 on, a heat pump is possible, but the building needs a closer look.',
       APARTMENTS_OLDER_OR_MIXED_AGE:
-        'Mostly apartment buildings, built before 1979 or in various years: a heat pump is possible, but usually needs more planning. Have the individual case checked.',
+        'For apartment buildings built before 1979 or in various years, a heat pump is possible, but usually needs more planning. Have the individual case checked.',
       NON_RESIDENTIAL_BUILDINGS:
         'Most buildings here are non-residential. These data do not support an assessment for them.',
       BUILDING_TYPE_UNKNOWN: 'The building type is not known. No assessment is possible without it.',
@@ -173,26 +179,29 @@ export const en = {
       existing: 'A connection to the existing heat network may also be an alternative.',
       planned: 'A connection to the planned heat network may also be an alternative.',
     },
-    orientation:
-      'This assessment is for orientation and is not advice. MyHeatPlan derives it from building type and construction period with its own rules.',
+    // It must say that the rules are those of MyHeatPlan, not of the city.
+    ownRules:
+      'MyHeatPlan derives this assessment from building type and construction period with its own rules. Single buildings in the block may differ.',
   },
   // Geothermal use at a Berlin address (US-305). No text may say that a permit exists.
   geothermal: {
-    title: 'Geothermal energy at this address',
-    permission: {
+    title: 'Geothermal energy',
+    canBePermitted: 'Can be permitted in principle',
+    notPermitted: "Not permitted according to the city's data",
+    // Visible together with the sentence about the authority.
+    limits: {
       NOT_PERMITTED:
-        "<strong>According to the city's data, geothermal use is not permitted here.</strong> The address is in a water protection area, so a ground-source heat pump is not an option. Air-source heat pumps are not affected by this.",
-      NO_FURTHER_MEASURES:
-        '<strong>Geothermal use can be permitted here in principle.</strong> The data name no special requirements for this place.',
-      FIRST_BOREHOLE_SUPERVISED:
-        '<strong>Geothermal use can be permitted here in principle.</strong> At least the first borehole must be supervised by a geologist.',
+        'The address is in a water protection area, so a ground-source heat pump is not an option. Air-source heat pumps are not affected by this.',
+      NO_FURTHER_MEASURES: 'The data name no special requirements for this place.',
+      FIRST_BOREHOLE_SUPERVISED: 'At least the first borehole must be supervised by a geologist.',
       ALL_BOREHOLES_SUPERVISED_AND_MONITORED:
-        '<strong>Geothermal use can be permitted here in principle.</strong> All boreholes must be supervised by a geologist. Their sealing must be monitored automatically and documented.',
-      WATER: 'The data list this place as water. No information about geothermal use is available.',
+        'All boreholes must be supervised by a geologist. Their sealing must be monitored automatically and documented.',
     },
+    authority: 'The water authority decides every case.',
+    water: 'The data list this place as water. No information about geothermal use is available.',
     noInformation: 'No information is available.',
     nearestHint: 'This address is not in any area of these data. The nearest area is shown.',
-    note: 'This information is for orientation and is not a permit. The water authority decides every case.',
+    notAPermit: 'This information is not a permit.',
     permitLink: 'Information from the city about the permit',
     failed: 'The information on geothermal use is currently unavailable. Please try again later.',
   },
@@ -208,36 +217,40 @@ export const en = {
       FROM_40_TO_45: 'Over 40 to 45 watts per metre of borehole',
       ABOVE_45: 'Over 45 watts per metre of borehole',
     },
+    // The limit stands directly next to the value.
+    valueWithLimits:
+      '<strong>{{value}}</strong>, calculated for a detached house. The value does not apply to larger buildings.',
     // Shares of the classes: R-040.
     meaning:
-      'The higher the value, the fewer metres of borehole are needed for the same heat. For most addresses in Berlin it is between 30 and 40.',
+      'The higher the value, the fewer metres of borehole are needed. For most addresses in Berlin it is between 30 and 40.',
     basis:
-      'Calculated by the city for a detached house with two boreholes of 100 metres each, for heating and hot water. The value does not apply to larger buildings. The borehole data are from 2018.',
-    orientation:
-      'The value is for orientation and does not replace planning by a specialist company. The permitted drilling depth may be lower.',
+      'Basis: two boreholes of 100 metres each, for heating and hot water, borehole data from 2018. The permitted drilling depth may be lower. The value does not replace planning by a specialist company.',
     noInformation: 'No information is available.',
   },
   // Solar potential of the building at the address (US-306), calculated by the city. The unit kWp is documented for
   // Hamburg (R-041) and inferred for Berlin (R-039).
   solar: {
     title: 'Solar power from the roof',
-    power: '<strong>Up to {{power}}\u00a0kWp possible</strong>',
-    area: 'Suitable roof area according to the city: about {{area}}\u00a0m².',
+    power: 'Up to {{power}}\u00a0kWp possible',
+    // The answer if the data give no power.
+    suitableRoof: 'Suitable roof area available',
+    // The visible line next to the answer. It must keep "estimate" and "whole building".
+    area: 'Suitable roof area: about {{area}}\u00a0m², estimate for the whole building',
+    wholeBuilding: 'Estimate for the whole building',
     powerUnit: 'kWp (kilowatt peak) is the maximum output of the system in full sun.',
-    noteLink: 'Note',
     // One text for every note code of the API.
     note: {
       AREA_CONTRADICTS_POWER:
         'The city states a roof area for this building that does not match the possible power. We therefore do not show the area. The power in kWp is as stated in the data of the city.',
     },
     building:
-      'The value is for the whole building, even if it has several house numbers. Garages and outbuildings are not included.',
+      'The value covers all house numbers of the building, but no garages and outbuildings. It does not replace an inspection of the roof.',
     noSuitableRoof: 'The data show no suitable roof area for this building.',
     noInformation:
       'No information is available for this address, for example because no building can be assigned to it with certainty.',
     monument:
       'The data mark the building as a monument. Check a solar installation with the monument authority first.',
-    estimate: 'This is a calculated estimate. It does not replace advice or an inspection of the roof.',
+    estimate: 'This is a calculated estimate. It does not replace an inspection of the roof.',
     calculatorLink: {
       BERLIN: 'Continue in the solar calculator of the city of Berlin',
       HAMBURG: 'Continue in the solar calculator of the city of Hamburg',
@@ -246,7 +259,15 @@ export const en = {
   },
   // Source of a shown value; its other parts are the texts of map.attribution.
   source: {
-    label: 'Source:',
+    title: 'Sources',
+    // The topic starts the note, because the sources of all sections stand together.
+    topic: {
+      heatingToday: 'Heating today',
+      heatPump: 'Heat pump',
+      geothermal: 'Geothermal energy',
+      groundYield: 'Heat from the ground',
+      solar: 'Solar power',
+    },
     date: {
       IMPORT_DATE: 'Data retrieved on {{date}}.',
       REVISION_DATE: 'Data as of {{date}}.',

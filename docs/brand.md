@@ -77,11 +77,29 @@ The logo comes in these versions:
 The icons for the browser tab and the home screen are in `frontend/public/`. The
 home screen icons show the white M and the orange H on a brand blue background.
 
+## Section symbols
+
+Each section of the address result has its own symbol in front of its heading
+(#170):
+
+| Section | Symbol |
+|---|---|
+| Heat supply | House on a pipe |
+| Heating today | Radiator |
+| Heat pump | Outdoor unit |
+| Geothermal energy | Probe in the ground |
+| Solar power | Sun above a solar panel |
+
+- They are line drawings in brand blue with a line width of 1.75 on a grid of
+  24 × 24, drawn for MyHeatPlan in `frontend/src/result/SectionIcon.tsx`.
+- Screen readers skip them, because the heading names the topic. A symbol never
+  stands without its heading.
+
 ## Colours
 
 | Colour | Value | Use | Contrast |
 |---|---|---|---|
-| Brand blue | `#174a8c` | Controls, links, keyboard focus and logo | 8.77:1 on white |
+| Brand blue | `#174a8c` | Controls, links, keyboard focus, section symbols and logo | 8.77:1 on white |
 | Logo orange | `#ff9b63` | Only in the logo, never for texts or controls | 2.07:1 on white, 4.23:1 on brand blue |
 
 - WCAG 2.1 level AA requires 4.5:1 for normal text and 3:1 for controls and
