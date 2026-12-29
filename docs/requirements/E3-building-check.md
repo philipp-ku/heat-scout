@@ -293,6 +293,6 @@ specialist company is worthwhile.
    **Then** I see the solar potential of US-306 without rating and yield.
 
 **Notes:** Rating and yield were chosen by the developer on 2026-12-29. Storage,
-calculation, rating limits and range: ADR-0017. Hamburg comes first (#192 and
-#193), because the city publishes the yield. Berlin follows (#194) and needs the
+calculation, rating limits and range: ADR-0017. Hamburg comes first, because
+the city publishes the yield (#192, #193). Berlin follows (#194) and needs the
 answer to Q-042. Measurements see R-042.
