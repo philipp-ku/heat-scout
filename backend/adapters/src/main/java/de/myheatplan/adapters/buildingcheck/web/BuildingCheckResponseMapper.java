@@ -32,7 +32,7 @@ public final class BuildingCheckResponseMapper {
     private static final GroundSourceYieldResponse NO_YIELD =
             new GroundSourceYieldResponse(FactStatus.NO_INFORMATION, null, null, null, null, null);
     private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
-            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
+            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null, null, null);
 
     /** Returns the response for the given result; a fact of the city without a value has only its status. */
     public BuildingCheckLookupResponse toResponse(BuildingCheckResult result) {
@@ -173,6 +173,8 @@ public final class BuildingCheckResponseMapper {
                 potential.monument().orElse(null),
                 potential.calculatorUrl().map(URI::toString).orElse(null),
                 suitableRoof.flatMap(capacity -> potential.note()).orElse(null),
+                null, // TDD stub (#193): the yearly yield is missing.
+                null, // TDD stub (#193): the roof sides are missing.
                 toSource(lookedUp.source()));
     }
 

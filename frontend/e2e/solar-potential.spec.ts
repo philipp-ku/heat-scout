@@ -8,6 +8,7 @@ import {
   HAMBURG_SOLAR_CALCULATOR_URL,
   hamburgSolar,
   hamburgSolarPotentialOf,
+  hamburgSolarWithNineRoofSides,
   hamburgSolarWithNote,
   noSolarPotential,
   noSuitableHamburgRoof,
@@ -17,7 +18,7 @@ import {
   solarPotentialOf,
 } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
-import { expectTidyLayout, openDetails, openTab, scrollTo, sectionOf, sourcesOf } from './support/result.ts'
+import { expectTidyLayout, openDetails, openTab, scrollTo, sectionOf, shownPanel, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -69,6 +70,13 @@ const HAMBURG_CASES: readonly Case[] = [
     name: 'a building with a potential',
     potential: hamburgSolarPotentialOf(1234.5, 8765.4),
     statement: 'Up to 1,234.5 kWp possible',
+    credit: HAMBURG_SOLAR_ATTRIBUTION,
+    calculatorLinks: 1,
+  },
+  {
+    name: 'a building with nine groups of roof sides',
+    potential: hamburgSolarWithNineRoofSides,
+    statement: 'North, 10° slope: less good (less than 1 % of the power)',
     credit: HAMBURG_SOLAR_ATTRIBUTION,
     calculatorLinks: 1,
   },
@@ -200,3 +208,49 @@ test('#147: given a building with a note, when the user opens and closes the det
 
   await expect(note).not.toBeVisible()
 })
+
+// #193, US-308: the roof sides and the yearly yield.
+const YEARLY_YIELD = 'About 892,300 to 1,207,200 kWh of electricity per year if all suitable areas are covered'
+const LAST_ROOF_SIDE = 'North, 10° slope: less good (less than 1 % of the power)'
+const RATING_EXPLANATION = 'The rating compares the yield of a roof side with the best placed roof side in the city'
+
+for (const viewport of [undefined, { width: 667, height: 375 }]) {
+  test.describe(`#193: given nine groups of roof sides ${viewport ? 'on a phone in landscape' : 'on the page of the project'}`, () => {
+    test.use(viewport ? { viewport } : {})
+    // The landscape replaces the viewport of the project, so it runs in one project only.
+    test.beforeEach(() => test.skip(viewport !== undefined && test.info().project.name !== 'phone', 'runs in the project phone'))
+
+    test('when the user scrolls the result, then the yearly yield and each group can be read without opening anything and nothing scrolls sideways', async ({ page }) => {
+      await selectHamburgAddress(page, hamburgSolarWithNineRoofSides)
+
+      await scrollTo(page, solarSection(page).getByText(YEARLY_YIELD))
+      const groups = solarSection(page).getByRole('listitem')
+      await expect(groups).toHaveCount(9)
+      // Not with scrollTo: its steps skip a line, because the result in landscape has only two of them.
+      for (const group of await groups.all()) {
+        await group.scrollIntoViewIfNeeded()
+        await expect(group).toBeInViewport({ ratio: 0.99 })
+      }
+      await expect(groups.last()).toHaveText(LAST_ROOF_SIDE)
+      await expectTidyLayout(page)
+    })
+
+    test('when only the keyboard is used, then the panel scrolls to the last group and the row opens with the explanation of the rating', async ({ page }) => {
+      await selectHamburgAddress(page, hamburgSolarWithNineRoofSides)
+      const lastGroup = solarSection(page).getByRole('listitem').last()
+      await expect(lastGroup).toBeAttached()
+
+      await page.keyboard.press('Tab')
+      await expect(shownPanel(page)).toBeFocused()
+      await expect(async () => {
+        await page.keyboard.press('ArrowDown')
+        await expect(lastGroup).toBeInViewport({ ratio: 0.99, timeout: 200 })
+      }).toPass({ intervals: [50] })
+
+      await page.keyboard.press('Tab')
+      await expect(solarSection(page).locator('summary')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(solarSection(page).getByText(RATING_EXPLANATION)).toBeVisible()
+    })
+  })
+}

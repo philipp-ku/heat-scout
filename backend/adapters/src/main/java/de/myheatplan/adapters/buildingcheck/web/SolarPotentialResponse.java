@@ -3,6 +3,7 @@ package de.myheatplan.adapters.buildingcheck.web;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
 
 /**
  * Solar potential of the building that contains the location (US-306, ADR-0016); without a value, only the status is
@@ -62,4 +63,7 @@ public record SolarPotentialResponse(
                                 + " note or if suitableRoof is false.")
         SolarNote note,
 
+        // TDD stub (#193): the documentation of the two fields is missing.
+        YearlySolarYieldResponse yearlyYield,
+        List<RoofSideGroupResponse> roofSides,
         @Schema(description = "Source of the value.") FactSourceResponse source) {}

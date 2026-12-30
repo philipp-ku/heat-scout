@@ -3,11 +3,13 @@ package de.myheatplan.adapters.buildingcheck.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.myheatplan.domain.buildingcheck.BuildingCheckResult;
+import de.myheatplan.domain.buildingcheck.CompassDirection;
 import de.myheatplan.domain.buildingcheck.FactRelation;
 import de.myheatplan.domain.buildingcheck.FactSource;
 import de.myheatplan.domain.buildingcheck.HeatPumpHintLevel;
 import de.myheatplan.domain.buildingcheck.HeatPumpHintReason;
 import de.myheatplan.domain.buildingcheck.LookedUpFact;
+import de.myheatplan.domain.buildingcheck.RoofRating;
 import de.myheatplan.domain.shared.DataDate;
 import de.myheatplan.domain.shared.DataDateKind;
 import de.myheatplan.domain.shared.License;
@@ -24,6 +26,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -115,7 +118,7 @@ class BuildingCheckResponseMapperTest {
             LocalDate.of(2026, 12, 26),
             DataDateKind.IMPORT_DATE);
     private static final SolarPotentialResponse NO_SOLAR_POTENTIAL =
-            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null);
+            new SolarPotentialResponse(FactStatus.NO_INFORMATION, null, null, null, null, null, null, null, null, null);
     private static final GeothermalPermissionResponse NO_PERMISSION =
             new GeothermalPermissionResponse(FactStatus.NO_INFORMATION, null, null, null);
     private static final FactSource BERLIN_YIELD_SOURCE = new FactSource(
@@ -369,6 +372,8 @@ class BuildingCheckResponseMapperTest {
                         monument,
                         "https://solarrechner.berlin.de/solarrechner?g=52.5,%2013.6",
                         null,
+                        null,
+                        null,
                         BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -388,6 +393,8 @@ class BuildingCheckResponseMapperTest {
                         true,
                         CALCULATOR_URL.toString(),
                         null,
+                        null,
+                        null,
                         BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -399,7 +406,16 @@ class BuildingCheckResponseMapperTest {
 
         assertThat(response.solarPotential())
                 .isEqualTo(new SolarPotentialResponse(
-                        FactStatus.AVAILABLE, true, 0.4, 2.8, null, null, null, BERLIN_SOLAR_SOURCE_RESPONSE));
+                        FactStatus.AVAILABLE,
+                        true,
+                        0.4,
+                        2.8,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        BERLIN_SOLAR_SOURCE_RESPONSE));
     }
 
     /** #141 criterion 6. */
@@ -437,6 +453,8 @@ class BuildingCheckResponseMapperTest {
                         null,
                         HAMBURG_CALCULATOR_URL.toString(),
                         null,
+                        null,
+                        null,
                         HAMBURG_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -455,6 +473,8 @@ class BuildingCheckResponseMapperTest {
                         null,
                         HAMBURG_CALCULATOR_URL.toString(),
                         SolarNote.AREA_CONTRADICTS_POWER,
+                        null,
+                        null,
                         HAMBURG_SOLAR_SOURCE_RESPONSE));
     }
 
@@ -485,7 +505,51 @@ class BuildingCheckResponseMapperTest {
                         null,
                         HAMBURG_CALCULATOR_URL.toString(),
                         null,
+                        null,
+                        null,
                         HAMBURG_SOLAR_SOURCE_RESPONSE));
+    }
+
+    // --- roof sides and yearly yield (#193, US-308) ---
+
+    /**
+     * Criteria 1 to 3: two southern sides form one group, the largest share comes first, and the flat group has neither
+     * direction nor rating. The yield uses the 12.5 kWp of the building, not the 10 kWp of its sides.
+     */
+    @Test
+    void given_a_Hamburg_building_with_several_roof_sides_when_mapping_then_groups_and_yearly_yield_are_given() {
+        BuildingCheckLookupResponse response = mapper.toResponse(hamburg(hamburgSolarWithSides(
+                new RoofSide(3.0, 760.0, 30.0, Optional.of(90.0)),
+                new RoofSide(4.0, 940.0, 35.4, Optional.of(180.0)),
+                new RoofSide(1.0, 900.0, 2.0, Optional.empty()),
+                new RoofSide(2.0, 910.0, 28.2, Optional.of(170.0)))));
+
+        assertThat(response.solarPotential())
+                .isEqualTo(new SolarPotentialResponse(
+                        FactStatus.AVAILABLE,
+                        true,
+                        12.5,
+                        82.4,
+                        null,
+                        HAMBURG_CALCULATOR_URL.toString(),
+                        null,
+                        new YearlySolarYieldResponse(9300, 12600),
+                        List.of(
+                                new RoofSideGroupResponse(CompassDirection.SOUTH, 28, 35, 60, RoofRating.VERY_GOOD),
+                                new RoofSideGroupResponse(CompassDirection.EAST, 30, 30, 30, RoofRating.GOOD),
+                                new RoofSideGroupResponse(null, 2, 2, 10, null)),
+                        HAMBURG_SOLAR_SOURCE_RESPONSE));
+    }
+
+    /** Criterion 4: without stored sides both fields are absent and not empty. */
+    @Test
+    void given_a_Hamburg_building_without_roof_sides_when_mapping_then_yearly_yield_and_groups_are_absent() {
+        SolarPotentialResponse solarPotential =
+                mapper.toResponse(hamburg(hamburgSolarWithSides())).solarPotential();
+
+        assertThat(solarPotential.peakPowerKilowatts()).isEqualTo(12.5);
+        assertThat(solarPotential.yearlyYield()).isNull();
+        assertThat(solarPotential.roofSides()).isNull();
     }
 
     /** #147: the heat pump section and its rules are unchanged. */
@@ -660,6 +724,17 @@ class BuildingCheckResponseMapperTest {
                 new SolarPotential(Optional.of(capacity), Optional.empty(), Optional.of(HAMBURG_CALCULATOR_URL), note),
                 FactRelation.CONTAINS,
                 HAMBURG_SOLAR_SOURCE);
+    }
+
+    private static LookedUpFact hamburgSolarWithSides(RoofSide... sides) {
+        SolarCapacity capacity = new SolarCapacity(12.5, Optional.of(82.4));
+        SolarPotential potential = new SolarPotential(
+                Optional.of(capacity),
+                Optional.empty(),
+                Optional.of(HAMBURG_CALCULATOR_URL),
+                Optional.empty(),
+                List.of(sides));
+        return new LookedUpFact(potential, FactRelation.CONTAINS, HAMBURG_SOLAR_SOURCE);
     }
 
     private static LookedUpFact age(BuildingAgeClass ageClass, FactRelation relation) {
