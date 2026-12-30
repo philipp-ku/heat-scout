@@ -97,7 +97,8 @@ myheatplan:
     hamburg-solar-potential:
       wfs:
         # Solar potential of every building (DS-HH-06, #159), about 385,000
-        # buildings; the whole layer comes in one response of about 450 MB.
+        # buildings; the whole layer comes in one response of about 450 MB. The
+        # roof sides (#192), about 873,000, come in a second response.
         base-url: https://geodienste.hamburg.de/wfs_solarpotenzialanalyse
         timeout: 20m
         download-directory: ${java.io.tmpdir}

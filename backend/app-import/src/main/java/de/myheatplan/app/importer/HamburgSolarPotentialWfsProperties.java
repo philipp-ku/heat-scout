@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param baseUrl service endpoint
  * @param timeout timeout of each single request including the complete body
- * @param downloadDirectory directory for the temporary file that holds the feature response
+ * @param downloadDirectory directory for the temporary file that holds the feature response of one layer
  * @param batchSize largest number of buildings stored per batch
  */
 @ConfigurationProperties("myheatplan.import.hamburg-solar-potential.wfs")

@@ -40,8 +40,7 @@ public final class HamburgSolarPotentialValueMapper {
      * class, power, area, link. Attributes that have no meaning for the class are not read.
      */
     public FactReading toSolarPotential(WfsFeature feature) {
-        WfsAttributeReading<Suitability> suitability =
-                WfsAttributeReading.of(feature, SUITABILITY, HamburgSolarPotentialValueMapper::parseSuitability);
+        WfsAttributeReading<Suitability> suitability = readSuitability(feature);
         return suitability
                 .value()
                 .map(known -> switch (known) {
@@ -50,6 +49,11 @@ public final class HamburgSolarPotentialValueMapper {
                     case NO_INFORMATION -> noInformation(feature);
                 })
                 .orElseGet(() -> withoutCapacity(suitability.anomaly()));
+    }
+
+    /** Reads the class, which the buildings and the roof sides of the source share. */
+    static WfsAttributeReading<Suitability> readSuitability(WfsFeature feature) {
+        return WfsAttributeReading.of(feature, SUITABILITY, HamburgSolarPotentialValueMapper::parseSuitability);
     }
 
     private static Optional<Suitability> parseSuitability(String value) {
@@ -118,8 +122,8 @@ public final class HamburgSolarPotentialValueMapper {
                 new SolarPotential(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()), anomaly);
     }
 
-    /** What the class of a building says about its roof. */
-    private enum Suitability {
+    /** What the class says about a roof or one of its sides. */
+    enum Suitability {
         SUITABLE,
         NOT_SUITABLE,
         NO_INFORMATION

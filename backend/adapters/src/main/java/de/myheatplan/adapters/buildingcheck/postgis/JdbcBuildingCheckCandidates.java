@@ -19,6 +19,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -27,9 +28,11 @@ import de.myheatplan.usecases.buildingcheck.BuildingCheckCandidates;
 import de.myheatplan.usecases.shared.BoundaryTolerance;
 import de.myheatplan.usecases.shared.LookupLocation;
 import java.net.URI;
+import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -52,7 +55,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
     /**
      * {@code OR ST_Intersects} keeps a location exactly on an edge at tolerance 0. The planar {@code ST_DWithin} only
      * saves time: it excludes distant areas before the exact distance on the spheroid, which takes about 200 ms for the
-     * largest area of the geothermal permission (105,000 vertices).
+     * largest area of the geothermal permission (105,000 vertices). The roof sides are collected per found area with the
+     * primary key of their table, so that an area stays one row; each side is an array of its four values.
      */
     private static final String CANDIDATES = """
             WITH location AS (SELECT ST_GeomFromWKB(:wkb, 4326) AS geom)
@@ -66,6 +70,9 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                    permission.permission_type,
                    solar.suitable_area_m2, solar.peak_power_kw, solar.monument,
                    solar.calculator_url, solar.note,
+                   (SELECT array_agg(ARRAY[side.peak_power_kw, side.yield_kwh_per_kw, side.slope_degrees,
+                                           side.direction_degrees] ORDER BY side.position)
+                    FROM solar_roof_side side WHERE side.area_id = a.id) AS roof_sides,
                    ground.yield_class, ground.borehole_depth_metres, ground.operating_hours_per_year,
                    mix.heat_network_percent, mix.electric_percent, mix.biogenic_percent, mix.fossil_percent,
                    mix.unknown_percent
@@ -128,7 +135,8 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                         solarCapacity(row),
                         Optional.ofNullable(row.getObject("monument", Boolean.class)),
                         Optional.ofNullable(row.getString("calculator_url")).map(URI::create),
-                        Optional.ofNullable(row.getString("note")).map(SolarNote::valueOf));
+                        Optional.ofNullable(row.getString("note")).map(SolarNote::valueOf),
+                        roofSides(row));
             case GROUND_SOURCE_YIELD ->
                 new GroundSourceYield(
                         Optional.ofNullable(row.getString("yield_class")).map(GroundSourceYieldClass::valueOf),
@@ -150,6 +158,16 @@ public final class JdbcBuildingCheckCandidates implements BuildingCheckCandidate
                 ? Optional.empty()
                 : Optional.of(
                         new SolarCapacity(power, Optional.ofNullable(row.getObject("suitable_area_m2", Double.class))));
+    }
+
+    /** The column is NULL if there are no sides; the direction of a flat side is null. */
+    private static List<RoofSide> roofSides(ResultSet row) throws SQLException {
+        Array sides = row.getArray("roof_sides");
+        return sides == null
+                ? List.of()
+                : Arrays.stream((Double[][]) sides.getArray())
+                        .map(side -> new RoofSide(side[0], side[1], side[2], Optional.ofNullable(side[3])))
+                        .toList();
     }
 
     /** The five shares are either all present or all missing. */

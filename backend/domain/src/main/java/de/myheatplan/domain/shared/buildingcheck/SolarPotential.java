@@ -12,7 +12,8 @@ import java.util.Optional;
  * @param monument whether the building is marked as a monument; empty if the source gives no usable value
  * @param calculatorUrl page of the building in the city's solar calculator; empty if the source gives no usable link
  * @param note note about the values; empty if there is nothing to add
- * @param roofSides TDD stub (#192): neither checked nor copied
+ * @param roofSides the suitable sides of the roof; empty if the source gives no usable ones, and always empty without a
+ *     power above 0
  */
 public record SolarPotential(
         Optional<SolarCapacity> capacity,
@@ -27,9 +28,14 @@ public record SolarPotential(
         Objects.requireNonNull(monument, "monument must not be null");
         Objects.requireNonNull(calculatorUrl, "calculatorUrl must not be null");
         Objects.requireNonNull(note, "note must not be null");
+        roofSides = List.copyOf(roofSides);
+        if (!roofSides.isEmpty()
+                && capacity.filter(SolarCapacity::hasSuitableRoofArea).isEmpty()) {
+            throw new IllegalArgumentException("roof sides need a power above 0 but the capacity was " + capacity);
+        }
     }
 
-    /** Creates a solar potential of a source without roof sides. */
+    /** Creates a solar potential without roof sides. */
     public SolarPotential(
             Optional<SolarCapacity> capacity,
             Optional<Boolean> monument,
@@ -38,9 +44,9 @@ public record SolarPotential(
         this(capacity, monument, calculatorUrl, note, List.of());
     }
 
-    /** TDD stub (#192): returns a copy with these sides. */
+    /** Returns a copy with the given roof sides instead of its own. */
     public SolarPotential withRoofSides(List<RoofSide> sides) {
-        throw new UnsupportedOperationException("TDD stub (#192)");
+        return new SolarPotential(capacity, monument, calculatorUrl, note, sides);
     }
 
     @Override

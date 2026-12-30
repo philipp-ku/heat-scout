@@ -7,6 +7,7 @@ import de.myheatplan.domain.shared.buildingcheck.GroundSourceYield;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
 import de.myheatplan.usecases.importing.BuildingCheckStore;
@@ -27,7 +28,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Stores imported building check areas in PostGIS through JDBC (ADR-0015): one row per area and one row with its
- * values in the detail table of its fact, where a missing value is NULL. Geometries are repaired and transformed to
+ * values in the detail table of its fact, where a missing value is NULL. The roof sides of a solar potential have a
+ * table of their own with one row per side (ADR-0017). Geometries are repaired and transformed to
  * EPSG:4326 like those of {@link JdbcHeatSupplyAreaStore} (ADR-0005). Locks and data versions are delegated to
  * {@link JdbcDataVersions}; areas and values of deleted versions go with them through {@code ON DELETE CASCADE}.
  */
@@ -50,6 +52,12 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
     private static final String INSERT_SOLAR_POTENTIAL = """
             INSERT INTO solar_potential
                 (area_id, suitable_area_m2, peak_power_kw, monument, calculator_url, note)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """;
+
+    private static final String INSERT_ROOF_SIDE = """
+            INSERT INTO solar_roof_side
+                (area_id, position, peak_power_kw, yield_kwh_per_kw, slope_degrees, direction_degrees)
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
@@ -158,6 +166,8 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         DetailRows geothermalPermissions = new DetailRows(INSERT_GEOTHERMAL_PERMISSION, Types.VARCHAR);
         DetailRows solarPotentials = new DetailRows(
                 INSERT_SOLAR_POTENTIAL, Types.DOUBLE, Types.DOUBLE, Types.BOOLEAN, Types.VARCHAR, Types.VARCHAR);
+        DetailRows roofSides = new DetailRows(
+                INSERT_ROOF_SIDE, Types.SMALLINT, Types.DOUBLE, Types.DOUBLE, Types.DOUBLE, Types.DOUBLE);
         DetailRows groundSourceYields =
                 new DetailRows(INSERT_GROUND_SOURCE_YIELD, Types.VARCHAR, Types.INTEGER, Types.INTEGER);
         DetailRows heatingMixes = new DetailRows(
@@ -171,7 +181,10 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 case BuildingAge age -> buildingAges.add(areaId, nameOrNull(age.ageClass()));
                 case GeothermalPermission permission ->
                     geothermalPermissions.add(areaId, nameOrNull(permission.type()));
-                case SolarPotential solar -> addSolarPotential(solarPotentials, areaId, solar);
+                case SolarPotential solar -> {
+                    addSolarPotential(solarPotentials, areaId, solar);
+                    addRoofSides(roofSides, areaId, solar.roofSides());
+                }
                 case GroundSourceYield groundSourceYield ->
                     groundSourceYields.add(
                             areaId,
@@ -186,6 +199,7 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
         buildingAges.insert();
         geothermalPermissions.insert();
         solarPotentials.insert();
+        roofSides.insert();
         groundSourceYields.insert();
         heatingMixes.insert();
     }
@@ -200,6 +214,20 @@ public final class JdbcBuildingCheckStore implements BuildingCheckStore {
                 solar.monument().orElse(null),
                 solar.calculatorUrl().map(URI::toString).orElse(null),
                 nameOrNull(solar.note()));
+    }
+
+    /** The position keeps the order of the sides. */
+    private static void addRoofSides(DetailRows rows, long areaId, List<RoofSide> sides) {
+        for (int position = 0; position < sides.size(); position++) {
+            RoofSide side = sides.get(position);
+            rows.add(
+                    areaId,
+                    position,
+                    side.peakPowerKilowatts(),
+                    side.yieldKilowattHoursPerKilowatt(),
+                    side.slopeDegrees(),
+                    side.directionDegrees().orElse(null));
+        }
     }
 
     private static void addHeatingMix(DetailRows rows, long areaId, HeatingMix heatingMix) {

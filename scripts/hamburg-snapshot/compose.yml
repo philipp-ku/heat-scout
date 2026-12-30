@@ -1,5 +1,6 @@
 # Compose override: the Hamburg imports of the supply areas, the addresses and the solar potential
-# read a snapshot instead of the live WFS (#93, #159), see docs/hamburg-snapshot.md. Paths are relative to the repository root.
+# with its roof sides read a snapshot instead of the live WFS (#93, #159, #192), see docs/hamburg-snapshot.md. Paths are
+# relative to the repository root.
 #
 #   export HAMBURG_SNAPSHOT_DIR=<snapshot directory>
 #   docker compose -f docker-compose.yml -f scripts/hamburg-snapshot/compose.yml \

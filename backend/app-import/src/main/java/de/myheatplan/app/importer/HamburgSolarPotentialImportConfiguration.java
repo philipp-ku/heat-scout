@@ -1,5 +1,7 @@
 package de.myheatplan.app.importer;
 
+import de.myheatplan.adapters.importing.hamburg.HamburgRoofSideMapper;
+import de.myheatplan.adapters.importing.hamburg.HamburgRoofSides;
 import de.myheatplan.adapters.importing.hamburg.HamburgSolarPotentialSource;
 import de.myheatplan.adapters.importing.hamburg.HamburgSolarPotentialValueMapper;
 import de.myheatplan.adapters.importing.hamburg.HamburgWfsClient;
@@ -13,7 +15,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Wires the import of the solar potential of the Hamburg buildings (DS-HH-06) into PostGIS (US-306, ADR-0015). */
+/** Wires the import of the solar potential of the Hamburg buildings (DS-HH-06) into PostGIS (US-306, US-308, ADR-0015). */
 @Configuration
 @EnableConfigurationProperties(HamburgSolarPotentialWfsProperties.class)
 public class HamburgSolarPotentialImportConfiguration {
@@ -23,19 +25,24 @@ public class HamburgSolarPotentialImportConfiguration {
             HamburgSolarPotentialWfsProperties properties, HttpClient httpClient) {
         HamburgWfsSettings settings =
                 new HamburgWfsSettings(properties.baseUrl(), properties.timeout(), properties.downloadDirectory());
-        HamburgWfsClient client = new HamburgWfsClient(
+        HamburgWfsClient buildingClient = new HamburgWfsClient(
                 settings,
                 httpClient,
                 HamburgSolarPotentialSource.TYPE_NAME,
                 HamburgSolarPotentialSource.PROPERTY_NAMES);
+        HamburgWfsClient roofSideClient =
+                new HamburgWfsClient(settings, httpClient, HamburgRoofSides.TYPE_NAME, HamburgRoofSides.PROPERTY_NAMES);
         WfsFeatureParser parser = new WfsFeatureParser(
                 HamburgSolarPotentialSource.SOURCE_NAMESPACE,
                 HamburgSolarPotentialSource.AREA_KEY,
                 HamburgSolarPotentialSource.GEOMETRY,
                 HamburgSolarPotentialSource.SOURCE_SRID);
-        // TDD stub (#192): the roof sides are not wired yet.
         return new HamburgSolarPotentialSource(
-                client, parser, new HamburgSolarPotentialValueMapper(), properties.batchSize(), null);
+                buildingClient,
+                parser,
+                new HamburgSolarPotentialValueMapper(),
+                properties.batchSize(),
+                new HamburgRoofSides(roofSideClient, parser, new HamburgRoofSideMapper()));
     }
 
     @Bean
