@@ -49,7 +49,7 @@ export default function App() {
           onSelect={(address) => selectAddress(address, 'address')}
           onEdit={() => setSelectedAddress(undefined)}
         />
-        {selectedAddress ? <ResultPanel address={selectedAddress} /> : <Introduction />}
+        {selectedAddress ? <ResultPanel address={selectedAddress} topic="heat" onTopicChange={() => {}} /> : <Introduction />}
         <Disclaimer />
       </div>
       <MapPanel

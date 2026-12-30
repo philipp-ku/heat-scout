@@ -1,16 +1,22 @@
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n } from '../i18n/i18n.ts'
 import { openTab, panelOfTab } from '../test/resultTabs.ts'
 import { ResultTabs } from './ResultTabs.tsx'
+import type { ResultTopic } from './resultTopics.ts'
 
 const HEAT = 'Heat'
 const PHOTOVOLTAICS = 'Photovoltaics'
 
-function renderTabs() {
-  return render(
+/** The tabs with the state that the app keeps for them. */
+function StatefulTabs() {
+  const [selected, setSelected] = useState<ResultTopic>('heat')
+  return (
     <ResultTabs
+      selected={selected}
+      onSelect={setSelected}
       panels={{
         heat: (
           <>
@@ -23,8 +29,12 @@ function renderTabs() {
         ),
         photovoltaics: <button type="button">Inside photovoltaics</button>,
       }}
-    />,
+    />
   )
+}
+
+function renderTabs() {
+  return render(<StatefulTabs />)
 }
 
 function tab(name: string): HTMLElement {

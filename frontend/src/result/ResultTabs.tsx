@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import type { ResultTopic } from './resultTopics.ts'
 
 interface ResultTabsProps {
+  readonly selected: ResultTopic
+  readonly onSelect: (topic: ResultTopic) => void
   readonly panels: Readonly<Record<ResultTopic, ReactNode>>
 }
 

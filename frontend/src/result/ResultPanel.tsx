@@ -8,6 +8,7 @@ import { heatNetworkOptionOf } from './heatNetworkOption.ts'
 import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
+import type { ResultTopic } from './resultTopics.ts'
 import { ResultSources } from './ResultSources.tsx'
 import { SolarSection } from './SolarSection.tsx'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
@@ -16,6 +17,9 @@ import type { Lookup } from './useLookup.ts'
 
 interface ResultPanelProps {
   readonly address: FoundAddress
+  /** STUB (#196): not used yet. */
+  readonly topic: ResultTopic
+  readonly onTopicChange: (topic: ResultTopic) => void
 }
 
 /** Results for an address: the heat supply, then the facts of the building check for its city and their sources. */
