@@ -86,6 +86,9 @@ The user interface uses one term for one thing:
 | no information | keine Angabe | DE: keine Informationen, keine Angaben |
 | permit | Erlaubnis | EN: permission; DE: Genehmigung |
 | construction period | Baujahr | EN: building age; DE: Baualter |
+| roof side | Dachseite | – |
+| yearly yield; in the answer "kWh of electricity per year" | Jahresertrag; in der Antwort „kWh Strom im Jahr“ | – |
+| very good, good, less good (rating of a roof side, always as a word) | sehr günstig, günstig, weniger günstig | – |
 | specialist company | Fachbetrieb | EN: specialist |
 | could not be loaded | konnte nicht geladen werden | EN: unavailable; DE: nicht erreichbar, nicht verfügbar |
 

@@ -458,6 +458,34 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        /** @description All roof sides of the building that face the same direction, or all its flat roof sides. */
+        RoofSideGroupResponse: {
+            /**
+             * @description Compass direction that the roof sides face. Omitted for the flat roof sides.
+             * @enum {string}
+             */
+            direction?: "NORTH" | "NORTH_EAST" | "EAST" | "SOUTH_EAST" | "SOUTH" | "SOUTH_WEST" | "WEST" | "NORTH_WEST";
+            /**
+             * Format: int32
+             * @description Share of these roof sides in the power of all roof sides, in whole percent (0 to 100). 0 means less than 1 percent. Because of rounding, the shares may add up to slightly more or less than 100.
+             */
+            powerSharePercent: number;
+            /**
+             * @description How well the roof sides are placed: their yearly yield per kWp compared with the best placed roof side in the city without shading. VERY_GOOD: from 90 percent. GOOD: from 75 percent. LESS_GOOD: below. The limits are set by MyHeatPlan. Omitted for the flat roof sides, because modules on them can be aligned, and if there is no value of the city to compare with.
+             * @enum {string}
+             */
+            rating?: "VERY_GOOD" | "GOOD" | "LESS_GOOD";
+            /**
+             * Format: int32
+             * @description Smallest slope of the roof sides in whole degrees, from 0 (horizontal) to 90 (vertical).
+             */
+            slopeFromDegrees: number;
+            /**
+             * Format: int32
+             * @description Largest slope of the roof sides in whole degrees; equal to slopeFromDegrees if there is only one slope.
+             */
+            slopeToDegrees: number;
+        };
         /** @description Solar potential of the roof of the building that contains the location. It has no relation, because the value always belongs to this building and never to one nearby. It is for the whole building, even if the building has several addresses, and it is a calculated estimate, not advice. */
         SolarPotentialResponse: {
             /** @description Page of the building in the solar calculator of the city; omitted if the source gives no usable link. */
@@ -474,6 +502,8 @@ export interface components {
              * @description Possible peak power of the whole building in kWp. The source of Hamburg states this unit; for Berlin it is inferred from the data. Omitted if suitableRoof is false.
              */
             peakPowerKilowatts?: number;
+            /** @description All suitable roof sides of the building, grouped by direction, the largest share of the power first. Omitted if suitableRoof is false or if the data have no usable roof sides. */
+            roofSides?: components["schemas"]["RoofSideGroupResponse"][];
             /** @description Source of the value. */
             source?: components["schemas"]["FactSourceResponse"];
             /**
@@ -488,6 +518,8 @@ export interface components {
             suitableAreaSquareMetres?: number;
             /** @description Whether the data show a suitable roof area, which means that the calculated power is above 0. */
             suitableRoof?: boolean;
+            /** @description Electricity that the building could supply in a year. Omitted if suitableRoof is false or if the data have no usable roof sides. */
+            yearlyYield?: components["schemas"]["YearlySolarYieldResponse"];
         };
         /** @description Outlook statement of a heat plan about an area in a reference year. */
         SupplyStatementResponse: {
@@ -543,6 +575,19 @@ export interface components {
              * @example heat_supply_areas
              */
             id: string;
+        };
+        /** @description Electricity that the whole building could supply in a year if all suitable roof areas are covered. It is an estimate, given as a range of 15 percent down and up. Both ends are rounded to 100 kWh, so they are equal for a very small roof. */
+        YearlySolarYieldResponse: {
+            /**
+             * Format: int64
+             * @description Lower end of the range in kWh.
+             */
+            fromKilowattHours: number;
+            /**
+             * Format: int64
+             * @description Upper end of the range in kWh.
+             */
+            toKilowattHours: number;
         };
     };
     responses: never;

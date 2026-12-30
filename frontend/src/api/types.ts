@@ -22,5 +22,7 @@ export type HeatSupplyAreaLookupResponse = Schemas['HeatSupplyAreaLookupResponse
 export type LookedUpArea = Schemas['LookedUpAreaResponse']
 export type NearestAddressRequest = Schemas['NearestAddressRequest']
 export type NearestAddressResponse = Schemas['NearestAddressResponse']
+export type RoofSideGroup = Schemas['RoofSideGroupResponse']
 export type SolarPotential = Schemas['SolarPotentialResponse']
 export type SupplyStatement = Schemas['SupplyStatementResponse']
+export type YearlySolarYield = Schemas['YearlySolarYieldResponse']

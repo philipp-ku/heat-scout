@@ -152,7 +152,7 @@ describe('ResultTabs (#196)', () => {
   it.each([
     { name: HEAT, content: 'Inside heat' },
     { name: PHOTOVOLTAICS, content: 'Inside photovoltaics' },
-  ])('AC6: given "$name" is selected, when the Tab key is used, then the focus goes from this tab into its panel and back, past the other tab', async ({ name, content }) => {
+  ])('AC6: given "$name" is selected, when the Tab key is used, then the focus goes from this tab to its panel, into it and back, past the other tab', async ({ name, content }) => {
     const user = userEvent.setup()
     renderTabs()
     await user.click(tab(name))
@@ -161,9 +161,22 @@ describe('ResultTabs (#196)', () => {
     await user.tab()
     expect(tab(name)).toHaveFocus()
     await user.tab()
+    expect(panelOfTab(name)).toHaveFocus()
+    await user.tab()
     expect(screen.getByRole('button', { name: content })).toHaveFocus()
     await user.tab({ shift: true })
+    expect(panelOfTab(name)).toHaveFocus()
+    await user.tab({ shift: true })
     expect(tab(name)).toHaveFocus()
+  })
+
+  // Without a control in the panel, the keyboard could not scroll it in Safari.
+  it.each([HEAT, PHOTOVOLTAICS])('#193: given "%s" is selected, when its panel is shown, then the panel can be focused', async (name) => {
+    renderTabs()
+
+    await openTab(name)
+
+    expect(panelOfTab(name)).toHaveAttribute('tabindex', '0')
   })
 
   it('given an opened row, when the tab is changed and changed back, then the row is still open', async () => {

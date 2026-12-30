@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { BuildingCheckLookupResponse, SolarPotential } from '../api/types.ts'
+import type { BuildingCheckLookupResponse, RoofSideGroup, SolarPotential } from '../api/types.ts'
 import { i18n } from '../i18n/i18n.ts'
 import {
   berlinBuildingCheckResponse,
@@ -12,6 +12,7 @@ import {
   noSolarPotential,
   noSuitableHamburgRoof,
   noSuitableRoof,
+  severalRoofSides,
   SOLAR_CALCULATOR_URL,
   solarPotentialOf,
 } from '../test/buildingCheckFixtures.ts'
@@ -42,6 +43,19 @@ const TEXTS = {
     note:
       'The city states a roof area for this building that does not match the possible power. ' +
       'The area is therefore not shown here. The power in kWp is as stated in the data of the city.',
+    yearlyYield: (from: string, to: string) =>
+      `About ${from} to ${to} kWh of electricity per year if all suitable areas are covered`,
+    singleYield: (value: string) => `About ${value} kWh of electricity per year if all suitable areas are covered`,
+    roofSides:
+      'Roof sides East, 28° to 35° slope: good (64 % of the power) South, 46° slope: very good (36 % of the power) ' +
+      'Flat, modules can be aligned (less than 1 % of the power)',
+    flatRoof: 'Roof sides Flat, modules can be aligned',
+    yieldExplanation:
+      'The yield is an estimate with a range of 15 % up and down. ' +
+      'It includes shading, but weather and equipment change it.',
+    ratingExplanation:
+      'The rating compares the yield of a roof side with the best placed roof side in the city: ' +
+      'from 90 % very good, from 75 % good. The limits are set by MyHeatPlan.',
     loading: 'Loading…',
     failed: 'The information on the solar potential could not be loaded. Please try again later.',
   },
@@ -66,6 +80,20 @@ const TEXTS = {
     note:
       'Die Stadt nennt für dieses Gebäude eine Dachfläche, die nicht zur möglichen Leistung passt. ' +
       'Deshalb wird die Fläche hier nicht angezeigt. Die Leistung in kWp steht so in den Daten der Stadt.',
+    yearlyYield: (from: string, to: string) =>
+      `Etwa ${from} bis ${to} kWh Strom im Jahr, wenn alle geeigneten Flächen belegt sind`,
+    singleYield: (value: string) => `Etwa ${value} kWh Strom im Jahr, wenn alle geeigneten Flächen belegt sind`,
+    roofSides:
+      'Dachseiten Ost, 28° bis 35° geneigt: günstig (64 % der Leistung) ' +
+      'Süd, 46° geneigt: sehr günstig (36 % der Leistung) ' +
+      'Flach, Module lassen sich ausrichten (weniger als 1 % der Leistung)',
+    flatRoof: 'Dachseiten Flach, Module lassen sich ausrichten',
+    yieldExplanation:
+      'Der Ertrag ist eine Schätzung mit einer Spanne von 15 % nach oben und unten. ' +
+      'Verschattung ist enthalten, aber Wetter und Anlage verändern ihn.',
+    ratingExplanation:
+      'Die Bewertung vergleicht den Ertrag einer Dachseite mit der am besten gelegenen Dachseite der Stadt: ' +
+      'ab 90 % sehr günstig, ab 75 % günstig. Die Grenzen legt MyHeatPlan fest.',
     loading: 'Wird geladen …',
     failed: 'Die Angaben zum Solarpotenzial konnten nicht geladen werden. Bitte später noch einmal versuchen.',
   },
@@ -76,6 +104,9 @@ const NUMBERS = [
   { power: 12, area: 82.4, en: ['12', '82'], de: ['12', '82'] },
   { power: 1234.56, area: 8765.4, en: ['1,234.6', '8,765'], de: ['1.234,6', '8.765'] },
 ] as const
+
+const YEARLY_YIELD = { fromKilowattHours: 8_000, toKilowattHours: 10_800 }
+const FLAT_ROOF: RoofSideGroup[] = [{ slopeFromDegrees: 0, slopeToDegrees: 2, powerSharePercent: 100 }]
 
 function section(language: Language = 'en'): HTMLElement {
   return screen.getByRole('region', { name: TEXTS[language].title })
@@ -198,6 +229,34 @@ describe('SolarSection', () => {
       })
       expect(section(language).querySelector('button')).toBeNull()
     })
+
+    it('US-308 AC1, AC2 and AC5: given roof sides and a yearly yield, when the section is shown, then the yield stands below the power, the sides are visible and the details explain both', () => {
+      renderHamburgPotential(
+        hamburgSolarPotentialOf(12, 82.4, { yearlyYield: YEARLY_YIELD, roofSides: severalRoofSides }),
+      )
+
+      const [from, to] = language === 'de' ? ['8.000', '10.800'] : ['8,000', '10,800']
+      expect(shown(language)).toEqual({
+        visible: `${texts.power('12')} ${texts.yearlyYield(from, to)} ${texts.area('82')} ${texts.roofSides}`,
+        details: `${texts.powerUnit} ${texts.yieldExplanation} ${texts.ratingExplanation} ${texts.building} ${texts.hamburgLink}`,
+      })
+      expect(within(section(language)).getByRole('list').closest('details')).toBeNull()
+      expect(section(language).textContent).toContain(`${to}\u00a0kWh`)
+    })
+
+    it('US-308 AC2 and AC3: given a flat roof and a yield with equal ends, when the section is shown, then there is one number, no direction and no explanation of a rating', () => {
+      renderHamburgPotential(
+        hamburgSolarPotentialOf(0.4, 2.8, {
+          yearlyYield: { fromKilowattHours: 300, toKilowattHours: 300 },
+          roofSides: FLAT_ROOF,
+        }),
+      )
+
+      expect(shown(language)).toEqual({
+        visible: `${texts.power(language === 'de' ? '0,4' : '0.4')} ${texts.singleYield('300')} ${texts.area('3')} ${texts.flatRoof}`,
+        details: `${texts.powerUnit} ${texts.yieldExplanation} ${texts.building} ${texts.hamburgLink}`,
+      })
+    })
   })
 
   it.each<{ name: string; note: SolarPotential['note'] }>([
@@ -210,6 +269,20 @@ describe('SolarSection', () => {
     expect(shown()).toEqual({
       visible: `${power('12')} ${noArea}`,
       details: `${powerUnit} ${building} ${hamburgLink}`,
+    })
+  })
+
+  it('US-308: given a direction of a newer backend, when the section is shown, then the yield stays, but there is neither a list nor an explanation of the rating', () => {
+    const direction = 'DIRECTION_OF_A_NEWER_BACKEND' as string as RoofSideGroup['direction']
+    const [first, ...others] = severalRoofSides
+    renderHamburgPotential(
+      hamburgSolarPotentialOf(12, 82.4, { yearlyYield: YEARLY_YIELD, roofSides: [{ ...first, direction }, ...others] }),
+    )
+
+    const { power, yearlyYield, area, powerUnit, yieldExplanation, building, hamburgLink } = TEXTS.en
+    expect(shown()).toEqual({
+      visible: `${power('12')} ${yearlyYield('8,000', '10,800')} ${area('82')}`,
+      details: `${powerUnit} ${yieldExplanation} ${building} ${hamburgLink}`,
     })
   })
 

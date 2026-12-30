@@ -237,9 +237,45 @@ export const en = {
     power: 'Up to {{power}}\u00a0kWp possible',
     // The answer if the data give no power.
     suitableRoof: 'Suitable roof area available',
+    // Below the power. Both ends of the range can be equal for a very small roof.
+    yearlyYield: {
+      range: 'About {{from}} to {{to}}\u00a0kWh of electricity per year if all suitable areas are covered',
+      single: 'About {{value}}\u00a0kWh of electricity per year if all suitable areas are covered',
+      explanation:
+        'The yield is an estimate with a range of 15\u00a0% up and down. It includes shading, but weather and equipment change it.',
+    },
     // The visible line next to the answer. It must keep "estimate" and "whole building".
     area: 'Suitable roof area: about {{area}}\u00a0m², estimate for the whole building',
     wholeBuilding: 'Estimate for the whole building',
+    // The roof sides of the building (US-308). The share follows the side if there are several.
+    roofSides: {
+      title: 'Roof sides',
+      side: '{{direction}}, {{slope}}',
+      ratedSide: '{{direction}}, {{slope}}: {{rating}}',
+      flatSide: 'Flat, modules can be aligned',
+      slope: '{{degrees}}°\u00a0slope',
+      slopeRange: '{{from}}° to {{to}}°\u00a0slope',
+      share: '({{percent}}\u00a0% of the power)',
+      smallShare: '(less than 1\u00a0% of the power)',
+      // One text for every direction and rating code of the API.
+      direction: {
+        NORTH: 'North',
+        NORTH_EAST: 'North-east',
+        EAST: 'East',
+        SOUTH_EAST: 'South-east',
+        SOUTH: 'South',
+        SOUTH_WEST: 'South-west',
+        WEST: 'West',
+        NORTH_WEST: 'North-west',
+      },
+      rating: {
+        VERY_GOOD: 'very good',
+        GOOD: 'good',
+        LESS_GOOD: 'less good',
+      },
+      ratingExplanation:
+        'The rating compares the yield of a roof side with the best placed roof side in the city: from 90\u00a0% very good, from 75\u00a0% good. The limits are set by MyHeatPlan.',
+    },
     powerUnit: 'kWp (kilowatt peak) is the maximum output of the system in full sun.',
     // One text for every note code of the API.
     note: {

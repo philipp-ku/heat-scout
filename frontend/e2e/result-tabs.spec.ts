@@ -142,6 +142,9 @@ test('AC6: given the keyboard, when the tabs are reached with the Tab key and ch
   }
 
   await page.keyboard.press('Tab')
+  await expectVisibleFocus(shownPanel(page))
+
+  await page.keyboard.press('Tab')
   await expect(page.getByRole('tab').and(page.locator(':focus'))).toHaveCount(0)
   await expect(shownPanel(page).locator(':focus')).toHaveCount(1)
 })

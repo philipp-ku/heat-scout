@@ -26,6 +26,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -354,6 +355,39 @@ class BuildingCheckLookupControllerTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(jsonOf(response).path("solarPotential"))
                 .isEqualTo(json.readTree("{ \"status\": \"NO_INFORMATION\" }"));
+    }
+
+    /** #193 criteria 1 to 3: a flat group has neither direction nor rating in the JSON, not even as null. */
+    @Test
+    void given_Hamburg_with_roof_sides_when_posting_then_the_json_has_yearly_yield_and_groups() throws Exception {
+        SolarPotential potential = new SolarPotential(
+                Optional.of(new SolarCapacity(12.5, Optional.empty())),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                List.of(
+                        new RoofSide(2.0, 900.0, 0.0, Optional.empty()),
+                        new RoofSide(6.0, 950.0, 35.0, Optional.of(180.0))));
+        candidates.result = List.of(new FactCandidate(potential, "5001", true, 0.0, HAMBURG_SOLAR_SOURCE));
+
+        MockHttpServletResponse response = postJson("{\"location\": " + POINT + ", \"city\": \"HAMBURG\"}");
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        JsonNode solarPotential = jsonOf(response).path("solarPotential");
+        assertThat(solarPotential.path("yearlyYield"))
+                .isEqualTo(json.readTree("{ \"fromKilowattHours\": 10000, \"toKilowattHours\": 13500 }"));
+        assertThat(solarPotential.path("roofSides")).isEqualTo(json.readTree("""
+                [
+                  {
+                    "direction": "SOUTH",
+                    "slopeFromDegrees": 35,
+                    "slopeToDegrees": 35,
+                    "powerSharePercent": 75,
+                    "rating": "VERY_GOOD"
+                  },
+                  { "slopeFromDegrees": 0, "slopeToDegrees": 0, "powerSharePercent": 25 }
+                ]
+                """));
     }
 
     /** #147 criteria 1 and 3: the note is a code; area and monument are omitted and not null. */

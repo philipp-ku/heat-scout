@@ -306,7 +306,14 @@ class OpenApiContractTest {
                         "monument",
                         "calculatorUrl",
                         "note",
+                        "yearlyYield",
+                        "roofSides",
                         "source");
+        assertThat(schemas.path("YearlySolarYieldResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder("fromKilowattHours", "toKilowattHours");
+        assertThat(schemas.path("RoofSideGroupResponse").path("properties").propertyNames())
+                .containsExactlyInAnyOrder(
+                        "direction", "slopeFromDegrees", "slopeToDegrees", "powerSharePercent", "rating");
         assertThat(schemas.path("FactSourceResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder(
                         "sourceId", "attributionText", "licenseName", "licenseUrl", "dataDate", "dataDateKind");
@@ -450,6 +457,53 @@ class OpenApiContractTest {
                         .path("description")
                         .asString())
                 .contains("m²");
+    }
+
+    /** #193: both ends of the range are always given, and a flat group has neither direction nor rating. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheRoofSides_thenOnlyDirectionAndRatingCanBeOmitted() {
+        JsonNode schemas = generated.path("components").path("schemas");
+        JsonNode group = schemas.path("RoofSideGroupResponse");
+
+        assertThat(requiredOf(schemas.path("YearlySolarYieldResponse")))
+                .containsExactlyInAnyOrder("fromKilowattHours", "toKilowattHours");
+        assertThat(requiredOf(group))
+                .containsExactlyInAnyOrder("slopeFromDegrees", "slopeToDegrees", "powerSharePercent");
+        for (String number : List.of("slopeFromDegrees", "slopeToDegrees", "powerSharePercent")) {
+            assertThat(group.path("properties").path(number).path("type").asString())
+                    .as(number)
+                    .isEqualTo("integer");
+        }
+    }
+
+    /** #193: the names of the directions and ratings are the contract, so they are written out. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheRoofSides_thenDirectionsAndRatingsAreListed() {
+        JsonNode properties = generated
+                .path("components")
+                .path("schemas")
+                .path("RoofSideGroupResponse")
+                .path("properties");
+
+        assertThat(enumerations(properties.path("direction")))
+                .containsExactly(List.of(
+                        "NORTH", "NORTH_EAST", "EAST", "SOUTH_EAST", "SOUTH", "SOUTH_WEST", "WEST", "NORTH_WEST"));
+        assertThat(enumerations(properties.path("rating"))).containsExactly(List.of("VERY_GOOD", "GOOD", "LESS_GOOD"));
+    }
+
+    /** #193: what a client cannot see from the values: 0 percent, a missing direction and the kind of the range. */
+    @Test
+    void givenGeneratedDocument_whenInspectingTheRoofSides_thenSpecialValuesAreDescribed() {
+        JsonNode schemas = generated.path("components").path("schemas");
+        JsonNode group = schemas.path("RoofSideGroupResponse").path("properties");
+
+        assertThat(group.path("powerSharePercent").path("description").asString())
+                .containsPattern("(?i)\\b0\\b[^.]*less than 1");
+        assertThat(group.path("direction").path("description").asString()).containsIgnoringCase("flat");
+        assertThat(group.path("rating").path("description").asString()).containsIgnoringCase("flat");
+        assertThat(schemas.path("YearlySolarYieldResponse").path("description").asString())
+                .containsIgnoringCase("estimate")
+                .contains("15");
     }
 
     /** US-307 AC4: absent for Hamburg, and without a value there is only the status. */

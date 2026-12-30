@@ -53,6 +53,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -742,28 +743,75 @@ class BuildingCheckLookupApiTest {
         }
     }
 
-    /** #192: the roof sides are stored, but the response does not change before #193. */
+    /**
+     * #193 criteria 1 to 3: the sides are grouped by direction, the largest share first; the flat group has neither
+     * direction nor rating. All other fields are the same as without the sides.
+     */
     @Test
-    void givenABuildingWithRoofSides_whenLookingUp_thenTheResponseIsTheSameAsWithoutThem() throws Exception {
+    void givenAHamburgBuildingWithSeveralRoofSides_whenLookingUp_thenOnlyYearlyYieldAndGroupsAreAdded()
+            throws Exception {
         long versionId = insertHamburgSolarVersion();
-        SolarPotential withoutSides = (SolarPotential) HAMBURG_SOLAR;
-        insertHamburg(versionId, withoutSides);
-        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG");
+        insertHamburg(versionId, HAMBURG_SOLAR);
+        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG").path("solarPotential");
         heatSupplyFixtures.setStatus(versionId, "SUPERSEDED");
-        SolarPotential withSides = new SolarPotential(
-                withoutSides.capacity(),
-                withoutSides.monument(),
-                withoutSides.calculatorUrl(),
-                withoutSides.note(),
-                List.of(
-                        new RoofSide(8.0, 950.0, 35.0, Optional.of(180.0)),
-                        new RoofSide(4.5, 900.0, 2.0, Optional.empty())));
-        insertHamburg(insertHamburgSolarVersion(), withSides);
+        insertActiveHamburgRoof(
+                new RoofSide(3.0, 760.0, 30.0, Optional.of(90.0)),
+                new RoofSide(4.0, 940.0, 35.4, Optional.of(180.0)),
+                new RoofSide(1.0, 900.0, 2.0, Optional.empty()),
+                new RoofSide(2.0, 910.0, 28.2, Optional.of(170.0)));
 
-        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG");
+        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG").path("solarPotential");
 
-        assertThat(after.path("solarPotential").path("status").asString()).isEqualTo("AVAILABLE");
-        assertThat(after).isEqualTo(before);
+        assertThat(after.path("yearlyYield"))
+                .isEqualTo(json.readTree("{ \"fromKilowattHours\": 9300, \"toKilowattHours\": 12600 }"));
+        assertThat(after.path("roofSides")).isEqualTo(json.readTree("""
+                [
+                  {
+                    "direction": "SOUTH",
+                    "slopeFromDegrees": 28,
+                    "slopeToDegrees": 35,
+                    "powerSharePercent": 60,
+                    "rating": "VERY_GOOD"
+                  },
+                  {
+                    "direction": "EAST",
+                    "slopeFromDegrees": 30,
+                    "slopeToDegrees": 30,
+                    "powerSharePercent": 30,
+                    "rating": "GOOD"
+                  },
+                  { "slopeFromDegrees": 2, "slopeToDegrees": 2, "powerSharePercent": 10 }
+                ]
+                """));
+        assertThat(after.propertyNames())
+                .containsExactlyInAnyOrderElementsOf(
+                        Stream.concat(before.propertyNames().stream(), Stream.of("yearlyYield", "roofSides"))
+                                .toList());
+        for (String field : before.propertyNames()) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+    }
+
+    /** #193 criteria 1 and 2. */
+    @Test
+    void givenAHamburgBuildingWithOneRoofSide_whenLookingUp_thenItsGroupHasTheWholePower() throws Exception {
+        insertActiveHamburgRoof(new RoofSide(8.0, 700.0, 45.0, Optional.of(0.0)));
+
+        JsonNode solarPotential = lookUpOk(insideHamburgSquare(), "HAMBURG").path("solarPotential");
+
+        assertThat(solarPotential.path("yearlyYield"))
+                .isEqualTo(json.readTree("{ \"fromKilowattHours\": 7400, \"toKilowattHours\": 10100 }"));
+        assertThat(solarPotential.path("roofSides")).isEqualTo(json.readTree("""
+                [
+                  {
+                    "direction": "NORTH",
+                    "slopeFromDegrees": 45,
+                    "slopeToDegrees": 45,
+                    "powerSharePercent": 100,
+                    "rating": "LESS_GOOD"
+                  }
+                ]
+                """));
     }
 
     /** #147 criterion 3: the stored note is returned as its code, and the area is omitted. */
@@ -1204,6 +1252,11 @@ class BuildingCheckLookupApiTest {
 
     private long insertHamburgSolarVersion() {
         return fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE");
+    }
+
+    /** Stores the Hamburg building with the given roof sides in a new active version. */
+    private void insertActiveHamburgRoof(RoofSide... sides) {
+        insertHamburg(insertHamburgSolarVersion(), ((SolarPotential) HAMBURG_SOLAR).withRoofSides(List.of(sides)));
     }
 
     private void insertActiveBuildings(BuildingCheckFact fact, String wkt) {

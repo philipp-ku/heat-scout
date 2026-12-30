@@ -57,6 +57,8 @@ export function ResultTabs({ selected, onSelect, panels }: ResultTabsProps) {
           className="result-panel"
           aria-labelledby={`${id}-tab-${topic}`}
           hidden={topic !== selected}
+          // Safari scrolls a panel that has only text with the keyboard only if the panel itself has the focus.
+          tabIndex={0}
         >
           {panels[topic]}
         </div>

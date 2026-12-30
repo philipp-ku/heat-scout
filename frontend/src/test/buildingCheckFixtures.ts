@@ -12,6 +12,7 @@ import type {
   HeatingMix,
   HeatPumpHint,
   HeatPumpPotential,
+  RoofSideGroup,
   SolarPotential,
 } from '../api/types.ts'
 
@@ -261,7 +262,7 @@ export const HAMBURG_SOLAR_CALCULATOR_URL = 'https://hamburg.o.geoplex.de/solar/
 export function hamburgSolarPotentialOf(
   peakPowerKilowatts: number,
   suitableAreaSquareMetres?: number,
-  fields: Pick<SolarPotential, 'note'> = {},
+  fields: Pick<SolarPotential, 'note' | 'yearlyYield' | 'roofSides'> = {},
 ): SolarPotential {
   return {
     status: 'AVAILABLE',
@@ -276,6 +277,32 @@ export function hamburgSolarPotentialOf(
 
 /** A Hamburg building whose area contradicts the power: the API gives a note instead of the area. */
 export const hamburgSolarWithNote = hamburgSolarPotentialOf(12.5, undefined, { note: 'AREA_CONTRADICTS_POWER' })
+
+/** Groups of roof sides (#193) in the order of the API: two slopes, one slope and a flat group with a tiny share. */
+export const severalRoofSides: RoofSideGroup[] = [
+  { direction: 'EAST', slopeFromDegrees: 28, slopeToDegrees: 35, powerSharePercent: 64, rating: 'GOOD' },
+  { direction: 'SOUTH', slopeFromDegrees: 46, slopeToDegrees: 46, powerSharePercent: 36, rating: 'VERY_GOOD' },
+  { slopeFromDegrees: 0, slopeToDegrees: 4, powerSharePercent: 0 },
+]
+
+/** The largest number of groups: every direction and a flat one. */
+export const nineRoofSides: RoofSideGroup[] = [
+  { direction: 'SOUTH_EAST', slopeFromDegrees: 12, slopeToDegrees: 47, powerSharePercent: 31, rating: 'VERY_GOOD' },
+  { direction: 'SOUTH_WEST', slopeFromDegrees: 11, slopeToDegrees: 45, powerSharePercent: 22, rating: 'VERY_GOOD' },
+  { slopeFromDegrees: 0, slopeToDegrees: 9, powerSharePercent: 15 },
+  { direction: 'SOUTH', slopeFromDegrees: 35, slopeToDegrees: 35, powerSharePercent: 12, rating: 'VERY_GOOD' },
+  { direction: 'EAST', slopeFromDegrees: 28, slopeToDegrees: 38, powerSharePercent: 9, rating: 'GOOD' },
+  { direction: 'WEST', slopeFromDegrees: 27, slopeToDegrees: 27, powerSharePercent: 6, rating: 'GOOD' },
+  { direction: 'NORTH_EAST', slopeFromDegrees: 14, slopeToDegrees: 21, powerSharePercent: 3, rating: 'LESS_GOOD' },
+  { direction: 'NORTH_WEST', slopeFromDegrees: 13, slopeToDegrees: 19, powerSharePercent: 2, rating: 'LESS_GOOD' },
+  { direction: 'NORTH', slopeFromDegrees: 10, slopeToDegrees: 10, powerSharePercent: 0, rating: 'LESS_GOOD' },
+]
+
+/** A large Hamburg building with nine groups of roof sides and the longest numbers. */
+export const hamburgSolarWithNineRoofSides = hamburgSolarPotentialOf(1234.5, 8765.4, {
+  yearlyYield: { fromKilowattHours: 892_300, toKilowattHours: 1_207_200 },
+  roofSides: nineRoofSides,
+})
 
 /** A Hamburg building without a suitable roof area; the source has no calculator page for it. */
 export const noSuitableHamburgRoof: SolarPotential = {

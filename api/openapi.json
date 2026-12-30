@@ -529,6 +529,38 @@
         },
         "type" : "object"
       },
+      "RoofSideGroupResponse" : {
+        "description" : "All roof sides of the building that face the same direction, or all its flat roof sides.",
+        "properties" : {
+          "direction" : {
+            "description" : "Compass direction that the roof sides face. Omitted for the flat roof sides.",
+            "enum" : [ "NORTH", "NORTH_EAST", "EAST", "SOUTH_EAST", "SOUTH", "SOUTH_WEST", "WEST", "NORTH_WEST" ],
+            "type" : "string"
+          },
+          "powerSharePercent" : {
+            "description" : "Share of these roof sides in the power of all roof sides, in whole percent (0 to 100). 0 means less than 1 percent. Because of rounding, the shares may add up to slightly more or less than 100.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rating" : {
+            "description" : "How well the roof sides are placed: their yearly yield per kWp compared with the best placed roof side in the city without shading. VERY_GOOD: from 90 percent. GOOD: from 75 percent. LESS_GOOD: below. The limits are set by MyHeatPlan. Omitted for the flat roof sides, because modules on them can be aligned, and if there is no value of the city to compare with.",
+            "enum" : [ "VERY_GOOD", "GOOD", "LESS_GOOD" ],
+            "type" : "string"
+          },
+          "slopeFromDegrees" : {
+            "description" : "Smallest slope of the roof sides in whole degrees, from 0 (horizontal) to 90 (vertical).",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "slopeToDegrees" : {
+            "description" : "Largest slope of the roof sides in whole degrees; equal to slopeFromDegrees if there is only one slope.",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "powerSharePercent", "slopeFromDegrees", "slopeToDegrees" ],
+        "type" : "object"
+      },
       "SolarPotentialResponse" : {
         "description" : "Solar potential of the roof of the building that contains the location. It has no relation, because the value always belongs to this building and never to one nearby. It is for the whole building, even if the building has several addresses, and it is a calculated estimate, not advice.",
         "properties" : {
@@ -550,6 +582,13 @@
             "format" : "double",
             "type" : "number"
           },
+          "roofSides" : {
+            "description" : "All suitable roof sides of the building, grouped by direction, the largest share of the power first. Omitted if suitableRoof is false or if the data have no usable roof sides.",
+            "items" : {
+              "$ref" : "#/components/schemas/RoofSideGroupResponse"
+            },
+            "type" : "array"
+          },
           "source" : {
             "$ref" : "#/components/schemas/FactSourceResponse",
             "description" : "Source of the value."
@@ -567,6 +606,10 @@
           "suitableRoof" : {
             "description" : "Whether the data show a suitable roof area, which means that the calculated power is above 0.",
             "type" : "boolean"
+          },
+          "yearlyYield" : {
+            "$ref" : "#/components/schemas/YearlySolarYieldResponse",
+            "description" : "Electricity that the building could supply in a year. Omitted if suitableRoof is false or if the data have no usable roof sides."
           }
         },
         "required" : [ "status" ],
@@ -658,6 +701,23 @@
           }
         },
         "required" : [ "fields", "id" ],
+        "type" : "object"
+      },
+      "YearlySolarYieldResponse" : {
+        "description" : "Electricity that the whole building could supply in a year if all suitable roof areas are covered. It is an estimate, given as a range of 15 percent down and up. Both ends are rounded to 100 kWh, so they are equal for a very small roof.",
+        "properties" : {
+          "fromKilowattHours" : {
+            "description" : "Lower end of the range in kWh.",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "toKilowattHours" : {
+            "description" : "Upper end of the range in kWh.",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "fromKilowattHours", "toKilowattHours" ],
         "type" : "object"
       }
     }
