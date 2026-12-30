@@ -3,6 +3,9 @@ package de.myheatplan.adapters.buildingcheck.web;
 import de.myheatplan.domain.buildingcheck.BuildingCheckResult;
 import de.myheatplan.domain.buildingcheck.FactSource;
 import de.myheatplan.domain.buildingcheck.LookedUpFact;
+import de.myheatplan.domain.buildingcheck.RoofSideGroup;
+import de.myheatplan.domain.buildingcheck.RoofSideGroups;
+import de.myheatplan.domain.buildingcheck.YearlySolarYield;
 import de.myheatplan.domain.shared.buildingcheck.BuildingAge;
 import de.myheatplan.domain.shared.buildingcheck.BuildingCheckKind;
 import de.myheatplan.domain.shared.buildingcheck.BuildingType;
@@ -13,7 +16,9 @@ import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
+import de.myheatplan.domain.shared.heatsupply.City;
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 
 /** Maps the domain result of a building check lookup to the response DTOs. */
@@ -102,7 +107,7 @@ public final class BuildingCheckResponseMapper {
 
     private static SolarPotentialResponse solarPotentialOf(BuildingCheckResult result) {
         return result.factOf(BuildingCheckKind.SOLAR_POTENTIAL)
-                .map(lookedUp -> toSolarPotential((SolarPotential) lookedUp.fact(), lookedUp))
+                .map(lookedUp -> toSolarPotential((SolarPotential) lookedUp.fact(), lookedUp, result.city()))
                 .orElse(NO_SOLAR_POTENTIAL);
     }
 
@@ -163,7 +168,7 @@ public final class BuildingCheckResponseMapper {
     }
 
     /** Without a suitable roof area there are no numbers, because a small area or 0 kWp would be misread, and no note. */
-    private static SolarPotentialResponse toSolarPotential(SolarPotential potential, LookedUpFact lookedUp) {
+    private static SolarPotentialResponse toSolarPotential(SolarPotential potential, LookedUpFact lookedUp, City city) {
         Optional<SolarCapacity> suitableRoof = potential.capacity().filter(SolarCapacity::hasSuitableRoofArea);
         return new SolarPotentialResponse(
                 FactStatus.AVAILABLE,
@@ -173,9 +178,32 @@ public final class BuildingCheckResponseMapper {
                 potential.monument().orElse(null),
                 potential.calculatorUrl().map(URI::toString).orElse(null),
                 suitableRoof.flatMap(capacity -> potential.note()).orElse(null),
-                null, // TDD stub (#193): the yearly yield is missing.
-                null, // TDD stub (#193): the roof sides are missing.
+                suitableRoof
+                        .flatMap(capacity -> YearlySolarYield.of(capacity.peakPowerKilowatts(), potential.roofSides()))
+                        .map(BuildingCheckResponseMapper::toYearlyYield)
+                        .orElse(null),
+                toRoofSides(RoofSideGroups.of(potential.roofSides(), city)),
                 toSource(lookedUp.source()));
+    }
+
+    private static YearlySolarYieldResponse toYearlyYield(YearlySolarYield yearlyYield) {
+        return new YearlySolarYieldResponse(yearlyYield.fromKilowattHours(), yearlyYield.toKilowattHours());
+    }
+
+    /** Without groups, the field is omitted: an empty list could be read as a roof without sides. */
+    private static List<RoofSideGroupResponse> toRoofSides(List<RoofSideGroup> groups) {
+        return groups.isEmpty()
+                ? null
+                : groups.stream().map(BuildingCheckResponseMapper::toRoofSide).toList();
+    }
+
+    private static RoofSideGroupResponse toRoofSide(RoofSideGroup group) {
+        return new RoofSideGroupResponse(
+                group.direction().orElse(null),
+                group.slopeFromDegrees(),
+                group.slopeToDegrees(),
+                group.powerSharePercent(),
+                group.rating().orElse(null));
     }
 
     private static FactSourceResponse toSource(FactSource source) {

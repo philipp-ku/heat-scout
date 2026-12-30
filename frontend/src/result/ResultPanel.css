@@ -4,7 +4,7 @@
 
   min-height: 0;
   margin: 0 calc(-1 * var(--outline-room));
-  padding: var(--space-12) var(--outline-room) 0;
+  padding: var(--space-12) var(--outline-room) var(--outline-room);
   overflow-y: auto;
   scroll-padding-block: var(--outline-room);
 }
@@ -13,6 +13,11 @@
   margin-top: var(--space-12);
   padding-top: var(--space-12);
   border-top: 1px solid var(--color-line);
+}
+
+/* Inside of the panel, because the scrolling card clips an outline around it. */
+.result-panel:focus-visible {
+  outline-offset: -3px;
 }
 
 /* Quiet, because the answers below stand out; only the title of the first section of a tab is larger. */
@@ -185,6 +190,31 @@
   display: block;
   height: 100%;
   background: var(--color-bar);
+}
+
+.roof-sides {
+  margin-top: var(--space-12);
+}
+
+.roof-sides__title {
+  margin: 0;
+  font-size: var(--font-size-note);
+  font-weight: 600;
+}
+
+/* The space between the entries is larger than between the lines, so that a wrapped entry stays together. */
+.roof-sides__list {
+  display: grid;
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  font-size: var(--font-size-note);
+  list-style: none;
+}
+
+/* Goes to the next line as a whole, but can still wrap if it is wider than the panel. */
+.roof-sides__share {
+  display: inline-block;
 }
 
 .result-sources__title {

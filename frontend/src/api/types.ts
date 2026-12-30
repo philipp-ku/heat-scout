@@ -22,22 +22,7 @@ export type HeatSupplyAreaLookupResponse = Schemas['HeatSupplyAreaLookupResponse
 export type LookedUpArea = Schemas['LookedUpAreaResponse']
 export type NearestAddressRequest = Schemas['NearestAddressRequest']
 export type NearestAddressResponse = Schemas['NearestAddressResponse']
-export type SolarPotential = SolarPotentialWithRoofSides
+export type RoofSideGroup = Schemas['RoofSideGroupResponse']
+export type SolarPotential = Schemas['SolarPotentialResponse']
 export type SupplyStatement = Schemas['SupplyStatementResponse']
-
-// TDD stub (#193): the implementer replaces everything below by the types generated from api/openapi.json.
-export interface RoofSideGroup {
-  direction?: 'NORTH' | 'NORTH_EAST' | 'EAST' | 'SOUTH_EAST' | 'SOUTH' | 'SOUTH_WEST' | 'WEST' | 'NORTH_WEST'
-  slopeFromDegrees: number
-  slopeToDegrees: number
-  powerSharePercent: number
-  rating?: 'VERY_GOOD' | 'GOOD' | 'LESS_GOOD'
-}
-interface YearlySolarYield {
-  fromKilowattHours: number
-  toKilowattHours: number
-}
-type SolarPotentialWithRoofSides = Schemas['SolarPotentialResponse'] & {
-  yearlyYield?: YearlySolarYield
-  roofSides?: RoofSideGroup[]
-}
+export type YearlySolarYield = Schemas['YearlySolarYieldResponse']

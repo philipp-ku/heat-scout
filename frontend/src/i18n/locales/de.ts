@@ -220,8 +220,41 @@ export const de: Translation = {
     title: 'Solarstrom vom Dach',
     power: 'Bis zu {{power}}\u00a0kWp möglich',
     suitableRoof: 'Geeignete Dachfläche vorhanden',
+    yearlyYield: {
+      range: 'Etwa {{from}} bis {{to}}\u00a0kWh Strom im Jahr, wenn alle geeigneten Flächen belegt sind',
+      single: 'Etwa {{value}}\u00a0kWh Strom im Jahr, wenn alle geeigneten Flächen belegt sind',
+      explanation:
+        'Der Ertrag ist eine Schätzung mit einer Spanne von 15\u00a0% nach oben und unten. Verschattung ist enthalten, aber Wetter und Anlage verändern ihn.',
+    },
     area: 'Geeignete Dachfläche: rund {{area}}\u00a0m², Schätzung für das ganze Gebäude',
     wholeBuilding: 'Schätzung für das ganze Gebäude',
+    roofSides: {
+      title: 'Dachseiten',
+      side: '{{direction}}, {{slope}}',
+      ratedSide: '{{direction}}, {{slope}}: {{rating}}',
+      flatSide: 'Flach, Module lassen sich ausrichten',
+      slope: '{{degrees}}°\u00a0geneigt',
+      slopeRange: '{{from}}° bis {{to}}°\u00a0geneigt',
+      share: '({{percent}}\u00a0% der Leistung)',
+      smallShare: '(weniger als 1\u00a0% der Leistung)',
+      direction: {
+        NORTH: 'Nord',
+        NORTH_EAST: 'Nordost',
+        EAST: 'Ost',
+        SOUTH_EAST: 'Südost',
+        SOUTH: 'Süd',
+        SOUTH_WEST: 'Südwest',
+        WEST: 'West',
+        NORTH_WEST: 'Nordwest',
+      },
+      rating: {
+        VERY_GOOD: 'sehr günstig',
+        GOOD: 'günstig',
+        LESS_GOOD: 'weniger günstig',
+      },
+      ratingExplanation:
+        'Die Bewertung vergleicht den Ertrag einer Dachseite mit der am besten gelegenen Dachseite der Stadt: ab 90\u00a0% sehr günstig, ab 75\u00a0% günstig. Die Grenzen legt MyHeatPlan fest.',
+    },
     powerUnit: 'kWp (Kilowatt-Peak) ist die höchste Leistung der Anlage bei voller Sonne.',
     note: {
       AREA_CONTRADICTS_POWER:

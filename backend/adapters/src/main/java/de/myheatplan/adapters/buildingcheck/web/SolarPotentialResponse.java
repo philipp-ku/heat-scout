@@ -2,6 +2,7 @@ package de.myheatplan.adapters.buildingcheck.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -16,6 +17,8 @@ import java.util.List;
  * @param monument whether the building is marked as a monument, or {@code null}
  * @param calculatorUrl page of the building in the city's solar calculator, or {@code null}
  * @param note what the user should know about the values, or {@code null}
+ * @param yearlyYield yearly yield of the building, or {@code null}
+ * @param roofSides roof sides grouped by direction, or {@code null}
  * @param source source of the value, or {@code null}
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -63,7 +66,17 @@ public record SolarPotentialResponse(
                                 + " note or if suitableRoof is false.")
         SolarNote note,
 
-        // TDD stub (#193): the documentation of the two fields is missing.
+        @Schema(
+                description = "Electricity that the building could supply in a year. Omitted if suitableRoof is false"
+                        + " or if the data have no usable roof sides.")
         YearlySolarYieldResponse yearlyYield,
+
+        @ArraySchema(
+                arraySchema =
+                        @Schema(
+                                description = "All suitable roof sides of the building, grouped by direction, the"
+                                        + " largest share of the power first. Omitted if suitableRoof is false or if"
+                                        + " the data have no usable roof sides."))
         List<RoofSideGroupResponse> roofSides,
+
         @Schema(description = "Source of the value.") FactSourceResponse source) {}
