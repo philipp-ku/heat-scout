@@ -16,8 +16,10 @@ export function ResultTabs({ selected, onSelect, panels }: ResultTabsProps) {
   const id = useId()
 
   function selectWithKey(event: KeyboardEvent): void {
+    // With a modifier, the keys belong to the browser, e.g. Alt and an arrow key to go back.
+    const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
     const topic = topicForKey(event.key, selected)
-    if (topic === undefined) {
+    if (hasModifier || topic === undefined) {
       return
     }
     event.preventDefault()

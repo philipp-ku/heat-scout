@@ -138,6 +138,17 @@ describe('ResultTabs (#196)', () => {
     expect(press.defaultPrevented).toBe(false)
   })
 
+  it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])('AC6: given the focus on a tab, when an arrow key is pressed with %s, then nothing changes and the shortcut of the browser keeps its effect', (modifier) => {
+    renderTabs()
+    act(() => tab(HEAT).focus())
+
+    const press = createEvent.keyDown(tab(HEAT), { key: 'ArrowRight', [modifier]: true })
+    fireEvent(tab(HEAT), press)
+
+    expectSelected(HEAT)
+    expect(press.defaultPrevented).toBe(false)
+  })
+
   it.each([
     { name: HEAT, content: 'Inside heat' },
     { name: PHOTOVOLTAICS, content: 'Inside photovoltaics' },
