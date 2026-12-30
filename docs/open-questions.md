@@ -46,6 +46,7 @@ reused. Status is `open`, `partly answered` or `answered`.
 | Q-039 | In which unit does DS-BER-04 give the solar power, and how does an address find its building? | US-306, #141. Neither the schema nor the descriptions state a unit. An address point is not always inside a building. | developer | partly answered | Unit: kWp, inferred and not stated by the provider. Building: only if the address point is inside exactly one building, decided by the developer on 2026-12-25 in [ADR-0016](adr/0016-facts-of-a-single-building.md). See [R-039](#r-039-q-039-solar-potential-of-berlin-buildings). |
 | Q-040 | What does the restriction for areas with artesian groundwater in DS-BER-05 (`restrikt_gespanntes`) mean for a permit? | US-307, #142. The schema describes the attribute as a restriction of geothermal use in areas with artesian (confined) groundwater. No measure of DS-BER-03 corresponds to it, and the consequence for a permit is not documented. | developer | open | Not shown until it is answered. See [R-040](#r-040-q-040-ground-source-yield-in-berlin). |
 | Q-041 | Why does the suitable roof area (`pvarea`) of some Hamburg buildings in DS-HH-06 not match their power? | US-306, #159. The metadata define both values but do not explain the difference. The app shows the power without the area and a note (decided by the developer on 2026-12-26). | developer | open | Measurements: [R-041](#r-041-q-041-solar-potential-of-hamburg-buildings). |
+| Q-042 | Which source and license does the yield table for Berlin roofs have? | US-308, #191, #194. The city publishes direction and slope of the roof sides, but no yield. Planned source: PVGIS of the European Commission (Joint Research Centre). On 2026-12-29 its calculation service redirected to a page about temporary unavailability, and its terms could not be opened. | developer | open | Needed before #194. Measurements: [R-042](#r-042-q-042-roof-sides-and-solar-yield). |
 
 ## Research notes
 
@@ -606,3 +607,80 @@ building, 2,684 (5.9 %) in none and 19 in two.
   leads to `hamburg.plexmap.de` with the building already selected.
 - The layer has no monument flag and no module count, although the metadata
   mention a module count.
+
+### R-042: Q-042 Roof sides and solar yield
+
+Checked on 2026-12-29. Both solar services have a layer with single roof sides.
+
+| | Berlin (DS-BER-04) | Hamburg (DS-HH-06) |
+|---|---|---|
+| Layer | `d_photovoltaik_potenzial` | `dachseiten` |
+| Roof sides | 1,482,626 (2026-12-25) | 872,502 |
+| Direction, slope | `ausrichtung`, `neigung` | `aspect`, `slope` |
+| Shading | shares of the area that are rarely, often and mostly shaded | one percentage |
+| Yield | none | per kWp and year, and per year, with and without a mounting frame |
+| Key of the building | none that the building layer has | `buildingid` |
+
+**Berlin, direction and slope.** 60,000 roof sides (four blocks of 15,000 in
+the order of the ids, not a random sample) and three squares of 1 km² were read.
+
+- `ausrichtung` is 0 in the south, and positive values point **east**. The
+  service does not document this. It was found by comparison with the city's 3D
+  building model (LoD2), for about 1,320 pitched roof sides: the direction
+  differs by less than 5° for 82 % and by less than 20° for 96 %. With the
+  opposite sign, 93 % differ by 20° or more.
+- The slope differs by at most about 6° for 90 % of these sides.
+- About 21 % of the sides have no direction and slope, but they hold less than
+  1 % of the power.
+- `flaeche` is the area of the footprint, not of the slope. The areas and
+  probably the power of steep roofs are therefore on the low side; this is an
+  inference.
+
+**Berlin, assignment to the building.** In the three squares, 6,769 of 6,773
+sides are inside exactly one building. For 2,327 of 2,369 buildings (98 %) the
+power of the sides adds up to the power of the building. This power includes
+sides of the lowest suitability class 0, which hold 18 % of the power in the
+sample of 60,000 sides.
+
+**Hamburg, yield.** All 872,502 sides were read.
+
+- `ertkwp_k` (kWh per kWp and year) already includes the shading: for south
+  roofs with a slope of 30° to 45° it falls by about 1 % per percent of shading.
+- `aufstd` is 1 for nearly all sides below 10° and marks a recommended mounting
+  frame. `ertkwp_ka` is the yield with this frame. The meaning of the suffixes
+  is an inference from the metadata, which describe both variants. In the median, the yearly yield
+  `ertkwha_ka` of a side with a frame equals `power` × `ertkwp_ka`.
+- For the first 40,000 buildings of the layer, the sum of the suitable sides
+  differs from the power of the building for about 40 %, by more than 1 % and
+  0.15 kWp. For half of all buildings the ratio is between 0.99 and 1.04.
+- The yield per kWp of these buildings, weighted by power, is between 743 and
+  918 kWh for 90 % of them.
+
+Median yield of sides without shading, in kWh per kWp and year:
+
+| Slope | N | NE | E | SE | S | SW | W | NW |
+|---|---|---|---|---|---|---|---|---|
+| 10° | 747 | 773 | 821 | 863 | 883 | 864 | 822 | 774 |
+| 20° | 676 | 712 | 806 | 885 | 923 | 891 | 803 | 714 |
+| 30° | 601 | 661 | 789 | 898 | 947 | 904 | 787 | 662 |
+| 40° | 534 | 614 | 765 | 902 | 951 | 899 | 765 | 613 |
+| 50° | 471 | 575 | 736 | 878 | 929 | 884 | 738 | 575 |
+
+**Accuracy.** Calculated for 2,140 Berlin buildings with this Hamburg table:
+
+- A slope that is wrong by 5° or a direction that is wrong by 10° changes the
+  yield by at most 2.4 % for 95 % of the buildings.
+- A flat rate of 900 kWh per kWp differs from this calculation by 10 % in the
+  median and by 24 % or more for one in twenty of the 1,521 buildings below
+  30 kWp.
+- The Berlin shares of shaded area cannot be turned into a loss with the
+  published data, so a calculated yield is too high for shaded roofs.
+
+**Sides per building.** In the three squares, 2,141 Berlin buildings have sides
+with a power. If sides with the same of eight compass directions form a group and
+flat sides (below 10° or without a slope) another one, 43 % of the buildings have
+one group, 90 % at most four and the largest number is eight. In the sample of
+60,000 sides, 48,326 have a power, which is about 1.2 million of all Berlin
+sides. Hamburg has 461,518 sides of the classes 1 to 3, all with a power, a slope
+and a yield between 705 and 969 kWh per kWp. 3,505 of the 278,672 Hamburg
+buildings with a power (1.3 %) have no such side.
