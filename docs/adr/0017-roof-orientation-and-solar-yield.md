@@ -1,6 +1,6 @@
 # ADR-0017: Roof orientation and solar yield
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** Philipp
 - **Related:** #191, #192, #193, #194, US-306, US-308, Q-042, R-042, ADR-0008,
@@ -110,7 +110,7 @@ Yield for Berlin:
 
 ## Decision
 
-Proposed: option 2 for the storage and option A for the yield in Berlin. The
+Chosen: option 2 for the storage and option A for the yield in Berlin. The
 developer asked on 2026-12-29 to show either all roof sides or none, instead of
 only the largest one.
 
@@ -118,7 +118,9 @@ only the largest one.
   the sides of the classes 1 to 3 in Hamburg
   ([R-041](../open-questions.md#r-041-q-041-solar-potential-of-hamburg-buildings))
   and all sides with a power in Berlin, including class 0. The cities differ
-  here because their building values do.
+  here because their building values do. This is intended: leaving out class 0
+  would show less than the whole power. The class itself is neither stored nor
+  shown; sides of class 0 are rated by their yield like all others.
 - **All or none:** if one of these sides has an unusable value, the building gets
   no sides. US-306 is not affected.
 - **Stored per side:** compass direction (none for a flat side), slope, power,
