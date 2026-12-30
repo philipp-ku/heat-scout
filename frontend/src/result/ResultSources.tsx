@@ -11,7 +11,10 @@ interface ResultSourcesProps {
   readonly topic: ResultTopic
 }
 
-/** The sources of all shown facts. They are never in a part that opens, because licenses require the credits. */
+/**
+ * The sources of the facts that the tab of a topic shows. They are never in a part that opens,
+ * because licenses require the credits.
+ */
 export function ResultSources({ lookup, topic }: ResultSourcesProps) {
   const { t } = useTranslation()
   const headingId = useId()

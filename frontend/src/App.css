@@ -100,14 +100,37 @@
   }
 }
 
-/* On phones in landscape, a wide card with a disclaimer of one line leaves room for the result. */
+/*
+ * On phones in landscape, a wide card with a disclaimer of one line and the tabs next to the search
+ * field leaves room for the result.
+ */
 @media (max-width: 50rem) and (max-height: 30rem) {
   .app-card {
     width: 100%;
   }
 
+  .app-card:has(.result-tabs) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  }
+
+  .app-card > .result-panel,
+  .app-card > .disclaimer {
+    grid-column: 1 / -1;
+  }
+
+  /* Below the logo, which stays in the row of the search label. */
+  .app-card > .result-tabs {
+    align-self: end;
+    margin: 0 0 0 var(--space-16);
+  }
+
+  .app-card .result-tabs__tab {
+    min-height: 2rem;
+  }
+
   .app-card .result-panel {
-    margin-top: var(--space-4);
+    margin-top: 0;
     padding-top: var(--space-4);
   }
 

@@ -9,10 +9,13 @@ import { MapPanel } from './map/MapPanel.tsx'
 import type { MapTarget } from './map/mapTarget.ts'
 import { MapView } from './map/MapView.tsx'
 import { ResultPanel } from './result/ResultPanel.tsx'
+import type { ResultTopic } from './result/resultTopics.ts'
 import { AddressSearch } from './search/AddressSearch.tsx'
 
 export default function App() {
   const [selectedAddress, setSelectedAddress] = useState<FoundAddress>()
+  // Kept here, because the result is removed while the user searches for another address.
+  const [topic, setTopic] = useState<ResultTopic>('heat')
   const [city, setCity] = useState<City>(DEFAULT_CITY)
   const [baseYear, setBaseYear] = useState<BaseYear>(HEAT_PLANS[DEFAULT_CITY].defaultYear)
   const [mapTarget, setMapTarget] = useState<MapTarget>({ kind: 'plan', city: DEFAULT_CITY })
@@ -49,7 +52,11 @@ export default function App() {
           onSelect={(address) => selectAddress(address, 'address')}
           onEdit={() => setSelectedAddress(undefined)}
         />
-        {selectedAddress ? <ResultPanel address={selectedAddress} topic="heat" onTopicChange={() => {}} /> : <Introduction />}
+        {selectedAddress ? (
+          <ResultPanel address={selectedAddress} topic={topic} onTopicChange={setTopic} />
+        ) : (
+          <Introduction />
+        )}
         <Disclaimer />
       </div>
       <MapPanel

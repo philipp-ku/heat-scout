@@ -132,6 +132,10 @@ Each section of the address result has its own symbol in front of its heading
   24 × 24, drawn for MyHeatPlan in `frontend/src/result/SectionIcon.tsx`.
 - Screen readers skip them, because the heading names the topic. A symbol never
   stands without its heading.
+- The sections are split into two tabs (#196): "Photovoltaics" (German:
+  „Photovoltaik“) has the section on solar power, "Heat" (German: „Wärme“) has
+  all others. The tabs have a name but no symbol, and a line in brand blue marks
+  the selected one.
 
 ## Colours
 

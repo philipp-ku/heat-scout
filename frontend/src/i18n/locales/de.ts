@@ -66,6 +66,7 @@ export const de: Translation = {
   },
   result: {
     heading: 'Ergebnis für {{address}}',
+    tabs: { label: 'Themen', heat: 'Wärme', photovoltaics: 'Photovoltaik' },
     title: 'Wärmeversorgung',
     loading: 'Wird geladen …',
     failed: 'Die Angaben zur Wärmeversorgung konnten nicht geladen werden. Bitte später noch einmal versuchen.',

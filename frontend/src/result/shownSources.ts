@@ -16,23 +16,28 @@ interface Candidate {
 }
 
 /**
- * The sources of the values that the result shows, in the order of its sections. Values of one topic
- * with the same source and data date share one entry.
+ * The sources of the values that the tab of a topic shows, in the order of its sections. Values of
+ * one source topic with the same source and data date share one entry.
  */
-// STUB (#196): the topic is ignored yet; the implementation returns only the sources of this topic.
-export function shownSourcesOf(response: BuildingCheckLookupResponse, _topic: ResultTopic): ShownSource[] {
-  const cityCandidates = response.city === 'BERLIN' ? berlinCandidatesOf(response) : hamburgCandidatesOf(response)
-  const { solarPotential } = response
-  const shown = [
-    ...cityCandidates,
-    { topic: 'solar', isShown: solarPotential?.status === 'AVAILABLE', source: solarPotential?.source } as const,
-  ].flatMap(({ topic, isShown, source }) => (isShown && source ? [{ topic, source }] : []))
+export function shownSourcesOf(response: BuildingCheckLookupResponse, topic: ResultTopic): ShownSource[] {
+  const candidates = topic === 'heat' ? heatCandidatesOf(response) : photovoltaicsCandidatesOf(response)
+  const shown = candidates.flatMap((candidate) =>
+    candidate.isShown && candidate.source ? [{ topic: candidate.topic, source: candidate.source }] : [],
+  )
   return [...new Map(shown.map((entry) => [sourceKeyOf(entry), entry])).values()]
 }
 
 /** Identifies an entry of the shown sources. */
 export function sourceKeyOf({ topic, source }: ShownSource): string {
   return `${topic} ${source.sourceId} ${source.dataDate}`
+}
+
+function heatCandidatesOf(response: BuildingCheckLookupResponse): Candidate[] {
+  return response.city === 'BERLIN' ? berlinCandidatesOf(response) : hamburgCandidatesOf(response)
+}
+
+function photovoltaicsCandidatesOf({ solarPotential }: BuildingCheckLookupResponse): Candidate[] {
+  return [{ topic: 'solar', isShown: solarPotential?.status === 'AVAILABLE', source: solarPotential?.source }]
 }
 
 function berlinCandidatesOf(response: BuildingCheckLookupResponse): Candidate[] {
