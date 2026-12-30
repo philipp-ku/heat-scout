@@ -49,9 +49,9 @@ mkdir -p ~/hamburg-snapshot
 Use the current date as the name. The script needs `curl`, `gzip` and Bash 4
 or later (macOS ships Bash 3.2). The responses are stored next to the
 target until they are compressed. They are about 500 MB uncompressed for
-DS-HH-04 and DS-HH-05, plus about 450 MB for the buildings of DS-HH-06. The
-compressed snapshot of 2026-12-26 with these layers has 68 MB. The size of
-the roof sides of DS-HH-06, added with #192, is not known yet. One request may
+DS-HH-04 and DS-HH-05, plus about 450 MB for the buildings and 540 MB for the
+roof sides of DS-HH-06. The compressed snapshot of 2026-12-30 with all layers
+has 90 MB. One request may
 take up to 5 minutes for DS-HH-04 and up to 20 minutes for DS-HH-05 and
 DS-HH-06, like in the imports.
 
