@@ -15,11 +15,12 @@ pump suitability hint in Berlin.
 - A simple, rule-based heat pump suitability hint for Berlin addresses (Could)
 - The solar potential of the building, first for Berlin, then for Hamburg
   addresses
+- The orientation of the roof and its yearly solar yield (Could)
 - The current heating mix of Hamburg area units from DS-HH-01 (Could)
 
 ## Out of scope
 
-- Individual energy advice or calculations for a specific building
+- Individual energy advice or planning for a specific building
 - A cost calculator with real prices
 - Data entered by the user about their building
 
@@ -264,3 +265,40 @@ need.
 hot water) and 100 m, decided by the developer on 2026-12-25. The yield does
 not change the hint level of US-303. Values and measurements see R-040, areas
 with artesian groundwater see Q-040.
+
+### US-308: Show the roof orientation and the yearly solar yield
+
+- **Epic:** E3 Building check
+- **Priority:** Could
+- **Effort:** L
+- **Depends on:** US-201, US-104, US-105, US-306
+- **Data source:** DS-BER-04, DS-HH-06
+
+As a homeowner I want to see how well my roof is placed for solar power and how
+much electricity it could supply in a year so that I can judge whether asking a
+specialist company is worthwhile.
+
+**Acceptance criteria**
+
+1. **Given** an address inside exactly one building with a suitable roof
+   **When** the result is shown
+   **Then** I see all roof sides that the possible power contains, grouped by
+   direction, each group with slope, rating and share of the power, and flat
+   sides without a direction.
+2. **Given** a building with a possible power and a yield per kWp
+   **When** the result is shown
+   **Then** I see the yearly yield as a range that assumes that all suitable
+   areas are covered, marked as a calculated estimate that does not replace a
+   check of the roof, with source and data date.
+3. **Given** a Berlin building with a mostly shaded roof side
+   **When** the result is shown
+   **Then** I see that the yield can be lower.
+4. **Given** a building without these values
+   **When** the result is shown
+   **Then** I see the solar potential of US-306 without rating and yield.
+
+**Notes:** The developer chose rating, yield and the display of all roof
+sides on 2026-12-29. Storage, calculation, rating limits and range: ADR-0017. Hamburg comes first, because
+the city publishes the yield (#192, #193); this part does not depend on Q-042.
+Berlin follows (#194) and needs the answer to Q-042. Criterion 3 applies to
+Berlin only, the others to both cities. Measurements see R-042.

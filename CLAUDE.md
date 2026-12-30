@@ -78,6 +78,9 @@ a referral to qualified installers.
   - Facts of a single building: shown only if the address point is inside
     exactly one building
     ([ADR-0016](docs/adr/0016-facts-of-a-single-building.md))
+  - Roof orientation and solar yield: all roof sides without geometry in the
+    solar import, yield of Hamburg from the city, of Berlin from a static table
+    ([ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md))
 
 ## Data sources
 
@@ -373,6 +376,8 @@ Decision Records in `docs/adr/`.
     building check data model and API
   - [ADR-0016](docs/adr/0016-facts-of-a-single-building.md):
     facts of a single building
+  - [ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md):
+    roof orientation and solar yield
 
 ## Development process
 
