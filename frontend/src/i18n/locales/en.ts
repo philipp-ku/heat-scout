@@ -65,6 +65,7 @@ export const en = {
   },
   result: {
     heading: 'Result for {{address}}',
+    tabs: { label: 'Topics', heat: 'Heat', photovoltaics: 'Photovoltaics' },
     title: 'Heat supply',
     loading: 'Loading…',
     failed: 'The information on the heat supply could not be loaded. Please try again later.',

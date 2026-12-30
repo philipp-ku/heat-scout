@@ -17,7 +17,7 @@ import {
 } from '../src/test/buildingCheckFixtures.ts'
 import { berlinInsideResponse, hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
 import { hiddenTexts } from './support/layout.ts'
-import { expectTidyLayout, openAllDetails, openDetails, sectionOf, sourcesOf } from './support/result.ts'
+import { expectTidyLayout, openAllDetails, openDetails, openTab, sectionOf, shownPanel, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -32,8 +32,14 @@ const BERLIN = {
   heatSupply: berlinInsideResponse,
   buildingCheck: berlinBuildingCheckResponse,
   lead: 'There is already a heat network in this area (district heating).',
-  sections: ['Heat pump', 'Geothermal energy', 'Solar power from the roof'],
-  credits: [BERLIN_ATTRIBUTION, GEOTHERMAL_ATTRIBUTION, GROUND_YIELD_ATTRIBUTION, SOLAR_ATTRIBUTION],
+  tabs: [
+    {
+      name: 'Heat',
+      sections: ['Heat supply', 'Heat pump', 'Geothermal energy'],
+      credits: [BERLIN_ATTRIBUTION, GEOTHERMAL_ATTRIBUTION, GROUND_YIELD_ATTRIBUTION],
+    },
+    { name: 'Photovoltaics', sections: ['Solar power from the roof'], credits: [SOLAR_ATTRIBUTION] },
+  ],
 }
 const HAMBURG = {
   city: 'Hamburg',
@@ -48,10 +54,18 @@ const HAMBURG = {
     hamburgSolarWithNote,
   ),
   lead: 'There is already a heat network in this area (district heating, local heating or low-temperature local heating).',
-  sections: ['Heating today', 'Heat pump', 'Solar power from the roof'],
-  credits: [HEATING_MIX_ATTRIBUTION, `Heat pump: ${HAMBURG_ATTRIBUTION}`, HAMBURG_SOLAR_ATTRIBUTION],
+  tabs: [
+    {
+      name: 'Heat',
+      sections: ['Heat supply', 'Heating today', 'Heat pump'],
+      credits: [HEATING_MIX_ATTRIBUTION, `Heat pump: ${HAMBURG_ATTRIBUTION}`],
+    },
+    { name: 'Photovoltaics', sections: ['Solar power from the roof'], credits: [HAMBURG_SOLAR_ATTRIBUTION] },
+  ],
 }
 const CITIES = [BERLIN, HAMBURG]
+// In both cities, every section but the heat supply has a row that opens.
+const ROWS_IN_BOTH_TABS = 3
 
 /** Selects the address and waits until the result is complete. */
 async function selectAddress(page: Page, { query, address, heatSupply, buildingCheck }: typeof BERLIN): Promise<void> {
@@ -88,24 +102,30 @@ for (const city of CITIES) {
   test(`given a ${city.city} address, when the result is shown, then every section has a visible icon in brand blue and starts closed`, async ({ page }) => {
     await selectAddress(page, city)
 
-    for (const name of ['Heat supply', ...city.sections]) {
-      const icon = sectionOf(page, name).getByRole('heading', { level: 2, name, exact: true }).locator('.section-icon')
-      await icon.scrollIntoViewIfNeeded()
-      await expect(icon).toBeInViewport({ ratio: 0.99 })
-      await expect(icon).toHaveCSS('stroke', BRAND_BLUE)
+    for (const tab of city.tabs) {
+      await openTab(page, tab.name)
+      for (const name of tab.sections) {
+        const icon = sectionOf(page, name).getByRole('heading', { level: 2, name, exact: true }).locator('.section-icon')
+        await icon.scrollIntoViewIfNeeded()
+        await expect(icon).toBeInViewport({ ratio: 0.99 })
+        await expect(icon).toHaveCSS('stroke', BRAND_BLUE)
+      }
     }
-    await expect(page.locator('.result-panel details')).toHaveCount(city.sections.length)
+    await expect(page.locator('.result-panel details')).toHaveCount(ROWS_IN_BOTH_TABS)
     await expect(page.locator('.result-panel details[open]')).toHaveCount(0)
   })
 
-  test(`given a ${city.city} address (NFR-006), when no row is opened, then every required credit can be read`, async ({ page }) => {
+  test(`given a ${city.city} address (NFR-006), when no row is opened, then every required credit can be read in its tab`, async ({ page }) => {
     await selectAddress(page, city)
 
-    for (const credit of city.credits) {
-      const note = sourcesOf(page).locator('.source-note', { hasText: credit })
-      await note.scrollIntoViewIfNeeded()
-      await expect(note).toBeInViewport({ ratio: 0.99 })
-      expect(await hiddenTexts(note)).toEqual([])
+    for (const tab of city.tabs) {
+      await openTab(page, tab.name)
+      for (const credit of tab.credits) {
+        const note = sourcesOf(page).locator('.source-note', { hasText: credit })
+        await note.scrollIntoViewIfNeeded()
+        await expect(note).toBeInViewport({ ratio: 0.99 })
+        expect(await hiddenTexts(note)).toEqual([])
+      }
     }
     await expect(page.locator('.result-panel details[open]')).toHaveCount(0)
   })
@@ -113,9 +133,12 @@ for (const city of CITIES) {
   test(`given a ${city.city} address, when all rows are open, then the cards and the credits do not overlap and nothing scrolls sideways`, async ({ page }) => {
     await selectAddress(page, city)
 
-    await openAllDetails(page)
+    for (const tab of city.tabs) {
+      await openTab(page, tab.name)
+      await openAllDetails(page)
 
-    await expectTidyLayout(page)
+      await expectTidyLayout(page)
+    }
   })
 
   test.describe(`given a page of 375 x 667 px and a ${city.city} address`, () => {
@@ -128,7 +151,7 @@ for (const city of CITIES) {
       const lead = sectionOf(page, 'Heat supply').getByText(city.lead)
       await expect(lead).toBeInViewport({ ratio: 0.99 })
       expect(await hiddenTexts(lead)).toEqual([])
-      expect(await page.locator('.result-panel').evaluate((panel) => panel.scrollTop)).toBe(0)
+      expect(await shownPanel(page).evaluate((panel) => panel.scrollTop)).toBe(0)
     })
   })
 
@@ -139,9 +162,12 @@ for (const city of CITIES) {
       test.skip(test.info().project.name !== 'phone', 'runs in the project phone')
       await selectAddress(page, city)
 
-      await openAllDetails(page)
+      for (const tab of city.tabs) {
+        await openTab(page, tab.name)
+        await openAllDetails(page)
 
-      await expectTidyLayout(page)
+        await expectTidyLayout(page)
+      }
     })
   })
 }
@@ -219,7 +245,11 @@ test.describe('given a row of the result', () => {
 
 test('given opened rows, when another address is selected, then all rows of its result start closed', async ({ page }) => {
   await selectAddress(page, BERLIN)
-  await openAllDetails(page)
+  for (const tab of BERLIN.tabs) {
+    await openTab(page, tab.name)
+    await openAllDetails(page)
+  }
+  await expect(page.locator('.result-panel details[open]')).toHaveCount(ROWS_IN_BOTH_TABS)
   const searchField = page.getByRole('combobox', { name: 'Address' })
 
   const lookup = page.waitForResponse('**/api/v1/building-check/lookup')
@@ -228,7 +258,7 @@ test('given opened rows, when another address is selected, then all rows of its 
   await lookup
 
   await expect(searchField).toHaveValue(torstrasse1.formatted)
-  await expect(page.locator('.result-panel details')).toHaveCount(BERLIN.sections.length)
+  await expect(page.locator('.result-panel details')).toHaveCount(ROWS_IN_BOTH_TABS)
   await expect(page.locator('.result-panel details[open]')).toHaveCount(0)
 })
 

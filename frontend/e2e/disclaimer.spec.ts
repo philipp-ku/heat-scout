@@ -1,10 +1,11 @@
 // US-501, #161: the disclaimer at the end of the address card is always completely visible.
 import { expect, type Locator, type Page } from '@playwright/test'
 import { notFoundResponse, torstrasse11 } from '../src/test/addressFixtures.ts'
-import { berlinSolar, SOLAR_ATTRIBUTION, solarPotentialOf } from '../src/test/buildingCheckFixtures.ts'
+import { berlinSolar, GROUND_YIELD_ATTRIBUTION, SOLAR_ATTRIBUTION, solarPotentialOf } from '../src/test/buildingCheckFixtures.ts'
 import { berlinBoundaryResponse } from '../src/test/lookupFixtures.ts'
 import { hiddenTexts, overlaps } from './support/layout.ts'
 import { coveredCorners } from './support/map.ts'
+import { openTab, shownPanel, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -13,6 +14,11 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } })
 const DISCLAIMER = 'MyHeatPlan is for orientation only and does not replace professional advice.'
 // Two lines of text and the space above them.
 const MIN_RESULT_HEIGHT_PX = 48
+// The last source of each tab.
+const TABS = [
+  { tab: 'Heat', lastCredit: GROUND_YIELD_ATTRIBUTION },
+  { tab: 'Photovoltaics', lastCredit: SOLAR_ATTRIBUTION },
+]
 const NOT_FOUND = 'Address not found. MyHeatPlan covers only Berlin and Hamburg so far.'
 
 // Every size runs in one project only, because it replaces the viewport of the project.
@@ -67,17 +73,20 @@ for (const { project, width, height, markerFits } of VIEWPORTS) {
       await expectDisclaimerInTidyLayout(page)
     })
 
-    test('when a long result is shown and scrolled to its end, then the disclaimer stays completely visible and the end can be read (AC2, AC4)', async ({ page }) => {
+    test('when a long result is shown and scrolled to its end, then the disclaimer stays completely visible and the end of each tab can be read (AC2, AC4)', async ({ page }) => {
       await showLongResult(page)
-      await expectDisclaimerInTidyLayout(page)
+      for (const { tab, lastCredit } of TABS) {
+        await openTab(page, tab)
+        await expectDisclaimerInTidyLayout(page)
 
-      await page.locator('.result-panel').hover()
-      await page.mouse.wheel(0, 5000)
+        await shownPanel(page).hover()
+        await page.mouse.wheel(0, 5000)
 
-      const end = page.getByText(SOLAR_ATTRIBUTION)
-      await expect(end).toBeInViewport({ ratio: 0.99 })
-      expect(await hiddenTexts(end)).toEqual([])
-      await expectDisclaimerInTidyLayout(page)
+        const end = sourcesOf(page).getByText(lastCredit)
+        await expect(end).toBeInViewport({ ratio: 0.99 })
+        expect(await hiddenTexts(end)).toEqual([])
+        await expectDisclaimerInTidyLayout(page)
+      }
     })
 
     test('when an address is selected, then the card with the disclaimer does not cover its marker (AC4)', async ({ page }) => {
@@ -107,13 +116,16 @@ for (const { project, width, height, markerFits } of VIEWPORTS) {
 test.describe('given a phone in landscape of 667 x 375 px', () => {
   test.use({ viewport: { width: 667, height: 375 } })
 
-  test('when a long result is shown, then the disclaimer is completely visible and two lines of the result stay readable (AC2, AC4)', async ({ page }) => {
+  test('when a long result is shown, then the disclaimer is completely visible and two lines of the result stay readable in each tab (AC2, AC4, #196 AC8)', async ({ page }) => {
     test.skip(test.info().project.name !== 'phone', 'runs in the project phone')
     await page.goto('/')
     await showLongResult(page)
 
-    await expectDisclaimerInTidyLayout(page)
-    const result = await page.locator('.result-panel').boundingBox()
-    expect(result?.height).toBeGreaterThanOrEqual(MIN_RESULT_HEIGHT_PX)
+    for (const { tab } of TABS) {
+      await openTab(page, tab)
+      await expectDisclaimerInTidyLayout(page)
+      const result = await shownPanel(page).boundingBox()
+      expect(result?.height).toBeGreaterThanOrEqual(MIN_RESULT_HEIGHT_PX)
+    }
   })
 })

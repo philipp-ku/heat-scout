@@ -3,17 +3,8 @@
   --outline-room: var(--space-4);
 
   min-height: 0;
-  margin: var(--space-12) calc(-1 * var(--outline-room)) 0;
+  margin: 0 calc(-1 * var(--outline-room));
   padding: var(--space-12) var(--outline-room) 0;
-  border-top: 1px solid var(--color-line);
-  /* The line ends with the content, not with the room for the outline. */
-  border-image: linear-gradient(
-      to right,
-      transparent var(--outline-room),
-      var(--color-line) var(--outline-room) calc(100% - var(--outline-room)),
-      transparent calc(100% - var(--outline-room))
-    )
-    1;
   overflow-y: auto;
   scroll-padding-block: var(--outline-room);
 }
@@ -24,7 +15,7 @@
   border-top: 1px solid var(--color-line);
 }
 
-/* Quiet, because the answers below stand out; only the title of the main answer is larger. */
+/* Quiet, because the answers below stand out; only the title of the first section of a tab is larger. */
 .result-panel__title {
   display: flex;
   align-items: center;

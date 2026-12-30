@@ -27,6 +27,29 @@ export function hiddenTexts(container: Locator): Promise<string[]> {
   })
 }
 
+/** The number of text lines that a user can see completely, without parts that are cut off or covered. */
+export function readableLines(container: Locator): Promise<number> {
+  return container.evaluate((element) => {
+    const isOnTop = (x: number, y: number) => {
+      const top = document.elementFromPoint(x, y)
+      return top !== null && element.contains(top)
+    }
+    const lines = new Set<number>()
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const range = document.createRange()
+      range.selectNodeContents(texts.currentNode)
+      for (const { left, top, bottom, width } of range.getClientRects()) {
+        const middle = left + width / 2
+        if (width > 0 && isOnTop(middle, top + 1) && isOnTop(middle, bottom - 1)) {
+          lines.add(Math.round(bottom))
+        }
+      }
+    }
+    return lines.size
+  })
+}
+
 /** The names of the parts of the page that lie on each other. */
 export async function overlaps(parts: Readonly<Record<string, Locator>>): Promise<string[]> {
   const boxes = await Promise.all(

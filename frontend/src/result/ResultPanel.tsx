@@ -9,6 +9,8 @@ import { HeatPumpSection } from './HeatPumpSection.tsx'
 import { LookupSection } from './LookupSection.tsx'
 import './ResultPanel.css'
 import { ResultSources } from './ResultSources.tsx'
+import { ResultTabs } from './ResultTabs.tsx'
+import type { ResultTopic } from './resultTopics.ts'
 import { SolarSection } from './SolarSection.tsx'
 import { useBuildingCheckLookup } from './useBuildingCheckLookup.ts'
 import { useHeatSupplyLookup } from './useHeatSupplyLookup.ts'
@@ -16,10 +18,12 @@ import type { Lookup } from './useLookup.ts'
 
 interface ResultPanelProps {
   readonly address: FoundAddress
+  readonly topic: ResultTopic
+  readonly onTopicChange: (topic: ResultTopic) => void
 }
 
-/** Results for an address: the heat supply, then the facts of the building check for its city and their sources. */
-export function ResultPanel({ address }: ResultPanelProps) {
+/** Results for an address in one tab per topic, each with the sources of its own facts of the building check. */
+export function ResultPanel({ address, topic, onTopicChange }: ResultPanelProps) {
   const { t } = useTranslation()
   const heatSupply = useHeatSupplyLookup(address.location)
   const buildingCheck = useBuildingCheckLookup(address)
@@ -27,23 +31,36 @@ export function ResultPanel({ address }: ResultPanelProps) {
   return (
     <>
       <h1 className="visually-hidden">{t('result.heading', { address: address.formatted })}</h1>
-      <div className="result-panel">
-        <HeatSupplySection lookup={heatSupply} />
-        {address.city === 'BERLIN' && (
-          <>
-            <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
-            <GeothermalSection lookup={buildingCheck} />
-          </>
-        )}
-        {address.city === 'HAMBURG' && (
-          <>
-            <HeatingMixSection lookup={buildingCheck} />
-            <HeatPumpSection lookup={buildingCheck} />
-          </>
-        )}
-        <SolarSection city={address.city} lookup={buildingCheck} />
-        <ResultSources lookup={buildingCheck} />
-      </div>
+      <ResultTabs
+        selected={topic}
+        onSelect={onTopicChange}
+        panels={{
+          heat: (
+            <>
+              <HeatSupplySection lookup={heatSupply} />
+              {address.city === 'BERLIN' && (
+                <>
+                  <BuildingSection lookup={buildingCheck} heatNetwork={heatNetworkOptionOf(heatSupply.response)} />
+                  <GeothermalSection lookup={buildingCheck} />
+                </>
+              )}
+              {address.city === 'HAMBURG' && (
+                <>
+                  <HeatingMixSection lookup={buildingCheck} />
+                  <HeatPumpSection lookup={buildingCheck} />
+                </>
+              )}
+              <ResultSources lookup={buildingCheck} topic="heat" />
+            </>
+          ),
+          photovoltaics: (
+            <>
+              <SolarSection city={address.city} lookup={buildingCheck} />
+              <ResultSources lookup={buildingCheck} topic="photovoltaics" />
+            </>
+          ),
+        }}
+      />
     </>
   )
 }

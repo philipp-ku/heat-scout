@@ -1,4 +1,4 @@
-// US-306, #141 and #147: the solar section at the end of the result, before the sources, of an address.
+// US-306, #141 and #147: the solar section of an address, in its own tab since #196.
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { SolarPotential } from '../src/api/types.ts'
 import { jungfernstieg1, torstrasse11 } from '../src/test/addressFixtures.ts'
@@ -17,7 +17,7 @@ import {
   solarPotentialOf,
 } from '../src/test/buildingCheckFixtures.ts'
 import { hamburgInsideResponse } from '../src/test/lookupFixtures.ts'
-import { expectTidyLayout, openDetails, scrollTo, sectionOf, sourcesOf } from './support/result.ts'
+import { expectTidyLayout, openDetails, openTab, scrollTo, sectionOf, sourcesOf } from './support/result.ts'
 import { test } from './support/test.ts'
 
 // The map jumps to the address, so the tests do not wait for the flight.
@@ -103,6 +103,7 @@ async function selectBerlinAddress(page: Page, potential: SolarPotential): Promi
   await page.goto('/')
   await page.getByRole('combobox', { name: 'Address' }).fill('Torstr 1')
   await page.getByRole('option', { name: torstrasse11.formatted }).click()
+  await openTab(page, 'Photovoltaics')
 }
 
 async function selectHamburgAddress(page: Page, potential: SolarPotential): Promise<void> {
@@ -111,6 +112,7 @@ async function selectHamburgAddress(page: Page, potential: SolarPotential): Prom
   await page.goto('/')
   await page.getByRole('combobox', { name: 'Address' }).fill('Jungfernstieg 1')
   await page.getByRole('option', { name: jungfernstieg1.formatted }).click()
+  await openTab(page, 'Photovoltaics')
 }
 
 for (const { name, potential, statement, credit, calculatorLinks } of CASES) {

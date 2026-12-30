@@ -218,6 +218,10 @@ whether my own electricity could supply part of a heat pump.
    **When** the result is shown
    **Then** I see the power without the area, and the explanations that I can
    open include a note with the reason.
+6. **Given** the result of an address
+   **When** I select the tab "Photovoltaics"
+   **Then** I see the solar potential with its source there, separate from the
+   information on heat in the tab "Heat".
 
 **Notes:** Berlin comes first (#141). Hamburg follows with its own source
 (#159, #147). If its roof area contradicts the power, the result shows the
