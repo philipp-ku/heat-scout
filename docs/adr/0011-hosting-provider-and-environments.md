@@ -1,11 +1,9 @@
 # ADR-0011: Hosting provider and environments
 
 - **Status:** Proposed
-- **Date:** 2026-12-13
+- **Date:** 2026-12-13, decision revised on 2026-12-30
 - **Deciders:** Philipp
-- **Related:** #28, #44, #17, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
-
-ADR-0010 is reserved for the migration tool (#23) and is not written yet.
+- **Related:** #28, #44, #17, #94, #200, NFR-001, NFR-002, NFR-004, NFR-007, ADR-0002, ADR-0006, ADR-0007, ADR-0008
 
 ## Context
 
@@ -261,58 +259,74 @@ E-A and E-B in detail:
 
 ## Decision
 
-Proposed: **Hetzner Cloud in a German location (Nuremberg or
-Falkenstein), with environments as in E-A: dev local with Docker
-Compose, int on a CX23, prod on a CX33 with automatic backups.** Expected
-cost about **€21 net (about €25 incl. VAT) per month** for all three
-environments.
+Proposed: **Contabo Cloud VPS 4 (4 vCPU, 8 GB RAM, 100 GB SSD) in the region
+"European Union" on a 1-month term, with environments as in E-A: dev local
+with Docker Compose, int and prod on separate servers.** The servers are
+ordered in two steps:
 
-Acceptance condition: before this ADR is set to `Accepted`, the
-developer checks on Hetzner's own page that CX23 and CX33 are orderable
-in a German location and that their prices still match this ADR. If not,
-the decision switches to the netcup fallback below, or the ADR is
-revised.
+| Step | When | Items | Per month incl. VAT |
+|---|---|---|---|
+| 1 | now | int: Cloud VPS 4 | €7.62, plus €2.38 setup once |
+| 2 | shortly before the public launch | prod: Cloud VPS 4 (€7.62) with automatic backups (€1.96), Storage Box BX11 (€3.81) | €13.39 more, plus €2.38 setup once |
 
-Availability check on 2026-12-18 (provider pages, checked in a browser):
+Together this is about **€21 incl. VAT per month**, plus about €1 for the
+domain (estimate).
 
-- Hetzner: all Cost-Optimized plans (CX23, CX33, CX43, CX53 and the Arm
-  CAX plans) were marked "nicht verfügbar", and all Regular Performance
-  plans (CPX) "Produkt aktuell nicht bestellbar". The Storage Box BX11
-  was orderable at €3.81 per month incl. VAT (€3.20 net), as assumed
-  above.
-- netcup ([VPS page](https://www.netcup.com/de/server/vps)), 12-month
-  term: VPS 500 G12.5 (2 vCore, 4 GB, 64 GB) €8.26 net (€9.50 incl.
-  VAT), VPS 1000 G12.5 (4 vCore, 8 GB, 128 GB) €14.50 net (€16.68 incl.
-  VAT). The page offers 1-month terms (more expensive) and 24-month
-  terms (26 % cheaper). The VPS 1000 G12 price in the comparison table
-  above is outdated.
-- Contabo: see option 7. Hetzner's server auction (used dedicated
-  servers) started at about €104 per month incl. VAT for the offers
-  shown, too expensive for this stage.
-- Decision of the developer: order nothing until the deployment ticket
-  is planned, then check Hetzner again. The ADR stays `Proposed` until
-  then. No VM is needed before the first deployment.
+Reasons:
 
-Reasons: Hetzner has the lowest checked price for the RAM we need among
-providers with hourly billing and no minimum term (Contabo is cheaper
-but bills monthly, see option 7), bills
-by the hour without a minimum term, and offers snapshots, backups,
-firewalls and an API. With Hetzner prices, E-A keeps int and prod apart
-for only about €5 more than no int at all, and allows an automatic
-deployment to int.
+- The Hetzner CX plans of the first proposal cannot be ordered, see the check
+  below. The CPX plans can, but one CPX32 costs more than all of the above.
+- Contabo has the lowest checked price for 8 GB RAM and can be ordered for
+  one month at a time. A mistake costs little.
+- int has the same size as prod, so memory and run times measured on int are
+  valid for prod.
+- Nothing personal is stored before contact requests exist (E4), and all other
+  data can be imported again. Backups are therefore not needed in step 1.
 
-If Hetzner CX plans are not orderable at the time of the first
-deployment, the fallbacks are, in this order (prices of 2026-12-18,
-including the Hetzner Storage Box and the domain):
+Acceptance condition: the first server can read the Hamburg services (#94).
+If it cannot, and the operator does not unblock it, the options are presented
+to the developer before this ADR is accepted.
 
-1. **Contabo:** Cloud VPS 4 for prod (with automatic backups) and for
-   int, about €18.70 net (about €22.20 incl. VAT) per month on a 1-month
-   term, plus €4.76 incl. VAT setup fees once.
-2. **netcup:** VPS 1000 G12.5 (prod) and VPS 500 G12.5 (int), about €27
-   net (about €32 incl. VAT) per month on a 12-month term. Snapshots
-   are included; the price of automatic backups was not checked.
+If Contabo turns out to be unsuitable, for example because imports are too
+slow, the fallbacks are in this order: netcup (VPS 1000 G12.5), then Hetzner
+CPX, or CX if it is orderable again. The setup below does not depend on the
+provider.
 
-The setup below does not depend on the provider.
+### Availability check on 2026-12-30
+
+Provider pages, checked in a browser. Prices per month incl. 19 % VAT.
+
+| Provider and plan | vCPU / RAM / disk | Price | Orderable |
+|---|---|---|---|
+| Contabo Cloud VPS 4 | 4 / 8 GB / 100 GB | €7.62 (1 month, €2.38 setup), €7.24 (12 months), €6.85 (24 months) | yes |
+| Hetzner CX23 | 2 / 4 GB / 40 GB | €7.13 | no |
+| Hetzner CX33 | 4 / 8 GB / 80 GB | €10.70 | no |
+| Hetzner CPX22 | 2 / 4 GB / 80 GB | from €20.22 | yes |
+| Hetzner CPX32 | 4 / 8 GB / 160 GB | from €36.28, in Nuremberg €42.83 | yes |
+| netcup VPS 500 G12.5 | 2 / 4 GB / 64 GB | €9.50 (12 months) | yes |
+| netcup VPS 1000 G12.5 | 4 / 8 GB / 128 GB | €16.68 (12 months) | yes |
+
+- Sources: [Contabo](https://contabo.com/de/vps/cloud-vps-core-4),
+  [Hetzner CX](https://www.hetzner.com/de/cloud/cost-optimized/),
+  [Hetzner CPX](https://www.hetzner.com/de/cloud/regular-performance/),
+  [netcup](https://www.netcup.com/de/server/vps),
+  [Storage Box](https://www.hetzner.com/de/storage/storage-box/).
+- "Orderable" is what the product page shows. No order was started, and the
+  Hetzner page links its CPX orders to Helsinki; availability in Germany was
+  not checked.
+- Correction: the check on 2026-12-18 reported the CPX plans as not orderable
+  too. The page text contains that sentence for every plan, but shows it only
+  for plans that are sold out. The earlier result for CPX may therefore have
+  been wrong. All CX and CAX plans are visibly marked "nicht verfügbar".
+
+### History
+
+- 2026-12-13: first proposal with Hetzner CX23 (int) and CX33 (prod).
+- 2026-12-18: the CX plans were not orderable. The developer decided to order
+  nothing until the deployment is planned, with Contabo as first and netcup as
+  second fallback.
+- 2026-12-30: the CX plans are still not orderable, so the proposal changes to
+  Contabo.
 
 Setup per environment (int and prod identical except size and secrets):
 
@@ -321,7 +335,7 @@ Setup per environment (int and prod identical except size and secrets):
   open for 22 (restricted where possible), 80 and 443 only.
 - **Containers:** Docker Compose with the services `db`, `api`, `import`
   and a new `caddy` service. Images are built in CI and pulled from a
-  registry; the details belong to the deployment ticket.
+  registry; see #202.
 - **Reverse proxy and TLS:** Caddy terminates TLS with automatic
   Let's Encrypt certificates, serves the frontend build and the PMTiles,
   glyph and sprite files (ADR-0006) as static files with range requests,
@@ -331,49 +345,52 @@ Setup per environment (int and prod identical except size and secrets):
   `docker compose --profile import run --rm import`. systemd is preferred
   over cron because it logs to the journal, shows the last result with
   `systemctl status` and can catch up a missed run (`Persistent=true`).
-  The interval is decided in the deployment ticket; data change a few
-  times a year (R-004), so weekly is enough.
-- **Backups:** provider backups of the prod VM (daily, seven kept) plus a
+  The interval is decided in #205; data change a few
+  times a year (R-004), so weekly is enough. The sources must not all run at
+  once as in `scripts/refresh-all-sources.sh`: each one is a separate JVM,
+  and int and prod have 8 GB RAM.
+- **Backups:** provider backups of the prod VM (daily, ten kept) plus a
   nightly `pg_dump` of the prod database to the Storage Box, so a copy
   exists outside the VM and its snapshots. The address and area data
   can be re-imported; the dump matters most for leads (E4), which are
   personal data. Dumps are encrypted before they leave the VM (for
   example with `age`), kept for a limited time (for example 30 days), and
   the Storage Box credentials are kept only on the VM. Tool, key handling
-  and retention period are decided in the deployment ticket.
+  and retention period are decided in #207.
 - **Monitoring basics:** an external uptime check on the public health
   endpoint, Docker log rotation, and an alert when the import timer
   fails. Logs must not contain addresses (NFR-002). An uptime service
   only sees our own health endpoint, not user data.
-- **GDPR:** sign Hetzner's AVV before personal data is stored; servers
-  only in German locations; list the hoster in the privacy notice
-  (NFR-007).
+- **GDPR:** sign the data processing agreement (AVV) with Contabo, and
+  with Hetzner for the Storage Box, before personal data is stored; servers
+  only in the region "European Union", which Contabo serves from Germany
+  (option 7); list the hosters in the privacy notice (NFR-007).
 
 ## Consequences
 
-- Positive: all three environments for about €25 per month incl. VAT.
-- Positive: int and prod run the same images and Compose file, so a
-  release is tested on the same setup as prod.
+- Positive: a protected test environment for €7.62 per month; int and prod
+  together for about €21 per month incl. VAT.
+- Positive: int and prod run the same images and Compose file on the same
+  server size, so a release is tested on the same setup as prod.
 - Positive: no provider-specific service in the application; moving to
-  another provider means a new VM and a restore.
-- Negative: the developer runs two VMs (updates, TLS, backups,
+  another provider means a new server and an import or a restore.
+- Negative: the developer runs two servers (updates, TLS, backups,
   monitoring).
-- Negative: prices rose twice in 2026 at Hetzner; a further rise or a
-  sold-out plan would mean resizing or moving to the fallback provider.
-- Negative: shared CPUs; import runs may be slower than on dedicated
-  cores. Moving prod to a dedicated-core plan is a resize, not a
-  re-architecture.
+- Negative: Contabo bills monthly, so an int environment on demand (E-B)
+  saves nothing.
+- Negative: shared CPUs with a reputation for varying performance; imports
+  may be slow. The run times are measured on int (#203) before prod is
+  ordered.
 - Follow-up work:
-  - Deployment ticket: Caddy service and production Compose file, image
-    registry and CI deployment to int (automatic) and prod (manual),
-    systemd timer for the import, backups, uptime check and log rotation.
-  - #17: the health endpoint shows only the overall status to every
-    caller (`show-components: never`), so it can serve the public uptime
-    check. The deployment ticket verifies this through Caddy.
-  - Measure memory use of API, import and PostGIS on int and adjust VM
-    sizes.
-  - Check the AVV on the provider page when ordering.
-  - If int runs out of memory during an import, resize it to a CX33
-    (about €3 more per month).
+  - #94: check access to the Hamburg services from the first server.
+  - #201: Compose file for servers with Caddy; it also verifies that the
+    health endpoint shows only the overall status (#17).
+  - #202: images from CI. #203: test server, including the measurement of
+    memory, disk and run times. #204: deployment to int (automatic) and prod
+    (manual).
+  - #205: scheduled import. #206: uptime check and log limits. #207: backups
+    of prod.
+  - Check the data processing agreement and the notice period of the 1-month
+    term when ordering.
   - After acceptance: add this ADR to the accepted ADRs in CLAUDE.md and
     replace "provider not chosen yet" under Status.
