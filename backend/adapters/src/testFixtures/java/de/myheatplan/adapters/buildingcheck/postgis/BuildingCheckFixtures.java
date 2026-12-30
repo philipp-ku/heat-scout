@@ -12,6 +12,7 @@ import de.myheatplan.domain.shared.buildingcheck.GroundSourceYield;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
 import de.myheatplan.domain.shared.heatsupply.City;
@@ -22,6 +23,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
 
@@ -132,6 +134,12 @@ public final class BuildingCheckFixtures {
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
+    private static final String INSERT_ROOF_SIDE = """
+            INSERT INTO solar_roof_side (area_id, position, peak_power_kw, yield_kwh_per_kw, slope_degrees,
+                                         direction_degrees)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """;
+
     private static final String INSERT_YIELD = """
             INSERT INTO ground_source_yield (area_id, yield_class, borehole_depth_metres, operating_hours_per_year)
             VALUES (?, ?, ?, ?)
@@ -236,7 +244,10 @@ public final class BuildingCheckFixtures {
                         areaId,
                         permission.type().map(Enum::name).orElse(null),
                         Types.VARCHAR);
-            case SolarPotential solar -> insertSolarPotential(connection, areaId, solar);
+            case SolarPotential solar -> {
+                insertSolarPotential(connection, areaId, solar);
+                insertRoofSides(connection, areaId, solar.roofSides());
+            }
             case GroundSourceYield groundSourceYield -> insertYield(connection, areaId, groundSourceYield);
             case HeatingMix heatingMix -> insertHeatingMix(connection, areaId, heatingMix);
         }
@@ -293,6 +304,22 @@ public final class BuildingCheckFixtures {
             statement.setString(5, solar.calculatorUrl().map(URI::toString).orElse(null));
             statement.setString(6, solar.note().map(Enum::name).orElse(null));
             statement.executeUpdate();
+        }
+    }
+
+    /** Inserts the last side first, so that a lookup cannot rely on the order of the rows. */
+    private static void insertRoofSides(Connection connection, long areaId, List<RoofSide> sides) throws SQLException {
+        for (int position = sides.size() - 1; position >= 0; position--) {
+            RoofSide side = sides.get(position);
+            try (PreparedStatement statement = connection.prepareStatement(INSERT_ROOF_SIDE)) {
+                statement.setLong(1, areaId);
+                statement.setInt(2, position);
+                statement.setDouble(3, side.peakPowerKilowatts());
+                statement.setDouble(4, side.yieldKilowattHoursPerKilowatt());
+                statement.setDouble(5, side.slopeDegrees());
+                statement.setObject(6, side.directionDegrees().orElse(null), Types.DOUBLE);
+                statement.executeUpdate();
+            }
         }
     }
 

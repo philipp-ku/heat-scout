@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Test double for curl, used by create-hamburg-snapshot.bats and hamburg-snapshot-replay.bats
-# (#93, #159). Not production code.
+# (#93, #159, #192). Not production code.
 #
-# It answers only GetFeature requests for the four layers of the Hamburg snapshot. The body
+# It answers only GetFeature requests for the five layers of the Hamburg snapshot. The body
 # comes from $FAKE_RESPONSES_DIR/<response>.xml, where <response> is <layer>.<hits|features>,
 # e.g. hauskoordinaten.features. The URL must be the last argument.
 #
@@ -56,6 +56,7 @@ printf '%s\n' "$url" >>"$FAKE_STATE_DIR/requests"
 case "$url" in
     *'TYPENAMES=de.hh.up%3Azielszenario'*) response=zielszenario ;;
     *'TYPENAMES=de.hh.up%3Agebaeude'*) response=gebaeude ;;
+    *'TYPENAMES=de.hh.up%3Adachseiten'*) response=dachseiten ;;
     *'TYPENAMES=dog%3AHauskoordinaten'*) response=hauskoordinaten ;;
     *'TYPENAMES=dog%3ARegierungsbezirke'*) response=regierungsbezirke ;;
     *) unexpected "unknown layer in $url" ;;

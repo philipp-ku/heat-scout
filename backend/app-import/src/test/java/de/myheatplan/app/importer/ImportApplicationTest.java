@@ -1598,6 +1598,7 @@ class ImportApplicationTest {
         assertThat(exitCode).isZero();
         long versionId = activeVersionId(HAMBURG_SOLAR_SOURCE_ID);
         assertThat(solarAreasOf(versionId)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(roofSidesOf(versionId)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_ROOF_SIDES);
         assertThat(singleString(
                         "SELECT count(*)::text FROM building_check_area WHERE data_version_id = ?"
                                 + " AND ST_SRID(geom) = 4326 AND GeometryType(geom) = 'MULTIPOLYGON' AND ST_IsValid(geom)"
@@ -1609,7 +1610,7 @@ class ImportApplicationTest {
         assertThat(output)
                 .contains("areas {SOLAR_POTENTIAL=6}")
                 .contains("missing values {SOLAR_POTENTIAL=1}")
-                .contains("anomalies {buildingid=1, calcurl_pv=1, pvarea=1}");
+                .contains("anomalies {aspect=1, buildingid=1, calcurl_pv=1, pvarea=1}");
         assertThat(hamburg.requests())
                 .as("requests to the Hamburg target scenario WFS")
                 .isEmpty();
@@ -1652,6 +1653,16 @@ class ImportApplicationTest {
         assertThat(current).isNotEqualTo(previous);
         assertThat(statusOf(previous)).isEqualTo("SUPERSEDED");
         assertThat(solarAreasOf(current)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(roofSidesOf(current)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_ROOF_SIDES);
+    }
+
+    /** #192 criterion 6. */
+    @Test
+    void givenAnActiveHamburgSolarVersion_whenRoofSidesAreIncomplete_thenExitCodeIsOneAndThePreviousVersionStays(
+            CapturedOutput output) throws SQLException {
+        assertFailingHamburgSolarRunKeepsTheActiveVersion(
+                HamburgSolarPotentialResponses.responderWithIncompleteRoofSides(), 0);
+        assertThat(output).contains("Import failed").contains(HAMBURG_SOLAR_SOURCE_ID + " (SOLAR_POTENTIAL)");
     }
 
     @Test
@@ -1681,6 +1692,7 @@ class ImportApplicationTest {
         assertThat(activeVersionId(HAMBURG_SOLAR_SOURCE_ID)).isEqualTo(previous);
         assertThat(versionCount(HAMBURG_SOLAR_SOURCE_ID)).isEqualTo(2);
         assertThat(solarAreasOf(previous)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_AREAS);
+        assertThat(roofSidesOf(previous)).isEqualTo(HamburgSolarPotentialResponses.EXPECTED_ROOF_SIDES);
         assertThat(solarAreasOf(failedVersionId(HAMBURG_SOLAR_SOURCE_ID))).hasSize(buildingsInFailedVersion);
     }
 
@@ -2423,6 +2435,19 @@ class ImportApplicationTest {
                         + " coalesce(s.monument::text, '-'), coalesce(s.calculator_url, '-'), s.note)"
                         + " FROM building_check_area a JOIN solar_potential s ON s.area_id = a.id"
                         + " WHERE a.data_version_id = ? ORDER BY a.area_key",
+                versionId);
+    }
+
+    /**
+     * Every roof side of the version as {@code key|position|power|yield|slope|direction}, sorted; a missing direction
+     * is {@code -}.
+     */
+    private static List<String> roofSidesOf(long versionId) throws SQLException {
+        return stringRows(
+                "SELECT concat_ws('|', a.area_key, r.position, r.peak_power_kw, r.yield_kwh_per_kw, r.slope_degrees,"
+                        + " coalesce(r.direction_degrees::text, '-'))"
+                        + " FROM building_check_area a JOIN solar_roof_side r ON r.area_id = a.id"
+                        + " WHERE a.data_version_id = ? ORDER BY a.area_key COLLATE \"C\", r.position",
                 versionId);
     }
 

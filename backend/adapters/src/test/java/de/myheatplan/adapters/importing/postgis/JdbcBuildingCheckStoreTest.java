@@ -25,6 +25,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -103,6 +104,10 @@ class JdbcBuildingCheckStoreTest {
 
     private static final DataSetKey HAMBURG_SOLAR = new DataSetKey("DS-HH-06", DataSet.SOLAR_POTENTIAL);
     private static final Optional<SolarNote> CONTRADICTION = Optional.of(SolarNote.AREA_CONTRADICTS_POWER);
+
+    private static final RoofSide SOUTH_SIDE = new RoofSide(6.5, 950.5, 35.25, Optional.of(180.75));
+    private static final RoofSide NORTH_SIDE = new RoofSide(4.0, 705.0, 35.25, Optional.of(0.0));
+    private static final RoofSide FLAT_SIDE = new RoofSide(2.0, 900.0, 0.0, Optional.empty());
 
     private static final DataSetKey YIELD = new DataSetKey("DS-BER-05", DataSet.GROUND_SOURCE_YIELD);
 
@@ -669,6 +674,58 @@ class JdbcBuildingCheckStoreTest {
         assertThat((Double) vertex.get("lat")).isCloseTo(BERLIN_REFERENCE_LATITUDE, within(TOLERANCE_DEGREES));
     }
 
+    // --- storeAreas: roof sides of a solar potential, #192, US-308 ---
+
+    /** Criteria 2 and 4: all values and the order are kept, and a flat side differs from one facing north. */
+    @Test
+    void given_buildings_with_several_no_and_one_roof_side_when_stored_then_each_building_has_its_sides_in_order() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_SOLAR));
+
+        store.storeAreas(
+                versionId,
+                List.of(
+                        hamburgBuilding("5001", hamburgSolar(SOUTH_SIDE, NORTH_SIDE, FLAT_SIDE)),
+                        hamburgBuilding("5002", hamburgSolar()),
+                        hamburgBuilding("5003", hamburgSolar(NORTH_SIDE))));
+
+        assertThat(storedRoofSidesOf(versionId))
+                .containsExactly(
+                        tuple("5001", 0, 6.5, 950.5, 35.25, 180.75),
+                        tuple("5001", 1, 4.0, 705.0, 35.25, 0.0),
+                        tuple("5001", 2, 2.0, 900.0, 0.0, null),
+                        tuple("5003", 0, 4.0, 705.0, 35.25, 0.0));
+        assertThat(storedSolarPotentialsOf(versionId)).hasSize(3);
+    }
+
+    @Test
+    void given_two_batches_with_roof_sides_when_the_second_fails_then_only_the_sides_of_the_first_are_stored() {
+        long versionId = store.beginVersion(metadataOf(HAMBURG_SOLAR));
+        store.storeAreas(versionId, List.of(hamburgBuilding("5001", hamburgSolar(SOUTH_SIDE))));
+
+        assertThatExceptionOfType(DataAccessException.class)
+                .isThrownBy(() -> store.storeAreas(
+                        versionId,
+                        List.of(
+                                hamburgBuilding("5002", hamburgSolar(NORTH_SIDE)),
+                                hamburgBuilding("5001", hamburgSolar(NORTH_SIDE)))));
+
+        assertThat(storedRoofSidesOf(versionId)).containsExactly(tuple("5001", 0, 6.5, 950.5, 35.25, 180.75));
+    }
+
+    @Test
+    void given_versions_with_roof_sides_when_old_versions_are_deleted_then_their_sides_are_gone_as_well() {
+        long orphan = store.beginVersion(metadataOf(HAMBURG_SOLAR));
+        store.storeAreas(orphan, List.of(hamburgBuilding("5001", hamburgSolar(SOUTH_SIDE, FLAT_SIDE))));
+        long active = store.beginVersion(metadataOf(HAMBURG_SOLAR));
+        store.storeAreas(active, List.of(hamburgBuilding("5001", hamburgSolar(NORTH_SIDE))));
+        store.activate(active);
+
+        store.deleteOldVersions(HAMBURG_SOLAR);
+
+        assertThat(countRows("solar_roof_side")).isEqualTo(1);
+        assertThat(storedRoofSidesOf(active)).hasSize(1);
+    }
+
     // --- storeAreas: ground-source yield, #144 AC2 ---
 
     @Test
@@ -1037,6 +1094,36 @@ class JdbcBuildingCheckStoreTest {
     private static SolarPotential hamburgSolar(
             double power, Optional<Double> area, Optional<URI> link, Optional<SolarNote> note) {
         return new SolarPotential(Optional.of(new SolarCapacity(power, area)), Optional.empty(), link, note);
+    }
+
+    /** A building with 12.5 kWp and the given roof sides. */
+    private static SolarPotential hamburgSolar(RoofSide... sides) {
+        return new SolarPotential(
+                Optional.of(new SolarCapacity(12.5, Optional.of(80.0))),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                List.of(sides));
+    }
+
+    /** Key of the building, position and all values of every roof side of the version, sorted by key and position. */
+    private static List<Tuple> storedRoofSidesOf(long versionId) {
+        return jdbc.sql("""
+                        SELECT a.area_key, r.position, r.peak_power_kw, r.yield_kwh_per_kw, r.slope_degrees,
+                               r.direction_degrees
+                        FROM building_check_area a JOIN solar_roof_side r ON r.area_id = a.id
+                        WHERE a.data_version_id = ?
+                        ORDER BY a.area_key, r.position
+                        """)
+                .param(versionId)
+                .query((rs, rowNum) -> tuple(
+                        rs.getString(1),
+                        rs.getInt(2),
+                        rs.getDouble(3),
+                        rs.getDouble(4),
+                        rs.getDouble(5),
+                        rs.getObject(6, Double.class)))
+                .list();
     }
 
     /** City, kind, key and all values of every area of the version that has a row in the detail table. */

@@ -31,14 +31,22 @@ public final class HamburgLayerReader {
      */
     public void readInto(String layerName, BuildingCheckLayerCollector collector) {
         long announcedCount = client.fetchAll(in -> parser.parse(in, collector::add));
-        requireAnnouncedCount(layerName, collector.count(), announcedCount);
-        collector.requireNotEmpty();
+        requireComplete(layerName, collector.count(), announcedCount);
     }
 
-    private static void requireAnnouncedCount(String layerName, int count, long announcedCount) {
+    /**
+     * Checks that a layer was read completely.
+     *
+     * @throws HeatSupplySourceException if the layer is empty or the number of its features differs from the announced
+     *     count
+     */
+    static void requireComplete(String layerName, int count, long announcedCount) {
         if (count != announcedCount) {
             throw new HeatSupplySourceException("WFS returned " + count + " features of layer " + layerName
                     + " but announced " + announcedCount + " in the hits response");
+        }
+        if (count == 0) {
+            throw new HeatSupplySourceException("layer " + layerName + " is empty");
         }
     }
 }

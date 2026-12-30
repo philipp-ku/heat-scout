@@ -19,6 +19,7 @@ described below, the imports read the live WFS.
 | `hauskoordinaten.hits.xml.gz`, `hauskoordinaten.features.xml.gz` | `dog:Hauskoordinaten`, only the properties that the import requests | DS-HH-05 |
 | `regierungsbezirke.hits.xml.gz`, `regierungsbezirke.features.xml.gz` | `dog:Regierungsbezirke`, only the properties that the import requests | DS-HH-05 |
 | `gebaeude.hits.xml.gz`, `gebaeude.features.xml.gz` | `de.hh.up:gebaeude` (solar potential), only the properties that the import requests | DS-HH-06 |
+| `dachseiten.hits.xml.gz`, `dachseiten.features.xml.gz` | `de.hh.up:dachseiten` (roof sides of the solar potential), only the properties that the import requests, without the geometry | DS-HH-06 |
 | `manifest.json` | Origin and checksums of the files | |
 
 The `hits` file is the response with the number of features, the `features`
@@ -48,8 +49,9 @@ mkdir -p ~/hamburg-snapshot
 Use the current date as the name. The script needs `curl`, `gzip` and Bash 4
 or later (macOS ships Bash 3.2). The responses are stored next to the
 target until they are compressed. They are about 500 MB uncompressed for
-DS-HH-04 and DS-HH-05, plus about 450 MB for DS-HH-06. The compressed
-snapshot of 2026-12-26 with all three sources has 68 MB. One request may
+DS-HH-04 and DS-HH-05, plus about 450 MB for the buildings and 540 MB for the
+roof sides of DS-HH-06. The compressed snapshot of 2026-12-30 with all layers
+has 90 MB. One request may
 take up to 5 minutes for DS-HH-04 and up to 20 minutes for DS-HH-05 and
 DS-HH-06, like in the imports.
 
@@ -91,9 +93,11 @@ call. The project files are in `/mnt/project-files`.
    "${snapshot_compose[@]}" run --rm import --source=hamburg-solar-potential
    ```
 
-   A snapshot without the `gebaeude` files cannot serve the last import.
+   A snapshot without the `gebaeude` or `dachseiten` files cannot serve the
+   last import. Snapshots from before #192 have no `dachseiten` files.
    On 2026-12-24 the first two imports succeeded in a cloud session (41
-   seconds and about 2 minutes), on 2026-12-27 the last one (under 6 minutes).
+   seconds and about 2 minutes), on 2026-12-27 the last one (under 6 minutes,
+   without the roof sides).
    The `build` step needs direct access to the
    Maven repositories. In a Claude cloud session, containers cannot use the proxy of
    the session without extra settings; build the images `myheatplan-api` and
@@ -106,7 +110,7 @@ call. The project files are in `/mnt/project-files`.
    "${snapshot_compose[@]}" down
    ```
 
-The replay answers only the eight requests of the snapshot. Everything else
+The replay answers only the ten requests of the snapshot. Everything else
 gets status 404 with the text "not part of the snapshot". If an import later
 requests other layers or properties, change the requests in
 `scripts/create-hamburg-snapshot.sh` and `scripts/hamburg-snapshot/nginx.conf`
