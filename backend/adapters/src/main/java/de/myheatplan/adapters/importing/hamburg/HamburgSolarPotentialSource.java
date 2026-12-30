@@ -81,9 +81,14 @@ public final class HamburgSolarPotentialSource implements BuildingCheckSource {
      * @param parser parser for the features of the layer
      * @param mapper mapper of the source values
      * @param batchSize largest number of buildings per batch, strictly positive
+     * @param roofSides TDD stub (#192): ignored
      */
     public HamburgSolarPotentialSource(
-            HamburgWfsClient client, WfsFeatureParser parser, HamburgSolarPotentialValueMapper mapper, int batchSize) {
+            HamburgWfsClient client,
+            WfsFeatureParser parser,
+            HamburgSolarPotentialValueMapper mapper,
+            int batchSize,
+            HamburgRoofSides roofSides) {
         this.client = Objects.requireNonNull(client, "client must not be null");
         this.parser = Objects.requireNonNull(parser, "parser must not be null");
         this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");

@@ -33,8 +33,9 @@ public class HamburgSolarPotentialImportConfiguration {
                 HamburgSolarPotentialSource.AREA_KEY,
                 HamburgSolarPotentialSource.GEOMETRY,
                 HamburgSolarPotentialSource.SOURCE_SRID);
+        // TDD stub (#192): the roof sides are not wired yet.
         return new HamburgSolarPotentialSource(
-                client, parser, new HamburgSolarPotentialValueMapper(), properties.batchSize());
+                client, parser, new HamburgSolarPotentialValueMapper(), properties.batchSize(), null);
     }
 
     @Bean

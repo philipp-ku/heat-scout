@@ -1,5 +1,8 @@
 package de.myheatplan.adapters.importing.hamburg;
 
+import static de.myheatplan.adapters.importing.hamburg.HamburgRoofSideWfsFixtures.bothLayers;
+import static de.myheatplan.adapters.importing.hamburg.HamburgRoofSideWfsFixtures.flatRoofSide;
+import static de.myheatplan.adapters.importing.hamburg.HamburgRoofSideWfsFixtures.roofSide;
 import static de.myheatplan.adapters.importing.hamburg.HamburgSolarPotentialWfsFixtures.EASTING;
 import static de.myheatplan.adapters.importing.hamburg.HamburgSolarPotentialWfsFixtures.NORTHING;
 import static de.myheatplan.adapters.importing.hamburg.HamburgSolarPotentialWfsFixtures.SELF_INTERSECTION;
@@ -27,6 +30,7 @@ import de.myheatplan.adapters.importing.wfs.WfsStubServer;
 import de.myheatplan.adapters.importing.wfs.WfsStubServer.StubRequest;
 import de.myheatplan.adapters.importing.wfs.WfsStubServer.StubResponse;
 import de.myheatplan.domain.shared.buildingcheck.BuildingCheckArea;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
 import de.myheatplan.domain.shared.heatsupply.City;
@@ -46,10 +50,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
@@ -59,7 +66,8 @@ import org.locationtech.jts.io.WKBReader;
 
 /**
  * Reads the solar potential of the Hamburg buildings from one response in batches against a local stub (#159, US-306,
- * DS-HH-06). How single values are mapped is covered by {@link HamburgSolarPotentialValueMapperTest}.
+ * DS-HH-06) and adds the roof sides of a second layer (#192, US-308). How single values are mapped is covered by {@link
+ * HamburgSolarPotentialValueMapperTest}, how the roof sides are read by {@link HamburgRoofSidesTest}.
  */
 class HamburgSolarPotentialSourceTest {
 
@@ -72,6 +80,9 @@ class HamburgSolarPotentialSourceTest {
             "de.hh.up:pvarea",
             "de.hh.up:calcurl_pv",
             "de.hh.up:geom");
+
+    private static final RoofSide SOUTH_SIDE = new RoofSide(5.5, 900.0, 35.0, Optional.of(180.0));
+    private static final RoofSide FLAT_SIDE = new RoofSide(3.0, 950.0, 2.0, Optional.empty());
 
     @TempDir
     private Path downloadDirectory;
@@ -152,17 +163,23 @@ class HamburgSolarPotentialSourceTest {
 
     @Test
     void
-            given_a_read_when_it_runs_then_only_the_needed_properties_are_requested_with_one_hits_and_one_feature_request() {
+            given_a_read_when_it_runs_then_only_the_needed_properties_are_requested_with_hits_and_features_of_each_layer() {
         sourceServing(List.of(member("5001"))).read(batch -> {});
 
         assertThat(stub.requests())
                 .extracting(HamburgSolarPotentialWfsFixtures::isHits)
-                .containsExactly(true, false);
-        assertThat(stub.requests()).allSatisfy(request -> {
-            assertThat(request.parameter("TYPENAMES")).isEqualTo("de.hh.up:gebaeude");
-            assertThat(request.parameter("PROPERTYNAME")).isEqualTo(String.join(",", PROPERTY_NAMES));
-            assertThat(request.parameters()).doesNotContainKeys("COUNT", "STARTINDEX", "SORTBY");
-        });
+                .containsExactly(true, false, true, false);
+        assertThat(stub.requests())
+                .extracting(request -> request.parameter("TYPENAMES"))
+                .as("the roof sides come first")
+                .containsExactly(
+                        "de.hh.up:dachseiten", "de.hh.up:dachseiten", "de.hh.up:gebaeude", "de.hh.up:gebaeude");
+        assertThat(stub.requests().subList(2, 4))
+                .extracting(request -> request.parameter("PROPERTYNAME"))
+                .containsOnly(String.join(",", PROPERTY_NAMES));
+        assertThat(stub.requests())
+                .allSatisfy(request ->
+                        assertThat(request.parameters()).doesNotContainKeys("COUNT", "STARTINDEX", "SORTBY"));
     }
 
     // --- criterion 2: batches ---
@@ -336,26 +353,143 @@ class HamburgSolarPotentialSourceTest {
         assertThat(filesIn(downloadDirectory)).isEmpty();
     }
 
+    // --- roof sides (#192, US-308) ---
+
+    /** #192 criteria 1, 2 and 4: the buildings are in different batches. */
+    @Test
+    void given_buildings_with_several_one_and_no_roof_side_when_read_then_each_has_its_own_sides() {
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(member("5001"), member("5002"), member("5003")),
+                List.of(flatRoofSide("5001", "3.0"), roofSide("5003"), roofSide("5001"))));
+
+        assertThat(roofSidesByKey(result))
+                .containsExactly(
+                        tuple("5001", List.of(SOUTH_SIDE, FLAT_SIDE)),
+                        tuple("5002", List.of()),
+                        tuple("5003", List.of(SOUTH_SIDE)));
+        assertThat(result.anomalies()).isEmpty();
+    }
+
+    @Test
+    void given_a_building_with_roof_sides_when_read_then_its_other_values_stay_the_same() {
+        BuildingCheckReading result =
+                BuildingCheckReading.of(sourceServing(List.of(member("5001")), List.of(roofSide("5001"))));
+
+        assertThat(result.areas())
+                .extracting(imported -> imported.area().fact())
+                .containsExactly(new SolarPotential(
+                        Optional.of(new SolarCapacity(12.5, Optional.of(80.0))),
+                        Optional.empty(),
+                        Optional.of(URI.create(linkOf("5001"))),
+                        Optional.empty(),
+                        List.of(SOUTH_SIDE)));
+    }
+
+    /** #192 criterion 5: 4,402 buildings have suitable sides but no power, so this is no anomaly. */
+    @Test
+    void given_buildings_without_a_power_when_read_then_they_have_no_roof_sides_and_this_is_no_anomaly() {
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(memberWithoutSuitableRoof("5001", "9.5"), memberThatIsNoBuilding("5002"), member("5003")),
+                List.of(roofSide("5001"), roofSide("5002"), roofSide("5003"))));
+
+        assertThat(roofSidesByKey(result))
+                .containsExactly(
+                        tuple("5001", List.of()), tuple("5002", List.of()), tuple("5003", List.of(SOUTH_SIDE)));
+        assertThat(result.anomalies()).isEmpty();
+    }
+
+    @Test
+    void given_a_building_with_an_unusable_power_when_read_then_only_the_power_is_reported() {
+        BuildingCheckReading result = BuildingCheckReading.of(
+                sourceServing(List.of(withValue(member("5001"), "power", "0.0")), List.of(roofSide("5001"))));
+
+        assertThat(roofSidesByKey(result)).containsExactly(tuple("5001", List.of()));
+        assertThat(result.anomalies()).containsExactly(new SourceAnomaly("5001", "power", "0.0"));
+    }
+
+    /** The second polygon has a made-up key, but its sides have the id of the source. */
+    @Test
+    void given_a_repeated_id_when_read_then_both_polygons_get_the_same_roof_sides() {
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(member("5001"), member("5002"), member("5001", EASTING + 50)),
+                List.of(roofSide("5001"), flatRoofSide("5001", "3.0"))));
+
+        assertThat(roofSidesByKey(result))
+                .containsExactly(
+                        tuple("5001", List.of(SOUTH_SIDE, FLAT_SIDE)),
+                        tuple("5002", List.of()),
+                        tuple("5001-2", List.of(SOUTH_SIDE, FLAT_SIDE)));
+    }
+
+    /** #192 criterion 5: the solar potential of US-306 stays available. */
+    @Test
+    void given_an_unusable_roof_side_when_read_then_its_building_keeps_the_power_and_the_side_is_reported_first() {
+        BuildingCheckReading result = BuildingCheckReading.of(sourceServing(
+                List.of(withValue(member("5001"), "pvarea", "0.0"), member("5002")),
+                List.of(roofSide("5002"), withValue(roofSide("5002"), "aspect", "400.0"))));
+
+        assertThat(roofSidesByKey(result)).containsExactly(tuple("5001", List.of()), tuple("5002", List.of()));
+        assertThat(potentialOf(result.areas().get(1)).capacity()).contains(new SolarCapacity(12.5, Optional.of(80.0)));
+        assertThat(result.anomalies())
+                .containsExactly(
+                        new SourceAnomaly("5002", "aspect", "400.0"), new SourceAnomaly("5001", "pvarea", "0.0"));
+    }
+
+    static Stream<Named<Function<StubRequest, StubResponse>>> unusableRoofSideLayers() {
+        List<String> members = List.of(roofSide("5001"), roofSide("5002"));
+        return Stream.of(
+                Named.of("HTTP 500", HamburgRoofSideWfsFixtures.servingOnlyTheHits(members)),
+                Named.of("more announced", HamburgRoofSideWfsFixtures.serving(members, 3)),
+                Named.of("fewer announced", HamburgRoofSideWfsFixtures.serving(members, 1)),
+                Named.of("empty", HamburgRoofSideWfsFixtures.serving(List.of())));
+    }
+
+    /** #192 criterion 6. */
+    @ParameterizedTest
+    @MethodSource("unusableRoofSideLayers")
+    void given_an_unusable_roof_side_layer_when_read_then_it_fails_before_a_building_is_handed_over(
+            Function<StubRequest, StubResponse> roofSideLayer) {
+        HamburgSolarPotentialSource source =
+                sourceAnswering(roofSideLayer, serving(List.of(member("5001"), member("5002"), member("5003"))));
+        List<List<ImportedBuildingCheckArea>> batches = new ArrayList<>();
+
+        assertThatExceptionOfType(HeatSupplySourceException.class).isThrownBy(() -> source.read(batches::add));
+        assertThat(batches).isEmpty();
+        assertThat(filesIn(downloadDirectory)).isEmpty();
+    }
+
     // --- constructor ---
 
     @Test
     void given_a_null_client_when_created_then_it_fails() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new HamburgSolarPotentialSource(
-                        null, parser(), new HamburgSolarPotentialValueMapper(), BATCH_SIZE));
+                        null, parser(), new HamburgSolarPotentialValueMapper(), BATCH_SIZE, unconnectedRoofSides()));
     }
 
     @Test
     void given_a_null_parser_when_created_then_it_fails() {
         assertThatNullPointerException()
                 .isThrownBy(() -> new HamburgSolarPotentialSource(
-                        unconnectedClient(), null, new HamburgSolarPotentialValueMapper(), BATCH_SIZE));
+                        unconnectedClient(),
+                        null,
+                        new HamburgSolarPotentialValueMapper(),
+                        BATCH_SIZE,
+                        unconnectedRoofSides()));
     }
 
     @Test
     void given_a_null_mapper_when_created_then_it_fails() {
         assertThatNullPointerException()
-                .isThrownBy(() -> new HamburgSolarPotentialSource(unconnectedClient(), parser(), null, BATCH_SIZE));
+                .isThrownBy(() -> new HamburgSolarPotentialSource(
+                        unconnectedClient(), parser(), null, BATCH_SIZE, unconnectedRoofSides()));
+    }
+
+    @Test
+    void given_null_roof_sides_when_created_then_it_fails() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new HamburgSolarPotentialSource(
+                        unconnectedClient(), parser(), new HamburgSolarPotentialValueMapper(), BATCH_SIZE, null));
     }
 
     @ParameterizedTest
@@ -363,7 +497,11 @@ class HamburgSolarPotentialSourceTest {
     void given_a_batch_size_that_is_not_positive_when_created_then_it_fails(int batchSize) {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new HamburgSolarPotentialSource(
-                        unconnectedClient(), parser(), new HamburgSolarPotentialValueMapper(), batchSize));
+                        unconnectedClient(),
+                        parser(),
+                        new HamburgSolarPotentialValueMapper(),
+                        batchSize,
+                        unconnectedRoofSides()));
     }
 
     // --- stub service and test data ---
@@ -372,11 +510,36 @@ class HamburgSolarPotentialSourceTest {
         return sourceAnswering(serving(members));
     }
 
+    private HamburgSolarPotentialSource sourceServing(List<String> members, List<String> roofSides) {
+        return sourceAnswering(HamburgRoofSideWfsFixtures.serving(roofSides), serving(members));
+    }
+
+    /** The layer of the roof sides must not be empty, so it has a side of a building that no test uses. */
+    private HamburgSolarPotentialSource sourceAnswering(Function<StubRequest, StubResponse> buildings) {
+        return sourceAnswering(HamburgRoofSideWfsFixtures.serving(List.of(roofSide("9999"))), buildings);
+    }
+
     /** Wired from the constants of the source, like the import application does. */
-    private HamburgSolarPotentialSource sourceAnswering(Function<StubRequest, StubResponse> responder) {
-        stub = WfsStubServer.start(responder);
+    private HamburgSolarPotentialSource sourceAnswering(
+            Function<StubRequest, StubResponse> roofSides, Function<StubRequest, StubResponse> buildings) {
+        stub = WfsStubServer.start(bothLayers(roofSides, buildings));
         return new HamburgSolarPotentialSource(
-                client(stub.baseUrl()), parser(), new HamburgSolarPotentialValueMapper(), BATCH_SIZE);
+                client(stub.baseUrl()),
+                parser(),
+                new HamburgSolarPotentialValueMapper(),
+                BATCH_SIZE,
+                roofSides(stub.baseUrl()));
+    }
+
+    private HamburgRoofSides unconnectedRoofSides() {
+        return roofSides(URI.create("http://127.0.0.1:9/wfs"));
+    }
+
+    private HamburgRoofSides roofSides(URI baseUrl) {
+        return new HamburgRoofSides(
+                client(baseUrl, HamburgRoofSides.TYPE_NAME, HamburgRoofSides.PROPERTY_NAMES),
+                parser(),
+                new HamburgRoofSideMapper());
     }
 
     private HamburgWfsClient unconnectedClient() {
@@ -384,11 +547,15 @@ class HamburgSolarPotentialSourceTest {
     }
 
     private HamburgWfsClient client(URI baseUrl) {
+        return client(baseUrl, HamburgSolarPotentialSource.TYPE_NAME, HamburgSolarPotentialSource.PROPERTY_NAMES);
+    }
+
+    private HamburgWfsClient client(URI baseUrl, String typeName, List<String> propertyNames) {
         return new HamburgWfsClient(
                 new HamburgWfsSettings(baseUrl, Duration.ofSeconds(5), downloadDirectory),
                 WfsStubServer.httpClient(),
-                HamburgSolarPotentialSource.TYPE_NAME,
-                HamburgSolarPotentialSource.PROPERTY_NAMES);
+                typeName,
+                propertyNames);
     }
 
     private static WfsFeatureParser parser() {
@@ -404,6 +571,18 @@ class HamburgSolarPotentialSourceTest {
                 City.HAMBURG,
                 new SourceReference("DS-HH-06", id),
                 new SolarPotential(capacity, Optional.empty(), link, Optional.empty()));
+    }
+
+    private static List<Tuple> roofSidesByKey(BuildingCheckReading reading) {
+        return reading.areas().stream()
+                .map(imported -> tuple(
+                        imported.area().sourceRef().areaKey(),
+                        potentialOf(imported).roofSides()))
+                .toList();
+    }
+
+    private static SolarPotential potentialOf(ImportedBuildingCheckArea imported) {
+        return (SolarPotential) imported.area().fact();
     }
 
     private static List<List<String>> keysPerBatch(BuildingCheckReading reading) {

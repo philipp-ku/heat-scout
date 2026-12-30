@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests of scripts/create-hamburg-snapshot.sh (#93, criteria 1 and 2; #159, criterion 10). A fake curl
+# Tests of scripts/create-hamburg-snapshot.sh (#93, criteria 1 and 2; #159, criterion 10; #192, criterion 7). A fake curl
 # (fake-bin-snapshot/curl) comes first in PATH and answers with the small responses in
 # fixtures-snapshot, so the tests need neither network nor Docker.
 # Each test sets its own FAKE_* variables in its own subshell on purpose:
@@ -14,12 +14,14 @@ readonly TARGET_SCENARIO_URL='https://geodienste.hamburg.de/wfs_zielszenario_kwp
 readonly ADDRESSES_URL='https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=dog%3AHauskoordinaten&PROPERTYNAME=iso19112%3Aposition%2Cdog%3Ahausschluessel%2Cdog%3Astrassenname%2Cdog%3Ahausnummer%2Cdog%3Ahausnummernzusatz%2Cdog%3Apostleitzahl%2Cdog%3Aortsteilname%2Cdog%3Aregierungsbezirk'
 readonly BOROUGHS_URL='https://geodienste.hamburg.de/HH_WFS_DOG?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=dog%3ARegierungsbezirke&PROPERTYNAME=iso19112%3AgeographicIdentifier%2Cdog%3Aregierungsbezirk'
 readonly SOLAR_URL='https://geodienste.hamburg.de/wfs_solarpotenzialanalyse?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up%3Agebaeude&PROPERTYNAME=de.hh.up%3Abuildingid%2Cde.hh.up%3Aeignung%2Cde.hh.up%3Apower%2Cde.hh.up%3Apvarea%2Cde.hh.up%3Acalcurl_pv%2Cde.hh.up%3Ageom'
+readonly ROOF_SIDES_URL='https://geodienste.hamburg.de/wfs_solarpotenzialanalyse?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=de.hh.up%3Adachseiten&PROPERTYNAME=de.hh.up%3Abuildingid%2Cde.hh.up%3Aeignung%2Cde.hh.up%3Apower%2Cde.hh.up%3Aaspect%2Cde.hh.up%3Aslope%2Cde.hh.up%3Aaufstd%2Cde.hh.up%3Aertkwp_k%2Cde.hh.up%3Aertkwp_ka'
 
 readonly RESPONSES=(
     zielszenario.hits zielszenario.features
     hauskoordinaten.hits hauskoordinaten.features
     regierungsbezirke.hits regierungsbezirke.features
     gebaeude.hits gebaeude.features
+    dachseiten.hits dachseiten.features
 )
 
 setup() {
@@ -105,7 +107,7 @@ assert_failed_snapshot() {
 
 # --- criterion 1: the responses are stored as files, requested exactly like the import does ---
 
-@test "given all downloads succeed, when the snapshot is created, then it holds the eight unchanged responses and the manifest" {
+@test "given all downloads succeed, when the snapshot is created, then it holds the ten unchanged responses and the manifest" {
     run "$SCRIPT" "$TARGET"
 
     assert_success
@@ -128,9 +130,10 @@ assert_failed_snapshot() {
     assert_line --regexp '[Hh]auskoordinaten.*[^0-9]12([^0-9]|$)'
     assert_line --regexp '[Rr]egierungsbezirke.*[^0-9]2([^0-9]|$)'
     assert_line --regexp 'gebaeude.*[^0-9]4([^0-9]|$)'
+    assert_line --regexp 'dachseiten.*[^0-9]3([^0-9]|$)'
 }
 
-@test "given all downloads succeed, when the snapshot is created, then it sends eight requests and the hits of a layer come before its features" {
+@test "given all downloads succeed, when the snapshot is created, then it sends ten requests and the hits of a layer come before its features" {
     run "$SCRIPT" "$TARGET"
 
     assert_success
@@ -139,9 +142,10 @@ assert_failed_snapshot() {
         "$TARGET_SCENARIO_URL&RESULTTYPE=hits" "$TARGET_SCENARIO_URL" \
         "$ADDRESSES_URL&RESULTTYPE=hits" "$ADDRESSES_URL" \
         "$BOROUGHS_URL&RESULTTYPE=hits" "$BOROUGHS_URL" \
-        "$SOLAR_URL&RESULTTYPE=hits" "$SOLAR_URL" | sort)"
+        "$SOLAR_URL&RESULTTYPE=hits" "$SOLAR_URL" \
+        "$ROOF_SIDES_URL&RESULTTYPE=hits" "$ROOF_SIDES_URL" | sort)"
     local url
-    for url in "$TARGET_SCENARIO_URL" "$ADDRESSES_URL" "$BOROUGHS_URL" "$SOLAR_URL"; do
+    for url in "$TARGET_SCENARIO_URL" "$ADDRESSES_URL" "$BOROUGHS_URL" "$SOLAR_URL" "$ROOF_SIDES_URL"; do
         run grep -F -- "$url" "$FAKE_STATE_DIR/requests"
         assert_output "$url&RESULTTYPE=hits"$'\n'"$url"
     done
@@ -153,6 +157,7 @@ assert_failed_snapshot() {
     assert_success
     run sort "$FAKE_STATE_DIR/max-times"
     assert_output "$(printf '%s\n' \
+        'dachseiten.features 1200' 'dachseiten.hits 1200' \
         'gebaeude.features 1200' 'gebaeude.hits 1200' \
         'hauskoordinaten.features 1200' 'hauskoordinaten.hits 1200' \
         'regierungsbezirke.features 1200' 'regierungsbezirke.hits 1200' \
@@ -184,13 +189,15 @@ assert_failed_snapshot() {
             + (properties.length ? `&PROPERTYNAME=${encodeURIComponent(properties.join(","))}` : "")
           return [`${features}&RESULTTYPE=hits`, features]
         }
-        const [client, addresses, boroughs, solar] =
-          ["HamburgWfsClient", "HamburgAddressSource", "HamburgBoroughNames", "HamburgSolarPotentialSource"].map(java)
+        const [client, addresses, boroughs, solar, roofSides] =
+          ["HamburgWfsClient", "HamburgAddressSource", "HamburgBoroughNames", "HamburgSolarPotentialSource",
+            "HamburgRoofSides"].map(java)
         console.log([
           ...requests("hamburg", constant(client, "TARGET_SCENARIO_TYPE_NAME"), []),
           ...requests("hamburg-addresses", constant(addresses, "TYPE_NAME"), propertyNames(addresses)),
           ...requests("hamburg-addresses", constant(boroughs, "TYPE_NAME"), propertyNames(boroughs)),
           ...requests("hamburg-solar-potential", constant(solar, "TYPE_NAME"), propertyNames(solar)),
+          ...requests("hamburg-solar-potential", constant(roofSides, "TYPE_NAME"), propertyNames(roofSides)),
         ].join("\n"))
     ' "$REPOSITORY"
     assert_success
@@ -224,12 +231,14 @@ assert_failed_snapshot() {
     FAKE_HTTP_ERROR=hauskoordinaten.features assert_failed_snapshot 'dog:Hauskoordinaten'
     FAKE_HTTP_ERROR=regierungsbezirke.features assert_failed_snapshot 'dog:Regierungsbezirke'
     FAKE_HTTP_ERROR=gebaeude.features assert_failed_snapshot 'de\.hh\.up:gebaeude'
+    FAKE_HTTP_ERROR=dachseiten.hits assert_failed_snapshot 'de\.hh\.up:dachseiten'
 }
 
 @test "given an aborted connection, when the snapshot is created, then it exits 1, names the layer and leaves nothing behind" {
     FAKE_ABORT=zielszenario.features assert_failed_snapshot 'de\.hh\.up:zielszenario'
     FAKE_ABORT=hauskoordinaten.hits assert_failed_snapshot 'dog:Hauskoordinaten'
     FAKE_ABORT=gebaeude.features assert_failed_snapshot 'de\.hh\.up:gebaeude'
+    FAKE_ABORT=dachseiten.features assert_failed_snapshot 'de\.hh\.up:dachseiten'
 }
 
 @test "given an exception report with status 200 instead of the hits, when the snapshot is created, then it exits 1 and names the layer" {
@@ -262,6 +271,12 @@ assert_failed_snapshot() {
     change_response gebaeude.hits 's/numberMatched="4"/numberMatched="5"/'
 
     assert_failed_snapshot 'de\.hh\.up:gebaeude' '(^|[^0-9])4([^0-9]|$)' '(^|[^0-9])5([^0-9]|$)'
+}
+
+@test "given fewer roof sides than announced, when the snapshot is created, then it exits 1 and names their layer and both numbers" {
+    change_response dachseiten.hits 's/numberMatched="3"/numberMatched="4"/'
+
+    assert_failed_snapshot 'de\.hh\.up:dachseiten' '(^|[^0-9])3([^0-9]|$)' '(^|[^0-9])4([^0-9]|$)'
 }
 
 @test "given more features than announced, when the snapshot is created, then it exits 1 and names the layer and both numbers" {
@@ -384,6 +399,8 @@ DS-HH-06|dl-de/by-2-0|https://www.govdata.de/dl-de/by-2-0|$solar"
 ["DS-HH-05","regierungsbezirke.features.xml.gz",2,"$BOROUGHS_URL"]
 ["DS-HH-06","gebaeude.hits.xml.gz",4,"$SOLAR_URL&RESULTTYPE=hits"]
 ["DS-HH-06","gebaeude.features.xml.gz",4,"$SOLAR_URL"]
+["DS-HH-06","dachseiten.hits.xml.gz",3,"$ROOF_SIDES_URL&RESULTTYPE=hits"]
+["DS-HH-06","dachseiten.features.xml.gz",3,"$ROOF_SIDES_URL"]
 JSON
 )"
 }

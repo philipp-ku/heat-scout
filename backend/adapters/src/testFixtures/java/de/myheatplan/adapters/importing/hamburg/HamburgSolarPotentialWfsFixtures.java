@@ -107,8 +107,17 @@ public final class HamburgSolarPotentialWfsFixtures {
 
     /** Like {@link #serving(List)}, but the hits response announces the given number. */
     public static Function<StubRequest, StubResponse> serving(List<String> members, int announced) {
+        return servingLayer(TYPE_NAME, members, announced);
+    }
+
+    /** Like {@link #serving(List)}, but the GetFeature request is answered with HTTP 500. */
+    public static Function<StubRequest, StubResponse> servingOnlyTheHits(List<String> members) {
+        return withFailingFeatures(serving(members));
+    }
+
+    static Function<StubRequest, StubResponse> servingLayer(String typeName, List<String> members, int announced) {
         return request -> {
-            if (!TYPE_NAME.equals(request.parameter("TYPENAMES"))) {
+            if (!typeName.equals(request.parameter("TYPENAMES"))) {
                 return StubResponse.status(404, "unexpected layer");
             }
             return StubResponse.ok(
@@ -116,10 +125,9 @@ public final class HamburgSolarPotentialWfsFixtures {
         };
     }
 
-    /** Like {@link #serving(List)}, but the GetFeature request is answered with HTTP 500. */
-    public static Function<StubRequest, StubResponse> servingOnlyTheHits(List<String> members) {
+    static Function<StubRequest, StubResponse> withFailingFeatures(Function<StubRequest, StubResponse> responder) {
         return request ->
-                isHits(request) ? serving(members).apply(request) : StubResponse.status(500, "Internal Server Error");
+                isHits(request) ? responder.apply(request) : StubResponse.status(500, "Internal Server Error");
     }
 
     public static boolean isHits(StubRequest request) {

@@ -39,6 +39,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -739,6 +740,30 @@ class BuildingCheckLookupApiTest {
         for (String field : List.of("city", "heatPumpGroundSource", "heatPumpAirSource")) {
             assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
         }
+    }
+
+    /** #192: the roof sides are stored, but the response does not change before #193. */
+    @Test
+    void givenABuildingWithRoofSides_whenLookingUp_thenTheResponseIsTheSameAsWithoutThem() throws Exception {
+        long versionId = insertHamburgSolarVersion();
+        SolarPotential withoutSides = (SolarPotential) HAMBURG_SOLAR;
+        insertHamburg(versionId, withoutSides);
+        JsonNode before = lookUpOk(insideHamburgSquare(), "HAMBURG");
+        heatSupplyFixtures.setStatus(versionId, "SUPERSEDED");
+        SolarPotential withSides = new SolarPotential(
+                withoutSides.capacity(),
+                withoutSides.monument(),
+                withoutSides.calculatorUrl(),
+                withoutSides.note(),
+                List.of(
+                        new RoofSide(8.0, 950.0, 35.0, Optional.of(180.0)),
+                        new RoofSide(4.5, 900.0, 2.0, Optional.empty())));
+        insertHamburg(insertHamburgSolarVersion(), withSides);
+
+        JsonNode after = lookUpOk(insideHamburgSquare(), "HAMBURG");
+
+        assertThat(after.path("solarPotential").path("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(after).isEqualTo(before);
     }
 
     /** #147 criterion 3: the stored note is returned as its code, and the area is omitted. */

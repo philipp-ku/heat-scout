@@ -42,6 +42,7 @@ import de.myheatplan.domain.shared.buildingcheck.HeatPumpPotential;
 import de.myheatplan.domain.shared.buildingcheck.HeatPumpType;
 import de.myheatplan.domain.shared.buildingcheck.HeatingMix;
 import de.myheatplan.domain.shared.buildingcheck.HeatingShares;
+import de.myheatplan.domain.shared.buildingcheck.RoofSide;
 import de.myheatplan.domain.shared.buildingcheck.SolarCapacity;
 import de.myheatplan.domain.shared.buildingcheck.SolarNote;
 import de.myheatplan.domain.shared.buildingcheck.SolarPotential;
@@ -53,6 +54,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
@@ -320,6 +322,59 @@ class JdbcBuildingCheckCandidatesTest {
         List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
 
         assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, HAMBURG_SOLAR_SOURCE));
+    }
+
+    // --- roof sides of a solar potential (#192, US-308) ---
+
+    static Stream<List<RoofSide>> roofSides() {
+        RoofSide north = new RoofSide(4.0, 705.5, 35.25, Optional.of(0.0));
+        RoofSide flat = new RoofSide(2.0, 900.0, 0.0, Optional.empty());
+        List<RoofSide> twelveSides = IntStream.range(0, 12)
+                .mapToObj(i -> new RoofSide(20.0 - i, 900.0, 30.0, Optional.of(i * 30.0)))
+                .toList();
+        return Stream.of(List.of(north), List.of(north, flat), twelveSides);
+    }
+
+    /** The fixtures store the last side first, so the order comes from the position. */
+    @ParameterizedTest
+    @MethodSource("roofSides")
+    void given_a_building_with_roof_sides_when_querying_inside_it_then_it_is_one_candidate_with_all_sides_in_order(
+            List<RoofSide> sides) {
+        BuildingCheckFact fact = solarPotentialWith(sides);
+        insertHamburg(fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE"), fact);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result).containsExactly(new FactCandidate(fact, KEY_1, true, 0.0, HAMBURG_SOLAR_SOURCE));
+    }
+
+    @Test
+    void given_two_buildings_at_the_location_when_querying_then_each_has_its_own_roof_sides() {
+        BuildingCheckFact first = solarPotentialWith(List.of(
+                new RoofSide(6.0, 950.0, 35.0, Optional.of(180.0)), new RoofSide(2.0, 900.0, 0.0, Optional.empty())));
+        BuildingCheckFact second = solarPotentialWith(List.of(new RoofSide(4.0, 705.0, 35.0, Optional.of(0.0))));
+        BuildingCheckFact third = solarPotentialWith(List.of());
+        long versionId = fixtures.insertVersion(HAMBURG_SOLAR_SOURCE, SOLAR_POTENTIAL, "ACTIVE");
+        fixtures.insertArea(versionId, City.HAMBURG, KEY_1, first, HAMBURG_SQUARE, HAMBURG_SRID);
+        fixtures.insertArea(versionId, City.HAMBURG, KEY_2, second, HAMBURG_SQUARE, HAMBURG_SRID);
+        fixtures.insertArea(versionId, City.HAMBURG, KEY_3, third, HAMBURG_SQUARE, HAMBURG_SRID);
+
+        List<FactCandidate> result = candidates.within(insideHamburgSquare(), City.HAMBURG, TEN_METRES);
+
+        assertThat(result)
+                .containsExactlyInAnyOrder(
+                        new FactCandidate(first, KEY_1, true, 0.0, HAMBURG_SOLAR_SOURCE),
+                        new FactCandidate(second, KEY_2, true, 0.0, HAMBURG_SOLAR_SOURCE),
+                        new FactCandidate(third, KEY_3, true, 0.0, HAMBURG_SOLAR_SOURCE));
+    }
+
+    private static BuildingCheckFact solarPotentialWith(List<RoofSide> sides) {
+        return new SolarPotential(
+                Optional.of(new SolarCapacity(12.5, Optional.of(80.0))),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                sides);
     }
 
     // --- ground-source yield, #144 ---
