@@ -14,10 +14,11 @@ const WHITE = 'rgb(255, 255, 255)'
 
 // Every size runs in one project only, because it replaces the viewport of the project.
 const VIEWPORTS = [
-  { project: 'desktop', width: 1280, height: 800, expectPlacement: expectOwnRowAboveLabel },
-  { project: 'phone', width: 375, height: 700, expectPlacement: expectRowOfLabel },
-  { project: 'phone', width: 320, height: 568, expectPlacement: expectRowOfLabel },
-  { project: 'phone', width: 667, height: 375, expectPlacement: expectRowOfLabel },
+  { project: 'desktop', width: 1280, height: 800, expectPlacement: expectOwnRowAboveLabel, expectResultPlacement: expectOwnRowAboveLabel },
+  { project: 'phone', width: 375, height: 700, expectPlacement: expectRowOfLabel, expectResultPlacement: expectRowOfLabel },
+  { project: 'phone', width: 320, height: 568, expectPlacement: expectRowOfLabel, expectResultPlacement: expectRowOfLabel },
+  // Here the tabs stand next to the search field (#196), so the field ends before the logo.
+  { project: 'phone', width: 667, height: 375, expectPlacement: expectRowOfLabel, expectResultPlacement: expectInRowOfLabel },
 ] as const
 
 function brandOf(page: Page): Locator {
@@ -64,7 +65,7 @@ async function expectVisibleBrand(page: Page): Promise<void> {
   expect(await hiddenTexts(brandOf(page))).toEqual([])
 }
 
-async function expectBrandInFreeSpaceOfCard(page: Page): Promise<void> {
+async function expectBrandInFreeSpaceOfCard(page: Page, otherParts: Readonly<Record<string, Locator>> = {}): Promise<void> {
   await expectVisibleBrand(page)
   const brand = await edgesOf(brandOf(page))
   const card = await edgesOf(page.locator('.app-card'))
@@ -78,6 +79,7 @@ async function expectBrandInFreeSpaceOfCard(page: Page): Promise<void> {
       label: searchLabel(page),
       input: searchField(page),
       credits: page.locator('.maplibregl-ctrl-attrib'),
+      ...otherParts,
     }),
   ).toEqual([])
 }
@@ -86,8 +88,14 @@ async function expectOwnRowAboveLabel(page: Page): Promise<void> {
   expect((await edgesOf(brandOf(page))).bottom).toBeLessThanOrEqual((await edgesOf(searchLabel(page))).top)
 }
 
-/** Checks that the logo is at the right of the label and does not move the search field down. */
+/** Checks that the logo is above the right end of the search field, in the row of its label. */
 async function expectRowOfLabel(page: Page): Promise<void> {
+  expect(Math.abs((await edgesOf(brandOf(page))).right - (await edgesOf(searchField(page))).right)).toBeLessThanOrEqual(1)
+  await expectInRowOfLabel(page)
+}
+
+/** Checks that the logo is at the right of the label and does not move the search field down. */
+async function expectInRowOfLabel(page: Page): Promise<void> {
   const brand = await edgesOf(brandOf(page))
   const label = await edgesOf(searchLabel(page))
   const input = await edgesOf(searchField(page))
@@ -95,13 +103,12 @@ async function expectRowOfLabel(page: Page): Promise<void> {
   expect(middle).toBeGreaterThan(label.top)
   expect(middle).toBeLessThan(label.bottom)
   expect(brand.left).toBeGreaterThan(label.right)
-  expect(Math.abs(brand.right - input.right)).toBeLessThanOrEqual(1)
 
   await brandOf(page).evaluate((element) => element.style.setProperty('display', 'none', 'important'))
   expect(Math.abs((await edgesOf(searchField(page))).top - input.top)).toBeLessThan(1)
 }
 
-for (const { project, width, height, expectPlacement } of VIEWPORTS) {
+for (const { project, width, height, expectPlacement, expectResultPlacement } of VIEWPORTS) {
   test.describe(`given a page of ${width} x ${height} px`, () => {
     test.use({ viewport: { width, height } })
 
@@ -116,12 +123,14 @@ for (const { project, width, height, expectPlacement } of VIEWPORTS) {
       await expectPlacement(page)
     })
 
-    test('when a result is shown, then the logo has its place in the address card and covers nothing (AC1)', async ({ page }) => {
+    test('when a result is shown, then the logo stays at its place in the address card and covers nothing (AC1)', async ({ page }) => {
       await openStartView(page)
+      const placeBefore = await edgesOf(brandOf(page))
       await selectAddress(page)
 
-      await expectBrandInFreeSpaceOfCard(page)
-      await expectPlacement(page)
+      expect(await edgesOf(brandOf(page))).toEqual(placeBefore)
+      await expectBrandInFreeSpaceOfCard(page, { tabs: page.getByRole('tablist') })
+      await expectResultPlacement(page)
     })
 
     test('when the sources page is shown, then the logo is at its top and nothing is wider than the page (AC1)', async ({ page }) => {

@@ -32,6 +32,7 @@ import {
   potentialOf,
   solarSource,
 } from '../test/buildingCheckFixtures.ts'
+import { RESULT_TOPICS } from './resultTopics.ts'
 import { shownSourcesOf } from './shownSources.ts'
 
 const LARGE_BUILDINGS = buildingTypeOf('LARGE_APARTMENT_BUILDING')
@@ -52,9 +53,9 @@ const PERMISSION_CASES = (Object.keys(PERMISSIONS) as GeothermalPermissionType[]
   ...PERMISSIONS[permission],
 }))
 
-/** The shown sources as "topic: source ID, data date". */
+/** The shown sources of all tabs, one tab after the other, as "topic: source ID, data date". */
 function shown(response: BuildingCheckLookupResponse): string[] {
-  return shownSourcesOf(response).map(({ topic, source }) => `${topic}: ${source.sourceId}, ${source.dataDate}`)
+  return RESULT_TOPICS.flatMap((tab) => shownSourcesOf(response, tab)).map(({ topic, source }) => `${topic}: ${source.sourceId}, ${source.dataDate}`)
 }
 
 const HEAT_PUMP_BERLIN = 'heatPump: DS-BER-01, 2026-12-25'
@@ -62,7 +63,7 @@ const HEAT_PUMP_HAMBURG = 'heatPump: DS-HH-03, 2026-12-24'
 
 describe('shownSourcesOf (#170)', () => {
   it('given all values of a Berlin address, when the sources are listed, then each topic has its source in the order of the sections', () => {
-    expect(shownSourcesOf(berlinBuildingCheckResponse)).toEqual([
+    expect(RESULT_TOPICS.flatMap((tab) => shownSourcesOf(berlinBuildingCheckResponse, tab))).toEqual([
       { topic: 'heatPump', source: buildingSource },
       { topic: 'geothermal', source: geothermalSource },
       { topic: 'groundYield', source: groundYieldSource },
@@ -83,6 +84,37 @@ describe('shownSourcesOf (#170)', () => {
       HEAT_PUMP_HAMBURG,
       'solar: DS-HH-06, 2026-12-26',
     ])
+  })
+
+  it.each<{ name: string; response: BuildingCheckLookupResponse; heat: readonly string[]; photovoltaics: readonly string[] }>([
+    {
+      name: 'all values of a Berlin address',
+      response: berlinBuildingCheckResponse,
+      heat: ['heatPump', 'geothermal', 'groundYield'],
+      photovoltaics: ['solar'],
+    },
+    {
+      name: 'all values of a Hamburg address',
+      response: hamburgPotentials(
+        potentialOf(64),
+        potentialOf(100),
+        heatingMixOf({ fossilPercent: 100 }),
+        noSuitableHamburgRoof,
+      ),
+      heat: ['heatingToday', 'heatPump'],
+      photovoltaics: ['solar'],
+    },
+    { name: 'only values about heat', response: mixedHeatingResponse, heat: ['heatingToday', 'heatPump'], photovoltaics: [] },
+    {
+      name: 'only a value about solar power',
+      response: berlinBuildings(noBuildingType, noBuildingAge, noGeothermalPermission, undefined, noSuitableRoof),
+      heat: [],
+      photovoltaics: ['solar'],
+    },
+  ])('#196 AC4: given $name, when the sources of a tab are listed, then they are only those of its own values', ({ response, ...tabs }) => {
+    for (const tab of RESULT_TOPICS) {
+      expect(shownSourcesOf(response, tab).map(({ topic }) => topic), tab).toEqual(tabs[tab])
+    }
   })
 
   it.each(PERMISSION_CASES)('given $permission and a yield, when the sources are listed, then the source of the yield is listed only if the yield is shown: $yieldShown', ({ permission, yieldShown }) => {
@@ -140,7 +172,7 @@ describe('shownSourcesOf (#170)', () => {
   ])('given two heat pump potentials with different $difference, when the sources are listed, then both are listed', ({ source }) => {
     const response = hamburgPotentials(potentialOf(64), potentialOf(80, { source }))
 
-    const sources = shownSourcesOf(response)
+    const sources = shownSourcesOf(response, 'heat')
     expect(sources).toHaveLength(2)
     expect(sources).toEqual(
       expect.arrayContaining([

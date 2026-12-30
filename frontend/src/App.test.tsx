@@ -258,6 +258,22 @@ describe('App with the result panel', () => {
     expect(screen.queryByRole('region', { name: HEAT_SUPPLY })).not.toBeInTheDocument()
   })
 
+  it('#196 AC5: given the selected tab "Photovoltaics", when the user searches another address, then the tab is still selected and shows the values of the new address', async () => {
+    render(<App />)
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await selectTorstrasse11(input)
+    await user.click(screen.getByRole('tab', { name: 'Photovoltaics' }))
+    expect(screen.getByText('Up to 12 kWp possible')).toBeVisible()
+
+    await user.clear(input)
+    await selectJungfernstieg1(input)
+
+    expect(screen.getByRole('tab', { selected: true })).toHaveAccessibleName('Photovoltaics')
+    const solar = screen.getByRole('region', { name: 'Solar power from the roof' })
+    expect(within(solar).getByText(/The data have no information for this address/)).toBeVisible()
+    expect(screen.queryByText('Up to 12 kWp possible')).not.toBeInTheDocument()
+  })
+
   describe('and the introduction (US-704)', () => {
     const CLAIM = 'District heating or heat pump? The heat plan at a glance.'
 

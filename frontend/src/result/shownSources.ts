@@ -1,5 +1,6 @@
 import type { BuildingCheckLookupResponse, FactSource } from '../api/types.ts'
 import { canBePermitted } from './geothermalPermission.ts'
+import type { ResultTopic } from './resultTopics.ts'
 
 export type SourceTopic = 'heatingToday' | 'heatPump' | 'geothermal' | 'groundYield' | 'solar'
 
@@ -18,7 +19,8 @@ interface Candidate {
  * The sources of the values that the result shows, in the order of its sections. Values of one topic
  * with the same source and data date share one entry.
  */
-export function shownSourcesOf(response: BuildingCheckLookupResponse): ShownSource[] {
+// STUB (#196): the topic is ignored yet; the implementation returns only the sources of this topic.
+export function shownSourcesOf(response: BuildingCheckLookupResponse, _topic: ResultTopic): ShownSource[] {
   const cityCandidates = response.city === 'BERLIN' ? berlinCandidatesOf(response) : hamburgCandidatesOf(response)
   const { solarPotential } = response
   const shown = [

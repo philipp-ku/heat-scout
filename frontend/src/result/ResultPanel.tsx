@@ -42,7 +42,8 @@ export function ResultPanel({ address }: ResultPanelProps) {
           </>
         )}
         <SolarSection city={address.city} lookup={buildingCheck} />
-        <ResultSources lookup={buildingCheck} />
+        {/* STUB (#196): the implementation shows the sources of each topic in its tab. */}
+        <ResultSources lookup={buildingCheck} topic="heat" />
       </div>
     </>
   )
