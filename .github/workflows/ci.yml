@@ -1,5 +1,6 @@
 # Pull request pipeline: runs the CI workflows that apply to the changed
-# paths, then the Claude review only if all of them passed (ADR-0009).
+# paths, then the Claude review and the Claude security review only if all of
+# them passed (ADR-0009, ADR-0018).
 name: CI
 
 on:
@@ -79,4 +80,23 @@ jobs:
       # Final results of the jobs above; the review reads them instead of
       # the check runs API, which can lag behind (issue #41).
       ci-results: ${{ toJSON(needs) }}
+    secrets: inherit
+
+  # Runs parallel to the review and has its own result (ADR-0018). Pull requests
+  # from forks have no secrets, so both reviews are skipped there.
+  security-review:
+    name: Claude Security Review
+    needs: [changes, backend, frontend, docs]
+    # Same condition as the review above.
+    if: >-
+      ${{ !cancelled()
+      && needs.changes.result == 'success'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && !github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+    uses: ./.github/workflows/claude-security-review.yml
     secrets: inherit
