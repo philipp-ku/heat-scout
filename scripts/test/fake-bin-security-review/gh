@@ -17,6 +17,7 @@
 # Configuration with environment variables:
 #   FAKE_DRAFTS     file with the draft advisories, a JSON array of pages (default no draft)
 #   FAKE_COMMENTS   file with the comments, a JSON array of pages (default no comment)
+#   FAKE_MAX_BODY   maximum length of a comment; a longer one is rejected (default no limit)
 #   FAKE_FAIL       kinds of calls that are rejected with status 1, separated by spaces
 #
 # Like the real CLI, it returns only the first page without --paginate, applies --jq to each page
@@ -103,6 +104,11 @@ is_rejected() {
     [[ " ${FAKE_FAIL:-} " == *" $1 "* ]]
 }
 
+is_too_long() {
+    [[ -n "${FAKE_MAX_BODY:-}" ]] &&
+        jq -e --argjson max "$FAKE_MAX_BODY" '.body // "" | length > $max' "$CALL_DIR/stdin" >/dev/null
+}
+
 reject() {
     cat "$1"
     {
@@ -143,7 +149,7 @@ answer_write() {
         echo 'gh: Problems parsing JSON (HTTP 400)' >&2
         exit 1
     fi
-    if is_rejected "$kind"; then
+    if is_rejected "$kind" || is_too_long; then
         reject "$CALL_DIR/stdin"
     fi
     if [[ "$silent" == no ]]; then

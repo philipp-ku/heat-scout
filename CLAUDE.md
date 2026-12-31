@@ -428,7 +428,8 @@ Decision Records in `docs/adr/`.
 
    A red job means "Fix before merge" or "Review failed" (no valid result,
    or the private report failed) or that the comment could not be posted;
-   none of these is an approval. Vulnerabilities on `main` are never
+   none of these is an approval, and neither is a green job without a
+   comment. Vulnerabilities on `main` are never
    described in public: not in comments, issues, commit messages or branch
    names. If the workflow cannot run, Claude runs the agent by hand and
    tells the developer about live findings only in the conversation.

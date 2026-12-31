@@ -445,7 +445,8 @@ check_fix_before_merge() {
 @test "given two live findings with the same file and weakness, when published, then only one draft is created" {
     local second
     second="$(jq '.title = "Second injectable query" | .line = 5288' <<<"$LIVE_FINDING")"
-    write_execution_file "$(review_result approved "$LIVE_FINDING" "$second")"
+    # The less severe finding comes first; the draft has the higher severity.
+    write_execution_file "$(review_result approved "$(with_severity "$second" Low)" "$LIVE_FINDING")"
 
     publish
 
@@ -455,6 +456,10 @@ check_fix_before_merge() {
     assert_comment_result 'Approved'
     assert_comment_with_alert_only "$LIVE_FINDING"
     assert_comment_with_alert_only "$second"
+    run jq -r '.severity, .description' < <(requests_of create-advisory)
+    assert_line --index 0 critical
+    assert_output --partial 'backend/search/AddressQuery.java:4177'
+    assert_output --partial 'backend/search/AddressQuery.java:5288'
 }
 
 # --- criterion 5: the private report cannot be created ---
@@ -542,6 +547,21 @@ check_fix_before_merge() {
     publish
 
     assert_invalid_result
+}
+
+@test "given a failed run with structured output, when published, then the job fails and nothing is approved" {
+    local change
+    for change in '.is_error = true' '.subtype = "error_during_execution"'; do
+        rm -rf "$FAKE_STATE_DIR/calls"
+        mkdir "$FAKE_STATE_DIR/calls"
+        write_execution_file "$(review_result approved)"
+        jq ".[-1] |= ($change)" "$EXECUTION_FILE" >"$BATS_TEST_TMPDIR/changed.json"
+        mv "$BATS_TEST_TMPDIR/changed.json" "$EXECUTION_FILE"
+
+        publish
+
+        assert_invalid_result
+    done
 }
 
 @test "given an unknown verdict, when published, then the job fails and nothing is approved" {
@@ -729,4 +749,21 @@ check_failing_comment_call() {
     check_failing_comment_call list-comments
     assert_call_count create-comment 0
     assert_call_count update-comment 0
+}
+
+@test "given a comment that GitHub rejects as too long, when published, then Review failed replaces the approval" {
+    local finding
+    given_an_older_approval
+    finding="$(jq '.severity = "Low" | .impact = "x" * 70000' <<<"$NEW_FINDING")"
+    write_execution_file "$(review_result approved "$finding")"
+    export FAKE_MAX_BODY=65536
+
+    publish
+
+    assert_failure 1
+    assert [ -n "$ERROR_MESSAGE" ]
+    assert_call_count update-comment 2
+    run jq -rs 'last.body' < <(requests_of update-comment)
+    assert_line '**Result:** Review failed'
+    refute_output --partial 'Approved'
 }

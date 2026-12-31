@@ -30,7 +30,7 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 readonly RESULT="$WORK_DIR/result.json"
 
 # jq functions that the filters below share.
-# shellcheck disable=SC2016 # the backtick belongs to jq
+# shellcheck disable=SC2016 # the variables belong to jq
 readonly JQ_FUNCTIONS='
   def new_findings: [.findings[] | select(.status == "new")];
   def live_findings: [.findings[] | select(.status == "live")];
@@ -71,7 +71,9 @@ extract_result() {
       and (.verdict != "fix_before_merge" or must_be_fixed);
 
     if length == 1 then .[0] else error("not one document") end
-    | map(select(.type == "result")) | last | .structured_output
+    | map(select(.type == "result")) | last
+    | if .subtype == "success" and (.is_error | not) then .structured_output
+      else error("failed run") end
     | if is_result then . else error("invalid result") end
   ' "$1" >"$RESULT" 2>/dev/null
 }
@@ -81,39 +83,43 @@ displayed_result() {
     if must_be_fixed then $fix_before_merge
     elif .verdict == "approved" or (new_findings | length > 0) then "Approved"
     else "Not relevant" end
-  ' "$RESULT"
+  ' "$RESULT" 2>/dev/null
 }
 
 # --- private draft advisories ---
 
-has_live_findings() {
-  jq -e "$JQ_FUNCTIONS"'live_findings | length > 0' "$RESULT" >/dev/null
+count_live_findings() {
+  jq "$JQ_FUNCTIONS"'live_findings | length' "$RESULT" 2>/dev/null
 }
 
 advisory_api() {
   GH_TOKEN="$SECURITY_ADVISORY_TOKEN" gh api "$@" 2>/dev/null
 }
 
-# Prints one request per line for each live finding without a draft in the pages of the file $1.
+# Prints one request per line for the live findings without a draft in the pages of the file $1.
+# Findings with the same file and weakness share one draft that describes all of them.
 new_advisory_requests() {
   jq -c --slurpfile pages "$1" --arg repo "$GITHUB_REPOSITORY" \
     --arg pull_request "https://github.com/$GITHUB_REPOSITORY/pull/$PR_NUMBER" "$JQ_FUNCTIONS"'
     def marker: "<!-- security-review: \(.file)|\(.cwe) -->";
+    def severities: ["Low", "Medium", "High", "Critical"];
+    def details:
+      "**Location:** \(.file | as_text):\(.line)",
+      "**Impact:** \(.impact | as_text)",
+      "**Fix:** \(.fix | as_text)";
     [$pages[][] | .description // ""] as $drafts
-    | live_findings | unique_by(marker)[]
-    | marker as $marker
+    | live_findings | group_by(marker)[]
+    | (.[0] | marker) as $marker
     | select($drafts | any(contains($marker)) | not)
     | {
-        summary: (.title | single_line),
+        summary: (.[0].title | single_line),
         description: ([
           $marker,
-          "**Location:** \(.file | as_text):\(.line)",
-          "**Impact:** \(.impact | as_text)",
-          "**Fix:** \(.fix | as_text)",
+          (.[] | details),
           "Found by the security review of \($pull_request)"
         ] | join("\n\n")),
-        severity: (.severity | ascii_downcase),
-        cwe_ids: [.cwe],
+        severity: (map(.severity) | max_by(. as $name | severities | index($name)) | ascii_downcase),
+        cwe_ids: [.[0].cwe],
         vulnerabilities: [{package: {ecosystem: "other", name: $repo}}]
       }
   ' "$RESULT" 2>/dev/null
@@ -156,7 +162,7 @@ review_comment() {
       "",
       "**Reason:** \(if $alert then "Not published because of the alert." else .reason | as_text end)",
       (new_findings[] | finding_lines)
-  ' "$RESULT"
+  ' "$RESULT" 2>/dev/null
 }
 
 failure_comment() {
@@ -204,25 +210,24 @@ fail() {
   exit 1
 }
 
-publish_or_fail() {
-  publish_comment || fail 'The comment of the security review could not be posted.'
-}
-
 # Replaces an older approval, then fails with the message $1.
 fail_review() {
-  failure_comment | publish_or_fail
+  failure_comment | publish_comment || fail "$1 The comment \"Review failed\" could not be posted."
   fail "$1"
 }
 
 main() {
-  local result
+  local result live_findings
   extract_result "${1:-}" || fail_review 'The security review returned no valid result.'
-  if has_live_findings; then
+  live_findings="$(count_live_findings)" || fail_review 'The security review could not be read.'
+  if ((live_findings > 0)); then
     report_live_findings ||
       fail_review 'The private report failed. Check SECURITY_ADVISORY_TOKEN and run the job again (ADR-0018).'
   fi
   result="$(displayed_result)"
-  review_comment "$result" | publish_or_fail
+  # GitHub rejects a comment that is too long; the short failure comment still fits.
+  review_comment "$result" | publish_comment ||
+    fail_review 'The comment of the security review could not be posted.'
   echo "Security review published: $result"
   [[ "$result" != "$FIX_BEFORE_MERGE" ]]
 }

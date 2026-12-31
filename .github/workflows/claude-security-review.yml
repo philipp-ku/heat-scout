@@ -4,8 +4,9 @@
 # The log, the job summary and the artifacts are public, but the result can
 # describe vulnerabilities that already exist on main. Therefore never put an
 # output of the Claude step into `env:` (the log prints it) or an artifact, and
-# never enable show_full_output or display_report. Only the path of the
-# execution file is passed on; publish-security-review.sh decides what is public.
+# never enable show_full_output or display_report. Debug logging of GitHub
+# Actions enables the full output as well, so the review refuses to run with it.
+# Only the path of the execution file is passed on; publish-security-review.sh decides what is public.
 name: Claude Security Review
 
 on:
@@ -38,16 +39,27 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          persist-credentials: false # the review never pushes
+
+      - name: Refuse to run with debug logging
+        if: ${{ steps.auth.outputs.configured == 'true' && runner.debug == '1' }}
+        run: |
+          echo "::error::Debug logging would publish the complete review. Run the job again without it."
+          exit 1
 
       # The schema is passed in single quotes below, so it must not contain any.
       - name: Load the schema of the result
         if: steps.auth.outputs.configured == 'true'
         id: schema
-        run: echo "json=$(jq -c . .github/security-review.schema.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          schema="$(jq -c . .github/security-review.schema.json)"
+          echo "json=$schema" >> "$GITHUB_OUTPUT"
 
       - name: Review the security of the pull request
         if: steps.auth.outputs.configured == 'true'
         id: claude
+        # Shorter than the limit of the job, so that the result is still published.
+        timeout-minutes: 25
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -75,9 +87,11 @@ jobs:
             the reason and the new findings, and reports live findings privately.
             The reason and the new findings must not mention or hint at a live
             finding.
+          # No rules for git: options such as --output would let the agent write files,
+          # also the script that receives the advisory token below.
           claude_args: |
             --json-schema '${{ steps.schema.outputs.json }}'
-            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*)"
+            --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*)"
             --disallowedTools "Edit,Write,WebFetch,WebSearch,Bash(git push:*),Bash(git commit:*)"
 
       # Also runs after a failed review, so that the comment says "Review failed"
@@ -85,7 +99,8 @@ jobs:
       - name: Publish the result
         if: ${{ !cancelled() && steps.auth.outputs.configured == 'true' }}
         env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }} # a path, not the content
+          # A path, not the content. Empty after a failed review, which is an invalid result.
+          EXECUTION_FILE: ${{ steps.claude.outcome == 'success' && steps.claude.outputs.execution_file || '' }}
           GH_TOKEN: ${{ github.token }}
           SECURITY_ADVISORY_TOKEN: ${{ secrets.SECURITY_ADVISORY_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
