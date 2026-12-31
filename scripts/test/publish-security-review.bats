@@ -300,7 +300,8 @@ check_fix_before_merge() {
     assert [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
     assert_comment_result 'Approved'
     for field in reason title impact fix; do
-        assert_output --partial "$field $commands &lt;img src=x&gt; &amp;lt; R&amp;D "
+        # A backslash is escaped, so that Markdown shows it.
+        assert_output --partial "$field ${commands//\\/\\\\} &lt;img src=x&gt; &amp;lt; R&amp;D "
     done
     assert_output --partial "${file%R&D*}R&amp;D "
     refute_output --partial '<img'
@@ -341,7 +342,8 @@ check_fix_before_merge() {
 
 @test "given Markdown links and images in the texts, when published, then their brackets are escaped" {
     local texts finding field
-    texts='[link](https://example.org) ![image](https://example.org/a.png)'
+    # The last link would become active again if its own backslashes were not escaped.
+    texts='[link](https://example.org) ![image](https://example.org/a.png) \[x\](https://example.org)'
     finding="$(jq --arg texts "$texts" '.file = "src/[id].ts" | .title = "title \($texts)"
         | .impact = "impact \($texts)" | .fix = "fix \($texts)"' <<<"$NEW_FINDING")"
     write_execution_file "$(review_result fix_before_merge "$finding" | jq --arg texts "$texts" '.reason = "reason \($texts)"')"
@@ -351,7 +353,7 @@ check_fix_before_merge() {
     assert_failure 1
     assert_comment_result 'Fix before merge'
     for field in reason title impact fix; do
-        assert_output --partial "$field \\[link\\](https://example.org) !\\[image\\](https://example.org/a.png)"
+        assert_output --partial "$field \\[link\\](https://example.org) !\\[image\\](https://example.org/a.png) \\\\\\[x\\\\\\](https://example.org)"
     done
     assert_output --partial 'src/\[id\].ts:3051'
 }
