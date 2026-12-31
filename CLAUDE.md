@@ -81,6 +81,9 @@ a referral to qualified installers.
   - Roof orientation and solar yield: all roof sides without geometry in the
     solar import, yield of Hamburg from the city, of Berlin from a static table
     ([ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md))
+  - Security review: separate agent with structured result, published by a
+    script; vulnerabilities on `main` only as private draft advisories
+    ([ADR-0018](docs/adr/0018-separate-security-review.md))
 
 ## Data sources
 
@@ -206,7 +209,7 @@ locally):
 
 - `npm ci`: install Bats
 - `npm test`: Bats tests of the scripts; the snapshot replay tests need Docker
-- `shellcheck refresh-all-sources.sh build-basemap.sh create-hamburg-snapshot.sh test/fake-bin/docker test/fake-bin-basemap/docker test/fake-bin-snapshot/curl`:
+- `shellcheck refresh-all-sources.sh build-basemap.sh create-hamburg-snapshot.sh test/fake-bin/docker test/fake-bin-basemap/docker test/fake-bin-snapshot/curl ../.github/scripts/publish-security-review.sh test/fake-bin-security-review/gh`:
   lint
 
 Frontend (in `frontend/`):
@@ -378,6 +381,8 @@ Decision Records in `docs/adr/`.
     facts of a single building
   - [ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md):
     roof orientation and solar yield
+  - [ADR-0018](docs/adr/0018-separate-security-review.md):
+    separate security review with private reporting of live findings
 
 ## Development process
 
@@ -410,6 +415,24 @@ Decision Records in `docs/adr/`.
 
    It ends with a recommendation: **Approve**, **Approve with changes** or
    **Request changes**. The developer decides about the merge.
+7. **Security review.** The `security-reviewer` agent judges the security of
+   the PR in the context of the whole application, in parallel to step 6
+   ([ADR-0018](docs/adr/0018-separate-security-review.md)). Its own comment
+   shows one of the first three results; the alert is added if it applies:
+   - **Not relevant:** the change does not affect security
+   - **Approved:** only findings of severity Low or none
+   - **Fix before merge:** a new finding of severity Medium, High or
+     Critical; the job is red
+   - **Security alert:** a vulnerability already exists on `main`; the
+     details are only in a private draft security advisory
+
+   A red job means "Fix before merge" or "Review failed" (no valid result,
+   or the private report failed) or that the comment could not be posted;
+   none of these is an approval, and neither is a green job without a
+   comment. Vulnerabilities on `main` are never
+   described in public: not in comments, issues, commit messages or branch
+   names. If the workflow cannot run, Claude runs the agent by hand and
+   tells the developer about live findings only in the conversation.
 
 ## Working rules
 

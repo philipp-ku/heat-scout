@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Test double for the gh CLI, used by publish-security-review.bats (#209). Not production code.
+#
+# It answers only the "gh api" calls of .github/scripts/publish-security-review.sh:
+#
+#   list-advisories   GET repos/<repo>/security-advisories?state=draft&per_page=100
+#   create-advisory   POST repos/<repo>/security-advisories --input -
+#   list-comments     GET repos/<repo>/issues/<pr>/comments?per_page=100
+#   create-comment    POST repos/<repo>/issues/<pr>/comments --input -
+#   update-comment    PATCH repos/<repo>/issues/comments/<id> --input -
+#
+# Every call gets its own directory $FAKE_STATE_DIR/calls/<number>-<kind> with the files
+#   args    one argument per line
+#   token   GH_TOKEN of the call
+#   stdin   the JSON of --input -, only for create and update calls
+#
+# Configuration with environment variables:
+#   FAKE_DRAFTS     file with the draft advisories, a JSON array of pages (default no draft)
+#   FAKE_COMMENTS   file with the comments, a JSON array of pages (default no comment)
+#   FAKE_MAX_BODY   maximum length of a comment; a longer one is rejected (default no limit)
+#   FAKE_FAIL       kinds of calls that are rejected with status 1, separated by spaces
+#
+# Like the real CLI, it returns only the first page without --paginate, applies --jq to each page
+# and prints the response of create and update calls. A rejected call also prints the request or
+# the list, because the log of the caller must stay clean even then.
+set -euo pipefail
+
+: "${FAKE_STATE_DIR:?FAKE_STATE_DIR must be set}"
+: "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY must be set}"
+: "${PR_NUMBER:?PR_NUMBER must be set}"
+
+readonly REPO="repos/$GITHUB_REPOSITORY"
+readonly ARGUMENTS=("$@")
+
+method=GET
+paginate=no
+slurp=no
+silent=no
+filter=''
+input=''
+endpoint=''
+
+record() {
+    local calls number
+    mkdir -p "$FAKE_STATE_DIR/calls"
+    calls=("$FAKE_STATE_DIR"/calls/*)
+    [[ -e "${calls[0]}" ]] || calls=()
+    printf -v number '%03d' "$((${#calls[@]} + 1))"
+    CALL_DIR="$FAKE_STATE_DIR/calls/$number-$1"
+    mkdir "$CALL_DIR"
+    printf '%s\n' "${ARGUMENTS[@]}" >"$CALL_DIR/args"
+    printf '%s\n' "${GH_TOKEN:-}" >"$CALL_DIR/token"
+}
+
+unexpected() {
+    record unexpected
+    # Without the arguments, so that a wrong call does not look like a leak of the script.
+    echo "fake gh: unexpected call: $1" >&2
+    exit 97
+}
+
+parse_arguments() {
+    [[ "${1:-}" == api ]] || unexpected 'only "gh api" is supported'
+    shift
+    while (($# > 0)); do
+        case "$1" in
+            -X | --method)
+                method="${2:?}"
+                shift
+                ;;
+            --input)
+                input="${2:?}"
+                shift
+                ;;
+            --jq | -q)
+                filter="${2:?}"
+                shift
+                ;;
+            --paginate) paginate=yes ;;
+            --slurp) slurp=yes ;;
+            --silent) silent=yes ;;
+            -*) unexpected 'unknown option' ;;
+            *)
+                [[ -z "$endpoint" ]] || unexpected 'more than one endpoint'
+                endpoint="$1"
+                ;;
+        esac
+        shift
+    done
+}
+
+kind_of_call() {
+    case "$method $endpoint" in
+        "GET $REPO/security-advisories?state=draft&per_page=100") echo list-advisories ;;
+        "POST $REPO/security-advisories") echo create-advisory ;;
+        "GET $REPO/issues/$PR_NUMBER/comments?per_page=100") echo list-comments ;;
+        "POST $REPO/issues/$PR_NUMBER/comments") echo create-comment ;;
+        "PATCH $REPO/issues/comments/"*) echo update-comment ;;
+        *) echo unknown ;;
+    esac
+}
+
+is_rejected() {
+    [[ " ${FAKE_FAIL:-} " == *" $1 "* ]]
+}
+
+is_too_long() {
+    [[ -n "${FAKE_MAX_BODY:-}" ]] &&
+        jq -e --argjson max "$FAKE_MAX_BODY" '.body // "" | length > $max' "$CALL_DIR/stdin" >/dev/null
+}
+
+reject() {
+    cat "$1"
+    {
+        echo 'gh: Validation Failed (HTTP 422)'
+        cat "$1"
+    } >&2
+    exit 1
+}
+
+# Prints the pages of the file $1 like gh: merged, as an array of pages or filtered page by page.
+print_pages() {
+    local pages
+    pages="$(jq -c --arg paginate "$paginate" 'if $paginate == "yes" then . else .[:1] end' "$1")"
+    if [[ "$slurp" == yes ]]; then
+        printf '%s\n' "$pages"
+    elif [[ -n "$filter" ]]; then
+        jq -c '.[]' <<<"$pages" | jq -r "$filter"
+    else
+        jq -c 'add // []' <<<"$pages"
+    fi
+}
+
+answer_list() {
+    local file="$1"
+    if [[ -z "$file" ]]; then
+        file="$CALL_DIR/no-entries"
+        echo '[[]]' >"$file"
+    fi
+    if is_rejected "$kind"; then
+        reject "$file"
+    fi
+    print_pages "$file"
+}
+
+answer_write() {
+    cat >"$CALL_DIR/stdin"
+    if ! jq -e 'type == "object"' "$CALL_DIR/stdin" >/dev/null 2>&1; then
+        echo 'gh: Problems parsing JSON (HTTP 400)' >&2
+        exit 1
+    fi
+    if is_rejected "$kind" || is_too_long; then
+        reject "$CALL_DIR/stdin"
+    fi
+    if [[ "$silent" == no ]]; then
+        jq -r "${filter:-.}" "$CALL_DIR/stdin"
+    fi
+}
+
+parse_arguments "$@"
+[[ "$slurp" == no || -z "$filter" ]] || unexpected '--slurp cannot be combined with --jq'
+kind="$(kind_of_call)"
+[[ "$kind" != unknown ]] || unexpected 'unknown method or endpoint'
+case "$kind" in
+    list-*) [[ -z "$input" ]] || unexpected 'a list call has no input' ;;
+    *) [[ "$input" == - ]] || unexpected 'the JSON must be passed on stdin with --input -' ;;
+esac
+record "$kind"
+if [[ -z "${GH_TOKEN:-}" ]]; then
+    echo 'gh: To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable.' >&2
+    exit 4
+fi
+
+case "$kind" in
+    list-advisories) answer_list "${FAKE_DRAFTS:-}" ;;
+    list-comments) answer_list "${FAKE_COMMENTS:-}" ;;
+    *) answer_write ;;
+esac

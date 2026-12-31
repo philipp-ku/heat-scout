@@ -48,7 +48,13 @@ and you never merge.
 5. **Security and data:** no secrets in code, input validation, no
    personal data (e.g. addresses) stored or logged without reason,
    license and attribution rules from `docs/data-sources.md` respected
-   (e.g. attribution for Hamburg heat pump potential).
+   (e.g. attribution for Hamburg heat pump potential). These are basic
+   checks; the `security-reviewer` agent does the in-depth security review
+   (ADR-0018).
+   **Vulnerabilities already on `main`:** the repository is public, so never
+   describe or hint at them in the review. Write nothing about them and
+   leave them to the security review. When you run in a session, tell the
+   main conversation privately.
 6. **Conventions:** Conventional Commits, branch name, everything in English
    except translation catalogs (ADR-0014).
 7. **API contract (ADR-0013):** every new or changed endpoint documents

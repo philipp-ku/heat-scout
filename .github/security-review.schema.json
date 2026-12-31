@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "reason", "findings"],
+  "properties": {
+    "verdict": {
+      "enum": ["not_relevant", "approved", "fix_before_merge"],
+      "description": "fix_before_merge requires at least one new finding of severity Medium or higher."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One public sentence. Never mentions or hints at a live finding."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "severity", "title", "file", "line", "cwe", "impact", "fix"],
+        "properties": {
+          "status": {
+            "enum": ["new", "live"],
+            "description": "new: introduced or made exploitable by this pull request. live: already on main. If in doubt, live."
+          },
+          "severity": { "enum": ["Low", "Medium", "High", "Critical"] },
+          "title": { "type": "string", "minLength": 1 },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^|<>`\r\n]+$",
+            "description": "Path relative to the repository root."
+          },
+          "line": { "type": "integer", "minimum": 1 },
+          "cwe": { "type": "string", "pattern": "^CWE-[0-9]+$" },
+          "impact": { "type": "string", "minLength": 1 },
+          "fix": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

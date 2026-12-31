@@ -1,7 +1,8 @@
 # Backend CI: compile, tests (unit, ArchUnit, Testcontainers), JaCoCo method
 # coverage check and Spotless check for backend/ (ADR-0007, ADR-0012), plus
-# shellcheck and the Bats tests of scripts/ (#60, #76, #93). Runs only when
-# the backend, scripts/ or basemap/ change.
+# shellcheck and the Bats tests of scripts/ and of publishing the security
+# review (#60, #76, #93, #209). Runs only when the backend, scripts/, basemap/
+# or the files of the security review change.
 name: Backend
 
 on:
@@ -16,6 +17,9 @@ on:
       - "scripts/**"
       - "basemap/**"
       - "api/**"
+      - ".github/scripts/publish-security-review.sh"
+      - ".github/workflows/claude-security-review.yml"
+      - ".github/security-review.schema.json"
 
 permissions:
   contents: read
@@ -89,7 +93,7 @@ jobs:
         run: docker compose build api import
 
   refresh-script:
-    # shellcheck and the Bats tests of scripts/ (#60, #76, #93).
+    # shellcheck and the Bats tests of scripts/ (#60, #76, #93, #209).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -107,6 +111,7 @@ jobs:
           scripts/refresh-all-sources.sh scripts/test/fake-bin/docker
           scripts/build-basemap.sh scripts/test/fake-bin-basemap/docker
           scripts/create-hamburg-snapshot.sh scripts/test/fake-bin-snapshot/curl
+          .github/scripts/publish-security-review.sh scripts/test/fake-bin-security-review/gh
 
       - name: Install Bats
         working-directory: scripts
