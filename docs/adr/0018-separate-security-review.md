@@ -1,6 +1,6 @@
 # ADR-0018: Separate security review with private reporting of live findings
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-31
 - **Deciders:** Philipp
 - **Related:** #209, ADR-0001, ADR-0009, NFR-001, NFR-002, NFR-012

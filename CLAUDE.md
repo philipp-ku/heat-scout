@@ -81,6 +81,9 @@ a referral to qualified installers.
   - Roof orientation and solar yield: all roof sides without geometry in the
     solar import, yield of Hamburg from the city, of Berlin from a static table
     ([ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md))
+  - Security review: separate agent with structured result, published by a
+    script; vulnerabilities on `main` only as private draft advisories
+    ([ADR-0018](docs/adr/0018-separate-security-review.md))
 
 ## Data sources
 
@@ -378,6 +381,8 @@ Decision Records in `docs/adr/`.
     facts of a single building
   - [ADR-0017](docs/adr/0017-roof-orientation-and-solar-yield.md):
     roof orientation and solar yield
+  - [ADR-0018](docs/adr/0018-separate-security-review.md):
+    separate security review with private reporting of live findings
 
 ## Development process
 
